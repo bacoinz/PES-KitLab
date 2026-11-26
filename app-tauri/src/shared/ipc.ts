@@ -51,7 +51,7 @@ export interface DraftInfo { teamId: number; savedAt: string; exportedAt?: strin
 export interface ExportResult { ok: boolean; message: string; folder?: string; snapshotId?: string }
 
 /** A team with kits of ours in KitCreatorData	eams (its active version, else the newest) — see ui/WorldMismatch.tsx */
-export interface StoredTeam { id: number; name: string; league: string; snapshot: string; active: boolean; slots: string[] }
+export interface StoredTeam { id: number; name: string; league: string; snapshot: string; active: boolean; slots: string[]; draftOnly: boolean; thumbs: Record<string, string> }
 export interface RemapReq { from: number; to: number; name: string; league: string }
 export interface KitFolder { folder: string; leaf: string; slots: string[] }
 export interface MapLine { id: number; folder: string; ours: boolean }

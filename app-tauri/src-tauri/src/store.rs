@@ -497,7 +497,11 @@ pub fn b64(data: &[u8]) -> String {
 /// A team that has kits of ours in KitCreatorData\teams (its active version, else the newest one).
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-pub struct StoredTeam { pub id: u32, pub name: String, pub league: String, pub snapshot: String, pub active: bool, pub slots: Vec<String> }
+pub struct StoredTeam {
+    pub id: u32, pub name: String, pub league: String, pub snapshot: String, pub active: bool, pub slots: Vec<String>,
+    /// only a draft (KitCreatorDatadrafts) exists, no exported version: `thumbs` holds its kit thumbnails (data URLs)
+    pub draft_only: bool, pub thumbs: BTreeMap<String, String>,
+}
 
 /// Move the kits stored for team `from` to team `to` (the team's name / league in the game now).
 #[derive(Deserialize)]
@@ -534,8 +538,23 @@ impl Store {
             let meta: SnapMeta = serde_json::from_slice(&fs::read(self.snap_dir(id, &snapshot).join("meta.json")).ok()?).ok()?;
             let mut slots: Vec<String> = fs::read_dir(self.snap_dir(id, &snapshot).join("kits")).ok()?.flatten().filter(|d| d.path().is_dir()).map(|d| d.file_name().to_string_lossy().into_owned()).collect();
             slots.sort_by_key(|s| (s.starts_with('g'), s[1..].parse::<u32>().unwrap_or(0)));
-            Some(StoredTeam { id, name: meta.team_name, league: meta.league, snapshot, active, slots })
+            Some(StoredTeam { id, name: meta.team_name, league: meta.league, snapshot, active, slots, draft_only: false, thumbs: BTreeMap::new() })
         }).collect();
+        // drafts of teams that were never exported
+        if let Ok(rd) = fs::read_dir(self.data_dir.join("drafts")) {
+            for e in rd.flatten() {
+                let n = e.file_name().to_string_lossy().into_owned();
+                let Some(id) = n.strip_suffix(".json").and_then(|x| x.parse::<u32>().ok()) else { continue };
+                if out.iter().any(|t| t.id == id) { continue }
+                let Some(p) = read_text(&e.path()).and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok()) else { continue };
+                let s = |k: &str| p.get(k).and_then(|v| v.as_str()).unwrap_or("").to_string();
+                let mut slots: Vec<String> = p.get("kits").and_then(|k| k.as_array()).map(|a| a.iter().filter_map(|k| k.get("slot").and_then(|v| v.as_str()).map(String::from)).collect()).unwrap_or_default();
+                slots.sort_by_key(|s| (s.starts_with('g'), s[1..].parse::<u32>().unwrap_or(0)));
+                let thumbs = read_text(&self.data_dir.join("drafts").join(format!("{id}.meta.json"))).and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok())
+                    .and_then(|m| serde_json::from_value(m.get("thumbs")?.clone()).ok()).unwrap_or_default();
+                out.push(StoredTeam { id, name: s("teamName"), league: s("league"), snapshot: String::new(), active: false, slots, draft_only: true, thumbs });
+            }
+        }
         out.sort_by_key(|t| t.id);
         out
     }
@@ -544,6 +563,19 @@ impl Store {
     pub fn stored_kit(&self, id: u32, slot: &str) -> Option<Vec<u8>> {
         let (snap, _) = self.shown_snapshot(id)?;
         fs::read(self.snap_dir(id, &snap).join("kits").join(slot).join(format!("{}.ftex", kit_tex_name(id, slot)))).ok()
+    }
+
+    /// The draft of the team (KitCreatorDatadrafts<id>.json) follows it, unless the new id already has one.
+    fn move_draft(&self, m: &Remap) -> Result<()> {
+        let dd = self.data_dir.join("drafts");
+        if dd.join(format!("{}.json", m.from)).exists() && !dd.join(format!("{}.json", m.to)).exists() {
+            let ids = [("teamId", serde_json::json!(m.to)), ("teamName", serde_json::json!(m.name)), ("league", serde_json::json!(m.league))];
+            for suf in ["json", "meta.json"] {
+                let (a, b) = (dd.join(format!("{}.{suf}", m.from)), dd.join(format!("{}.{suf}", m.to)));
+                if a.exists() { fs::rename(&a, &b)?; set_json_keys(&b, &ids, true, false)?; }
+            }
+        }
+        Ok(())
     }
 
     /// Rewrites every version of the team folder `dir` (already moved) from id `m.from` to `m.to`.
@@ -566,14 +598,7 @@ impl Store {
             set_json_keys(&s.join("meta.json"), &ids, false, true)?;
             set_json_keys(&s.join("project.json"), &ids, true, false)?;
         }
-        // draft of the team (KitCreatorData\drafts\<id>.json): follows the team unless the new id already has one
-        let dd = self.data_dir.join("drafts");
-        if dd.join(format!("{}.json", m.from)).exists() && !dd.join(format!("{}.json", m.to)).exists() {
-            for suf in ["json", "meta.json"] {
-                let (a, b) = (dd.join(format!("{}.{suf}", m.from)), dd.join(format!("{}.{suf}", m.to)));
-                if a.exists() { fs::rename(&a, &b)?; set_json_keys(&b, &[("teamId", serde_json::json!(m.to))], true, false)?; }
-            }
-        }
+        self.move_draft(m)?;
         Ok(())
     }
 
@@ -586,9 +611,14 @@ impl Store {
         let mut todo: Vec<(&Remap, Option<String>)> = vec![];
         for m in maps {
             let who = format!("{} ({} → {})", m.name, m.from, m.to);
-            if m.from == m.to || !self.team_dir(m.from).exists() { errs.push(format!("{who}: nada a mover")); continue }
+            let has_draft = self.data_dir.join("drafts").join(format!("{}.json", m.from)).exists();
+            if m.from == m.to || !(self.team_dir(m.from).exists() || has_draft) { errs.push(format!("{who}: nada a mover")); continue }
+            if !self.team_dir(m.from).exists() {
+                match self.move_draft(m) { Ok(()) => {}, Err(e) => errs.push(format!("{who}: {e}")) }
+                continue
+            }
             if todo.iter().any(|(o, _)| o.to == m.to) { errs.push(format!("{who}: o destino já recebe outra equipa")); continue }
-            if self.team_dir(m.to).exists() && !moving.contains(&m.to) { errs.push(format!("{who}: o destino já tem kits da app")); continue }
+            if (self.team_dir(m.to).exists() || self.data_dir.join("drafts").join(format!("{}.json", m.to)).exists()) && !moving.contains(&m.to) { errs.push(format!("{who}: o destino já tem kits da app")); continue }
             todo.push((m, self.state(m.from).active));
         }
         let tmp = |id: u32| self.teams_dir().join(format!(".remap_{id}"));

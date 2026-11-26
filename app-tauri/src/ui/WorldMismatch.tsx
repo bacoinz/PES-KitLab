@@ -10,7 +10,9 @@ import type { StoredTeam } from '@shared/ipc'
 import { useApp } from '../state'
 
 const norm = (s: string): string => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
-const tokens = (s: string): string[] => norm(s).split(' ').filter((t) => t.length > 1)
+// club-type words say nothing about which club it is ("Caldas SC" is not "SC Freiburg")
+const COMMON = new Set(['sc', 'fc', 'cd', 'ad', 'gd', 'cf', 'ud', 'sd', 'cp', 'at', 'ac', 'fk', 'futebol', 'clube', 'club', 'sport', 'sporting', 'de', 'da', 'do', 'dos', 'das', 'e', 'o', 'a'])
+const tokens = (s: string): string[] => norm(s).split(' ').filter((t) => t.length > 1 && !COMMON.has(t))
 
 /** Game teams ranked by how much their name looks like `name` (exact match first). */
 function rank(name: string, teams: TeamInfo[]): TeamInfo[] {
@@ -28,7 +30,7 @@ function rank(name: string, teams: TeamInfo[]): TeamInfo[] {
 
 /** A kit set that sits on the wrong team ('stored': ours in KitCreatorData, id = old team id) or a kit-server folder
  *  that map.txt does not point at the team of that name ('folder'). */
-interface Row { kind: 'stored' | 'folder'; key: string; id: number; title: string; sub: string; note: string; folder: string; slots: string[]; to: number | null; on: boolean; q: string }
+interface Row { kind: 'stored' | 'folder'; key: string; id: number; title: string; sub: string; note: string; folder: string; slots: string[]; thumbs?: Record<string, string>; to: number | null; on: boolean; q: string }
 /** path key: lower case, "/" separators (map.txt uses backslashes) */
 const slash = (p: string): string => p.split(String.fromCharCode(92)).join('/').toLowerCase()
 
@@ -51,7 +53,7 @@ export async function checkWorldMismatch(manual = false): Promise<number> {
     .filter((s) => { const g = byId.get(s.id); return (!g || norm(g.name) !== norm(s.name)) && !ignored.has(`${s.id}:${norm(s.name)}`) })
     .map((st) => {
       const cur = byId.get(st.id)
-      return { kind: 'stored' as const, key: `${st.id}:${norm(st.name)}`, id: st.id, title: st.name, sub: `ID ${st.id} · ${st.league}`, folder: '', slots: st.slots, q: '',
+      return { kind: 'stored' as const, key: `${st.id}:${norm(st.name)}`, id: st.id, title: st.name, sub: `ID ${st.id} · ${st.league}${st.draftOnly ? ' · só rascunho' : ''}`, folder: '', slots: st.slots, thumbs: st.draftOnly ? st.thumbs : undefined, q: '',
         note: cur ? `No jogo, o ID ${st.id} é agora ${cur.name}` : `No jogo já não existe o ID ${st.id}`, ...pick(st.name) }
     })
   // kit-server folders (Mod Studio packs…) that map.txt does not give to the team of that name
@@ -76,10 +78,11 @@ export async function checkWorldMismatch(manual = false): Promise<number> {
 }
 
 /** One kit texture drawn in a small canvas. */
-function KitThumb({ load, label }: { load: () => Promise<RgbaImage | null>; label: string }): JSX.Element {
+function KitThumb({ load, label, src }: { load: () => Promise<RgbaImage | null>; label: string; src?: string }): JSX.Element {
   const ref = useRef<HTMLCanvasElement>(null)
   useEffect(() => {
     let dead = false
+    if (src) return
     load().then((img) => {
       const c = ref.current
       if (dead || !c || !img) return
@@ -88,7 +91,7 @@ function KitThumb({ load, label }: { load: () => Promise<RgbaImage | null>; labe
     }).catch(() => undefined)
     return () => { dead = true }
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
-  return <figure className="wm-kit"><canvas ref={ref} width={1} height={1} /><figcaption>{label}</figcaption></figure>
+  return <figure className="wm-kit">{src ? <img src={src} alt="" /> : <canvas ref={ref} width={1} height={1} />}<figcaption>{label}</figcaption></figure>
 }
 
 const MAX_KITS = 4
@@ -154,7 +157,7 @@ export function WorldMismatchModal(): JSX.Element | null {
                   <div className="wm-title"><b>{r.title}</b> <span className="muted small">{r.sub}</span></div>
                   <div className="muted small">{r.note}</div>
                   <div className="wm-kits">
-                    {r.slots.slice(0, MAX_KITS).map((s) => <KitThumb key={r.key + s} label={s} load={() => (r.kind === 'stored' ? window.kc.readStoredKit(r.id, s, 2) : window.kc.readFolderKit(r.folder, s, 2))} />)}
+                    {r.slots.slice(0, MAX_KITS).map((s) => <KitThumb key={r.key + s} label={s} src={r.thumbs?.[s]} load={() => (r.kind === 'stored' ? window.kc.readStoredKit(r.id, s, 2) : window.kc.readFolderKit(r.folder, s, 2))} />)}
                   </div>
                 </div>
                 <div className="wm-arrow">→</div>
