@@ -2,6 +2,10 @@
 
 All notable changes to PES KitLab. Newest first. Format based on [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.5.26] - 2026-11-26
+### Fixed
+- Exporting a 4th/5th (or later) player kit now tells you when the game itself has no such kit slot for that team. The Sider kit-server only applies kit N if the game defines kit N for the team and silently skips the rest (`org_cfg=nil` in sider.log), so those kits never showed up in game; the export message now explains it (the files were always written correctly).
+
 ## [0.5.25] - 2026-11-26
 ### Fixed
 - Bulk editor: changing the kit slots (Home/Away/Third/GK), the templates, or the badge/brand/sponsor after generating no longer lets stale kits be saved. Already-generated teams go back to "to generate" and must be regenerated, so a deselected kit (e.g. the third) can no longer end up in the saved draft (issue #1).

@@ -173,6 +173,18 @@ impl Store {
         }
         None
     }
+    /// The Sider kit-server (kits.lua, init_*_team_kits) only applies kit-server kit N when the game itself defines
+    /// kit N for that team (`ctx.kits.get(team, N-1)`); anything beyond is skipped silently (sider.log: "org_cfg=nil").
+    /// Say so when we export player kits past what the game has for the team.
+    pub fn extra_kits_hint(&self, t: &TeamExport) -> Option<String> {
+        let gi = self.gi.read().unwrap();
+        let game_max = (1..=12u32).filter(|i| gi.exists(&format!("{KIT_TEX_DIR}{}.ftex", kit_tex_name(t.team_id, &format!("p{i}"))))).max().unwrap_or(3).max(3);
+        let mut over: Vec<u32> = t.kits.iter().filter(|k| k.slot.starts_with('p')).filter_map(|k| k.slot[1..].parse::<u32>().ok()).filter(|n| *n > game_max).collect();
+        if over.is_empty() { return None; }
+        over.sort();
+        let list = over.iter().map(|n| format!("{n}.º")).collect::<Vec<_>>().join(", ");
+        Some(format!("Atenção: o jogo só tem {game_max} kits de jogador para esta equipa; o Sider kit-server ignora o(s) kit(s) {list} (limite do jogo, não da app). Usa-os no lugar de um dos {game_max} primeiros."))
+    }
     fn our_livecpk(&self) -> Result<PathBuf> {
         Ok(self.sider_dir().ok_or_else(|| anyhow!("Sider não encontrado"))?.join("livecpk").join(OUR_ROOT_NAME))
     }
@@ -291,6 +303,7 @@ impl Store {
         let mut r = self.activate_snapshot(t.team_id, &snap_id)?;
         r.snapshot_id = Some(snap_id);
         if let Some(h) = self.unlicensed_hint(t.team_id) { r.message = format!("{} · {}", r.message, h); }
+        if let Some(h) = self.extra_kits_hint(t) { r.message = format!("{} · {}", r.message, h); }
         Ok(r)
     }
 
