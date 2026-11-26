@@ -166,7 +166,33 @@ fn leagues_from_competitions(gi: &GameIndex, countries: &HashMap<u32, String>) -
     (by_team, by_name)
 }
 
+/// Collar of every game kit from UniformParameter.bin (records of 120 / 96 bytes listed in a table of (offset, size, id)
+/// triples that starts at byte 8; the kit file name `u0107p1` is at byte 40 and the collar model at byte 20, the
+/// winter collar at 21: checked on Aston Villa / Greece / Hull City against the game). A livecpk copy wins over the game's.
+fn game_collars(gi: &GameIndex) -> HashMap<String, u8> {
+    const NAME: &str = "common/character0/model/character/uniform/team/UniformParameter.bin";
+    let mut out = HashMap::new();
+    let roots = gi.paths.livecpk_roots.clone();
+    for b in [gi.read(NAME), gi.read_opts(NAME, &roots)].into_iter().flatten() {
+        let rd = |o: usize| b.get(o..o + 4).map(|x| u32::from_le_bytes(x.try_into().unwrap()) as usize);
+        let (mut i, mut start) = (0, b.len());
+        while 8 + i * 12 + 12 <= start {
+            let (Some(o), Some(s)) = (rd(8 + i * 12), rd(12 + i * 12)) else { break };
+            if s == 0 || s > 200 || o + s > b.len() { break }
+            start = start.min(o);
+            let r = &b[o..o + s];
+            if r.len() > 48 && r[40] == b'u' {
+                let name = cstr(&r[40..r.len().min(56)]).to_lowercase();
+                out.entry(name).or_insert(r[20]);
+            }
+            i += 1;
+        }
+    }
+    out
+}
+
 pub fn load_teams(gi: &GameIndex) -> Result<Vec<TeamInfo>> {
+    let collars = game_collars(gi);
     let tb = gi.read("common/etc/pesdb/Team.bin").ok_or_else(|| anyhow!("Team.bin não encontrado no jogo"))?;
     let teams = parse_team_bin(&tb);
     let kits_root = gi.paths.kits_root.clone();
@@ -190,7 +216,10 @@ pub fn load_teams(gi: &GameIndex) -> Result<Vec<TeamInfo>> {
             for s in (1..=12).map(|i| format!("p{i}")).chain((1..=4).map(|i| format!("g{i}"))) {
                 let s = s.as_str();
                 let n = kit_tex_name(id, s);
-                if cpk_kits.contains(&n) { slots.push(KitSlotInfo { slot: s.into(), source: "game".into(), file: Some(format!("{KIT_TEX_DIR}{n}.ftex")), config: None }); }
+                if cpk_kits.contains(&n) {
+                    let config = collars.get(&n).map(|&c| BTreeMap::from([("Collar".to_string(), c.to_string()), ("WinterCollar".to_string(), c.to_string())]));
+                    slots.push(KitSlotInfo { slot: s.into(), source: "game".into(), file: Some(format!("{KIT_TEX_DIR}{n}.ftex")), config });
+                }
             }
         }
         let from_comp = by_team.get(&id);

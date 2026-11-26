@@ -2,6 +2,10 @@
 
 All notable changes to PES KitLab. Newest first. Format based on [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.5.29] - 2026-11-26
+### Changed
+- Editing a game kit now loads the team's own collar model from the game's `UniformParameter.bin` (previously only teams with a kit-server config got it). Name and number positions of game-only teams are still the defaults.
+
 ## [0.5.28] - 2026-11-26
 ### Added
 - Layers: new "Also on the shoulders" toggle under "Show on" (Chest / Back). With raglan shoulders on, a chest or back layer now can continue over the shoulders in its own frame, so shoulder details no longer need the Sleeves zone plus Mirror (which broke when moving the layer vertically).

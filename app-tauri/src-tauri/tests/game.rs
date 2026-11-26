@@ -145,3 +145,16 @@ fn vectorizer_on_real_masks() {
         assert!(nodes < 20000);
     } }
 }
+
+#[test]
+fn game_kit_collars_from_uniform_parameter() {
+    if !has_game() { return; }
+    let gi = GameIndex::build(Path::new(GAME), &out().join("index.json"), &|_| {}).unwrap();
+    let teams = load_teams(&gi).unwrap();
+    // checked in game: Aston Villa (polo with flaps), Greece (V neck), Hull City (polo)
+    for (id, collar) in [(107u32, "97"), (28, "2"), (1589, "6")] {
+        let t = teams.iter().find(|t| t.id == id).unwrap();
+        let p1 = t.slots.iter().find(|s| s.slot == "p1").unwrap();
+        assert_eq!(p1.config.as_ref().and_then(|c| c.get("Collar")).map(String::as_str), Some(collar), "team {id}");
+    }
+}
