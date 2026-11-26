@@ -2,6 +2,10 @@
 
 All notable changes to PES KitLab. Newest first. Format based on [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.5.25] - 2026-11-26
+### Fixed
+- Bulk editor: changing the kit slots (Home/Away/Third/GK), the templates, or the badge/brand/sponsor after generating no longer lets stale kits be saved. Already-generated teams go back to "to generate" and must be regenerated, so a deselected kit (e.g. the third) can no longer end up in the saved draft (issue #1).
+
 ## [0.5.24] - 2026-11-20
 ### Changed
 - Settings tab: all cards now have the same size in an even grid; the Updates section moved inside General (below Auto-save), followed by Export, 2D/3D and previews, Templates and Support the project.

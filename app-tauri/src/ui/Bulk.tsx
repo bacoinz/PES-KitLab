@@ -148,6 +148,12 @@ export function Bulk(): JSX.Element {
     } finally { setBusy(false) }
   }
 
+  // Global generation inputs (kit slots, templates, badge/brand/sponsor) changed: the generated projects are
+  // stale, so they must not be saved until regenerated (same as per-row edits above)
+  useEffect(() => {
+    setRows((rs) => (rs.some((r) => r.project) ? rs.map((r) => (r.project ? { ...r, project: undefined, thumbs: undefined, status: undefined } : r)) : rs))
+  }, [slots, tpl, badge, brand, sponsor])
+
   const generated = useMemo(() => rows.filter((r) => r.project).length, [rows])
   // Ctrl+Enter (shortcut "Gerar todas as equipas"): same as the button
   const kbdGenerate = useRef<() => boolean>(() => false)
