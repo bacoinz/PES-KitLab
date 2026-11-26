@@ -81,6 +81,8 @@ export interface OverlayLayer {
   shine?: number // own shininess (3D preview) where this layer is, 0 … 100
   zoom?: number // overall size %, 10 … 800 (multiplies sx / sy)
   shortOnly?: boolean // sleeves zone: only the short sleeves
+  sleeveSide?: 'left' | 'right' // sleeves zone: only one sleeve (default both)
+  onShoulders?: boolean // chest / back zones: also over the raglan shoulders ("Mangas com ombros"), drawn in the chest / back frame
   // base designs (kind 'design', see compositor/designs.ts): design id, colour slots, own parameters, gradient stops
   design?: string
   colors?: string[]
@@ -295,6 +297,8 @@ export interface Logos {
 export type CollarStyle = 'solid' | 'tipped' | 'twoTone' | 'stripes2' | 'stripes3' | 'threeColor' | 'half' | 'front' | 'back' | 'halftone'
   | 'vInsert' | 'vInsert3' | 'vSlim' | 'placket'
   | 'front1' | 'front2' | 'front3' | 'innerTrim' | 'outerTrim' | 'doubleTrim' | 'stripes4' | 'vSlimL' | 'vSlimR' | 'vInsertR3' | 'vLine' | 'placketStripe' | 'placketWide'
+  // chest only (the V under the flaps of a polo collar): they never touch the collar band, so a flap design goes in one layer and these in another
+  | 'cvSolid' | 'cvRim' | 'cvLine' | 'cvDouble' | 'cvPlacket'
 /**
  * Collar design. `front`: the part of the collar model that lies on the chest (flaps, lining) — 'base' paints it
  * in the shirt colour (default: no torso design showing through in pieces), 'design' leaves the shirt design.

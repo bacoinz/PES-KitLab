@@ -180,8 +180,15 @@ export const useApp = create<State>((set, get) => ({
           assets[id] = { id, name: `${team.name} ${k.slot} (jogo)`, dataUrl: await canvasToDataUrl(rgbaToCanvas(tex)) }
           k.base = { kind: 'image', imageAssetId: id, cleanLogos: false, recolor: [] }
           k.logos = { ...k.logos, crest: { ...k.logos.crest, enabled: false }, brand: { ...k.logos.brand, enabled: false }, sponsor: { ...k.logos.sponsor, enabled: false }, shortsCrest: { ...k.logos.shortsCrest, enabled: false }, shortsBrand: { ...k.logos.shortsBrand, enabled: false } }
+          // the team's own settings (collar, shirt / shorts model, name and number sizes and positions, shorts number leg)
           const c = team.slots.find((s) => s.slot === k.slot)?.config
-          if (c?.Collar) k.config.Collar = Number(c.Collar)
+          for (const [key, val] of Object.entries(c ?? {})) {
+            if (/File$|Color/i.test(key) || val === '') continue
+            k.config[key] = Number.isFinite(Number(val)) ? Number(val) : val
+          }
+          // a game kit is edited as it is: no extra fabric or stitching until the user switches them on
+          k.fabric = null; k.hemStitch = null; k.shortsHem = null; k.shortsMid = null; k.socksFabric = null; k.fabricShorts = false; k.sleeveStitch = undefined
+          k.fabrics = (k.fabrics ?? []).map((f) => ({ ...f, visible: false }))
         }
       }
       get().loadProject({ version: 1, teamId: team.id, teamName: team.name, league: team.league, crestAssetId: crestId, updateGameEmblem: false, kits, assets }, null)

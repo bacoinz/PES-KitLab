@@ -2,6 +2,16 @@
 
 All notable changes to PES KitLab. Newest first. Format based on [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.5.28] - 2026-11-26
+### Added
+- Layers: new "Also on the shoulders" toggle under "Show on" (Chest / Back). With raglan shoulders on, a chest or back layer now can continue over the shoulders in its own frame, so shoulder details no longer need the Sleeves zone plus Mirror (which broke when moving the layer vertically).
+- Layers on the sleeves: "Left sleeve only" and "Right sleeve only" toggles (default: both sleeves).
+- Collar designs for flap (polo) collars: five chest-only designs for the V under the flaps (plain V, V with rim, V outline only, V with two lines, placket). They never touch the collar band, so a flap design and a V design can live in two separate layers.
+### Changed
+- Editing a game kit: the team's own kit-server settings (collar, shirt/shorts model, name and number sizes/positions, shorts-number leg) are loaded, and fabrics and stitching start switched off.
+### Not done
+- Teams that only exist in the game's own `UniformParameter.bin` (no kit-server config) still use default name/number positions; that binary format is not decoded yet.
+
 ## [0.5.27] - 2026-11-26
 ### Fixed
 - "Copy from" no longer copies the printed badges, brands and sponsors of a game-kit base. When the source kit uses the game's own texture as its base, the crest, brand, sponsor and shorts/sleeves/socks marks printed into that texture are now erased on the copy (so hiding a logo really hides it), and the club crest comes back as a normal layer.

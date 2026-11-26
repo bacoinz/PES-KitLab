@@ -1207,6 +1207,9 @@ export function Editor(): JSX.Element {
                 const zs = L.zones ?? ['front', 'back']
                 return <Toggle key={z} on={zs.includes(z)} label={label} onChange={(v) => ch({ zones: v ? [...zs, z] : zs.filter((x) => x !== z) })} />
               })}
+              {(L.zones ?? ['front', 'back']).some((z) => z !== 'sleeves') && <Toggle on={!!L.onShoulders} label="Também nos ombros" onChange={(v) => ch({ onShoulders: v || undefined })} />}
+              {(L.zones ?? []).includes('sleeves') && <Toggle on={L.sleeveSide === 'left'} label="Só manga esquerda" onChange={(v) => ch({ sleeveSide: v ? 'left' : undefined })} />}
+              {(L.zones ?? []).includes('sleeves') && <Toggle on={L.sleeveSide === 'right'} label="Só manga direita" onChange={(v) => ch({ sleeveSide: v ? 'right' : undefined })} />}
               {(L.zones ?? []).includes('sleeves') && <Toggle on={!!L.shortOnly} label="Só nas mangas curtas" onChange={(v) => ch({ shortOnly: v || undefined })} />}
             </div>
           </>
