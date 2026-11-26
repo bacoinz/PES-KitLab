@@ -2,6 +2,21 @@
 export const DICT: Record<string, [string, string]> = {
   // ---- navigation / app
   'Equipas': ['Teams', 'Equipos'],
+  // ---- world mismatch
+  'Mundo diferente: kits com IDs desatualizados': ['Different world: kits with outdated IDs', 'Mundo diferente: kits con ID desactualizados'],
+  'Escolhe a equipa certa de cada uma e move-as.': ['Pick the right team for each one and move them.', 'Elige el equipo correcto de cada una y muévelos.'],
+  'Procurar equipa': ['Search team', 'Buscar equipo'],
+  '— não mover —': ['— do not move —', '— no mover —'],
+  'Escolhe a equipa de destino.': ['Pick the target team.', 'Elige el equipo de destino.'],
+  'É a mesma equipa': ['Same team', 'Es el mismo equipo'],
+  'Outra equipa já vai para este destino': ['Another team is already going to this target', 'Otro equipo ya va a este destino'],
+  'O destino já tem kits da app': ['The target already has kits from the app', 'El destino ya tiene kits de la app'],
+  'Ignorar estas': ['Ignore these', 'Ignorar estas'],
+  'Não voltar a avisar destas equipas': ['Do not warn about these teams again', 'No volver a avisar de estos equipos'],
+  'A mover': ['Moving', 'Moviendo'],
+  'Mundo do jogo': ['Game world', 'Mundo del juego'],
+  'Verificar IDs das equipas': ['Check team IDs', 'Comprobar ID de los equipos'],
+  'Os kits guardados estão todos nas equipas certas': ['All stored kits are on the right teams', 'Todos los kits guardados están en los equipos correctos'],
   'Editor': ['Editor', 'Editor'],
   'Gerador em massa': ['Bulk generator', 'Generador masivo'],
   'Biblioteca': ['Library', 'Biblioteca'],

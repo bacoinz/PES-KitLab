@@ -15,6 +15,11 @@ const LI = { en: 0, es: 1 } as const
 
 /** Messages with values: [regex, en, es]; $1.. are the captured groups (translated too when they are known). */
 const RULES: [RegExp, string, string][] = [
+  [/^Mover (\d+) equipa\(s\)$/, 'Move $1 team(s)', 'Mover $1 equipo(s)'],
+  [/^(\d+) equipa\(s\) movida\(s\) para o ID certo$/, '$1 team(s) moved to the right ID', '$1 equipo(s) movido(s) al ID correcto'],
+  [/^No jogo, o ID (\d+) é agora (.+)$/, 'In the game, ID $1 is now $2', 'En el juego, el ID $1 es ahora $2'],
+  [/^No jogo já não existe o ID (\d+)$/, 'ID $1 no longer exists in the game', 'El ID $1 ya no existe en el juego'],
+  [/^Kits atuais de (.+) no jogo$/, 'Current kits of $1 in the game', 'Kits actuales de $1 en el juego'],
   [/^Arrasta pontos, pegas \(Alt = pegas soltas\) ou a forma · caixa no vazio: vários pontos(?: \((\d+) selecionados\))? · roda: zoom · botão direito: mover$/, 'Drag points, handles (Alt = free handles) or the shape · box on empty canvas: several points · wheel: zoom · right button: pan', 'Arrastra puntos, tiradores (Alt = tiradores libres) o la forma · caja en el vacío: varios puntos · rueda: zoom · botón derecho: mover'],
   [/^Juntar (\d*) ?selecionadas$/, 'Merge $1 selected', 'Unir $1 seleccionadas'],
   [/^(\d+) camada\(s\) juntada\(s\) em (.+)$/, '$1 layer(s) merged into $2', '$1 capa(s) unida(s) en $2'],

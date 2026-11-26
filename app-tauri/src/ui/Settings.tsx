@@ -11,6 +11,7 @@ import { ColorInput } from './common'
 import { Footer, KofiButton } from './Footer'
 import { ShortcutSettings } from './ShortcutSettings'
 import { checkForUpdates } from './UpdateModal'
+import { checkWorldMismatch } from './WorldMismatch'
 import type { KitDefaults, PresetType, Settings as S } from '@shared/ipc'
 
 const ls = (k: string, d: string): string => { try { return localStorage.getItem(k) ?? d } catch { return d } }
@@ -67,6 +68,10 @@ export function Settings(): JSX.Element {
           <button className="btn small" onClick={() => void checkForUpdates(true, notify)}>Verificar atualização</button>
         </div>
         <label className="check"><input type="checkbox" checked={settings?.autoUpdateCheck ?? true} onChange={(e) => save({ autoUpdateCheck: e.target.checked })} /> Verificar ao abrir o programa</label>
+        <div className="set-sub">Mundo do jogo</div>
+        <div className="set-row">
+          <button className="btn small" onClick={() => void checkWorldMismatch(true)} title="Compara os kits guardados em KitCreatorData/teams com as equipas do jogo (depois de atualizar o mundo)">Verificar IDs das equipas</button>
+        </div>
 
       </section>
 

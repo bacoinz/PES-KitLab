@@ -2,6 +2,11 @@
 
 All notable changes to PES KitLab. Newest first. Format based on [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.5.30] - 2026-11-26
+### Added
+- "Different world" check: when the game opens, every team stored in `KitCreatorData\teams` is compared with the game's team of the same ID. After a world update (new team IDs) the stored kits that no longer match are listed in a pop-up with 2D previews of the stored kits next to the current kits of the suggested team (matched by name, searchable), so you can pick the right team and move them. Moving renames the textures and configs, updates the saved versions and drafts, removes the kits from the old ID in the game and activates them on the new one. Teams can be swapped safely; targets that already hold kits of the app are refused.
+- Settings → Game world → "Check team IDs" runs the check on demand; "Ignore these" in the pop-up stops it warning about those teams.
+
 ## [0.5.29] - 2026-11-26
 ### Changed
 - Editing a game kit now loads the team's own collar model from the game's `UniformParameter.bin` (previously only teams with a kit-server config got it). Name and number positions of game-only teams are still the defaults.

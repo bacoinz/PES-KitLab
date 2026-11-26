@@ -633,3 +633,22 @@ kbd { font: 11px/1.4 ui-monospace, Consolas, monospace; padding: 1px 6px; border
 .update-prog { height: 8px; border-radius: 4px; background: var(--bg, #14161c); border: 1px solid var(--line); overflow: hidden; }
 .update-prog > div { height: 100%; background: var(--accent, #4aa3ff); transition: width .15s; }
 .update-err { color: #ff6b6b; font-size: 12px; }
+
+/* world mismatch pop-up (ui/WorldMismatch.tsx) */
+.wm { width: min(1100px, 96vw); }
+.wm-intro { padding: 10px 14px; font-size: 13px; color: var(--muted); border-bottom: 1px solid var(--line); }
+.wm-list { overflow: auto; padding: 8px 14px; display: flex; flex-direction: column; gap: 8px; }
+.wm-row { display: grid; grid-template-columns: auto 1fr auto 1fr; gap: 12px; align-items: start; padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); }
+.wm-row.on { border-color: var(--accent); }
+.wm-check { padding-top: 2px; }
+.wm-arrow { align-self: center; font-size: 22px; color: var(--muted); }
+.wm-side { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.wm-title { overflow: hidden; text-overflow: ellipsis; }
+.wm-pick { display: flex; gap: 6px; }
+.wm-pick input { width: 40%; }
+.wm-pick select { flex: 1; min-width: 0; }
+.wm-kits { display: flex; gap: 8px; flex-wrap: wrap; }
+.wm-kit { margin: 0; width: 92px; text-align: center; }
+.wm-kit canvas { width: 92px; height: 92px; display: block; background: var(--bg3); border: 1px solid var(--line); border-radius: 6px; }
+.wm-kit figcaption { font-size: 11px; color: var(--muted); }
+.wm-bad { color: #ff9f6b; font-size: 12px; }

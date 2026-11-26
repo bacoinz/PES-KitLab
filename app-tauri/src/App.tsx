@@ -8,6 +8,7 @@ import { Library } from './ui/Library'
 import { Settings } from './ui/Settings'
 import { Footer, KofiButton } from './ui/Footer'
 import { UpdateModal, checkForUpdates } from './ui/UpdateModal'
+import { WorldMismatchModal, checkWorldMismatch } from './ui/WorldMismatch'
 import { setLang } from './i18n'
 import { CommandPalette, ShortcutSheet } from './ui/CommandPalette'
 import { installShortcuts, registerHandlers, setUserKeys } from './ui/shortcuts'
@@ -87,6 +88,9 @@ export function App(): JSX.Element {
   const hasSettings = useApp((s) => !!s.settings)
   const autoUpd = useApp((s) => s.settings?.autoUpdateCheck ?? true)
   useEffect(() => { if (hasSettings && autoUpd) void checkForUpdates(false, () => undefined) }, [hasSettings]) // eslint-disable-line react-hooks/exhaustive-deps
+  // stored kits whose team id changed in the game (world update): once per start, when the game is loaded
+  const gameReady = useApp((s) => !!s.status)
+  useEffect(() => { if (gameReady) void checkWorldMismatch() }, [gameReady])
   // keyboard shortcuts (ui/shortcuts.ts): the user's own keys come from the settings
   const userKeysSaved = useApp((s) => s.settings?.shortcuts)
   useEffect(() => { installShortcuts() }, [])
@@ -119,6 +123,7 @@ export function App(): JSX.Element {
         {!status ? <Splash version={version} booting={booting} /> : view === 'teams' ? <Teams /> : view === 'editor' && project ? <Editor /> : view === 'bulk' ? <Bulk /> : view === 'analyzer' ? <Analyzer /> : view === 'library' ? <Library /> : view === 'settings' ? <Settings /> : <Teams />}
       </main>
       <UpdateModal />
+      <WorldMismatchModal />
       {palette && <CommandPalette onClose={() => setPalette(false)} />}
       {sheet && <ShortcutSheet onClose={() => setSheet(false)} />}
       {toast && <div className={'toast ' + toast.kind} onClick={() => useApp.setState({ toast: null })}>{toast.text}</div>}

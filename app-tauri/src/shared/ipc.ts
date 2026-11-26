@@ -21,6 +21,8 @@ export interface UpdateInfo { version: string; url: string; notes: string; size:
 
 export interface Settings {
   gameRoot?: string
+  /** "id:name" of stored teams the user told the world-mismatch check to leave alone */
+  worldIgnored?: string[]
   logoFolders: string[]
   defaultFormat: 'DXT5' | 'BC7'
   exportSize?: 512 | 1024 | 2048 | 4096 // kit texture size written for the game (default 2048)
@@ -47,6 +49,10 @@ export interface NumberSet { id: string; label: string; back?: string; leg?: str
 export interface DraftInfo { teamId: number; savedAt: string; exportedAt?: string; thumbs: Record<string, string> }
 
 export interface ExportResult { ok: boolean; message: string; folder?: string; snapshotId?: string }
+
+/** A team with kits of ours in KitCreatorData	eams (its active version, else the newest) — see ui/WorldMismatch.tsx */
+export interface StoredTeam { id: number; name: string; league: string; snapshot: string; active: boolean; slots: string[] }
+export interface RemapReq { from: number; to: number; name: string; league: string }
 
 export interface KcApi {
   getSettings(): Promise<Settings>
@@ -85,6 +91,10 @@ export interface KcApi {
   deleteSnapshot(teamId: number, id: string): Promise<void>
   activateSnapshot(teamId: number, id: string): Promise<ExportResult>
   loadSnapshotProject(teamId: number, id: string): Promise<string | null>
+  listStoredTeams(): Promise<StoredTeam[]>
+  readStoredKit(teamId: number, slot: string, mip: number): Promise<RgbaImage | null>
+  /** moves the stored kits of old team ids to new ones (world update); returns one message per team that failed */
+  remapTeams(maps: RemapReq[]): Promise<string[]>
   exportSnapshotZip(teamId: number, id: string): Promise<string | null>
   backupOriginalZip(teamId: number): Promise<string | null>
   openPath(p: string): Promise<string>

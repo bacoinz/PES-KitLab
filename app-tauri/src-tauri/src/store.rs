@@ -492,3 +492,125 @@ pub fn b64(data: &[u8]) -> String {
     }
     s
 }
+
+// ---------------------------------------------------------------- world mismatch (team ids changed by a world update)
+/// A team that has kits of ours in KitCreatorData\teams (its active version, else the newest one).
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StoredTeam { pub id: u32, pub name: String, pub league: String, pub snapshot: String, pub active: bool, pub slots: Vec<String> }
+
+/// Move the kits stored for team `from` to team `to` (the team's name / league in the game now).
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Remap { pub from: u32, pub to: u32, pub name: String, pub league: String }
+
+fn set_json_keys(path: &Path, kvs: &[(&str, serde_json::Value)], only_existing: bool, pretty: bool) -> Result<()> {
+    let Some(txt) = read_text(path) else { return Ok(()) };
+    let Ok(mut v) = serde_json::from_str::<serde_json::Value>(&txt) else { return Ok(()) };
+    if let Some(o) = v.as_object_mut() {
+        for (k, val) in kvs { if !only_existing || o.contains_key(*k) { o.insert((*k).into(), val.clone()); } }
+    }
+    fs::write(path, if pretty { serde_json::to_vec_pretty(&v)? } else { serde_json::to_vec(&v)? })?;
+    Ok(())
+}
+
+impl Store {
+    fn teams_dir(&self) -> PathBuf { self.data_dir.join("teams") }
+
+    /// The version shown for a stored team: the active one, else the newest with a meta.json.
+    fn shown_snapshot(&self, id: u32) -> Option<(String, bool)> {
+        let ok = |s: &str| self.snap_dir(id, s).join("meta.json").exists();
+        if let Some(a) = self.state(id).active.filter(|a| ok(a)) { return Some((a, true)); }
+        let mut ids: Vec<String> = fs::read_dir(self.team_dir(id).join("snapshots")).ok()?.flatten().map(|e| e.file_name().to_string_lossy().into_owned()).filter(|s| ok(s)).collect();
+        ids.sort();
+        ids.pop().map(|s| (s, false))
+    }
+
+    pub fn list_stored_teams(&self) -> Vec<StoredTeam> {
+        let Ok(rd) = fs::read_dir(self.teams_dir()) else { return vec![] };
+        let mut out: Vec<StoredTeam> = rd.flatten().filter_map(|e| {
+            let id: u32 = e.file_name().to_string_lossy().parse().ok()?;
+            let (snapshot, active) = self.shown_snapshot(id)?;
+            let meta: SnapMeta = serde_json::from_slice(&fs::read(self.snap_dir(id, &snapshot).join("meta.json")).ok()?).ok()?;
+            let mut slots: Vec<String> = fs::read_dir(self.snap_dir(id, &snapshot).join("kits")).ok()?.flatten().filter(|d| d.path().is_dir()).map(|d| d.file_name().to_string_lossy().into_owned()).collect();
+            slots.sort_by_key(|s| (s.starts_with('g'), s[1..].parse::<u32>().unwrap_or(0)));
+            Some(StoredTeam { id, name: meta.team_name, league: meta.league, snapshot, active, slots })
+        }).collect();
+        out.sort_by_key(|t| t.id);
+        out
+    }
+
+    /// Kit texture (.ftex) of a stored team's shown version.
+    pub fn stored_kit(&self, id: u32, slot: &str) -> Option<Vec<u8>> {
+        let (snap, _) = self.shown_snapshot(id)?;
+        fs::read(self.snap_dir(id, &snap).join("kits").join(slot).join(format!("{}.ftex", kit_tex_name(id, slot)))).ok()
+    }
+
+    /// Rewrites every version of the team folder `dir` (already moved) from id `m.from` to `m.to`.
+    fn rewrite_team(&self, dir: &Path, m: &Remap) -> Result<()> {
+        let snaps = dir.join("snapshots");
+        for s in fs::read_dir(&snaps)?.flatten().map(|e| e.path()).filter(|p| p.is_dir()) {
+            if let Ok(slots) = fs::read_dir(s.join("kits")) {
+                for sd in slots.flatten().map(|e| e.path()).filter(|p| p.is_dir()) {
+                    let slot = sd.file_name().unwrap().to_string_lossy().into_owned();
+                    let (old, new) = (kit_tex_name(m.from, &slot), kit_tex_name(m.to, &slot));
+                    for f in fs::read_dir(&sd)?.flatten() {
+                        let n = f.file_name().to_string_lossy().into_owned();
+                        if n.starts_with(&old) { fs::rename(f.path(), sd.join(format!("{new}{}", &n[old.len()..])))?; }
+                    }
+                    let cfg = sd.join("config.txt");
+                    if let Some(t) = read_text(&cfg) { fs::write(&cfg, t.replace(&old, &new))?; }
+                }
+            }
+            let ids = [("teamId", serde_json::json!(m.to)), ("teamName", serde_json::json!(m.name)), ("league", serde_json::json!(m.league))];
+            set_json_keys(&s.join("meta.json"), &ids, false, true)?;
+            set_json_keys(&s.join("project.json"), &ids, true, false)?;
+        }
+        // draft of the team (KitCreatorData\drafts\<id>.json): follows the team unless the new id already has one
+        let dd = self.data_dir.join("drafts");
+        if dd.join(format!("{}.json", m.from)).exists() && !dd.join(format!("{}.json", m.to)).exists() {
+            for suf in ["json", "meta.json"] {
+                let (a, b) = (dd.join(format!("{}.{suf}", m.from)), dd.join(format!("{}.{suf}", m.to)));
+                if a.exists() { fs::rename(&a, &b)?; set_json_keys(&b, &[("teamId", serde_json::json!(m.to))], true, false)?; }
+            }
+        }
+        Ok(())
+    }
+
+    /// Moves stored kits to other team ids and re-activates them there. All our game files of the old ids are removed
+    /// first (so no other team keeps receiving them), then every team is written again: id swaps work. Returns one
+    /// message per team that could not be moved.
+    pub fn remap_teams(&self, maps: &[Remap]) -> Vec<String> {
+        let mut errs = vec![];
+        let moving: Vec<u32> = maps.iter().map(|m| m.from).collect();
+        let mut todo: Vec<(&Remap, Option<String>)> = vec![];
+        for m in maps {
+            let who = format!("{} ({} → {})", m.name, m.from, m.to);
+            if m.from == m.to || !self.team_dir(m.from).exists() { errs.push(format!("{who}: nada a mover")); continue }
+            if todo.iter().any(|(o, _)| o.to == m.to) { errs.push(format!("{who}: o destino já recebe outra equipa")); continue }
+            if self.team_dir(m.to).exists() && !moving.contains(&m.to) { errs.push(format!("{who}: o destino já tem kits da app")); continue }
+            todo.push((m, self.state(m.from).active));
+        }
+        let tmp = |id: u32| self.teams_dir().join(format!(".remap_{id}"));
+        let mut staged = vec![];
+        for (m, active) in todo {
+            match self.remove_our_files(m.from).and_then(|_| Ok(fs::rename(self.team_dir(m.from), tmp(m.from))?)) {
+                Ok(()) => staged.push((m, active)),
+                Err(e) => errs.push(format!("{} ({}): {e}", m.name, m.from)),
+            }
+        }
+        for (m, active) in staged {
+            let r = (|| -> Result<()> {
+                fs::rename(tmp(m.from), self.team_dir(m.to))?;
+                self.rewrite_team(&self.team_dir(m.to), m)?;
+                match active {
+                    Some(a) => { self.activate_snapshot(m.to, &a)?; }
+                    None => self.set_state(m.to, &TeamState::default())?,
+                }
+                Ok(())
+            })();
+            if let Err(e) = r { errs.push(format!("{} ({} → {}): {e}", m.name, m.from, m.to)); }
+        }
+        errs
+    }
+}
