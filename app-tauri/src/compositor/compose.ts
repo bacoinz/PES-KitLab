@@ -1302,6 +1302,7 @@ export const COLLAR_FOLD = 1920, COLLAR_HALF = 40
 // the inside always mirrors the outside now (band() in collarPasses): no "Lados" option
 export const FACES: CollarParam = { key: 'faces', label: 'Lados', options: [['both', 'Fora e dentro'], ['out', 'Só por fora'], ['in', 'Só por dentro']] }
 /** Own options of each collar design (values in the layer's `p`; defaults in collarDefaults). */
+const CV_BAND: CollarParam = { key: 'band', label: 'Banda da gola', options: [['1', 'Pintar também a banda da gola'], ['0', 'Só o peito (abas)']] }
 export function collarParams(st: CollarStyle): CollarParam[] {
   const rim: CollarParam[] = [{ key: 'pos', label: 'Onde', options: [['fold', 'Na borda da gola (dobra)'], ['seam', 'Junto à camisola (costura)'], ['both', 'Nas duas']] }, { key: 'trimW', label: 'Largura do rebordo', min: 2, max: 80 }, { key: 'trimOff', label: 'Distância da costura', min: 0, max: 20 }]
   switch (st) {
@@ -1311,10 +1312,10 @@ export function collarParams(st: CollarStyle): CollarParam[] {
     case 'threeColor': return [{ key: 'mid', label: 'Largura da faixa do meio (%)', min: 5, max: 90 }]
     case 'front': case 'front1': case 'front2': case 'front3': return [{ key: 'fw', label: 'Largura da frente (%)', min: 4, max: 90 }]
     case 'back': return [{ key: 'bw', label: 'Largura da nuca (%)', min: 4, max: 90 }]
-    case 'cvPlacket': return [{ key: 'pw', label: 'Largura do peitilho', min: 10, max: 140 }, { key: 'pl', label: 'Comprimento', min: 60, max: 420 }]
-    case 'cvDouble': return [{ key: 'depth', label: 'Profundidade do V', min: 60, max: 420 }, { key: 'vw', label: 'Abertura do V (%)', min: 40, max: 160 }, { key: 'rim', label: 'Largura da linha', min: 2, max: 60 }, { key: 'gap', label: 'Espaçamento', min: 0, max: 60 }]
+    case 'cvPlacket': return [CV_BAND, { key: 'pw', label: 'Largura do peitilho', min: 10, max: 140 }, { key: 'pl', label: 'Comprimento', min: 60, max: 420 }]
+    case 'cvDouble': return [CV_BAND, { key: 'depth', label: 'Profundidade do V', min: 60, max: 420 }, { key: 'vw', label: 'Abertura do V (%)', min: 40, max: 160 }, { key: 'rim', label: 'Largura da linha', min: 2, max: 60 }, { key: 'gap', label: 'Espaçamento', min: 0, max: 60 }]
     case 'vInsert': case 'vInsert3': case 'vSlim': case 'vLine': case 'vSlimL': case 'vSlimR': case 'vInsertR3': case 'cvSolid': case 'cvRim': case 'cvLine':
-      return [{ key: 'depth', label: 'Profundidade do V', min: 60, max: 420 }, { key: 'vw', label: 'Abertura do V (%)', min: 40, max: 160 }, { key: 'rim', label: 'Largura do rebordo', min: 2, max: 60 }]
+      return [...(st.startsWith('cv') ? [CV_BAND] : []), { key: 'depth', label: 'Profundidade do V', min: 60, max: 420 }, { key: 'vw', label: 'Abertura do V (%)', min: 40, max: 160 }, { key: 'rim', label: 'Largura do rebordo', min: 2, max: 60 }]
     case 'placket': case 'placketWide': case 'placketStripe': return [{ key: 'pw', label: 'Largura do peitilho', min: 10, max: 140 }, { key: 'pl', label: 'Comprimento', min: 60, max: 420 }, ...(st === 'placketStripe' ? [{ key: 'lineW', label: 'Largura da risca', min: 2, max: 60 }] : [])]
     default: return []
   }
@@ -1340,11 +1341,11 @@ export function collarDefaults(st: CollarStyle, width?: number): Record<string, 
     case 'vSlim': return { depth: 250, vw: 100, rim: 14 }
     case 'vLine': return { depth: 250, vw: 100, rim: 12 }
     case 'vSlimL': case 'vSlimR': case 'vInsertR3': return { depth: 250, vw: 100, rim: 22 }
-    case 'cvSolid': return { depth: 250, vw: 100, rim: 28 }
-    case 'cvRim': return { depth: 250, vw: 100, rim: 14 }
-    case 'cvLine': return { depth: 250, vw: 100, rim: 12 }
-    case 'cvDouble': return { depth: 250, vw: 100, rim: 8, gap: 8 }
-    case 'cvPlacket': return { pw: 40, pl: 255 }
+    case 'cvSolid': return { depth: 250, vw: 100, rim: 28, band: '1' }
+    case 'cvRim': return { depth: 250, vw: 100, rim: 14, band: '1' }
+    case 'cvLine': return { depth: 250, vw: 100, rim: 12, band: '1' }
+    case 'cvDouble': return { depth: 250, vw: 100, rim: 8, gap: 8, band: '1' }
+    case 'cvPlacket': return { pw: 40, pl: 255, band: '1' }
     case 'placket': return { pw: 40, pl: 255 }
     case 'placketWide': return { pw: 70, pl: 270 }
     case 'placketStripe': return { pw: 56, pl: 260, lineW: 12 }
@@ -1367,11 +1368,15 @@ async function collarPasses(out: Pass[], d: KitDesign, layersDrawn: boolean, lay
   const x0 = bx0 - 8, x1 = bx1 + 8, w = x1 - x0, mid = (x0 + x1) / 2
   collarPeriod = w
   const st = cs.style
-  const P = { ...collarDefaults(st, cs.width), ...(cs.p ?? {}) }
+  const PO = { ...collarDefaults(st, cs.width), ...(cs.p ?? {}) }
+  const P = PO
   const n = (k: string): number => Number(P[k] ?? 0)
   const F = COLLAR_FOLD, HF = COLLAR_HALF
   if (!layersDrawn) {
-    if (st.startsWith('cv')) return // chest-only designs: nothing on the band
+    // flap designs: the band follows the flaps (c1 base; c2 rim on the fold for the ones with a rim), unless "Só o peito"
+    if (cs.style.startsWith('cv') && String(PO.band) === '0') return
+    const st: CollarStyle = cs.style.startsWith('cv') ? (cs.style === 'cvSolid' || cs.style === 'cvPlacket' ? 'solid' : 'tipped') : cs.style
+    const P = cs.style.startsWith('cv') ? { ...collarDefaults(st), ...(st === 'tipped' ? { trimW: 10 } : {}) } : PO
     // 1. the band, before the layers. Folded strip: the fold (F) is the middle and both faces run away from it (below
     // = inside, above = outside); a design is measured as the distance d from the fold and drawn
     // on both faces (or just one: option "Lados"), so the inside of the collar shows it too
