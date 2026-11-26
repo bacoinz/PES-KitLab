@@ -26,7 +26,11 @@ function rank(name: string, teams: TeamInfo[]): TeamInfo[] {
   return teams.map((t) => [t, score(t)] as const).filter(([, s]) => s > 0).sort((a, b) => b[1] - a[1]).map(([t]) => t)
 }
 
-interface Row { st: StoredTeam; to: number | null; on: boolean; q: string }
+/** A kit set that sits on the wrong team ('stored': ours in KitCreatorData, id = old team id) or a kit-server folder
+ *  that map.txt does not point at the team of that name ('folder'). */
+interface Row { kind: 'stored' | 'folder'; key: string; id: number; title: string; sub: string; note: string; folder: string; slots: string[]; to: number | null; on: boolean; q: string }
+/** path key: lower case, "/" separators (map.txt uses backslashes) */
+const slash = (p: string): string => p.split(String.fromCharCode(92)).join('/').toLowerCase()
 
 export const useMismatch = create<{ rows: Row[] | null; stored: StoredTeam[]; set: (rows: Row[] | null, stored?: StoredTeam[]) => void }>((set) => ({
   rows: null, stored: [], set: (rows, stored) => set(stored ? { rows, stored } : { rows })
@@ -38,15 +42,36 @@ export async function checkWorldMismatch(manual = false): Promise<number> {
   const stored = await window.kc.listStoredTeams().catch(() => [] as StoredTeam[])
   const ignored = new Set(manual ? [] : settings?.worldIgnored ?? [])
   const byId = new Map(teams.map((t) => [t.id, t]))
+  const pick = (name: string): { to: number | null; on: boolean } => {
+    const exact = teams.filter((t) => norm(t.name) === norm(name))
+    const best = rank(name, teams)[0] // no exact match: pre-pick the closest name (unchecked) so its kits show
+    return { to: exact.length === 1 ? exact[0].id : best?.id ?? null, on: exact.length === 1 }
+  }
   const rows: Row[] = stored
     .filter((s) => { const g = byId.get(s.id); return (!g || norm(g.name) !== norm(s.name)) && !ignored.has(`${s.id}:${norm(s.name)}`) })
     .map((st) => {
-      const exact = teams.filter((t) => norm(t.name) === norm(st.name))
-      const best = rank(st.name, teams)[0] // no exact match: pre-pick the closest name (unchecked) so its kits show
-      return { st, to: exact.length === 1 ? exact[0].id : best?.id ?? null, on: exact.length === 1, q: '' }
+      const cur = byId.get(st.id)
+      return { kind: 'stored' as const, key: `${st.id}:${norm(st.name)}`, id: st.id, title: st.name, sub: `ID ${st.id} · ${st.league}`, folder: '', slots: st.slots, q: '',
+        note: cur ? `No jogo, o ID ${st.id} é agora ${cur.name}` : `No jogo já não existe o ID ${st.id}`, ...pick(st.name) }
     })
+  // kit-server folders (Mod Studio packs…) that map.txt does not give to the team of that name
+  const [lines, folders] = await Promise.all([window.kc.listMapLines().catch(() => []), window.kc.listKitFolders().catch(() => [])])
+  const eff = new Map<number, string>()
+  const oursIds = new Set<number>() // ids our map.txt section overrides on purpose (kits made with the app)
+  for (const l of lines) { eff.set(l.id, slash(l.folder)); if (l.ours) oursIds.add(l.id); else oursIds.delete(l.id) }
+  const usedPacks = new Set(lines.map((l) => slash(l.folder).split('/')[0]))
+  for (const f of folders) {
+    const fk = slash(f.folder)
+    const exact = teams.filter((t) => norm(t.name) === norm(f.leaf))
+    const ids = [...eff].filter(([, v]) => v === fk).map(([id]) => id)
+    if (exact.some((t) => eff.get(t.id) === fk || oursIds.has(t.id)) || ignored.has('f:' + fk)) continue
+    if (!ids.length && !usedPacks.has(fk.split('/')[0])) continue // folder of a pack that is not in use
+    const on = ids.map((id) => byId.get(id)?.name ?? `(sem equipa ${id})`)
+    rows.push({ kind: 'folder', key: 'f:' + fk, id: -1, title: f.leaf, sub: f.folder, folder: f.folder, slots: f.slots, q: '',
+      note: ids.length ? `O map.txt dá estes kits a: ${ids.map((id, i) => `${on[i]} (${id})`).join(', ')}` : 'Esta pasta não está no map.txt', ...pick(f.leaf) })
+  }
   if (rows.length) useMismatch.getState().set(rows, stored)
-  else if (manual) notify('ok', 'Os kits guardados estão todos nas equipas certas')
+  else if (manual) notify('ok', 'Os kits estão todos nas equipas certas')
   return rows.length
 }
 
@@ -76,20 +101,21 @@ export function WorldMismatchModal(): JSX.Element | null {
   if (!rows) return null
   const byId = new Map(teams.map((t) => [t.id, t]))
   const upd = (i: number, p: Partial<Row>): void => set(rows.map((r, j) => (j === i ? { ...r, ...p } : r)))
-  const moving = new Set(rows.filter((r) => r.on && r.to != null).map((r) => r.st.id))
+  const moving = new Set(rows.filter((r) => r.kind === 'stored' && r.on && r.to != null).filter((r) => r.kind === 'stored').map((r) => r.id))
   const storedIds = new Set(stored.map((s) => s.id))
+  const activeIds = new Set(stored.filter((s) => s.active).map((s) => s.id))
   /** why row `i` cannot be moved (null = fine) */
   const problem = (r: Row, i: number): string | null => {
     if (r.to == null) return null
-    if (r.to === r.st.id) return 'É a mesma equipa'
+    if (r.kind === 'stored' && r.to === r.id) return 'É a mesma equipa'
     if (rows.some((o, j) => j !== i && o.on && o.to === r.to)) return 'Outra equipa já vai para este destino'
-    if (storedIds.has(r.to) && !moving.has(r.to)) return 'O destino já tem kits da app'
+    if ((r.kind === 'stored' ? storedIds : activeIds).has(r.to) && !moving.has(r.to)) return 'O destino já tem kits da app'
     return null
   }
   const ready = rows.filter((r, i) => r.on && r.to != null && !problem(r, i))
   const close = (): void => { if (!busy) set(null) }
   const ignore = async (): Promise<void> => {
-    const add = rows.map((r) => `${r.st.id}:${norm(r.st.name)}`)
+    const add = rows.map((r) => r.key)
     const worldIgnored = [...new Set([...(settings?.worldIgnored ?? []), ...add])]
     useApp.setState({ settings: await window.kc.saveSettings({ worldIgnored }) })
     set(null)
@@ -97,11 +123,12 @@ export function WorldMismatchModal(): JSX.Element | null {
   const apply = async (): Promise<void> => {
     setBusy(true)
     try {
-      const maps = ready.map((r) => { const g = byId.get(r.to!)!; return { from: r.st.id, to: g.id, name: g.name, league: g.league } })
-      const errs = await window.kc.remapTeams(maps)
+      const maps = ready.filter((r) => r.kind === 'stored').map((r) => { const g = byId.get(r.to!)!; return { from: r.id, to: g.id, name: g.name, league: g.league } })
+      const fmaps = ready.filter((r) => r.kind === 'folder').map((r) => ({ to: r.to!, folder: r.folder }))
+      const errs = [...(maps.length ? await window.kc.remapTeams(maps) : []), ...(fmaps.length ? await window.kc.mapFolders(fmaps) : [])]
       const s = useApp.getState()
       await s.refreshTeams(); await s.refreshDrafts()
-      s.notify(errs.length ? 'err' : 'ok', errs.length ? errs.join(' · ') : `${maps.length} equipa(s) movida(s) para o ID certo`)
+      s.notify(errs.length ? 'err' : 'ok', errs.length ? errs.join(' · ') : `${maps.length + fmaps.length} equipa(s) movida(s) para o ID certo`)
       set(null)
     } catch (e) { useApp.getState().notify('err', String((e as Error).message ?? e)) } finally { setBusy(false) }
   }
@@ -111,24 +138,23 @@ export function WorldMismatchModal(): JSX.Element | null {
       <div className="modal wide wm" onPointerDown={(e) => e.stopPropagation()}>
         <div className="modal-head"><b>Mundo diferente: kits com IDs desatualizados</b></div>
         <div className="wm-intro">
-          O jogo mudou (novo mundo) e as equipas guardadas em KitCreatorData\teams abaixo já não correspondem à equipa com o mesmo ID, por isso os kits podem estar a ir para a equipa errada.
+          O jogo mudou (novo mundo) e os kits abaixo (guardados pela app ou em pastas do kit-server) já não correspondem à equipa com o mesmo ID ou nome, por isso podem estar a ir para a equipa errada.
           Escolhe a equipa certa de cada uma e move-as.
         </div>
         <div className="wm-list">
           {rows.map((r, i) => {
             const g = r.to != null ? byId.get(r.to) : undefined
-            const cur = byId.get(r.st.id)
-            const cand = rank(r.q || r.st.name, teams).slice(0, 40)
+            const cand = rank(r.q || r.title, teams).slice(0, 40)
             if (g && !cand.some((t) => t.id === g.id)) cand.unshift(g)
             const bad = problem(r, i)
             return (
-              <div key={r.st.id} className={'wm-row' + (r.on && r.to != null && !bad ? ' on' : '')}>
+              <div key={r.key} className={'wm-row' + (r.on && r.to != null && !bad ? ' on' : '')}>
                 <label className="wm-check"><input type="checkbox" checked={r.on && r.to != null} disabled={r.to == null} onChange={(e) => upd(i, { on: e.target.checked })} /></label>
                 <div className="wm-side">
-                  <div className="wm-title"><b>{r.st.name}</b> <span className="muted small">ID {r.st.id} · {r.st.league}</span></div>
-                  <div className="muted small">{cur ? `No jogo, o ID ${r.st.id} é agora ${cur.name}` : `No jogo já não existe o ID ${r.st.id}`}</div>
+                  <div className="wm-title"><b>{r.title}</b> <span className="muted small">{r.sub}</span></div>
+                  <div className="muted small">{r.note}</div>
                   <div className="wm-kits">
-                    {r.st.slots.slice(0, MAX_KITS).map((s) => <KitThumb key={r.st.id + s} label={s} load={() => window.kc.readStoredKit(r.st.id, s, 2)} />)}
+                    {r.slots.slice(0, MAX_KITS).map((s) => <KitThumb key={r.key + s} label={s} load={() => (r.kind === 'stored' ? window.kc.readStoredKit(r.id, s, 2) : window.kc.readFolderKit(r.folder, s, 2))} />)}
                   </div>
                 </div>
                 <div className="wm-arrow">→</div>

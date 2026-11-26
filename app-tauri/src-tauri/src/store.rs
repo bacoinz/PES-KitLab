@@ -614,3 +614,77 @@ impl Store {
         errs
     }
 }
+
+// ---------------------------------------------------------------- kit-server folders vs the game's teams
+/// A kit-server team folder (not ours): `<pack>\<league>\<team>` under content\kits with its kit slots.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct KitFolder { pub folder: String, pub leaf: String, pub slots: Vec<String> }
+
+/// One line of map.txt (`id, "folder"`), in file order (the last line of an id wins).
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MapLine { pub id: u32, pub folder: String, pub ours: bool }
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FolderMap { pub to: u32, pub folder: String }
+
+impl Store {
+    pub fn map_lines(&self) -> Vec<MapLine> {
+        let Ok(kr) = self.kits_root() else { return vec![] };
+        read_text(&kr.join("map.txt")).map(|t| parse_map(&t)).unwrap_or_default().into_iter().map(|e| MapLine { id: e.id, folder: e.folder, ours: e.ours }).collect()
+    }
+
+    pub fn list_kit_folders(&self) -> Vec<KitFolder> {
+        let Ok(kr) = self.kits_root() else { return vec![] };
+        fn walk(root: &Path, dir: &Path, depth: u32, out: &mut Vec<KitFolder>) {
+            let Ok(rd) = fs::read_dir(dir) else { return };
+            for e in rd.flatten().filter(|e| e.path().is_dir()) {
+                let p = e.path();
+                if depth == 0 && e.file_name().to_string_lossy() == OUR_ROOT_NAME { continue }
+                if p.join("order.ini").exists() || p.join("p1").is_dir() {
+                    let mut slots: Vec<String> = fs::read_dir(&p).map(|r| r.flatten().filter(|d| d.path().is_dir()).map(|d| d.file_name().to_string_lossy().into_owned()).filter(|n| n.len() > 1 && (n.starts_with('p') || n.starts_with('g')) && n[1..].parse::<u32>().is_ok()).collect()).unwrap_or_default();
+                    slots.sort_by_key(|s| (s.starts_with('g'), s[1..].parse::<u32>().unwrap_or(0)));
+                    let rel = p.strip_prefix(root).unwrap_or(&p).to_string_lossy().into_owned();
+                    out.push(KitFolder { folder: rel, leaf: e.file_name().to_string_lossy().into_owned(), slots });
+                } else if depth < 3 { walk(root, &p, depth + 1, out); }
+            }
+        }
+        let mut out = vec![];
+        walk(&kr, &kr, 0, &mut out);
+        out.sort_by(|a, b| a.folder.cmp(&b.folder));
+        out
+    }
+
+    /// Kit texture (.ftex) of a slot of a kit-server folder (named by the slot's config.txt KitFile).
+    pub fn folder_kit(&self, folder: &str, slot: &str) -> Option<Vec<u8>> {
+        let kr = self.kits_root().ok()?;
+        let d = kr.join(folder).join(slot);
+        if !d.starts_with(&kr) || folder.contains("..") { return None }
+        let name = read_text(&d.join("config.txt")).and_then(|t| KitConfig::parse(&t).get("KitFile").map(|s| s.to_string()))
+            .filter(|n| !n.is_empty()).unwrap_or_default();
+        fs::read(d.join(format!("{name}.ftex"))).ok().or_else(|| {
+            fs::read_dir(&d).ok()?.flatten().map(|e| e.path()).find(|p| p.extension().map(|x| x == "ftex").unwrap_or(false) && !p.file_stem().unwrap().to_string_lossy().contains('_')).and_then(|p| fs::read(p).ok())
+        })
+    }
+
+    /// Points the team ids at kit-server folders (entries in our own map.txt section: the last entry wins).
+    /// Returns one message per entry that could not be written.
+    pub fn map_folders(&self, maps: &[FolderMap]) -> Vec<String> {
+        let mut errs = vec![];
+        let Ok(kr) = self.kits_root() else { return vec!["Sider kit-server não encontrado".into()] };
+        let mp = kr.join("map.txt");
+        let text = read_text(&mp).unwrap_or_else(|| "# teams map\r\n".into());
+        let mut ours = BTreeMap::new();
+        for e in parse_map(&text) { if e.ours { ours.insert(e.id, e.folder); } }
+        for m in maps {
+            if !kr.join(&m.folder).is_dir() || m.folder.contains("..") { errs.push(format!("{}: pasta não encontrada", m.folder)); continue }
+            if self.state(m.to).active.is_some() { errs.push(format!("{} → {}: a equipa já tem kits da app ativos", m.folder, m.to)); continue }
+            ours.insert(m.to, m.folder.clone());
+        }
+        let r = self.backup_once(&mp, "map.txt").and_then(|_| { let new = write_our_section(&text, &ours); if new != text { fs::write(&mp, new)?; } Ok(()) });
+        if let Err(e) = r { errs.push(e.to_string()); }
+        errs
+    }
+}

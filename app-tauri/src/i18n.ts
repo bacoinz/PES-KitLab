@@ -15,6 +15,8 @@ const LI = { en: 0, es: 1 } as const
 
 /** Messages with values: [regex, en, es]; $1.. are the captured groups (translated too when they are known). */
 const RULES: [RegExp, string, string][] = [
+  [/^O map.txt dá estes kits a: (.+)$/, 'map.txt gives these kits to: $1', 'map.txt da estos kits a: $1'],
+  [/^(sem equipa (d+))$/, '(no team $1)', '(sin equipo $1)'],
   [/^Mover (\d+) equipa\(s\)$/, 'Move $1 team(s)', 'Mover $1 equipo(s)'],
   [/^(\d+) equipa\(s\) movida\(s\) para o ID certo$/, '$1 team(s) moved to the right ID', '$1 equipo(s) movido(s) al ID correcto'],
   [/^No jogo, o ID (\d+) é agora (.+)$/, 'In the game, ID $1 is now $2', 'En el juego, el ID $1 es ahora $2'],

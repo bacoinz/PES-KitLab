@@ -2,6 +2,10 @@
 
 All notable changes to PES KitLab. Newest first. Format based on [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.5.31] - 2026-11-26
+### Added
+- The "Different world" check now also covers kit-server folders (for example FL26 Mod Studio packs in `content\kits`), not only the teams stored by the app. A folder whose team name does not get its kits from `map.txt` (map.txt gives them to another team, or the folder is not in map.txt at all, as with a team that was never exported) is listed with its 2D kits next to the target team's current kits. Moving writes an `id, folder` line in the KitCreator section of `map.txt` (the last line wins); nothing of the pack is touched. Folders of unused packs and teams you made with the app are skipped.
+
 ## [0.5.30] - 2026-11-26
 ### Added
 - "Different world" check: when the game opens, every team stored in `KitCreatorData\teams` is compared with the game's team of the same ID. After a world update (new team IDs) the stored kits that no longer match are listed in a pop-up with 2D previews of the stored kits next to the current kits of the suggested team (matched by name, searchable), so you can pick the right team and move them. Moving renames the textures and configs, updates the saved versions and drafts, removes the kits from the old ID in the game and activates them on the new one. Teams can be swapped safely; targets that already hold kits of the app are refused.

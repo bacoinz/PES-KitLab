@@ -3,6 +3,7 @@ export const DICT: Record<string, [string, string]> = {
   // ---- navigation / app
   'Equipas': ['Teams', 'Equipos'],
   // ---- world mismatch
+  'Esta pasta não está no map.txt': ['This folder is not in map.txt', 'Esta carpeta no esta en map.txt'],
   'Mundo diferente: kits com IDs desatualizados': ['Different world: kits with outdated IDs', 'Mundo diferente: kits con ID desactualizados'],
   'Escolhe a equipa certa de cada uma e move-as.': ['Pick the right team for each one and move them.', 'Elige el equipo correcto de cada una y muévelos.'],
   'Procurar equipa': ['Search team', 'Buscar equipo'],

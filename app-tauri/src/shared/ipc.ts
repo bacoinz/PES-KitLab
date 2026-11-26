@@ -53,6 +53,8 @@ export interface ExportResult { ok: boolean; message: string; folder?: string; s
 /** A team with kits of ours in KitCreatorData	eams (its active version, else the newest) — see ui/WorldMismatch.tsx */
 export interface StoredTeam { id: number; name: string; league: string; snapshot: string; active: boolean; slots: string[] }
 export interface RemapReq { from: number; to: number; name: string; league: string }
+export interface KitFolder { folder: string; leaf: string; slots: string[] }
+export interface MapLine { id: number; folder: string; ours: boolean }
 
 export interface KcApi {
   getSettings(): Promise<Settings>
@@ -95,6 +97,11 @@ export interface KcApi {
   readStoredKit(teamId: number, slot: string, mip: number): Promise<RgbaImage | null>
   /** moves the stored kits of old team ids to new ones (world update); returns one message per team that failed */
   remapTeams(maps: RemapReq[]): Promise<string[]>
+  /** kit-server side: map.txt lines, team folders in content\kits (not ours), one kit texture of a folder, and "id → folder" entries (our map.txt section) */
+  listMapLines(): Promise<MapLine[]>
+  listKitFolders(): Promise<KitFolder[]>
+  readFolderKit(folder: string, slot: string, mip: number): Promise<RgbaImage | null>
+  mapFolders(maps: { to: number; folder: string }[]): Promise<string[]>
   exportSnapshotZip(teamId: number, id: string): Promise<string | null>
   backupOriginalZip(teamId: number): Promise<string | null>
   openPath(p: string): Promise<string>
