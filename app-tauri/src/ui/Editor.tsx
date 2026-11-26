@@ -747,6 +747,18 @@ export function Editor(): JSX.Element {
     up((k) => {
       const d = JSON.parse(JSON.stringify(src)) as KitDesign
       d.slot = k.slot
+      // a game kit used as base has its crest / brand / sponsors printed into the texture: copying it would carry those
+      // along (and hiding the logo layers would not remove them). Erase the printed ones; the crests that were
+      // printed come back as layers so they can still be hidden or moved.
+      if (d.base.kind === 'image' && d.base.imageAssetId?.startsWith('game_')) {
+        const printed = d.base.clean ?? (d.base.cleanLogos ? CLEAN_AREAS.map((c) => c[0]) : [])
+        const all = CLEAN_AREAS.map((c) => c[0])
+        if (all.some((a) => !printed.includes(a))) {
+          d.base = { ...d.base, cleanLogos: undefined, clean: all }
+          if (!printed.includes('crest') && !d.logos.crest.enabled && d.logos.crest.assetId) d.logos.crest.enabled = true
+          if (!printed.includes('shorts') && !d.logos.shortsCrest.enabled && d.logos.shortsCrest.assetId) d.logos.shortsCrest.enabled = true
+        }
+      }
       if (invert) {
         const c = d.colors
         d.colors = { ...c, shirt: c.shirt2, shirt2: c.shirt, sleeves: c.sleeves === c.shirt ? c.shirt2 : c.shirt, cuffs: c.shirt, collar: c.shirt, shorts: c.shorts2, shorts2: c.shorts, socks: c.socks2, socks2: c.socks }

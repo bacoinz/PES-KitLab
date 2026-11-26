@@ -2,6 +2,10 @@
 
 All notable changes to PES KitLab. Newest first. Format based on [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.5.27] - 2026-11-26
+### Fixed
+- "Copy from" no longer copies the printed badges, brands and sponsors of a game-kit base. When the source kit uses the game's own texture as its base, the crest, brand, sponsor and shorts/sleeves/socks marks printed into that texture are now erased on the copy (so hiding a logo really hides it), and the club crest comes back as a normal layer.
+
 ## [0.5.26] - 2026-11-26
 ### Fixed
 - Exporting a 4th/5th (or later) player kit now tells you when the game itself has no such kit slot for that team. The Sider kit-server only applies kit N if the game defines kit N for the team and silently skips the rest (`org_cfg=nil` in sider.log), so those kits never showed up in game; the export message now explains it (the files were always written correctly).
