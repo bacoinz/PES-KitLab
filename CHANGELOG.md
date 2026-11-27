@@ -2,10 +2,6 @@
 
 All notable changes to PES KitLab. Newest first. Format based on [Keep a Changelog](https://keepachangelog.com/).
 
-## [0.5.33] - 2026-11-26
-### Changed
-- Flap collar designs ("Flap collar: …" under Collar) now also paint the collar band, so the band matches the flaps: colour 1 as base, and colour 2 as a trim on the fold for the designs with a rim. New option "Collar band" in each of them ("Also paint the collar band" / "Chest only (flaps)") brings back the old chest-only behaviour. Existing flap designs gain the band too.
-
 ## [0.5.32] - 2026-11-26
 ### Added
 - The "Different world" check now also lists teams that only have a draft (never exported) and whose ID no longer belongs to the same team, with the draft's kit thumbnails. Moving renames the draft to the new ID. Name suggestions ignore generic club words (SC, FC, Clube, Futebol…), so "Caldas SC" is no longer matched with "SC Freiburg".
