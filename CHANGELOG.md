@@ -2,6 +2,10 @@
 
 All notable changes to PES KitLab. Newest first. Format based on [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.5.43] - 2026-11-27
+### Changed
+- Recent Kits: the 3D kits sit higher in the frame and are a little bigger.
+
 ## [0.5.42] - 2026-11-27
 ### Changed
 - The app opens maximized.
