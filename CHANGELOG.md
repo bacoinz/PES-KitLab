@@ -2,6 +2,11 @@
 
 All notable changes to PES KitLab. Newest first. Format based on [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.5.50] - 2026-11-27
+### Fixed
+- Bulk generator: the "Generate"/"Save" buttons no longer say "1 equipas"; they use "equipa(s)" like the rest of the app, and show a plain label when the count is 0.
+- Colour swatches now have an accessible label (screen readers read the colour or layer name).
+
 ## [0.5.49] - 2026-11-27
 ### Fixed
 - Recent Kits: the kits of each team are now in the right order (Home, Away, Third, ... then goalkeepers) in the thumbnails, the 3D view and the picker buttons.

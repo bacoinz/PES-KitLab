@@ -186,8 +186,8 @@ export function Bulk(): JSX.Element {
         <div className="bs-group actions">
           <button className="btn" onClick={importCsv} disabled={busy}>Importar CSV</button>
           <button className="btn" onClick={exportCsv} disabled={!rows.length}>Exportar CSV</button>
-          <button className="btn primary" onClick={generateAll} disabled={busy || !rows.length || !slots.length}>Gerar {rows.length} equipas</button>
-          <button className="btn primary" onClick={exportAll} disabled={busy || !generated}>Guardar {generated} equipas</button>
+          <button className="btn primary" onClick={generateAll} disabled={busy || !rows.length || !slots.length}>{rows.length ? `Gerar ${rows.length} equipa(s)` : 'Gerar equipas'}</button>
+          <button className="btn primary" onClick={exportAll} disabled={busy || !generated}>{generated ? `Guardar ${generated} equipa(s)` : 'Guardar equipas'}</button>
         </div>
       </div>
       {!rows.length && <div className="empty">Seleciona equipas no separador <b>Equipas</b> (caixas de seleção) ou importa um CSV.</div>}

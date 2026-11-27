@@ -178,7 +178,7 @@ export function Swatch({ value, onChange, title, className, style }: { value: st
   const [at, setAt] = useState<DOMRect | null>(null)
   return (
     <>
-      <button type="button" className={className ?? 'swatch-btn'} style={{ background: swatchBg(value), ...style }} title={title ?? value}
+      <button type="button" className={className ?? 'swatch-btn'} style={{ background: swatchBg(value), ...style }} title={title ?? value} aria-label={title ?? value}
         onClick={(e) => { e.preventDefault(); e.stopPropagation(); armColorTarget(onChange); setAt((e.currentTarget as HTMLElement).getBoundingClientRect()) }} />
       {at && <ColorPicker value={value} anchor={at} title={title} onClose={() => setAt(null)}
         onApply={(c, all) => { setAt(null); if (all && ctx.applyAll) ctx.applyAll(value, c); else onChange(c) }} />}
