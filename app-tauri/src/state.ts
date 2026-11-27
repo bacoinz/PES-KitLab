@@ -28,7 +28,7 @@ interface State {
   future: TeamProject[]
   library: LibraryItem[]
   bulkSelection: number[]
-  teamsFilter: { league: string; country: string; q: string; kits: 'all' | 'with' | 'without'; open: Record<string, boolean> }
+  teamsFilter: { league: string; country: string; q: string; kits: 'all' | 'with' | 'without'; recent?: boolean; open: Record<string, boolean> }
 
   setView(v: View): void
   notify(kind: 'ok' | 'err', text: string): void
@@ -113,7 +113,7 @@ export const useApp = create<State>((set, get) => ({
   future: [],
   library: [],
   bulkSelection: [],
-  teamsFilter: { league: '', country: '', q: '', kits: 'all', open: {} },
+  teamsFilter: { league: '', country: '', q: '', kits: 'all', recent: true, open: {} },
 
   setView: (view) => set({ view }),
   notify: (kind, text) => {

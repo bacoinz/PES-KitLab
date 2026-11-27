@@ -6,6 +6,7 @@ import { frontThumb } from '../compositor/compose'
 import { Snapshots } from './Snapshots'
 import { exportKitserverTeams } from '../state'
 import { SLOT_LABEL, migrateProject, type TeamProject } from '../model/design'
+import { Recent } from './Recent'
 import { exportKitlab, parseKitlab, usePendingKitlab } from '../kitlab'
 
 const thumbCache = new Map<string, string>()
@@ -84,8 +85,9 @@ export function Teams(): JSX.Element {
   const { league, country, q } = f
   const kitsF = f.kits ?? 'all'
   const open_ = f.open
-  const setLeague = (league: string): void => setF({ league })
-  const setCountry = (country: string): void => setF({ country })
+  const showRecent = f.recent ?? true // home page: Kits Recentes (fixed at the top of the sidebar)
+  const setLeague = (league: string): void => setF({ league, recent: false })
+  const setCountry = (country: string): void => setF({ country, recent: false })
   const setOpen = (open: Record<string, boolean>): void => setF({ open })
   const setQ = (q: string): void => setF({ q })
   const [gridW, setGridW] = useState(() => { try { return Number(localStorage.getItem('kc.teamGrid')) || 330 } catch { return 330 } })
@@ -164,15 +166,18 @@ export function Teams(): JSX.Element {
   return (
     <div className="teams">
       <aside className="leagues">
+        <div className="leagues-fixed">
+          <button className={'league' + (showRecent ? ' active' : '')} onClick={() => setF({ recent: true })}><b className="grow">Kits recentes</b></button>
+        </div>
         <div className="leagues-head">Países e ligas</div>
-        <button className={'league' + (!league && !country ? ' active' : '')} onClick={() => { setLeague(''); setCountry('') }}>Todas <span>{teams.length}</span></button>
+        <button className={'league' + (!showRecent && !league && !country ? ' active' : '')} onClick={() => { setF({ league: '', country: '', recent: false }) }}>Todas <span>{teams.length}</span></button>
         {countries.map((c) => {
           const isOpen = open_[c.country] ?? c.country === country
           const single = c.leagues.length === 1
           return (
             <div key={c.country} className="country">
               <button
-                className={'league country-head' + (country === c.country && !league ? ' active' : '')}
+                className={'league country-head' + (!showRecent && country === c.country && !league ? ' active' : '')}
                 onClick={() => { setCountry(c.country); setLeague(''); if (!single) setOpen({ ...open_, [c.country]: !isOpen }) }}
               >
                 {!single && <span className="chev">{isOpen ? '▾' : '▸'}</span>}
@@ -187,7 +192,7 @@ export function Teams(): JSX.Element {
           )
         })}
       </aside>
-      <section className="team-list">
+      {showRecent ? <section className="team-list"><Recent /></section> : <section className="team-list">
         <div className="toolbar">
           <input className="search" placeholder="Pesquisar equipa ou ID…" value={q} onChange={(e) => setQ(e.target.value)} />
           <select value={kitsF} onChange={(e) => setF({ kits: e.target.value as 'all' | 'with' | 'without' })}><option value="all">Todas as equipas</option><option value="with">Só com kits</option><option value="without">Sem kits</option></select>
@@ -255,7 +260,7 @@ export function Teams(): JSX.Element {
             </div>
           ))}
         </div>
-      </section>
+      </section>}
       {snapTeam && <Snapshots team={snapTeam} onClose={() => setSnapTeam(null)} />}
       {kitPick && (
         <div className="modal-bg" onPointerDown={() => setKitPick(null)}>

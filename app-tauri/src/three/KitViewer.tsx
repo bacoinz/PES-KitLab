@@ -323,6 +323,8 @@ export interface ViewerProps {
   relief?: OffscreenCanvas | null // height map (white = raised): seams / outlines with "Relevo"
   shineMap?: { width: number; height: number; data: Uint8Array } | null // per-texel roughness (layers with own shininess)
   autoRotate?: boolean
+  /** Kits Recentes: no zoom / pan, and the turn never stops; viewers that share `link` turn together (one drag turns all) */
+  link?: { az: number; stamp: number }
   light?: number // 0 (dim) … 100 (bright); 40 = default
   lightPreset?: LightPreset
   env?: EnvKind
@@ -338,9 +340,11 @@ export interface ViewerProps {
   snapshot?: (take: () => Promise<Blob | null>) => void
 }
 
-export function KitViewer({ texture, version = 0, collar, longSleeves, shortsModel = 1, camera, armband = false, tucked = false, tight = true, kappa = false, height = '100%', shine = 0, shineMap = null, relief = null, autoRotate = false, snapshot, light = 40, lightPreset = 'hdri', env = 'room', background = null, hideShorts = false, hideSocks = false, sockKnit = true, sharedTexture, sockScale = 100, sockStrength = 100, sockMix = 50, sockCover = null }: ViewerProps): JSX.Element {
+export function KitViewer({ texture, version = 0, collar, longSleeves, shortsModel = 1, camera, armband = false, tucked = false, tight = true, kappa = false, height = '100%', shine = 0, shineMap = null, relief = null, autoRotate = false, link, snapshot, light = 40, lightPreset = 'hdri', env = 'room', background = null, hideShorts = false, hideSocks = false, sockKnit = true, sharedTexture, sockScale = 100, sockStrength = 100, sockMix = 50, sockCover = null }: ViewerProps): JSX.Element {
   const host = useRef<HTMLDivElement>(null)
   const sockKnitRef = useRef(sockKnit)
+  const linkRef = useRef(link)
+  linkRef.current = link
   const sharedRef = useRef(sharedTexture)
   sharedRef.current = sharedTexture
   const sockStrengthRef = useRef(sockStrength)
@@ -372,6 +376,10 @@ export function KitViewer({ texture, version = 0, collar, longSleeves, shortsMod
     ctl.enableDamping = true
     ctl.minDistance = 0.8
     ctl.maxDistance = 5
+    if (linkRef.current) { ctl.enableZoom = false; ctl.enablePan = false }
+    let dragging = false
+    ctl.addEventListener('start', () => { dragging = true })
+    ctl.addEventListener('end', () => { dragging = false })
     const key = new THREE.DirectionalLight(0xffffff, 0.55); key.position.set(1.5, 2.5, 3); scene.add(key)
     const fill = new THREE.DirectionalLight(0xffffff, 0); fill.position.set(-2, 1, 2); scene.add(fill)
     const tex = new THREE.Texture()
@@ -399,8 +407,19 @@ export function KitViewer({ texture, version = 0, collar, longSleeves, shortsMod
     ro.observe(el)
     resize()
     ctl.addEventListener('start', () => { if (st.current) st.current.fly = null })
-    const loop = (): void => {
+    const sph = new THREE.Spherical(), off = new THREE.Vector3()
+    const loop = (ts: number = performance.now()): void => {
       const s = st.current!
+      const lk = linkRef.current
+      if (lk) {
+        // slow endless turn, shared: the first viewer to run in a frame advances it, a drag on any viewer sets it
+        if (dragging) lk.az = ctl.getAzimuthalAngle()
+        else {
+          if (lk.stamp !== ts) { lk.az += Math.min(100, ts - (lk.stamp || ts)) * 0.00035; lk.stamp = ts }
+          off.copy(cam.position).sub(ctl.target); sph.setFromVector3(off); sph.theta = lk.az
+          cam.position.copy(ctl.target).add(off.setFromSpherical(sph))
+        }
+      }
       if (s.fly) {
         // ease the camera towards the requested preset
         s.fly.t = Math.min(1, s.fly.t + 0.06)

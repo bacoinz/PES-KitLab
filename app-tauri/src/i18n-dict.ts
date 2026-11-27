@@ -38,6 +38,9 @@ export const DICT: Record<string, [string, string]> = {
 
   // ---- teams
   'Pesquisar equipa ou ID': ['Search team or ID', 'Buscar equipo o ID'],
+  'Kits recentes': ['Recent kits', 'Kits recientes'],
+  'Kits Recentes': ['Recent Kits', 'Kits Recientes'],
+  'Ainda não há kits guardados. Escolhe uma equipa em "Todas" e cria os kits.': ['No saved kits yet. Pick a team under "All" and create its kits.', 'Aún no hay kits guardados. Elige un equipo en "Todas" y crea sus kits.'],
   'Países e ligas': ['Countries and leagues', 'Países y ligas'],
   'Todas as equipas': ['All teams', 'Todos los equipos'],
   'Todas': ['All', 'Todas'],

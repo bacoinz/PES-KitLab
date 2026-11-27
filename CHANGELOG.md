@@ -2,6 +2,10 @@
 
 All notable changes to PES KitLab. Newest first. Format based on [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.5.41] - 2026-11-27
+### Added
+- New home page "Recent Kits", fixed at the top of the sidebar above "Countries and leagues": the 12 teams you saved most recently in one column, with a 3D preview of the selected team's first two kits that turns slowly and never stops. Drag to turn both kits together (no zoom). The buttons at the bottom right switch kits: a click replaces the first preview, the next click the second. "Continue editing" opens the team in the editor.
+
 ## [0.5.40] - 2026-11-27
 ### Added
 - Image layers (loose images, full-part "Fit" images, UV texture images and custom patterns) now have a "Mask" row: pick another layer to show the image only where that layer is, with "Invert". Dropping a layer's mask handle on an image layer works too.

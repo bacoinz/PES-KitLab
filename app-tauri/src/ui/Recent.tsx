@@ -1,0 +1,115 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { useApp } from '../state'
+import { composeKit } from '../compositor/compose'
+import { KitViewer } from '../three/KitViewer'
+import { SLOT_LABEL, migrateProject, type KitDesign, type TeamProject } from '../model/design'
+import { Emblem } from './Teams'
+
+const MAX = 12
+const projCache = new Map<string, Promise<TeamProject | null>>()
+const texCache = new Map<string, Promise<OffscreenCanvas>>()
+
+/** the saved project of a team (cached per save, so coming back to the page is instant) */
+const loadProj = (id: number, at: string): Promise<TeamProject | null> => {
+  const k = `${id}:${at}`
+  let p = projCache.get(k)
+  if (!p) { p = window.kc.loadDraft(id).then((j) => (j ? migrateProject(JSON.parse(j) as TeamProject) : null)).catch(() => null); projCache.set(k, p) }
+  return p
+}
+const loadTex = (p: TeamProject, at: string, kit: KitDesign): Promise<OffscreenCanvas> => {
+  const k = `${p.teamId}:${at}:${kit.slot}`
+  let t = texCache.get(k)
+  if (!t) { t = composeKit(kit, p.assets); texCache.set(k, t) }
+  return t
+}
+
+function KitView({ proj, at, slot, link }: { proj: TeamProject; at: string; slot: string | null; link: { az: number; stamp: number } }): JSX.Element {
+  const kit = proj.kits.find((k) => k.slot === slot)
+  const [tex, setTex] = useState<{ c: OffscreenCanvas; n: number } | null>(null)
+  useEffect(() => {
+    if (!kit) return
+    let alive = true
+    loadTex(proj, at, kit).then((c) => { if (alive) setTex((o) => ({ c, n: (o?.n ?? 0) + 1 })) }).catch(() => undefined)
+    return () => { alive = false }
+  }, [proj, at, kit])
+  const cfg = (key: string, d: number): number => { const v = Number(kit?.config[key]); return kit && kit.config[key] !== undefined && Number.isFinite(v) ? v : d }
+  if (!kit) return <div className="recent-view" />
+  const ab = kit.armband
+  return (
+    <div className="recent-view">
+      <KitViewer texture={tex?.c ?? null} version={tex?.n ?? 0} link={link} collar={cfg('Collar', 66)} shortsModel={cfg('ShortsModel', 1)} armband={!!ab?.show}
+        tucked={false} tight={cfg('TightKit', 1) === 1} kappa={cfg('ShortSleevesModel', 1) === 2} shine={kit.shine ?? 0} />
+    </div>
+  )
+}
+
+export function Recent(): JSX.Element {
+  const { drafts, teams, openDraft } = useApp()
+  const recent = useMemo(() => {
+    const byId = new Map(teams.map((t) => [t.id, t]))
+    return [...drafts].sort((a, b) => b.savedAt.localeCompare(a.savedAt)).filter((d) => byId.has(d.teamId)).slice(0, MAX).map((d) => ({ d, t: byId.get(d.teamId)! }))
+  }, [drafts, teams])
+  const [sel, setSel] = useState<number | null>(null)
+  const cur = recent.find((r) => r.t.id === sel) ?? recent[0]
+  const at = cur?.d.savedAt ?? ''
+  const [proj, setProj] = useState<TeamProject | null>(null)
+  const [shown, setShown] = useState<[string | null, string | null]>([null, null])
+  const nextRef = useRef(0) // which of the two viewers a click on another kit replaces next: first, then second
+  const link = useRef({ az: 0, stamp: 0 }).current
+  useEffect(() => {
+    if (!cur) return
+    let alive = true
+    loadProj(cur.t.id, at).then((p) => {
+      if (!alive || !p) return
+      setProj(p); setShown([p.kits[0]?.slot ?? null, p.kits[1]?.slot ?? null]); nextRef.current = 0
+    })
+    return () => { alive = false }
+  }, [cur?.t.id, at]) // eslint-disable-line react-hooks/exhaustive-deps
+  // warm the next ones while the user looks at the first
+  useEffect(() => { for (const r of recent.slice(0, 3)) void loadProj(r.t.id, r.d.savedAt) }, [recent])
+
+  const pick = (slot: string): void => {
+    if (shown.includes(slot)) return
+    const n = nextRef.current
+    setShown(n === 0 ? [slot, shown[1]] : [shown[0], slot])
+    nextRef.current = 1 - n
+  }
+  const edit = (id: number): void => {
+    const s = useApp.getState()
+    if (s.project && s.project !== s.savedProject && s.project.teamId !== id && !confirm(`Há alterações por guardar em ${s.project.teamName}. Continuar sem guardar?`)) return
+    void openDraft(id)
+  }
+
+  return (
+    <div className="recent">
+      <h2 className="recent-title">Kits Recentes</h2>
+      <div className="recent-body">
+        <div className="recent-list">
+          {!recent.length && <div className="muted small" style={{ padding: 12 }}>Ainda não há kits guardados. Escolhe uma equipa em "Todas" e cria os kits.</div>}
+          {recent.map(({ d, t }) => (
+            <div key={t.id} className={'team-card' + (cur?.t.id === t.id ? ' selected' : '')} onClick={() => setSel(t.id)}>
+              <div className="team-top">
+                <Emblem id={t.id} />
+                <div className="team-name"><b>{t.name}</b><span className="muted">#{t.id} · {t.league}</span></div>
+                <div className="grow" />
+                <button className="btn small primary" onClick={(e) => { e.stopPropagation(); edit(t.id) }}>Continuar edição</button>
+              </div>
+              <div className="kits-row">
+                {Object.entries(d.thumbs).map(([slot, src]) => <div key={slot} className="kit-thumb draft" title={SLOT_LABEL[slot] ?? slot}><img src={src} alt={slot} /></div>)}
+              </div>
+            </div>
+          ))}
+        </div>
+        <div className="recent-stage">
+          {proj && <>
+            <KitView proj={proj} at={at} slot={shown[0]} link={link} />
+            <KitView proj={proj} at={at} slot={shown[1]} link={link} />
+            <div className="recent-pick">
+              {proj.kits.map((k) => <button key={k.slot} className={'btn small' + (shown.includes(k.slot) ? ' primary' : '')} onClick={() => pick(k.slot)}>{SLOT_LABEL[k.slot] ?? k.slot}</button>)}
+            </div>
+          </>}
+        </div>
+      </div>
+    </div>
+  )
+}
