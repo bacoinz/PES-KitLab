@@ -737,7 +737,19 @@ export function KitViewer({ texture, version = 0, collar, longSleeves, shortsMod
       const s = st.current
       if (!s) return res(null)
       s.renderer.render(s.scene, s.cam)
-      s.renderer.domElement.toBlob((b) => res(b), 'image/png')
+      // crop to what the kit actually covers (alpha bounding box), not the whole viewer
+      const src = s.renderer.domElement
+      const w = src.width, h = src.height
+      const tmp = document.createElement('canvas'); tmp.width = w; tmp.height = h
+      const g = tmp.getContext('2d', { willReadFrequently: true })!
+      g.drawImage(src, 0, 0)
+      const d = g.getImageData(0, 0, w, h).data
+      let x0 = w, y0 = h, x1 = -1, y1 = -1
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (d[(y * w + x) * 4 + 3] > 8) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y }
+      if (x1 < 0) return tmp.toBlob((b) => res(b), 'image/png')
+      const out = document.createElement('canvas'); out.width = x1 - x0 + 1; out.height = y1 - y0 + 1
+      out.getContext('2d')!.drawImage(tmp, x0, y0, out.width, out.height, 0, 0, out.width, out.height)
+      out.toBlob((b) => res(b), 'image/png')
     }))
   }, [snapshot])
 

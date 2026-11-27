@@ -2,6 +2,10 @@
 
 All notable changes to PES KitLab. Newest first. Format based on [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.5.52] - 2026-11-27
+### Changed
+- Saving the 3D view as PNG now crops the image to the visible kit instead of exporting the whole viewer with empty space around it.
+
 ## [0.5.51] - 2026-11-27
 ### Fixed
 - 3D preview: the lights now follow the camera when you orbit the kit, so the back is no longer dark.
