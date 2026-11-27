@@ -301,6 +301,8 @@ export type CollarStyle = 'solid' | 'tipped' | 'twoTone' | 'stripes2' | 'stripes
   | 'cvSolid' | 'cvRim' | 'cvLine' | 'cvDouble' | 'cvPlacket'
   // flap collars, outside of the flaps: the upper half of the collar strip (above the fold)
   | 'coSolid' | 'coRim' | 'coStripes' | 'coStripesV' | 'coFront'
+  // flap collars: the outer face of the collar strip (the V under the flaps); the co* ones are 0.5.35 names (same as cv*)
+  | 'cvStripes' | 'cvStripesV'
 /**
  * Collar design. `front`: the part of the collar model that lies on the chest (flaps, lining) — 'base' paints it
  * in the shirt colour (default: no torso design showing through in pieces), 'design' leaves the shirt design.
