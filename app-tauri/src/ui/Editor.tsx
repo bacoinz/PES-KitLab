@@ -489,6 +489,7 @@ export function Editor(): JSX.Element {
   const sharedTexRef = useRef<WebGLTexture | null>(null)
   // stitching kept while a slider moved: draw again once it stops
   const [staleTick, setStaleTick] = useState(0)
+  const [dbgTick, setDbgTick] = useState(0) // debug paint changed
   useEffect(() => { onStaleRender(() => setStaleTick((v) => v + 1)); return () => onStaleRender(null) }, [])
   const live = mode === '3d' && showNames ? overlay : undefined
   useEffect(() => {
@@ -505,7 +506,7 @@ export function Editor(): JSX.Element {
         .catch((e) => notify('err', 'Erro a desenhar: ' + e))
     })
     return () => cancelAnimationFrame(raf)
-  }, [kit, project, notify, live, showFabric, showStitch, staleTick, mode])
+  }, [kit, project, notify, live, showFabric, showStitch, staleTick, mode, dbgTick])
 
   const numKey = kit ? JSON.stringify([project?.teamId, kit.slot, kit.numbers]) : ''
   useEffect(() => {
@@ -2576,7 +2577,7 @@ export function Editor(): JSX.Element {
         <div className="viewport">
           {mode === '3d'
             ? <KitViewer texture={tex} version={texV} sharedTexture={() => sharedTexRef.current} collar={cfg('Collar', 66)} longSleeves={longSleeves} shortsModel={cfg('ShortsModel', 1)} camera={cam} armband={!!ab.show} tucked={tucked} tight={cfg('TightKit', 1) === 1} kappa={cfg('ShortSleevesModel', 1) === 2} shine={kit.shine ?? 0} shineMap={shineMap} relief={reliefMap} autoRotate={spin} snapshot={setShot3d} light={light} lightPreset={view3d.preset} env={view3d.env} background={view3d.bg || null} hideShorts={view3d.hideShorts} hideSocks={view3d.hideSocks} sockKnit={!!kit.socksFabric && showFabric} sockScale={kit.socksFabric?.scale ?? 100} sockStrength={Math.round(((kit.socksFabric?.opacity ?? 0.1) / 0.1) * 100)} sockMix={kit.socksFabric?.mix ?? 50} sockCover={sockCover} />
-            : <TexView reference={reference} tex={tex} version={texV} bg={texBg} showBg={showTexBg} islands={islands} outline={showMesh ? meshImg : showOutline ? tplOutline : null} tool={tool} setTool={setTool} onPick={onPickColor}
+            : <TexView reference={reference} tex={tex} version={texV} bg={texBg} showBg={showTexBg} islands={islands} outline={showMesh ? meshImg : showOutline ? tplOutline : null} tool={tool} setTool={setTool} onPick={onPickColor} onDebug={() => setDbgTick((t) => t + 1)}
               onBrush={(e) => {
                 if (e.type === 'down') {
                   // paint into the open drawing layer, or start a new one

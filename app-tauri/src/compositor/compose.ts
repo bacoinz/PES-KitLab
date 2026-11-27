@@ -12,6 +12,7 @@ import { drawSeams, fabricTile, texturePaint, texturePaintShared, fabricPaint, T
 import { drawDesign } from './designs'
 import { stitchCanvas } from './stitch'
 import { collarModel } from '../three/comet'
+import { debugPaint } from './debugPaint'
 import { renderToCanvas, renderToRgba, renderToShared, hasRgba, type Pass, type MaskSrc, type ImageSource, type Clip } from './gpu'
 
 type G = OffscreenCanvasRenderingContext2D
@@ -1965,6 +1966,9 @@ export async function buildPasses(design: KitDesign, assets: Record<string, Asse
     shortsSeamPasses(out, d.shortsHem, d.shortsMid)
   }
   await fabricPasses(out, d, assets)
+  // Debug tools: what the user painted by hand on the 2D view (never saved)
+  const dbg = debugPaint.canvas
+  if (dbg) out.push({ t: 'rgba', key: 'dbgpaint:' + debugPaint.version, img: dbg, clip: 'all' })
   if (opt.overlay) out.push({ t: 'rgba', key: opt.overlay.key, img: opt.overlay.img, clip: 'all' })
   return { passes: out, s2s: false }
 }

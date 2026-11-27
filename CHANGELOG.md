@@ -2,6 +2,10 @@
 
 All notable changes to PES KitLab. Newest first. Format based on [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.5.37] - 2026-11-27
+### Added
+- Debug tools in the 2D texture view: a paint brush and an eraser (next to the zoom buttons), with colour, size, "Limpar" (clear) and "PNG" (save the painting as a transparent 2048 × 2048 PNG). The painting is drawn over the finished texture in both the 2D and the 3D view, so you can see where texels land on the model. It is never saved with the kit and never exported to the game.
+
 ## [0.5.36] - 2026-11-27
 ### Changed
 - Flap collar designs are redone and all live in the single "Collar" group again. The V strip under the flaps is the outer face of the collar strip (below the fold), and the designs now run along it: "Flap collar: Plain", "Rim" (both edges, only next to the flaps, or only the bottom edge, with width), "Centre stripe" (thickness, position), "Two stripes" (thickness, spacing, position), "Stripes" (number, thickness, spacing, distance from the fold, alternate colour 2 / 3), "Vertical stripes" and "Ends in another colour". Every one has a "Strip height" option. Colour 1 is the base, colour 2 the stripes, colour 3 the alternate stripes.

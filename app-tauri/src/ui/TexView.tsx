@@ -7,8 +7,9 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { REGIONS, pathOf } from '../compositor/uv'
 import { rgbToHex } from '../model/design'
 import type { RefOverlay } from './reference'
+import { debugPaint } from '../compositor/debugPaint'
 
-export type Tool2D = 'hand' | 'select' | 'picker' | 'brush'
+export type Tool2D = 'hand' | 'select' | 'picker' | 'brush' | 'dbgBrush' | 'dbgErase'
 
 export interface TexViewProps {
   tex: HTMLCanvasElement | OffscreenCanvas | null
@@ -27,6 +28,8 @@ export interface TexViewProps {
   /** brush tool: pointer strokes in texture px */
   onBrush?: (e: { type: 'down' | 'move' | 'up'; x: number; y: number }) => void
   overlay?: (g: CanvasRenderingContext2D, px: number) => void // draws selection boxes (in texture px, scale = px)
+  /** debug paint changed (stroke ended / cleared): the editor draws the texture again */
+  onDebug?: () => void
   /** reference image shown over / under the kit (editor only; never part of the texture) */
   reference?: { img: HTMLImageElement; o: RefOverlay } | null
 }
@@ -44,7 +47,7 @@ function paintRef(g: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2
   g.restore()
 }
 
-export function TexView({ tex, version, bg, showBg, islands, outline, tool, setTool, onPick, onSelect, onBrush, overlay, reference }: TexViewProps): JSX.Element {
+export function TexView({ tex, version, bg, showBg, islands, outline, tool, setTool, onPick, onSelect, onBrush, onDebug, overlay, reference }: TexViewProps): JSX.Element {
   const host = useRef<HTMLDivElement>(null)
   const cv = useRef<HTMLCanvasElement>(null)
   const [view, setView] = useState({ z: 0, x: 0, y: 0 }) // z = 0 → fit
@@ -52,6 +55,10 @@ export function TexView({ tex, version, bg, showBg, islands, outline, tool, setT
   const drag = useRef<{ x: number; y: number; vx: number; vy: number; pan: boolean } | null>(null)
   const space = useRef(false)
   const [hover, setHover] = useState<string | null>(null)
+  // Debug tools (brush / eraser painted over the texture, see compositor/debugPaint.ts)
+  const [dbg, setDbg] = useState({ color: '#ff00ff', size: 24 })
+  const [dTick, setDTick] = useState(0)
+  const dStroke = useRef<{ x: number; y: number } | null>(null)
   const bgLayer = useMemo(() => {
     if (!islands) return null
     const c = new OffscreenCanvas(2048, 2048), g = c.getContext('2d')!
@@ -102,13 +109,14 @@ export function TexView({ tex, version, bg, showBg, islands, outline, tool, setT
       g.restore()
     }
     if (ref?.o.above) paintRef(g, ref)
+    { const dc = debugPaint.canvas; if (dc) g.drawImage(dc, 0, 0) }
     if (outline) { g.save(); g.globalAlpha = 0.55; g.drawImage(outline, 0, 0); g.restore() }
     g.strokeStyle = 'rgba(255,255,255,0.25)'
     g.lineWidth = 1 / scale
     g.strokeRect(0, 0, 2048, 2048)
     overlay?.(g, scale)
     g.restore()
-  }, [tex, version, size, scale, ox, oy, bg, showBg, bgLayer, outline, overlay, reference])
+  }, [tex, version, size, scale, ox, oy, bg, showBg, bgLayer, outline, overlay, reference, dTick])
 
   const toTex = (e: { clientX: number; clientY: number }): { x: number; y: number } => {
     const r = cv.current!.getBoundingClientRect()
@@ -169,6 +177,7 @@ export function TexView({ tex, version, bg, showBg, islands, outline, tool, setT
           if (tool === 'picker') { const c = sample(p.x, p.y); if (c) onPick(c); else window.kc.screenPixel().then(onPick).catch(() => undefined) }
           else if (tool === 'select') onSelect?.({ type: 'down', ...p, shift: e.shiftKey, tol: 10 / scale })
           else if (tool === 'brush') onBrush?.({ type: 'down', ...p })
+          else if (tool === 'dbgBrush' || tool === 'dbgErase') { dStroke.current = p; debugPaint.stroke(p.x, p.y, p.x, p.y, dbg.color, dbg.size, tool === 'dbgErase'); setDTick((t) => t + 1) }
         }}
         onPointerMove={(e) => {
           const p = toTex(e)
@@ -178,17 +187,30 @@ export function TexView({ tex, version, bg, showBg, islands, outline, tool, setT
           if (d.pan) setView({ z: scale, x: d.vx + e.clientX - d.x, y: d.vy + e.clientY - d.y })
           else if (tool === 'select') onSelect?.({ type: 'move', ...p, shift: e.shiftKey, tol: 10 / scale })
           else if (tool === 'brush') onBrush?.({ type: 'move', ...p })
+          else if ((tool === 'dbgBrush' || tool === 'dbgErase') && dStroke.current) { debugPaint.stroke(dStroke.current.x, dStroke.current.y, p.x, p.y, dbg.color, dbg.size, tool === 'dbgErase'); dStroke.current = p; setDTick((t) => t + 1) }
         }}
         onPointerUp={(e) => {
           const d = drag.current
           drag.current = null
           if (d && !d.pan && tool === 'select') onSelect?.({ type: 'up', ...toTex(e), shift: e.shiftKey, tol: 10 / scale })
           if (d && !d.pan && tool === 'brush') onBrush?.({ type: 'up', ...toTex(e) })
+          if (dStroke.current) { dStroke.current = null; debugPaint.commit(); onDebug?.() }
         }} />
       <div className="tex-tools">
         <button className={tool === 'hand' ? 'active' : ''} title="Mão / navegar (M) — roda = zoom, arrastar = mover" onClick={() => setTool('hand')}>✋</button>
         <button className={tool === 'select' ? 'active' : ''} title="Selecionar / transformar camadas (V)" onClick={() => setTool('select')}>⬚</button>
         <button className={tool === 'picker' ? 'active' : ''} title="Conta-gotas (I): copia a cor para o último campo de cor usado" onClick={() => setTool('picker')}>💧</button>
+        <span className="sep" />
+        <button className={tool === 'dbgBrush' ? 'active' : ''} title="Debug: pincel. Pinta por cima da textura (2D e 3D) para mostrar onde cai no modelo. Não é guardado." onClick={() => setTool('dbgBrush')}>🖌</button>
+        <button className={tool === 'dbgErase' ? 'active' : ''} title="Debug: borracha (só apaga o que o pincel de debug pintou)" onClick={() => setTool('dbgErase')}>🧽</button>
+        {(tool === 'dbgBrush' || tool === 'dbgErase') && (
+          <>
+            <input type="color" value={dbg.color} title="Cor do pincel de debug" onChange={(e) => setDbg({ ...dbg, color: e.target.value })} style={{ width: 28, height: 24, padding: 0, border: 0, background: 'none' }} />
+            <input type="range" min={2} max={200} value={dbg.size} title={'Tamanho: ' + dbg.size + ' px'} onChange={(e) => setDbg({ ...dbg, size: Number(e.target.value) })} style={{ width: 80 }} />
+            <button title="Limpar tudo o que foi pintado com o debug" onClick={() => { debugPaint.clear(); setDTick((t) => t + 1); onDebug?.() }}>Limpar</button>
+            <button title="Guardar a pintura de debug como PNG (2048 × 2048, fundo transparente)" onClick={() => { void debugPaint.png().then((b) => (b ? window.kc.saveFile('debug-paint.png', b) : undefined)) }}>PNG</button>
+          </>
+        )}
         <span className="sep" />
         <button title="Afastar" onClick={() => zoomAt(size.w / 2, size.h / 2, 1 / 1.25)}>−</button>
         <span className="zoom">{Math.round((scale / fit) * 100)}%</span>
