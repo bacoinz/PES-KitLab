@@ -387,6 +387,7 @@ export const DICT: Record<string, [string, string]> = {
   'Gola de abas: Riscas': ['Flap collar: Stripes', 'Cuello de solapas: Rayas'],
   'Gola de abas: Riscas verticais': ['Flap collar: Vertical stripes', 'Cuello de solapas: Rayas verticales'],
   'Gola de abas: Pontas de outra cor': ['Flap collar: Ends in another colour', 'Cuello de solapas: Puntas de otro color'],
+  'Início da faixa (de cima)': ['Strip start (from the top)', 'Inicio de la franja (desde arriba)'],
   'Altura da faixa': ['Strip height', 'Altura de la franja'],
   'Só junto às abas': ['Only next to the flaps', 'Solo junto a las solapas'],
   'Só na borda de baixo': ['Only on the bottom edge', 'Solo en el borde inferior'],

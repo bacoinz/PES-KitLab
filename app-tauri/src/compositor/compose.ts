@@ -1305,7 +1305,8 @@ export interface CollarParam { key: string; label: string; min?: number; max?: n
 export const COLLAR_FOLD = 1920, COLLAR_HALF = 40
 // the inside always mirrors the outside now (band() in collarPasses): no "Lados" option
 export const FACES: CollarParam = { key: 'faces', label: 'Lados', options: [['both', 'Fora e dentro'], ['out', 'Só por fora'], ['in', 'Só por dentro']] }
-const CV_H: CollarParam = { key: 'h', label: 'Altura da faixa', min: 20, max: 114 }
+const CV_H: CollarParam = { key: 'y', label: 'Início da faixa (de cima)', min: 1940, max: 2020 }
+const CV_H2: CollarParam = { key: 'h', label: 'Altura da faixa', min: 10, max: 94 }
 const CV_ALT: CollarParam = { key: 'alt', label: 'Cores das riscas', options: [['0', 'Todas na cor 2'], ['1', 'Alternar cor 2 e cor 3']] }
 /** Own options of each collar design (values in the layer's `p`; defaults in collarDefaults). */
 export function collarParams(st0: CollarStyle): CollarParam[] {
@@ -1318,13 +1319,13 @@ export function collarParams(st0: CollarStyle): CollarParam[] {
     case 'threeColor': return [{ key: 'mid', label: 'Largura da faixa do meio (%)', min: 5, max: 90 }]
     case 'front': case 'front1': case 'front2': case 'front3': return [{ key: 'fw', label: 'Largura da frente (%)', min: 4, max: 90 }]
     case 'back': return [{ key: 'bw', label: 'Largura da nuca (%)', min: 4, max: 90 }]
-    case 'cvSolid': return [CV_H]
-    case 'cvRim': return [CV_H, { key: 'pos', label: 'Onde', options: [['both', 'Nas duas bordas'], ['fold', 'Só junto às abas'], ['bottom', 'Só na borda de baixo']] }, { key: 'rim', label: 'Largura do rebordo', min: 2, max: 30 }]
-    case 'cvLine': return [CV_H, { key: 'lineW', label: 'Grossura da risca', min: 1, max: 40 }, { key: 'offset', label: 'Posição (↑ / ↓)', min: -40, max: 40 }]
-    case 'cvDouble': return [CV_H, { key: 'lineW', label: 'Grossura de cada risca', min: 1, max: 30 }, { key: 'gap', label: 'Espaçamento', min: 0, max: 40 }, { key: 'offset', label: 'Posição (↑ / ↓)', min: -40, max: 40 }]
-    case 'cvStripes': return [CV_H, CV_ALT, { key: 'count', label: 'Número de riscas', min: 1, max: 10 }, { key: 'lineW', label: 'Grossura de cada risca', min: 1, max: 30 }, { key: 'gap', label: 'Espaçamento', min: 0, max: 30 }, { key: 'offset', label: 'Distância da dobra', min: 0, max: 100 }]
-    case 'cvStripesV': return [CV_H, CV_ALT, { key: 'lineW', label: 'Grossura de cada risca', min: 2, max: 200 }, { key: 'gap', label: 'Espaçamento', min: 2, max: 300 }, { key: 'offset', label: 'Deslocamento', min: 0, max: 300 }]
-    case 'cvPlacket': return [CV_H, { key: 'pw', label: 'Largura das pontas', min: 10, max: 200 }]
+    case 'cvSolid': return [CV_H, CV_H2]
+    case 'cvRim': return [CV_H, CV_H2, { key: 'pos', label: 'Onde', options: [['both', 'Nas duas bordas'], ['fold', 'Só junto às abas'], ['bottom', 'Só na borda de baixo']] }, { key: 'rim', label: 'Largura do rebordo', min: 2, max: 30 }]
+    case 'cvLine': return [CV_H, CV_H2, { key: 'lineW', label: 'Grossura da risca', min: 1, max: 40 }, { key: 'offset', label: 'Posição (↑ / ↓)', min: -40, max: 40 }]
+    case 'cvDouble': return [CV_H, CV_H2, { key: 'lineW', label: 'Grossura de cada risca', min: 1, max: 30 }, { key: 'gap', label: 'Espaçamento', min: 0, max: 40 }, { key: 'offset', label: 'Posição (↑ / ↓)', min: -40, max: 40 }]
+    case 'cvStripes': return [CV_H, CV_H2, CV_ALT, { key: 'count', label: 'Número de riscas', min: 1, max: 10 }, { key: 'lineW', label: 'Grossura de cada risca', min: 1, max: 30 }, { key: 'gap', label: 'Espaçamento', min: 0, max: 30 }, { key: 'offset', label: 'Distância da dobra', min: 0, max: 100 }]
+    case 'cvStripesV': return [CV_H, CV_H2, CV_ALT, { key: 'lineW', label: 'Grossura de cada risca', min: 2, max: 200 }, { key: 'gap', label: 'Espaçamento', min: 2, max: 300 }, { key: 'offset', label: 'Deslocamento', min: 0, max: 300 }]
+    case 'cvPlacket': return [CV_H, CV_H2, { key: 'pw', label: 'Largura das pontas', min: 10, max: 200 }]
     case 'vInsert': case 'vInsert3': case 'vSlim': case 'vLine': case 'vSlimL': case 'vSlimR': case 'vInsertR3':
       return [{ key: 'depth', label: 'Profundidade do V', min: 60, max: 420 }, { key: 'vw', label: 'Abertura do V (%)', min: 40, max: 160 }, { key: 'rim', label: 'Largura do rebordo', min: 2, max: 60 }]
     case 'placket': case 'placketWide': case 'placketStripe': return [{ key: 'pw', label: 'Largura do peitilho', min: 10, max: 140 }, { key: 'pl', label: 'Comprimento', min: 60, max: 420 }, ...(st === 'placketStripe' ? [{ key: 'lineW', label: 'Largura da risca', min: 2, max: 60 }] : [])]
@@ -1353,13 +1354,13 @@ export function collarDefaults(st0: CollarStyle, width?: number): Record<string,
     case 'vSlim': return { depth: 250, vw: 100, rim: 14 }
     case 'vLine': return { depth: 250, vw: 100, rim: 12 }
     case 'vSlimL': case 'vSlimR': case 'vInsertR3': return { depth: 250, vw: 100, rim: 22 }
-    case 'cvSolid': return { h: 60 }
-    case 'cvRim': return { h: 60, pos: 'both', rim: 8 }
-    case 'cvLine': return { h: 60, lineW: 10, offset: 0 }
-    case 'cvDouble': return { h: 60, lineW: 6, gap: 8, offset: 0 }
-    case 'cvStripes': return { h: 60, alt: '0', count: 3, lineW: 6, gap: 6, offset: 8 }
-    case 'cvStripesV': return { h: 60, alt: '0', lineW: 30, gap: 30, offset: 0 }
-    case 'cvPlacket': return { h: 60, pw: 60 }
+    case 'cvSolid': return { y: 1980, h: 54 }
+    case 'cvRim': return { y: 1980, h: 54, pos: 'both', rim: 8 }
+    case 'cvLine': return { y: 1980, h: 54, lineW: 10, offset: 0 }
+    case 'cvDouble': return { y: 1980, h: 54, lineW: 6, gap: 8, offset: 0 }
+    case 'cvStripes': return { y: 1980, h: 54, alt: '0', count: 3, lineW: 6, gap: 6, offset: 8 }
+    case 'cvStripesV': return { y: 1980, h: 54, alt: '0', lineW: 30, gap: 30, offset: 0 }
+    case 'cvPlacket': return { y: 1980, h: 54, pw: 60 }
     case 'placket': return { pw: 40, pl: 255 }
     case 'placketWide': return { pw: 70, pl: 270 }
     case 'placketStripe': return { pw: 56, pl: 260, lineW: 12 }
@@ -1387,21 +1388,21 @@ async function collarPasses(out: Pass[], d: KitDesign, layersDrawn: boolean, lay
   const F = COLLAR_FOLD, HF = COLLAR_HALF
   if (!layersDrawn) {
     if (st.startsWith('cv')) {
-      // flap collars: the V strip under the flaps is the OUTER face of the collar strip (below the fold, UV y > 1920);
-      // the designs run along it (full width, both ends meet at the front centre), `h` rows from the fold
-      const h = Math.min(n('h') || 60, 2034 - F)
+      // flap collars: the V strip under the flaps is the lowest part of the collar strip (UV y ≈ 1980…2034, measured with the debug brush);
+      // the designs run along it (full width, both ends meet at the front centre): `h` rows from row `y`
+      const Y = n('y') || 1980, h = Math.max(2, Math.min(n('h') || 54, 2034 - Y))
       const cvFill = (key: string, color: string, draw: (g: G) => void): void => { out.push({ t: 'fill', fill: solid(color), clip: 'collar', mask: { key: 'collarcv:' + key + ':' + x0 + ':' + x1 + JSON.stringify(P), draw } }) }
       const alt = String(P.alt) === '1'
-      const rowsOf = (ys: number[], lw: number, odd: boolean) => (g: G): void => { ys.forEach((y, i) => { if (!alt || (i % 2 === 1) === odd) g.fillRect(x0, F + y, w, Math.max(0, Math.min(lw, h - y))) }) }
-      cvFill('b', cs.c1, (g) => g.fillRect(x0, F, w, h))
+      const rowsOf = (ys: number[], lw: number, odd: boolean) => (g: G): void => { ys.forEach((y, i) => { if (!alt || (i % 2 === 1) === odd) g.fillRect(x0, Y + y, w, Math.max(0, Math.min(lw, h - y))) }) }
+      cvFill('b', cs.c1, (g) => g.fillRect(x0, Y, w, h))
       if (st === 'cvRim') {
         const r = n('rim'), pos = String(P.pos)
-        cvFill('r', cs.c2, (g) => { if (pos !== 'bottom') g.fillRect(x0, F, w, r); if (pos !== 'fold') g.fillRect(x0, F + h - r, w, r) })
+        cvFill('r', cs.c2, (g) => { if (pos !== 'bottom') g.fillRect(x0, Y, w, r); if (pos !== 'fold') g.fillRect(x0, Y + h - r, w, r) })
       }
-      if (st === 'cvLine') { const lw = n('lineW'); cvFill('l', cs.c2, (g) => g.fillRect(x0, F + (h - lw) / 2 + n('offset'), w, lw)) }
+      if (st === 'cvLine') { const lw = n('lineW'); cvFill('l', cs.c2, (g) => g.fillRect(x0, Y + (h - lw) / 2 + n('offset'), w, lw)) }
       if (st === 'cvDouble') {
         const lw = n('lineW'), gp = n('gap'), y = (h - 2 * lw - gp) / 2 + n('offset')
-        cvFill('d', cs.c2, (g) => { g.fillRect(x0, F + y, w, lw); g.fillRect(x0, F + y + lw + gp, w, lw) })
+        cvFill('d', cs.c2, (g) => { g.fillRect(x0, Y + y, w, lw); g.fillRect(x0, Y + y + lw + gp, w, lw) })
       }
       if (st === 'cvStripes') {
         const k = Math.max(1, Math.round(n('count'))), lw = n('lineW'), gp = n('gap')
@@ -1411,11 +1412,11 @@ async function collarPasses(out: Pass[], d: KitDesign, layersDrawn: boolean, lay
       }
       if (st === 'cvStripesV') {
         const lw = n('lineW'), per = Math.max(1, lw + n('gap')), off = n('offset')
-        const bars = (odd: boolean) => (g: G): void => { for (let x = x0 + off, i = 0; x < x1; x += per, i++) if (!alt || (i % 2 === 1) === odd) g.fillRect(x, F, Math.min(lw, x1 - x), h) }
+        const bars = (odd: boolean) => (g: G): void => { for (let x = x0 + off, i = 0; x < x1; x += per, i++) if (!alt || (i % 2 === 1) === odd) g.fillRect(x, Y, Math.min(lw, x1 - x), h) }
         cvFill('v2', cs.c2, bars(false))
         if (alt) cvFill('v3', cs.c3, bars(true))
       }
-      if (st === 'cvPlacket') { const pw = n('pw'); cvFill('p', cs.c2, (g) => { g.fillRect(x0, F, pw, h); g.fillRect(x1 - pw, F, pw, h) }) }
+      if (st === 'cvPlacket') { const pw = n('pw'); cvFill('p', cs.c2, (g) => { g.fillRect(x0, Y, pw, h); g.fillRect(x1 - pw, Y, pw, h) }) }
       return
     }
     // 1. the band, before the layers. Folded strip: the fold (F) is the middle and both faces run away from it (below
