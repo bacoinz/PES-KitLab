@@ -2,6 +2,15 @@
 
 All notable changes to PES KitLab. Newest first. Format based on [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.5.53] - 2026-11-27
+### Added
+- Recent Kits: a new "↗" button next to "Continuar edição" opens the team's league in the teams list.
+### Changed
+- Recent Kits: the "Nome e número" option moved to the bottom left of the 3D stage.
+- The app UI text can no longer be selected; only the text fields can.
+### Fixed
+- Saving a file without typing an extension (e.g. a screenshot PNG) now keeps the suggested extension.
+
 ## [0.5.52] - 2026-11-27
 ### Changed
 - Saving the 3D view as PNG now crops the image to the visible kit instead of exporting the whole viewer with empty space around it.

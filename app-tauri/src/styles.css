@@ -6,6 +6,9 @@
 }
 * { box-sizing: border-box; }
 html, body, #root { margin: 0; height: 100%; background: var(--bg); color: var(--text); }
+/* the UI is not selectable text; only the fields are */
+body { user-select: none; -webkit-user-select: none; }
+input, textarea, [contenteditable='true'] { user-select: text; -webkit-user-select: text; }
 button, input, select { font: inherit; color: inherit; }
 input, select { background: var(--bg3); border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; min-width: 0; }
 input:focus, select:focus { outline: 1px solid var(--focus); }
@@ -217,7 +220,7 @@ nav { display: flex; gap: 2px; }
 .cam-buttons button:hover { color: var(--text); background: var(--bg3); }
 .cam-buttons button.active { background: var(--accent); color: #06130b; font-weight: 600; }
 
-.name-preview { position: absolute !important; inset: 14px auto auto 14px !important; display: flex; gap: 6px; align-items: center; background: #14161ccc; border: 1px solid var(--line); border-radius: 8px; padding: 5px 8px; z-index: 3; backdrop-filter: blur(4px); }
+.name-preview { position: absolute !important; inset: auto auto 12px 14px !important; display: flex; gap: 6px; align-items: center; background: #14161ccc; border: 1px solid var(--line); border-radius: 8px; padding: 5px 8px; z-index: 3; backdrop-filter: blur(4px); }
 .np-name { width: 130px; text-transform: uppercase; }
 .np-num { width: 46px; text-align: center; }
 

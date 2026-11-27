@@ -96,6 +96,10 @@ export function Recent(): JSX.Element {
     void openDraft(id)
   }
 
+  /** opens the league of a team in the teams list (country opened, search cleared) */
+  const goLeague = (t: { country: string; league: string }): void =>
+    useApp.setState((st) => ({ teamsFilter: { ...st.teamsFilter, country: t.country, league: t.league, q: '', kits: 'all', recent: false, open: { ...st.teamsFilter.open, [t.country]: true } } }))
+
   return (
     <div className="recent">
       <h2 className="recent-title">Kits Recentes</h2>
@@ -109,6 +113,7 @@ export function Recent(): JSX.Element {
                 <div className="team-name"><b>{t.name}</b><span className="muted">#{t.id} · {t.league}</span></div>
                 <div className="grow" />
                 <button className="btn small primary" onClick={(e) => { e.stopPropagation(); edit(t.id) }}>Continuar edição</button>
+                <button className="btn small ghost" title="Ir para o campeonato desta equipa" aria-label="Ir para o campeonato desta equipa" onClick={(e) => { e.stopPropagation(); goLeague(t) }}>↗</button>
               </div>
               <div className="kits-row">
                 {Object.entries(d.thumbs).sort((a, b) => slotRank(a[0]) - slotRank(b[0])).map(([slot, src]) => <div key={slot} className="kit-thumb draft" title={SLOT_LABEL[slot] ?? slot}><img src={src} alt={slot} /></div>)}

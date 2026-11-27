@@ -252,6 +252,7 @@ export const DICT: Record<string, [string, string]> = {
   '¾ costas': ['¾ back', '¾ espalda'],
   'Câmara: mais vistas, rodar, luz e imagem': ['Camera: more views, spin, light and image', 'Cámara: más vistas, girar, luz e imagen'],
   'Rodar o equipamento sem parar': ['Spin the kit continuously', 'Girar la equipación sin parar'],
+  'Ir para o campeonato desta equipa': ['Go to this team\'s league', 'Ir al campeonato de este equipo'],
   'Guardar esta vista 3D como PNG (fundo transparente)': ['Save this 3D view as PNG (transparent background)', 'Guardar esta vista 3D como PNG (fondo transparente)'],
   'Imagem guardada': ['Image saved', 'Imagen guardada'],
   'Vista: luz, ambiente, fundo e peças visíveis': ['View: light, environment, background and visible pieces', 'Vista: luz, ambiente, fondo y piezas visibles'],

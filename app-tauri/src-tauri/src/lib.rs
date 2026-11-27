@@ -201,7 +201,9 @@ async fn save_file(app: AppHandle, request: Request<'_>) -> R<Option<String>> {
     let name = h["name"].as_str().unwrap_or("ficheiro").to_string();
     let data = blobs.first().map(|b| b.to_vec()).unwrap_or_default();
     blocking(move || {
-        let Some(p) = save_dialog(&app, &name) else { return Ok(None) };
+        let Some(mut p) = save_dialog(&app, &name) else { return Ok(None) };
+        // the user may type a name without extension: keep the one of the suggested name (.png, .csv, ...)
+        if p.extension().is_none() { if let Some(x) = std::path::Path::new(&name).extension() { p.set_extension(x); } }
         fs::write(&p, data).map_err(e2s)?;
         Ok(Some(p.to_string_lossy().into_owned()))
     }).await
