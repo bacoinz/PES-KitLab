@@ -324,7 +324,7 @@ export interface ViewerProps {
   shineMap?: { width: number; height: number; data: Uint8Array } | null // per-texel roughness (layers with own shininess)
   autoRotate?: boolean
   /** Kits Recentes: no zoom / pan, and the turn never stops; viewers that share `link` turn together (one drag turns all) */
-  link?: { az: number; stamp: number }
+  link?: { az: number; pol: number; stamp: number; drag: boolean }
   light?: number // 0 (dim) … 100 (bright); 40 = default
   lightPreset?: LightPreset
   env?: EnvKind
@@ -378,8 +378,8 @@ export function KitViewer({ texture, version = 0, collar, longSleeves, shortsMod
     ctl.maxDistance = 5
     if (linkRef.current) { ctl.enableZoom = false; ctl.enablePan = false }
     let dragging = false
-    ctl.addEventListener('start', () => { dragging = true })
-    ctl.addEventListener('end', () => { dragging = false })
+    ctl.addEventListener('start', () => { dragging = true; if (linkRef.current) linkRef.current.drag = true })
+    ctl.addEventListener('end', () => { dragging = false; if (linkRef.current) linkRef.current.drag = false })
     const key = new THREE.DirectionalLight(0xffffff, 0.55); key.position.set(1.5, 2.5, 3); scene.add(key)
     const fill = new THREE.DirectionalLight(0xffffff, 0); fill.position.set(-2, 1, 2); scene.add(fill)
     const tex = new THREE.Texture()
@@ -400,7 +400,7 @@ export function KitViewer({ texture, version = 0, collar, longSleeves, shortsMod
       renderer.domElement.style.width = '100%'; renderer.domElement.style.height = '100%'
       cam.aspect = w / Math.max(1, h)
       // narrow view (a side panel open): widen the view instead of cutting the kit at the sides
-      cam.zoom = Math.min(1, cam.aspect / 1.1)
+      cam.zoom = Math.min(1, cam.aspect / (linkRef.current ? 0.75 : 1.1))
       cam.updateProjectionMatrix()
     }
     const ro = new ResizeObserver(resize)
@@ -413,10 +413,10 @@ export function KitViewer({ texture, version = 0, collar, longSleeves, shortsMod
       const lk = linkRef.current
       if (lk) {
         // slow endless turn, shared: the first viewer to run in a frame advances it, a drag on any viewer sets it
-        if (dragging) lk.az = ctl.getAzimuthalAngle()
+        if (dragging) { lk.az = ctl.getAzimuthalAngle(); lk.pol = ctl.getPolarAngle() }
         else {
-          if (lk.stamp !== ts) { lk.az += Math.min(100, ts - (lk.stamp || ts)) * 0.00035; lk.stamp = ts }
-          off.copy(cam.position).sub(ctl.target); sph.setFromVector3(off); sph.theta = lk.az
+          if (lk.stamp !== ts) { if (!lk.drag) lk.az += Math.min(100, ts - (lk.stamp || ts)) * 0.00035; lk.stamp = ts }
+          off.copy(cam.position).sub(ctl.target); sph.setFromVector3(off); sph.theta = lk.az; sph.phi = lk.pol || sph.phi
           cam.position.copy(ctl.target).add(off.setFromSpherical(sph))
         }
       }

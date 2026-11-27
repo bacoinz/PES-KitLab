@@ -23,7 +23,7 @@ const loadTex = (p: TeamProject, at: string, kit: KitDesign): Promise<OffscreenC
   return t
 }
 
-function KitView({ proj, at, slot, link }: { proj: TeamProject; at: string; slot: string | null; link: { az: number; stamp: number } }): JSX.Element {
+function KitView({ proj, at, slot, link }: { proj: TeamProject; at: string; slot: string | null; link: { az: number; pol: number; stamp: number; drag: boolean } }): JSX.Element {
   const kit = proj.kits.find((k) => k.slot === slot)
   const [tex, setTex] = useState<{ c: OffscreenCanvas; n: number } | null>(null)
   useEffect(() => {
@@ -55,7 +55,7 @@ export function Recent(): JSX.Element {
   const [proj, setProj] = useState<TeamProject | null>(null)
   const [shown, setShown] = useState<[string | null, string | null]>([null, null])
   const nextRef = useRef(0) // which of the two viewers a click on another kit replaces next: first, then second
-  const link = useRef({ az: 0, stamp: 0 }).current
+  const link = useRef({ az: 0, pol: 0, stamp: 0, drag: false }).current
   useEffect(() => {
     if (!cur) return
     let alive = true
