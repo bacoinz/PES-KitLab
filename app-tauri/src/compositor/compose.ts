@@ -1283,9 +1283,9 @@ export const COLLAR_DESIGNS: [CollarStyle, string, number, boolean?][] = [
   ['vInsert', 'V sobreposto', 2], ['vInsert3', 'V sobreposto (3 cores)', 3], ['vSlim', 'V fino', 2], ['vLine', 'V com debrum', 2],
   ['vSlimL', 'V cruzado (esquerda)', 2], ['vSlimR', 'V cruzado (direita)', 2], ['vInsertR3', 'V cruzado (3 cores)', 3],
   ['placket', 'Peitilho', 2], ['placketStripe', 'Peitilho com risca', 3],
-  // chest only: the V / placket under the flaps of a polo collar (the collar band is left alone)
-  ['cvSolid', 'Gola de abas: V liso (peito)', 1], ['cvRim', 'Gola de abas: V com rebordo (peito)', 2], ['cvLine', 'Gola de abas: V só contorno (peito)', 1],
-  ['cvDouble', 'Gola de abas: V com duas linhas (peito)', 2], ['cvPlacket', 'Gola de abas: peitilho (peito)', 1],
+  // flap collars: the V is drawn on the lower face of the collar strip (below the fold)
+  ['cvSolid', 'Gola de abas: V liso', 1], ['cvRim', 'Gola de abas: V com rebordo', 2], ['cvLine', 'Gola de abas: V só contorno', 1],
+  ['cvDouble', 'Gola de abas: V com duas linhas', 2], ['cvPlacket', 'Gola de abas: peitilho', 1],
   // folded into the ones above (options), kept so saved kits still draw
   ['outerTrim', 'Rebordo por fora', 2, true], ['innerTrim', 'Rebordo junto à camisola', 2, true], ['doubleTrim', 'Dois rebordos', 2, true],
   ['stripes3', 'Três riscas', 3, true], ['stripes4', 'Quatro riscas finas', 2, true],
@@ -1311,9 +1311,10 @@ export function collarParams(st: CollarStyle): CollarParam[] {
     case 'threeColor': return [{ key: 'mid', label: 'Largura da faixa do meio (%)', min: 5, max: 90 }]
     case 'front': case 'front1': case 'front2': case 'front3': return [{ key: 'fw', label: 'Largura da frente (%)', min: 4, max: 90 }]
     case 'back': return [{ key: 'bw', label: 'Largura da nuca (%)', min: 4, max: 90 }]
-    case 'cvPlacket': return [{ key: 'pw', label: 'Largura do peitilho', min: 10, max: 140 }, { key: 'pl', label: 'Comprimento', min: 60, max: 420 }]
-    case 'cvDouble': return [{ key: 'depth', label: 'Profundidade do V', min: 60, max: 420 }, { key: 'vw', label: 'Abertura do V (%)', min: 40, max: 160 }, { key: 'rim', label: 'Largura da linha', min: 2, max: 60 }, { key: 'gap', label: 'Espaçamento', min: 0, max: 60 }]
-    case 'vInsert': case 'vInsert3': case 'vSlim': case 'vLine': case 'vSlimL': case 'vSlimR': case 'vInsertR3': case 'cvSolid': case 'cvRim': case 'cvLine':
+    case 'cvPlacket': return [{ key: 'pw', label: 'Largura do peitilho', min: 10, max: 140 }]
+    case 'cvRim': case 'cvLine': return [{ key: 'rim', label: 'Largura do rebordo', min: 2, max: 40 }]
+    case 'cvDouble': return [{ key: 'rim', label: 'Largura da linha', min: 2, max: 30 }, { key: 'gap', label: 'Espaçamento', min: 0, max: 30 }]
+    case 'vInsert': case 'vInsert3': case 'vSlim': case 'vLine': case 'vSlimL': case 'vSlimR': case 'vInsertR3': case 'cvSolid':
       return [{ key: 'depth', label: 'Profundidade do V', min: 60, max: 420 }, { key: 'vw', label: 'Abertura do V (%)', min: 40, max: 160 }, { key: 'rim', label: 'Largura do rebordo', min: 2, max: 60 }]
     case 'placket': case 'placketWide': case 'placketStripe': return [{ key: 'pw', label: 'Largura do peitilho', min: 10, max: 140 }, { key: 'pl', label: 'Comprimento', min: 60, max: 420 }, ...(st === 'placketStripe' ? [{ key: 'lineW', label: 'Largura da risca', min: 2, max: 60 }] : [])]
     default: return []
@@ -1340,11 +1341,10 @@ export function collarDefaults(st: CollarStyle, width?: number): Record<string, 
     case 'vSlim': return { depth: 250, vw: 100, rim: 14 }
     case 'vLine': return { depth: 250, vw: 100, rim: 12 }
     case 'vSlimL': case 'vSlimR': case 'vInsertR3': return { depth: 250, vw: 100, rim: 22 }
-    case 'cvSolid': return { depth: 250, vw: 100, rim: 28 }
-    case 'cvRim': return { depth: 250, vw: 100, rim: 14 }
-    case 'cvLine': return { depth: 250, vw: 100, rim: 12 }
-    case 'cvDouble': return { depth: 250, vw: 100, rim: 8, gap: 8 }
-    case 'cvPlacket': return { pw: 40, pl: 255 }
+    case 'cvRim': return { rim: 12 }
+    case 'cvLine': return { rim: 8 }
+    case 'cvDouble': return { rim: 6, gap: 6 }
+    case 'cvPlacket': return { pw: 40 }
     case 'placket': return { pw: 40, pl: 255 }
     case 'placketWide': return { pw: 70, pl: 270 }
     case 'placketStripe': return { pw: 56, pl: 260, lineW: 12 }
@@ -1371,7 +1371,22 @@ async function collarPasses(out: Pass[], d: KitDesign, layersDrawn: boolean, lay
   const n = (k: string): number => Number(P[k] ?? 0)
   const F = COLLAR_FOLD, HF = COLLAR_HALF
   if (!layersDrawn) {
-    if (st.startsWith('cv')) return // chest-only designs: nothing on the band
+    if (st.startsWith('cv')) {
+      // flap collars: the V is the lower face of the collar strip (below the fold), not the chest of the shirt
+      const y1 = 2034, h = y1 - F
+      const cvFill = (key: string, color: string, draw: (g: G) => void): void => { out.push({ t: 'fill', fill: solid(color), clip: 'collar', mask: { key: 'collarcv:' + key + ':' + x0 + ':' + x1 + JSON.stringify(P), draw } }) }
+      const box = (g: G, i: number): void => { g.rect(x0 + i, F + i, w - 2 * i, h - 2 * i) }
+      const rimW = n('rim'), gp = n('gap')
+      if (st === 'cvSolid') cvFill('s', cs.c1, (g) => g.fillRect(x0, F, w, h))
+      if (st === 'cvRim') { cvFill('a', cs.c1, (g) => g.fillRect(x0, F, w, h)); cvFill('b', cs.c2, (g) => g.fillRect(x0 + rimW, F + rimW, w - 2 * rimW, h - 2 * rimW)) }
+      if (st === 'cvLine') cvFill('l', cs.c1, (g) => { g.beginPath(); box(g, 0); box(g, rimW); g.fill('evenodd') })
+      if (st === 'cvDouble') {
+        cvFill('d1', cs.c1, (g) => { g.beginPath(); box(g, 0); box(g, rimW); g.fill('evenodd') })
+        cvFill('d2', cs.c2, (g) => { g.beginPath(); box(g, rimW + gp); box(g, 2 * rimW + gp); g.fill('evenodd') })
+      }
+      if (st === 'cvPlacket') { const pw = n('pw'); cvFill('p', cs.c1, (g) => { g.fillRect(x0, F, pw, h); g.fillRect(x1 - pw, F, pw, h) }) }
+      return
+    }
     // 1. the band, before the layers. Folded strip: the fold (F) is the middle and both faces run away from it (below
     // = inside, above = outside); a design is measured as the distance d from the fold and drawn
     // on both faces (or just one: option "Lados"), so the inside of the collar shows it too
@@ -1438,22 +1453,6 @@ async function collarPasses(out: Pass[], d: KitDesign, layersDrawn: boolean, lay
   if (st === 'vLine') { V('vl1', cs.c2, (g) => vPath(g, 0, depth)); V('vl2', cs.c1, (g) => vPath(g, rim, inner(1))) }
   if (st === 'placket' || st === 'placketWide') { const pw = n('pw'), pl = n('pl'); V('pl', cs.c1, (g) => g.fillRect(1024 - pw / 2, 960, pw, pl)) }
   if (st === 'placketStripe') { const pw = n('pw'), pl = n('pl'), lw = n('lineW'); V('pls', cs.c1, (g) => g.fillRect(1024 - pw / 2, 960, pw, pl)); V('pls2', cs.c3, (g) => g.fillRect(1024 - lw / 2, 960, lw, pl)) }
-  // chest-only V of a flap collar: solid, with a rim, outline only, or two outlines (c1 outside, c2 inside)
-  const ring = (g: G, o0: number, d0: number, o1: number, d1: number): void => {
-    g.beginPath()
-    g.moveTo(L0 + o0, 960); g.lineTo(1024, 960 + d0); g.lineTo(R0 - o0, 960); g.closePath()
-    g.moveTo(L0 + o1, 960); g.lineTo(1024, 960 + d1); g.lineTo(R0 - o1, 960); g.closePath()
-    g.fill('evenodd')
-  }
-  if (st === 'cvSolid') V('cv1', cs.c1, (g) => vPath(g, 0, depth))
-  if (st === 'cvRim') { V('cv1', cs.c1, (g) => vPath(g, 0, depth)); V('cv2', cs.c2, (g) => vPath(g, rim, inner(1))) }
-  if (st === 'cvLine') V('cv1', cs.c1, (g) => ring(g, 0, depth, rim, inner(1)))
-  if (st === 'cvDouble') {
-    const gp = n('gap')
-    V('cv1', cs.c1, (g) => ring(g, 0, depth, rim, inner(1)))
-    V('cv2', cs.c2, (g) => ring(g, rim + gp, inner(1 + gp / rim), 2 * rim + gp, inner(2 + gp / rim)))
-  }
-  if (st === 'cvPlacket') { const pw = n('pw'), pl = n('pl'); V('cvp', cs.c1, (g) => g.fillRect(1024 - pw / 2, 960, pw, pl)) }
   // crossed V: one side of the V runs over the other (left / right)
   const half = (g: G, right: boolean, inset: number, dp: number): void => { g.beginPath(); if (right) { g.moveTo(1024 - 40 * open + inset, 960); g.lineTo(1024 + 18, 960 + dp); g.lineTo(R0 - inset, 960) } else { g.moveTo(L0 + inset, 960); g.lineTo(1024 - 18, 960 + dp); g.lineTo(1024 + 40 * open - inset, 960) } g.closePath(); g.fill() }
   if (st === 'vSlimL' || st === 'vSlimR' || st === 'vInsertR3') {

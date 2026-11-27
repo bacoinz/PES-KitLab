@@ -2,6 +2,10 @@
 
 All notable changes to PES KitLab. Newest first. Format based on [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.5.34] - 2026-11-27
+### Changed
+- Flap collar designs ("Flap collar: …" under Collar) are now painted on the collar's own texture (the lower face of the collar strip, below the fold) instead of on the chest of the shirt. Their options are now the rim / line width, the gap, and the placket width. Collars with a V on the chest ("V overlay" etc.) are unchanged.
+
 ## [0.5.32] - 2026-11-26
 ### Added
 - The "Different world" check now also lists teams that only have a draft (never exported) and whose ID no longer belongs to the same team, with the draft's kit thumbnails. Moving renames the draft to the new ID. Name suggestions ignore generic club words (SC, FC, Clube, Futebol…), so "Caldas SC" is no longer matched with "SC Freiburg".
