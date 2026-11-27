@@ -690,13 +690,19 @@ function sleeveFrameDraw(l: G, L: OverlayLayer, i: number): void {
  * sleeve's drawing simply goes on past the armhole (the sleeve shares the shirt's texture coordinates there), clipped
  * to that shoulder shape on the front / back. Added to the front / back channel of the layer's zone mask.
  */
-function withShoulder(draw: ((l: G) => void) | null, L: OverlayLayer, front: boolean): ((l: G) => void) | null {
+function withShoulder(draw: ((l: G) => void) | null, L: OverlayLayer, front: boolean, other?: (l: G) => void): ((l: G) => void) | null {
   const zones = L.zones ?? ['front', 'back']
+  // "Também nos ombros": the other side's drawing goes on over this side's shoulder strip, past the shoulder seam
+  // (only when this side is not a zone of the layer, else it would be drawn twice)
+  if (shoulderShape && L.onShoulders && L.kind !== 'text' && other && !zones.includes(front ? 'front' : 'back')) {
+    const rg = shoulderShape
+    return (l) => { l.save(); l.beginPath(); raglanPath(l, rg, front, false); raglanPath(l, rg, front, true); l.clip(); other(l); l.restore() }
+  }
   // follows the sleeves row: with "Mangas com ombros" the shoulder (raglan) area belongs to the sleeves — a layer
   // with "Mangas" goes on over it (the sleeve's own drawing, past the armhole), a chest / back layer stops at the
   // raglan seam; without shoulders nothing changes
   const rg = shoulderShape
-  const sl = zones.includes('sleeves') || !!L.onShoulders // "Também nos ombros" covers the shoulder area like "Mangas" does
+  const sl = zones.includes('sleeves')
   if (!rg || L.kind === 'text' || L.sleeveMap === 'continue' || (!sl && !draw)) return draw
   return (l) => {
     if (draw) {
@@ -720,15 +726,17 @@ function withShoulder(draw: ((l: G) => void) | null, L: OverlayLayer, front: boo
 function zoneDraws(L: OverlayLayer): (((l: G) => void) | null)[] {
   const zones = L.zones ?? ['front', 'back']
   const textual = L.kind === 'text'
-  return [
-        withShoulder(zones.includes('front') ? (l) => drawFrontLayer(l, L) : null, L, true),
-        withShoulder(zones.includes('back') ? (l) => {
+  const frontD = (l: G) => drawFrontLayer(l, L)
+  const backD = (l: G) => {
           // graphics flip vertically about the seam (sides line up); text rotates 180° to read from behind
           // (mirrored about BACK_AXIS: on the game's shirt that is where front and back meet at the side seams)
           if (textual) { l.translate(1024, BACK_AXIS); l.rotate(Math.PI); l.translate(-1024, -BACK_AXIS) } else { l.translate(0, 2 * BACK_AXIS); l.scale(1, -1) }
           if (L.mirrorBack) { l.translate(2048, 0); l.scale(-1, 1) }
           drawFrontLayer(l, L)
-        } : null, L, false),
+        }
+  return [
+        withShoulder(zones.includes('front') ? frontD : null, L, true, backD),
+        withShoulder(zones.includes('back') ? backD : null, L, false, frontD),
         zones.includes('sleeves') && !textual && L.sleeveMap === 'continue' ? (l) => sleeveContinue(l, L) : zones.includes('sleeves') && !textual ? (l) => {
           // the front design drawn once on each sleeve: torso width → around the arm (its middle on the top of the arm),
           // shoulder→hem → shoulder→cuff; the right sleeve is the left one mirrored (so is a rotation); "Espelhar" on a
@@ -1280,7 +1288,7 @@ async function layerPassesRaw(out: Pass[], L: OverlayLayer, all: OverlayLayer[],
     const zones = L.zones ?? ['front', 'back']
     // with "Mangas com ombros" a sleeves layer also draws the shoulders in its front / back channels (withShoulder):
     // those channels must pass too (one-colour patterns / graphics were cut at the armhole)
-    const sh = !!shoulderShape && zones.includes('sleeves') && L.kind !== 'text'
+    const sh = !!shoulderShape && (zones.includes('sleeves') || !!L.onShoulders) && L.kind !== 'text'
     out.push({ t: 'fill', fill, mask, mask2, mask2Invert: L.maskInvert, clip: 'zones', zoneSel: [zones.includes('front') || sh ? 1 : 0, zones.includes('back') || sh ? 1 : 0, zones.includes('sleeves') ? 1 : 0], opacity: op, blend })
     return
   }
