@@ -373,7 +373,7 @@ export function KitViewer({ texture, version = 0, collar, longSleeves, shortsMod
     cam.position.set(0, 1.15, 2.6)
     const ctl = new OrbitControls(cam, renderer.domElement)
     ctl.target.set(0, 1.0, 0)
-    if (linkRef.current) { ctl.target.set(0, 0.95, 0); cam.position.set(0, 1.05, 2.6) } // Kits Recentes: kits higher in the frame
+    if (linkRef.current) { ctl.target.set(0, 0.9, 0); cam.position.set(0, 1.0, 2.6) } // Kits Recentes: kits higher in the frame
     ctl.enableDamping = true
     ctl.minDistance = 0.8
     ctl.maxDistance = 5

@@ -2,6 +2,10 @@
 
 All notable changes to PES KitLab. Newest first. Format based on [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.5.45] - 2026-11-27
+### Changed
+- Recent Kits: the 3D kits sit a little higher.
+
 ## [0.5.44] - 2026-11-27
 ### Fixed
 - Recent Kits: the 3D kits no longer cut off the collar; they sit a little lower and smaller than in 0.5.43.
