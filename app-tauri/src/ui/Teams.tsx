@@ -24,7 +24,7 @@ function useVisible(ref: React.RefObject<HTMLElement>): boolean {
 }
 
 /** Kit order on the cards: players first (p1, p2, …), then goalkeepers. */
-const slotRank = (s: string): number => { const m = s.match(/^([a-z]+)(\d+)/i); if (!m) return 999; return (m[1].toLowerCase() === 'p' ? 0 : 100) + Number(m[2]) }
+export const slotRank = (s: string): number => { const m = s.match(/^([a-z]+)(\d+)/i); if (!m) return 999; return (m[1].toLowerCase() === 'p' ? 0 : 100) + Number(m[2]) }
 
 /** Mouse wheel over a kit row scrolls it sideways (only when it overflows, otherwise the page scrolls). */
 const wheelX = (el: HTMLDivElement | null): void => {

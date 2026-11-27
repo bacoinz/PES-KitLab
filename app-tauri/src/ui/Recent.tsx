@@ -3,7 +3,9 @@ import { useApp } from '../state'
 import { composeKit } from '../compositor/compose'
 import { KitViewer } from '../three/KitViewer'
 import { SLOT_LABEL, migrateProject, type KitDesign, type TeamProject } from '../model/design'
-import { Emblem } from './Teams'
+import { Emblem, slotRank } from './Teams'
+import { loadAtlases } from '../compositor/atlases'
+import { decorationOverlay } from '../compositor/decorate'
 
 const MAX = 12
 const projCache = new Map<string, Promise<TeamProject | null>>()
@@ -16,22 +18,31 @@ const loadProj = (id: number, at: string): Promise<TeamProject | null> => {
   if (!p) { p = window.kc.loadDraft(id).then((j) => (j ? migrateProject(JSON.parse(j) as TeamProject) : null)).catch(() => null); projCache.set(k, p) }
   return p
 }
-const loadTex = (p: TeamProject, at: string, kit: KitDesign): Promise<OffscreenCanvas> => {
-  const k = `${p.teamId}:${at}:${kit.slot}`
+type Deco = { name: string; num: string } | null
+const loadTex = (p: TeamProject, at: string, kit: KitDesign, deco: Deco): Promise<OffscreenCanvas> => {
+  const k = `${p.teamId}:${at}:${kit.slot}:${deco ? deco.name + '|' + deco.num : ''}`
   let t = texCache.get(k)
-  if (!t) { t = composeKit(kit, p.assets); texCache.set(k, t) }
+  if (!t) {
+    t = (async () => {
+      if (!deco) return composeKit(kit, p.assets)
+      const a = await loadAtlases(p.teamId, kit.slot, kit.numbers, p.assets).catch(() => ({}) as Record<string, undefined>)
+      const img = decorationOverlay({ back: a.back, leg: a.leg, name: a.name, config: kit.config, playerName: deco.name, number: deco.num, nameBelow: kit.numbers.nameBelow })
+      return composeKit(kit, p.assets, { overlay: { key: 'deco:' + k, img } })
+    })()
+    texCache.set(k, t)
+  }
   return t
 }
 
-function KitView({ proj, at, slot, link }: { proj: TeamProject; at: string; slot: string | null; link: { az: number; pol: number; stamp: number; drag: boolean } }): JSX.Element {
+function KitView({ proj, at, slot, deco, link }: { proj: TeamProject; at: string; slot: string | null; deco: Deco; link: { az: number; pol: number; stamp: number; drag: boolean } }): JSX.Element {
   const kit = proj.kits.find((k) => k.slot === slot)
   const [tex, setTex] = useState<{ c: OffscreenCanvas; n: number } | null>(null)
   useEffect(() => {
     if (!kit) return
     let alive = true
-    loadTex(proj, at, kit).then((c) => { if (alive) setTex((o) => ({ c, n: (o?.n ?? 0) + 1 })) }).catch(() => undefined)
+    loadTex(proj, at, kit, deco).then((c) => { if (alive) setTex((o) => ({ c, n: (o?.n ?? 0) + 1 })) }).catch(() => undefined)
     return () => { alive = false }
-  }, [proj, at, kit])
+  }, [proj, at, kit, deco])
   const cfg = (key: string, d: number): number => { const v = Number(kit?.config[key]); return kit && kit.config[key] !== undefined && Number.isFinite(v) ? v : d }
   if (!kit) return <div className="recent-view" />
   const ab = kit.armband
@@ -50,6 +61,11 @@ export function Recent(): JSX.Element {
     return [...drafts].sort((a, b) => b.savedAt.localeCompare(a.savedAt)).filter((d) => byId.has(d.teamId)).slice(0, MAX).map((d) => ({ d, t: byId.get(d.teamId)! }))
   }, [drafts, teams])
   const [sel, setSel] = useState<number | null>(null)
+  const [showNames, setShowNames] = useState(() => { try { return localStorage.getItem('kc.showNames') !== '0' } catch { return true } })
+  const [sampleName, setSampleName] = useState(() => { try { return localStorage.getItem('kc.sampleName') ?? 'JOGADOR' } catch { return 'JOGADOR' } })
+  const [sampleNum, setSampleNum] = useState(() => { try { return localStorage.getItem('kc.sampleNum') ?? '10' } catch { return '10' } })
+  useEffect(() => { try { localStorage.setItem('kc.showNames', showNames ? '1' : '0'); localStorage.setItem('kc.sampleName', sampleName); localStorage.setItem('kc.sampleNum', sampleNum) } catch { /* ignore */ } }, [showNames, sampleName, sampleNum])
+  const deco = useMemo<Deco>(() => (showNames ? { name: sampleName, num: sampleNum } : null), [showNames, sampleName, sampleNum])
   const cur = recent.find((r) => r.t.id === sel) ?? recent[0]
   const at = cur?.d.savedAt ?? ''
   const [proj, setProj] = useState<TeamProject | null>(null)
@@ -61,7 +77,7 @@ export function Recent(): JSX.Element {
     let alive = true
     loadProj(cur.t.id, at).then((p) => {
       if (!alive || !p) return
-      setProj(p); setShown([p.kits[0]?.slot ?? null, p.kits[1]?.slot ?? null]); nextRef.current = 0
+      setProj(p); const ks = [...p.kits].sort((a, b) => slotRank(a.slot) - slotRank(b.slot)); setShown([ks[0]?.slot ?? null, ks[1]?.slot ?? null]); nextRef.current = 0
     })
     return () => { alive = false }
   }, [cur?.t.id, at]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -95,17 +111,26 @@ export function Recent(): JSX.Element {
                 <button className="btn small primary" onClick={(e) => { e.stopPropagation(); edit(t.id) }}>Continuar edição</button>
               </div>
               <div className="kits-row">
-                {Object.entries(d.thumbs).map(([slot, src]) => <div key={slot} className="kit-thumb draft" title={SLOT_LABEL[slot] ?? slot}><img src={src} alt={slot} /></div>)}
+                {Object.entries(d.thumbs).sort((a, b) => slotRank(a[0]) - slotRank(b[0])).map(([slot, src]) => <div key={slot} className="kit-thumb draft" title={SLOT_LABEL[slot] ?? slot}><img src={src} alt={slot} /></div>)}
               </div>
             </div>
           ))}
         </div>
         <div className="recent-stage">
           {proj && <>
-            <KitView proj={proj} at={at} slot={shown[0]} link={link} />
-            <KitView proj={proj} at={at} slot={shown[1]} link={link} />
+            <KitView proj={proj} at={at} slot={shown[0]} deco={deco} link={link} />
+            <KitView proj={proj} at={at} slot={shown[1]} deco={deco} link={link} />
+            <div className="name-preview">
+              <label className="check"><input type="checkbox" checked={showNames} onChange={(e) => setShowNames(e.target.checked)} /> Nome e número</label>
+              {showNames && (
+                <>
+                  <input className="np-name" value={sampleName} maxLength={16} onChange={(e) => setSampleName(e.target.value.toUpperCase().replace(/[^A-Z. ]/g, ''))} title="Nome de exemplo" />
+                  <input className="np-num" value={sampleNum} maxLength={2} onChange={(e) => setSampleNum(e.target.value.replace(/\D/g, ''))} title="Número de exemplo" />
+                </>
+              )}
+            </div>
             <div className="recent-pick">
-              {proj.kits.map((k) => <button key={k.slot} className={'btn small' + (shown.includes(k.slot) ? ' primary' : '')} onClick={() => pick(k.slot)}>{SLOT_LABEL[k.slot] ?? k.slot}</button>)}
+              {[...proj.kits].sort((a, b) => slotRank(a.slot) - slotRank(b.slot)).map((k) => <button key={k.slot} className={'btn small' + (shown.includes(k.slot) ? ' primary' : '')} onClick={() => pick(k.slot)}>{SLOT_LABEL[k.slot] ?? k.slot}</button>)}
             </div>
           </>}
         </div>

@@ -2,7 +2,13 @@
 
 All notable changes to PES KitLab. Newest first. Format based on [Keep a Changelog](https://keepachangelog.com/).
 
-## [0.5.48] - 2026-11-27
+## [0.5.49] - 2026-11-27
+### Fixed
+- Recent Kits: the kits of each team are now in the right order (Home, Away, Third, ... then goalkeepers) in the thumbnails, the 3D view and the picker buttons.
+### Added
+- Recent Kits 3D: "Name and number" option (on by default), with editable sample name and number, shared with the Editor.
+
+ - 2026-11-27
 ### Fixed
 - "Also on the shoulders" now works on kits without "Sleeves with shoulders": a chest or back layer carries on over the shoulder seam onto the other side, inside the shoulder area that "Sleeves with shoulders" would cover (its default shape). Before, it only did anything when that option was on.
 - With "Also on the shoulders" on, the layer offset goes further (up to 900) so the layer can be moved over the shoulder.
