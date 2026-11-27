@@ -2,6 +2,10 @@
 
 All notable changes to PES KitLab. Newest first. Format based on [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.5.35] - 2026-11-27
+### Added
+- Collar designs for flap (polo) collars now come in two groups in Add layer → Designs: "Collar · inside the flaps" (the five designs renamed "Inside the flaps: …", painted on the lower half of the collar strip) and the new "Collar · outside the flaps" (painted on the upper half of the strip): Plain, Rim (both edges, only next to the flaps, or only the top edge, with width), Stripes (number, thickness, spacing, distance from the fold, alternate colour 2 / 3), Vertical stripes (thickness, spacing, offset, alternate colours) and Ends in another colour (width). Both groups work on any collar model, flaps or not.
+
 ## [0.5.34] - 2026-11-27
 ### Changed
 - Flap collar designs ("Flap collar: …" under Collar) are now painted on the collar's own texture (the lower face of the collar strip, below the fold) instead of on the chest of the shirt. Their options are now the rim / line width, the gap, and the placket width. Collars with a V on the chest ("V overlay" etc.) are unchanged.

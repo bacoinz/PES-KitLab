@@ -299,6 +299,8 @@ export type CollarStyle = 'solid' | 'tipped' | 'twoTone' | 'stripes2' | 'stripes
   | 'front1' | 'front2' | 'front3' | 'innerTrim' | 'outerTrim' | 'doubleTrim' | 'stripes4' | 'vSlimL' | 'vSlimR' | 'vInsertR3' | 'vLine' | 'placketStripe' | 'placketWide'
   // chest only (the V under the flaps of a polo collar): they never touch the collar band, so a flap design goes in one layer and these in another
   | 'cvSolid' | 'cvRim' | 'cvLine' | 'cvDouble' | 'cvPlacket'
+  // flap collars, outside of the flaps: the upper half of the collar strip (above the fold)
+  | 'coSolid' | 'coRim' | 'coStripes' | 'coStripesV' | 'coFront'
 /**
  * Collar design. `front`: the part of the collar model that lies on the chest (flaps, lining) — 'base' paints it
  * in the shirt colour (default: no torso design showing through in pieces), 'design' leaves the shirt design.

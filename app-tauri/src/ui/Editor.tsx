@@ -57,7 +57,7 @@ const ADD_ORDER = ['Designs', 'Caneta', 'Padrão', 'Padrão personalizado', 'Ima
 const DESIGN_CAT: Record<string, string> = { vbands: 'Riscas', hbands: 'Faixas & Xadrez', checkers: 'Faixas & Xadrez', zigzag: 'Riscas', waves: 'Riscas', cross: 'Faixas & Xadrez', cross2: 'Faixas & Xadrez', cross2v2: 'Faixas & Xadrez', rect: 'Padrões & Formas', triangle: 'Padrões & Formas', circle: 'Padrões & Formas', shapes: 'Padrões & Formas' }
 const SHAPE_CAT: Record<string, string> = { band: 'Faixas & Xadrez', stripeH: 'Faixas & Xadrez', stripeV: 'Faixas & Xadrez', hem: 'Faixas & Xadrez', panelSides: 'Painéis Laterais', shoulders: 'Painéis de Ombro', yoke: 'Gola', collarV: 'Gola' }
 /** Order of the Designs panel's categories (the rest after them). */
-const CAT_ORDER = ['Riscas', 'Faixas & Xadrez', 'Gradientes', 'Gola', 'Painéis', 'Painéis Laterais', 'Painéis de Ombro', 'Punhos', 'Padrões & Formas']
+const CAT_ORDER = ['Riscas', 'Faixas & Xadrez', 'Gradientes', 'Gola', 'Gola · dentro das abas', 'Gola · fora das abas', 'Painéis', 'Painéis Laterais', 'Painéis de Ombro', 'Punhos', 'Padrões & Formas']
 const catRank = (c: string): number => { const i = CAT_ORDER.indexOf(c); return i < 0 ? CAT_ORDER.length : i }
 /** Folders of the Graphics library (and the built-in groups) merged into the panel's categories. */
 function graphicCat(c: string): string {
@@ -2309,7 +2309,7 @@ export function Editor(): JSX.Element {
         }))),
         // the cuffs of the kit itself (one colour band at the end of every sleeve)
         ...(P === 'torso' ? CUFF_STYLES.filter(([id]) => id !== 'none').map(([id, label]) => ({ id: 'cuffs:' + id, label: 'Punho do kit · ' + label, category: 'Punhos', load: () => kitPreview3d({ ...stripLogos(pvKit), cuffs: { c1: PV[0], c2: PV[1], width: kit.cuffs?.width ?? 60, style: id as 'solid' } }, assets, 'cuff', 'cs:' + id + JSON.stringify([kit.cuffs?.width, PV, PVB])) })) : []),
-        ...(P === 'torso' ? COLLAR_DESIGNS.filter((c) => !c[3]).map(([id, label]) => ({ id: 'collar:' + id, label, category: 'Gola', load: async () => {
+        ...(P === 'torso' ? COLLAR_DESIGNS.filter((c) => !c[3]).map(([id, label]) => ({ id: 'collar:' + id, label, category: id.startsWith('cv') ? 'Gola · dentro das abas' : id.startsWith('co') ? 'Gola · fora das abas' : 'Gola', load: async () => {
           const cs = { style: id, c1: PV[0], c2: PV[1], c3: PV[2] }
           const t = await composeKit({ ...stripLogos(pvKit), collar: cs }, assets, { scale: 0.25 })
           return collarPreview(cfg('Collar', 66), t, 'cd:' + id + JSON.stringify([cs, PVB]))
