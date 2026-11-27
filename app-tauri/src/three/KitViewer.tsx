@@ -290,6 +290,7 @@ const LIGHTS: Record<LightPreset, LP> = {
   darkR: { exp: 0.8, env: 0.06, key: 2.2, color: 0xffffff, pos: [4, 1.5, 0.5], fill: 0.05, fpos: [0, 1, 2] },
   darkL: { exp: 0.8, env: 0.06, key: 2.2, color: 0xffffff, pos: [-4, 1.5, 0.5], fill: 0.05, fpos: [0, 1, 2] }
 }
+const UP = new THREE.Vector3(0, 1, 0)
 export type EnvKind = 'room' | 'studio' | 'outdoor'
 export const ENVS: [EnvKind, string][] = [['room', 'Interior'], ['studio', 'Estúdio claro'], ['outdoor', 'Exterior (céu)']]
 /** Small scenes rendered into environment maps (soft image-based light). */
@@ -381,8 +382,8 @@ export function KitViewer({ texture, version = 0, collar, longSleeves, shortsMod
     let dragging = false
     ctl.addEventListener('start', () => { dragging = true; if (linkRef.current) linkRef.current.drag = true })
     ctl.addEventListener('end', () => { dragging = false; if (linkRef.current) linkRef.current.drag = false })
-    const key = new THREE.DirectionalLight(0xffffff, 0.55); key.position.set(1.5, 2.5, 3); scene.add(key)
-    const fill = new THREE.DirectionalLight(0xffffff, 0); fill.position.set(-2, 1, 2); scene.add(fill)
+    const key = new THREE.DirectionalLight(0xffffff, 0.55); key.userData.base = new THREE.Vector3(1.5, 2.5, 3); scene.add(key)
+    const fill = new THREE.DirectionalLight(0xffffff, 0); fill.userData.base = new THREE.Vector3(-2, 1, 2); scene.add(fill)
     const tex = new THREE.Texture()
     tex.flipY = false
     tex.colorSpace = THREE.SRGBColorSpace
@@ -440,6 +441,10 @@ export function KitViewer({ texture, version = 0, collar, longSleeves, shortsMod
       if (k.map !== m.map || k.roughnessMap !== m.roughnessMap) { k.map = m.map; k.roughnessMap = m.roughnessMap; k.needsUpdate = true }
       k.roughness = m.roughness; k.envMapIntensity = m.envMapIntensity
       if (consumeSharedTouched()) renderer.resetState()
+      // lights follow the camera's turn around the kit (preset positions are for a camera in front)
+      const az = ctl.getAzimuthalAngle()
+      s.key.position.copy(s.key.userData.base).applyAxisAngle(UP, az)
+      s.fill.position.copy(s.fill.userData.base).applyAxisAngle(UP, az)
       ctl.update(); renderer.render(scene, cam); s.raf = requestAnimationFrame(loop)
     }
     // game pieces: front faces only, plus an inside-out copy lit like the outside (folds show the cloth's other side
@@ -699,8 +704,8 @@ export function KitViewer({ texture, version = 0, collar, longSleeves, shortsMod
     const s = st.current
     if (!s) return
     const L = LIGHTS[lightPreset] ?? LIGHTS.hdri
-    s.key.intensity = L.key; s.key.color.setHex(L.color); s.key.position.set(...L.pos)
-    s.fill.intensity = L.fill; s.fill.color.setHex(L.fcolor ?? 0xffffff); s.fill.position.set(...L.fpos)
+    s.key.intensity = L.key; s.key.color.setHex(L.color); s.key.userData.base = new THREE.Vector3(...L.pos)
+    s.fill.intensity = L.fill; s.fill.color.setHex(L.fcolor ?? 0xffffff); s.fill.userData.base = new THREE.Vector3(...L.fpos)
     s.envMul = L.env
     s.mat.envMapIntensity = (0.6 + Math.max(0, Math.min(100, shine)) * 0.008) * L.env
   }, [lightPreset, shine])

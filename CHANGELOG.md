@@ -2,6 +2,10 @@
 
 All notable changes to PES KitLab. Newest first. Format based on [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.5.51] - 2026-11-27
+### Fixed
+- 3D preview: the lights now follow the camera when you orbit the kit, so the back is no longer dark.
+
 ## [0.5.50] - 2026-11-27
 ### Fixed
 - Bulk generator: the "Generate"/"Save" buttons no longer say "1 equipas"; they use "equipa(s)" like the rest of the app, and show a plain label when the count is 0.
