@@ -2,6 +2,10 @@
 
 All notable changes to PES KitLab. Newest first. Format based on [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.5.46] - 2026-11-27
+### Fixed
+- Layers with "Also on the shoulders" now cover the whole "sleeves with shoulders" area, the same as a layer on the sleeves does, instead of stopping short.
+
 ## [0.5.45] - 2026-11-27
 ### Changed
 - Recent Kits: the 3D kits sit a little higher.

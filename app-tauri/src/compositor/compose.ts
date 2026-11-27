@@ -696,7 +696,7 @@ function withShoulder(draw: ((l: G) => void) | null, L: OverlayLayer, front: boo
   // with "Mangas" goes on over it (the sleeve's own drawing, past the armhole), a chest / back layer stops at the
   // raglan seam; without shoulders nothing changes
   const rg = shoulderShape
-  const sl = zones.includes('sleeves')
+  const sl = zones.includes('sleeves') || !!L.onShoulders // "Também nos ombros" covers the shoulder area like "Mangas" does
   if (!rg || L.kind === 'text' || L.sleeveMap === 'continue' || (!sl && !draw)) return draw
   return (l) => {
     if (draw) {
