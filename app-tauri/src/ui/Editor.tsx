@@ -1035,12 +1035,14 @@ export function Editor(): JSX.Element {
     const setOff = (x: number, y: number): void => ch(freeXY ? { x: 1024 + x, y: FRONT_Y - y } : { dx: x, dy: -y })
     const masked = L.kind !== 'image' || (L.fit === 'tile' && L.tileTint === 'color')
     const showColor = masked && L.kind !== 'design'
-    const maskRow = masked ? (
+    const maskRow = (
+      // every layer takes a mask, images and custom patterns included
+
       <Row label="Máscara">
         <Select value={L.maskLayer ?? ''} options={[['', '—'], ...(part === 'torso' ? [['__sleeves', 'Mangas'] as [string, string]] : []), ...kit.layers.filter((x) => x.id !== L.id && x.kind !== 'image' && !(x.kind === 'group' && x.id === L.group) && (x.part === L.part || (part === 'torso' && (x.part === 'shirt' || x.part === 'torso')))).map((x) => [x.id, layerLabel(x)] as [string, string])]} onChange={(maskLayer) => ch({ maskLayer: maskLayer || undefined })} />
         {L.maskLayer && <label className="check"><input type="checkbox" checked={!!L.maskInvert} onChange={(e) => ch({ maskInvert: e.target.checked })} /> Inverter</label>}
       </Row>
-    ) : null
+    )
     // design parameters: the outline goes with the colours, rounding with the deformation; plain shapes have no
     // width / height of their own any more (Tamanho x / y do that)
     const def = L.kind === 'design' ? designDef(L.design) : null

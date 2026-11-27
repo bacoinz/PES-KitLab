@@ -30,7 +30,7 @@ export interface ImagePlacement {
 
 export type Pass =
   | { t: 'fill'; fill: Fill; mask?: MaskSrc; mask2?: MaskSrc; mask2Invert?: boolean; clip: Clip; zoneSel?: [number, number, number]; opacity?: number; blend?: Blend; s2s?: boolean }
-  | { t: 'image'; place: ImagePlacement; clip: Clip; zoneSel?: [number, number, number]; opacity?: number; blend?: Blend }
+  | { t: 'image'; place: ImagePlacement; clip: Clip; zoneSel?: [number, number, number]; opacity?: number; blend?: Blend; mask2?: MaskSrc; mask2Invert?: boolean }
   | { t: 'rgba'; key: string; img: ImageSource | (() => ImageSource); clip: Clip; zoneSel?: [number, number, number]; opacity?: number; blend?: Blend; mask2?: MaskSrc; mask2Invert?: boolean }
   | { t: 'remap'; key: string; data: Uint8Array; clip: Clip; zoneSel?: [number, number, number]; opacity?: number; blend?: Blend }
   | { t: 'tile'; key: string; img: ImageSource; scale: number; clip: Clip; zoneSel?: [number, number, number]; opacity?: number; blend?: Blend }
@@ -162,6 +162,7 @@ void main() {
       }
       im = vec4(mix(u_olC, im.rgb, im.a), max(a, im.a));
     }
+    if (u_mask2Mode > 0) { vec4 q = texture(u_mask2, uv); float m2 = u_mask2Zones ? clamp(dot(q.rgb, zoneW), 0.0, 1.0) : q.r; im.a *= u_mask2Mode == 2 ? 1.0 - m2 : m2; }
     if (im.a <= 0.0) discard;
     src = im;
   } else if (u_type == 2) {
@@ -473,7 +474,7 @@ const imgId = (o: object): number => { let i = imgIds.get(o); if (!i) { i = next
 function passSig(p: Pass): string {
   const common = [p.t, p.clip, p.opacity ?? 1, p.blend ?? '', p.zoneSel?.join(',') ?? '']
   if (p.t === 'fill') return JSON.stringify([...common, p.fill, p.mask?.key ?? '', p.mask2?.key ?? '', !!p.mask2Invert, p.s2s ?? ''])
-  if (p.t === 'image') { const q = p.place; return JSON.stringify([...common, imgId(q.img as object), q.cx, q.cy, q.w, q.h, q.rot, q.tint ?? '', q.color ?? '', q.outlineColor ?? '', q.outlineWidth ?? 0]) }
+  if (p.t === 'image') { const q = p.place; return JSON.stringify([...common, imgId(q.img as object), q.cx, q.cy, q.w, q.h, q.rot, q.tint ?? '', q.color ?? '', q.outlineColor ?? '', q.outlineWidth ?? 0, p.mask2?.key ?? '', !!p.mask2Invert]) }
   if (p.t === 'rgba') return JSON.stringify([...common, p.key, p.mask2?.key ?? '', !!p.mask2Invert])
   if (p.t === 'remap') return JSON.stringify([...common, p.key])
   return JSON.stringify([...common, p.key, p.scale, imgId(p.img as object)])
@@ -565,7 +566,7 @@ function runPasses(passes: Pass[], opt: RenderOptions): Target {
     g.uniform1i(U.u_blend, blend)
     g.uniform1i(U.u_maskMode, 0)
     g.uniform1i(U.u_mask2Mode, 0)
-    if ((p.t === 'fill' || p.t === 'rgba') && p.mask2) {
+    if ((p.t === 'fill' || p.t === 'rgba' || p.t === 'image') && p.mask2) {
       g.activeTexture(g.TEXTURE3); g.bindTexture(g.TEXTURE_2D, maskTex(p.mask2))
       g.uniform1i(U.u_mask2Mode, p.mask2Invert ? 2 : 1)
       g.uniform1i(U.u_mask2Zones, p.mask2.zones ? 1 : 0)

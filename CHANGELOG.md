@@ -2,6 +2,10 @@
 
 All notable changes to PES KitLab. Newest first. Format based on [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.5.40] - 2026-11-27
+### Added
+- Image layers (loose images, full-part "Fit" images, UV texture images and custom patterns) now have a "Mask" row: pick another layer to show the image only where that layer is, with "Invert". Dropping a layer's mask handle on an image layer works too.
+
 ## [0.5.39] - 2026-11-27
 ### Changed
 - "Flap collar: Stripes" starts with strip start 1997, strip height 63, 1 stripe, thickness 3, spacing 6 and distance 8. "Flap collar: Centre stripe" and "Flap collar: Two stripes" are removed from the menu (kits that used them still draw).

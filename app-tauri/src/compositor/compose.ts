@@ -869,6 +869,13 @@ function blurredImg(img: ImageSource, b: number): { img: ImageSource; grow: numb
   return { img: c, grow: (iw + pad * 2) / Math.max(1, iw) }
 }
 
+/** Image layers with a mask layer: every image / rgba pass they produced is clipped by it. */
+function maskImagePasses(out: Pass[], from: number, L: OverlayLayer, all: OverlayLayer[], s2s: boolean): void {
+  const m2 = refMask(L, all, s2s)
+  if (!m2) return
+  for (let i = from; i < out.length; i++) { const p = out[i]; if (p.t === 'image' || p.t === 'rgba') { p.mask2 = m2; p.mask2Invert = L.maskInvert } }
+}
+
 /** Image layers set to "one colour": every image pass they produced is tinted with the layer colour. */
 function tintImagePasses(out: Pass[], from: number, L: OverlayLayer): void {
   if (L.tileTint !== 'color') return
@@ -1149,7 +1156,7 @@ async function layerPassesRaw(out: Pass[], L: OverlayLayer, all: OverlayLayer[],
     if (!L.assetId || !assets[L.assetId]) return
     if (!tileImgs.has(L.assetId) && tileImgs.size > 24) tileImgs.clear()
     tileImgs.set(L.assetId, await loadAsset(assets[L.assetId]))
-    if (L.tileTint !== 'color') { tileRgbaPasses(out, L, part, op, blend); return }
+    if (L.tileTint !== 'color') { tileRgbaPasses(out, L, part, op, blend, refMask(L, all, s2s), L.maskInvert); return }
     // one colour: falls through to the mask path below like any graphic layer
   } else if ((L.kind === 'image' && L.fit === 'uv') || (L.kind === 'vector' && L.vspace === 'uv')) {
     // a graphic drawn in the kit's own UV layout: covers the whole texture as it is
@@ -1160,6 +1167,7 @@ async function layerPassesRaw(out: Pass[], L: OverlayLayer, all: OverlayLayer[],
     // only the part of the tab the layer belongs to is taken from it: shirt (front, back, short and long sleeves, collar),
     // shorts or socks. The rest of the texture is ignored.
     const place = { img, cx: S / 2, cy: S / 2, w: S, h: S, rot: 0, ...tint }
+    const first = out.length
     if (part === 'shorts') out.push({ t: 'image', clip: 'shorts', opacity: op, blend, place })
     else if (part === 'socks') out.push({ t: 'image', clip: 'socks', opacity: op, blend, place })
     else if (part === 'sleeves') out.push({ t: 'image', clip: 'sleeves', opacity: op, blend, place })
@@ -1167,6 +1175,7 @@ async function layerPassesRaw(out: Pass[], L: OverlayLayer, all: OverlayLayer[],
       out.push({ t: 'image', clip: 'zones', zoneSel: [1, 1, 1], opacity: op, blend, place })
       out.push({ t: 'image', clip: 'collar', opacity: op, blend, place })
     }
+    maskImagePasses(out, first, L, all, s2s)
     return
   } else if (L.kind === 'image') {
     if (!L.assetId || !assets[L.assetId]) return
@@ -1232,6 +1241,7 @@ async function layerPassesRaw(out: Pass[], L: OverlayLayer, all: OverlayLayer[],
         })
       }
       tintImagePasses(out, first, L)
+      maskImagePasses(out, first, L, all, s2s)
       return
     }
     const frames = part === 'shorts' || part === 'socks' ? PART_FRAMES[part] : null
@@ -1246,6 +1256,7 @@ async function layerPassesRaw(out: Pass[], L: OverlayLayer, all: OverlayLayer[],
       out.push({ t: 'image', clip: part, opacity: op, blend, place })
     }
     tintImagePasses(out, first, L)
+    maskImagePasses(out, first, L, all, s2s)
     return
   }
   const mask = layerMask(L, s2s)!
