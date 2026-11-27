@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { useApp, assetFromFile, rawAssetFromFile, previewAssetFromFile, PRESET_TEAM, USER_TPL_TEAM, LAYERSET_TEAM, stepTime } from '../state'
 import type { PanelStyle, TextPlacement, PanelKind, KitDesign, OverlayLayer, Asset, LogoPlacement, LogoTint, Fill, PatternSpec, FabricLayer, FabricZone, Zone, Logos, StitchKind, StitchSpec, TextureSpec } from '../model/design'
 import { describeStep } from './history'
-import { PANEL_STYLES, SLOT_LABEL, ALL_SLOTS, uid, defaultDesign, contrastOn, slotOrder, solid, fillMain, normalizeGroups, dropLayer, migrateKit, LOGO_SIZES, NUMBER_DEFAULTS, STITCH_KINDS, FABRIC_COLLAR, FABRIC_SLEEVE, COLLAR_FABRIC, CUFF_FABRIC, FABRIC_CUFF, SOCK_LAYER_FABRIC, MAIN_FABRIC, HEM_STITCH, SHORTS_HEM_STITCH, MID_STITCH, STITCH_DEFAULT, mergeLogos, copyNumbers, groupColors, swapGroupColor, resolveGroups, kitAssetIds } from '../model/design'
+import { PANEL_STYLES, SLOT_LABEL, ALL_SLOTS, uid, defaultDesign, contrastOn, slotOrder, solid, fillMain, normalizeGroups, dropLayer, migrateKit, LOGO_SIZES, NUMBER_DEFAULTS, STITCH_KINDS, FABRIC_COLLAR, FABRIC_SLEEVE, COLLAR_FABRIC, CUFF_FABRIC, FABRIC_CUFF, SOCK_LAYER_FABRIC, MAIN_FABRIC, HEM_STITCH, SHORTS_HEM_STITCH, MID_STITCH, STITCH_DEFAULT, mergeLogos, copyNumbers, groupColors, swapGroupColor, resolveGroups, kitAssetIds, RAGLAN_DEFAULT } from '../model/design'
 import { TEMPLATES, applyTemplate, applyTpl } from '../model/templates'
 import { PatternGenPanel } from './PatternGenPanel'
 import { VariantsPanel } from './VariantsPanel'
@@ -172,7 +172,6 @@ function TextureRow({ label, list, value, onChange, angle = true, slots, default
 }
 
 /** A new "Mangas com ombros": the user's preferred starting values. */
-const RAGLAN_DEFAULT = { bend: -93, armX: 50, arm: -4, neck: 69, down: 68, neckB: 88, downB: 44 }
 
 /** Embroidery defaults (when a texture is picked). */
 const EMB_DEFAULTS = { scale: 70, angle: 45, opacity: 0.49 }
@@ -1031,7 +1030,8 @@ export function Editor(): JSX.Element {
     const offX = freeXY ? (L.x ?? 1024) - 1024 : L.dx ?? 0
     const offY = freeXY ? FRONT_Y - (L.y ?? (L.kind === 'text' ? 1100 : 1300)) : -(L.dy ?? 0)
     // on the sleeves the drawing runs on down the long sleeves: offsets go far enough to reach their cuffs
-    const offMax = part === 'torso' && (L.zones ?? []).includes('sleeves') ? 2000 : 500
+    // "Também nos ombros": far enough to go over the shoulder onto the other side
+    const offMax = part === 'torso' && (L.zones ?? []).includes('sleeves') ? 2000 : part === 'torso' && L.onShoulders ? 900 : 500
     const setOff = (x: number, y: number): void => ch(freeXY ? { x: 1024 + x, y: FRONT_Y - y } : { dx: x, dy: -y })
     const masked = L.kind !== 'image' || (L.fit === 'tile' && L.tileTint === 'color')
     const showColor = masked && L.kind !== 'design'

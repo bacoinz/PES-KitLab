@@ -4,7 +4,7 @@
  * and placement are GPU work, so editing a colour or moving a logo is instant.
  */
 import type { CollarStyle, CollarSpec, KitDesign, Asset, LogoPlacement, OverlayLayer, Fill, PatternSpec, TextureSpec, StitchSpec } from '../model/design'
-import { hexToRgb, contrastOn, migrateKit, solid, fillMain, luminance, resolveGroups, LOGO_BASE, shortsBase, NUMBER_DEFAULTS } from '../model/design'
+import { hexToRgb, contrastOn, migrateKit, solid, fillMain, luminance, resolveGroups, LOGO_BASE, shortsBase, NUMBER_DEFAULTS, RAGLAN_DEFAULT } from '../model/design'
 import { S, REGIONS, SPOTS, CLEAN_RECTS, pathOf, TORSO, SEAM, SHORTS_FRAME, SOCK_FRAME, LEGS, sleeveSeam, SLEEVE_SEAMS, PANEL, NECK_HOLE, BACK_AXIS, backY, mirrorX, type Pt } from './uv'
 import { drawTorsoPattern, drawSleevePattern, drawShortsPattern, drawSocksPattern, drawTexture } from './patterns'
 import { loadAsset, recolor, cleanRects, imgW, imgH, canvas, ctx2d, type Img } from './images'
@@ -694,8 +694,9 @@ function withShoulder(draw: ((l: G) => void) | null, L: OverlayLayer, front: boo
   const zones = L.zones ?? ['front', 'back']
   // "Também nos ombros": the other side's drawing goes on over this side's shoulder strip, past the shoulder seam
   // (only when this side is not a zone of the layer, else it would be drawn twice)
-  if (shoulderShape && L.onShoulders && L.kind !== 'text' && other && !zones.includes(front ? 'front' : 'back')) {
-    const rg = shoulderShape
+  // (without "Mangas com ombros" the shoulder area is the default one of that option)
+  if (L.onShoulders && L.kind !== 'text' && other && !zones.includes(front ? 'front' : 'back')) {
+    const rg = shoulderShape ?? RAGLAN_DEFAULT
     return (l) => { l.save(); l.beginPath(); raglanPath(l, rg, front, false); raglanPath(l, rg, front, true); l.clip(); other(l); l.restore() }
   }
   // follows the sleeves row: with "Mangas com ombros" the shoulder (raglan) area belongs to the sleeves — a layer
@@ -1288,7 +1289,7 @@ async function layerPassesRaw(out: Pass[], L: OverlayLayer, all: OverlayLayer[],
     const zones = L.zones ?? ['front', 'back']
     // with "Mangas com ombros" a sleeves layer also draws the shoulders in its front / back channels (withShoulder):
     // those channels must pass too (one-colour patterns / graphics were cut at the armhole)
-    const sh = !!shoulderShape && (zones.includes('sleeves') || !!L.onShoulders) && L.kind !== 'text'
+    const sh = ((!!shoulderShape && zones.includes('sleeves')) || !!L.onShoulders) && L.kind !== 'text'
     out.push({ t: 'fill', fill, mask, mask2, mask2Invert: L.maskInvert, clip: 'zones', zoneSel: [zones.includes('front') || sh ? 1 : 0, zones.includes('back') || sh ? 1 : 0, zones.includes('sleeves') ? 1 : 0], opacity: op, blend })
     return
   }

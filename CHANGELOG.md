@@ -2,6 +2,11 @@
 
 All notable changes to PES KitLab. Newest first. Format based on [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.5.48] - 2026-11-27
+### Fixed
+- "Also on the shoulders" now works on kits without "Sleeves with shoulders": a chest or back layer carries on over the shoulder seam onto the other side, inside the shoulder area that "Sleeves with shoulders" would cover (its default shape). Before, it only did anything when that option was on.
+- With "Also on the shoulders" on, the layer offset goes further (up to 900) so the layer can be moved over the shoulder.
+
 ## [0.5.47] - 2026-11-27
 ### Fixed
 - "Also on the shoulders" now carries a chest (or back) layer over the shoulder seam onto the other half of the shoulder strip, the same area "Sleeves with shoulders" covers, instead of stopping at the seam.

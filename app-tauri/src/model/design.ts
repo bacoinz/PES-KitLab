@@ -473,6 +473,9 @@ export function colorsFrom(c1: string, c2: string, c3?: string): KitColors {
 
 export const NONE: PatternSpec = { id: 'none', color: '#ffffff', count: 3, width: 40 }
 
+/** A new "Mangas com ombros": the user's preferred starting values (also the shoulder area of "Também nos ombros" without it). */
+export const RAGLAN_DEFAULT: NonNullable<KitDesign['raglan']> = { bend: -93, armX: 50, arm: -4, neck: 69, down: 68, neckB: 88, downB: 44 }
+
 export function defaultDesign(slot: string, c1 = '#1f4fb4', c2 = '#ffffff'): KitDesign {
   const d = migrateKit({
     slot,
