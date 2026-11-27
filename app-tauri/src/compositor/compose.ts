@@ -1285,7 +1285,7 @@ export const COLLAR_DESIGNS: [CollarStyle, string, number, boolean?][] = [
   ['vSlimL', 'V cruzado (esquerda)', 2], ['vSlimR', 'V cruzado (direita)', 2], ['vInsertR3', 'V cruzado (3 cores)', 3],
   ['placket', 'Peitilho', 2], ['placketStripe', 'Peitilho com risca', 3],
   // flap collars: the V strip under the flaps = the outer face of the collar strip (below the fold)
-  ['cvSolid', 'Gola de abas: Lisa', 1], ['cvRim', 'Gola de abas: Rebordo', 2], ['cvLine', 'Gola de abas: Risca ao meio', 2], ['cvDouble', 'Gola de abas: Duas riscas', 2],
+  ['cvSolid', 'Gola de abas: Lisa', 1], ['cvRim', 'Gola de abas: Rebordo', 2], ['cvLine', 'Gola de abas: Risca ao meio', 2, true], ['cvDouble', 'Gola de abas: Duas riscas', 2, true],
   ['cvStripes', 'Gola de abas: Riscas', 3], ['cvStripesV', 'Gola de abas: Riscas verticais', 3], ['cvPlacket', 'Gola de abas: Pontas de outra cor', 2],
   // names of 0.5.35 (same designs as the cv ones), kept so saved kits still draw
   ['coSolid', 'Fora das abas: Lisa', 1, true], ['coRim', 'Fora das abas: Rebordo', 2, true], ['coStripes', 'Fora das abas: Riscas', 3, true], ['coStripesV', 'Fora das abas: Riscas verticais', 3, true], ['coFront', 'Fora das abas: Pontas de outra cor', 2, true],
@@ -1358,7 +1358,7 @@ export function collarDefaults(st0: CollarStyle, width?: number): Record<string,
     case 'cvRim': return { y: 1980, h: 54, pos: 'both', rim: 8 }
     case 'cvLine': return { y: 1980, h: 54, lineW: 10, offset: 0 }
     case 'cvDouble': return { y: 1980, h: 54, lineW: 6, gap: 8, offset: 0 }
-    case 'cvStripes': return { y: 1980, h: 54, alt: '0', count: 3, lineW: 6, gap: 6, offset: 8 }
+    case 'cvStripes': return { y: 1997, h: 63, alt: '0', count: 1, lineW: 3, gap: 6, offset: 8 }
     case 'cvStripesV': return { y: 1980, h: 54, alt: '0', lineW: 30, gap: 30, offset: 0 }
     case 'cvPlacket': return { y: 1980, h: 54, pw: 60 }
     case 'placket': return { pw: 40, pl: 255 }

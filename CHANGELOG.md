@@ -2,6 +2,10 @@
 
 All notable changes to PES KitLab. Newest first. Format based on [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.5.39] - 2026-11-27
+### Changed
+- "Flap collar: Stripes" starts with strip start 1997, strip height 63, 1 stripe, thickness 3, spacing 6 and distance 8. "Flap collar: Centre stripe" and "Flap collar: Two stripes" are removed from the menu (kits that used them still draw).
+
 ## [0.5.38] - 2026-11-27
 ### Fixed
 - Flap collar designs now paint the V strip under the flaps where it really is on the texture (the lowest rows of the collar strip, y ≈ 1980–2034, found with the debug brush) instead of the rows just below the fold. New options "Strip start (from the top)" and "Strip height" move and resize it.
