@@ -373,7 +373,7 @@ export function KitViewer({ texture, version = 0, collar, longSleeves, shortsMod
     cam.position.set(0, 1.15, 2.6)
     const ctl = new OrbitControls(cam, renderer.domElement)
     ctl.target.set(0, 1.0, 0)
-    if (linkRef.current) { ctl.target.set(0, 0.85, 0); cam.position.set(0, 0.95, 2.6) } // Kits Recentes: kits higher in the frame
+    if (linkRef.current) { ctl.target.set(0, 0.95, 0); cam.position.set(0, 1.05, 2.6) } // Kits Recentes: kits higher in the frame
     ctl.enableDamping = true
     ctl.minDistance = 0.8
     ctl.maxDistance = 5
@@ -401,7 +401,7 @@ export function KitViewer({ texture, version = 0, collar, longSleeves, shortsMod
       renderer.domElement.style.width = '100%'; renderer.domElement.style.height = '100%'
       cam.aspect = w / Math.max(1, h)
       // narrow view (a side panel open): widen the view instead of cutting the kit at the sides
-      cam.zoom = linkRef.current ? 1.1 * Math.min(1, cam.aspect / 0.75) : Math.min(1, cam.aspect / 1.1)
+      cam.zoom = linkRef.current ? Math.min(1, cam.aspect / 0.75) : Math.min(1, cam.aspect / 1.1)
       cam.updateProjectionMatrix()
     }
     const ro = new ResizeObserver(resize)
