@@ -1,5 +1,5 @@
 import type React from 'react'
-import type { KitDesign, TeamProject, Asset, OverlayLayer } from '../../model/design'
+import type { KitDesign, TeamProject, Asset, OverlayLayer, Fill } from '../../model/design'
 import type { GlyphAtlas } from '../../compositor/decorate'
 import type { CamView } from '../../three/KitViewer'
 import type { Tab, Fly } from './consts'
@@ -22,6 +22,7 @@ export interface TabCtx {
   cfg: (key: string, d: number) => number
   setCfg: (key: string, v: number | string) => void
   setLayer: (id: string, fn: (l: OverlayLayer) => OverlayLayer) => void
+  setFill: (part: 'shirt' | 'sleeves' | 'shorts' | 'socks', f: Fill) => void
   /** onPointerDown handler that points the 3D camera at a view */
   at: (view: CamView) => (e: React.PointerEvent) => void
 }

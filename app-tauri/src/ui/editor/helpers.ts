@@ -54,3 +54,5 @@ export function panelLabel(L: OverlayLayer): string {
   const st = PANEL_STYLES.find((x) => x[0] === (L.pstyle ?? 'solid'))?.[1] ?? 'Liso'
   return (PANEL_LABEL[L.panel ?? 'sides'] ?? 'Painel') + ' · ' + st
 }
+/** The kit without the crest, brand and sponsors (the layer previews show only the design). */
+export const stripLogos = (k: KitDesign): KitDesign => ({ ...k, logos: { ...k.logos, sponsors: [], backSponsors: [], sleeveBadges: [], crest: { ...k.logos.crest, enabled: false }, brand: { ...k.logos.brand, enabled: false } } })

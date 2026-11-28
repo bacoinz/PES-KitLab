@@ -11,6 +11,8 @@ import { layerLabel, designCols } from './helpers'
 import { LayerEditor } from './LayerEditor'
 import type { TabCtx } from './ctx'
 
+export type ListProps = Omit<Parameters<typeof LayerList>[0], 'ctx' | 'part' | 'fixed'>
+
 export function LayerList({ ctx, part, fixed, openLayer, setOpenLayer, setCtx, setSetsOpen, setTexPick, setVecEdit, pv3 }: {
   ctx: TabCtx; part: 'torso' | 'shorts' | 'socks'; fixed: FixedRow[]
   openLayer: string | null; setOpenLayer: (id: string | null) => void

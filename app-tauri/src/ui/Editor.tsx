@@ -41,7 +41,7 @@ import { kitPreview3d, templatePreview, patternPreview, texturePreview, shapePre
 import type { NumberSet } from '@shared/ipc'
 import type { PartNumSpec } from '../model/design'
 import { type Tab, TAB_ICONS, TAB_SHORT, TABS, CLEAN_AREAS, SHAPES, STRIPED, DESIGN_CAT, SHAPE_CAT, PANEL_LABEL, type FixedRow, PANELS, SHIRT_MODELS, CUFF_STYLES, ZONES, PATTERN_LISTS, RECOLOR_PARTS, type Fly, KC_DRAG, CAM_LABELS, COLLAR_SHAPES, TEXT_PLACEMENTS, FRONT_Y, ROT_SNAPS, type ListKey } from './editor/consts'
-import { catRank, graphicCat, layerLabel, readWidth, partPalettes, partSpec, newLogo, designCols, panelLabel } from './editor/helpers'
+import { stripLogos, catRank, graphicCat, layerLabel, readWidth, partPalettes, partSpec, newLogo, designCols, panelLabel } from './editor/helpers'
 import type { TabCtx } from './editor/ctx'
 import { OriginTab } from './editor/OriginTab'
 import { LogosTab } from './editor/LogosTab'
@@ -49,6 +49,8 @@ import { NumbersTab } from './editor/NumbersTab'
 import { ArmbandTab } from './editor/ArmbandTab'
 import { LayerEditor } from './editor/LayerEditor'
 import { LayerList } from './editor/LayerList'
+import { RecolorRows } from './editor/RecolorRows'
+import { ShirtTab } from './editor/ShirtTab'
 import { LogoShineCtx, TextureRow, EMB_DEFAULTS, LogoBlock, FontSelect, FontPicker, Chip, Toggle, BlendSelect, ZonePicker, StitchEditor, ShineRow, patternMask } from './editor/parts'
 
 let layerClipboard: { layers: OverlayLayer[]; assets: Record<string, Asset> } | null = null
@@ -508,34 +510,6 @@ export function Editor(): JSX.Element {
     up((k) => ({ ...k, numbers: { ...k.numbers, mode: 'file', ...ids } }))
   }
 
-  const recolorRows = (group: string): JSX.Element | null => {
-    if (kit.base.kind !== 'image') return null
-    return (
-      <>
-        <div className="muted small">Cores detetadas no kit importado — muda a cor e o sombreado/tecido mantém-se.</div>
-        {RECOLOR_PARTS[group].map(([part, label]) => (
-          <div key={part} className="recolor-part">
-            <div className="sub-title">{label}</div>
-            {(partPal[part] ?? []).map((from, i) => {
-              const m = kit.base.recolor?.find((r) => r.from === from && r.part === part)
-              return (
-                <Row key={from} label="">
-                  <span className="swatch big" style={{ background: from }} /> →
-                  <ColorInput value={m?.to ?? from} onChange={(to) => up((k) => ({
-                    ...k,
-                    colors: i === 0 ? { ...k.colors, [part]: to } : k.colors,
-                    base: { ...k.base, recolor: [...(k.base.recolor ?? []).filter((r) => !(r.from === from && r.part === part)), ...(to === from ? [] : [{ from, to, part }])] }
-                  }))} />
-                  {m && <button className="btn tiny ghost" title="Repor" onClick={() => up((k) => ({ ...k, base: { ...k.base, recolor: (k.base.recolor ?? []).filter((r) => !(r.from === from && r.part === part)) } }))}>↺</button>}
-                </Row>
-              )
-            })}
-            {!partPal[part]?.length && <span className="muted small">a analisar…</span>}
-          </div>
-        ))}
-      </>
-    )
-  }
 
 
   /**
@@ -545,29 +519,6 @@ export function Editor(): JSX.Element {
    */
 
 
-  const patternBlock = (part: 'sleeves' | 'shorts' | 'socks', field: 'sleevePattern' | 'shortsPattern' | 'socksPattern', label: string): JSX.Element => {
-    const p = kit[field] as PatternSpec
-    return (
-      <div className="pattern-row">
-        <ThumbButton label={`${label}: ${PATTERN_LISTS[part].find((x) => x[0] === p.id)?.[1] ?? ''}`} onClick={() => setFly({ kind: 'pattern', part })}
-          load={() => kitPreview3d({ ...stripLogos(kit), layers: [], [field]: p }, assets, part === 'sleeves' ? 'torso' : part, 'pb:' + field + JSON.stringify([p, kit.colors, kit.fills, kit.config.Collar]))} deps={[JSON.stringify(p), JSON.stringify(kit.colors), JSON.stringify(kit.fills)]} />
-        {p.id !== 'none' && (
-          <>
-            <FillRow label="Cor do design" value={p.fill ?? solid(p.color)} onChange={(f) => up((k) => ({ ...k, [field]: { ...p, fill: f.kind === 'solid' ? undefined : f, color: fillMain(f, p.color) } }))} />
-            <Row label="Quantidade"><Slider value={p.count} min={1} max={20} onChange={(count) => up((k) => ({ ...k, [field]: { ...p, count } }))} /></Row>
-            <Row label="Largura"><Slider value={p.width} min={5} max={95} onChange={(width) => up((k) => ({ ...k, [field]: { ...p, width } }))} /></Row>
-            <Row label="Rotação"><Slider value={p.angle ?? 0} min={-180} max={180} snaps={ROT_SNAPS} onChange={(angle) => up((k) => ({ ...k, [field]: { ...p, angle: angle || undefined } }))} /></Row>
-            <Row label="Deslocamento (x)"><Slider value={p.dx ?? 0} min={-400} max={400} snaps={[0]} onChange={(dx) => up((k) => ({ ...k, [field]: { ...p, dx: dx || undefined } }))} /></Row>
-            <Row label="Deslocamento (y)"><Slider value={p.dy ?? 0} min={-400} max={400} snaps={[0]} onChange={(dy) => up((k) => ({ ...k, [field]: { ...p, dy: dy || undefined } }))} /></Row>
-            {part === 'sleeves' && <Row label="Curvar"><Slider value={p.warp ?? 0} min={-150} max={150} snaps={[0]} onChange={(warp) => up((k) => ({ ...k, [field]: { ...p, warp: warp || undefined } }))} /></Row>}
-            {part !== 'sleeves' && <StitchEditor value={p.stitch} onChange={(stitch) => up((k) => ({ ...k, [field]: { ...p, stitch } }))} />}
-            {part !== 'sleeves' && <TextureRow label="Tecido" list={LAYER_FABRICS} value={p.fabric} onChange={(fabric) => up((k) => ({ ...k, [field]: { ...p, fabric } }))} />}
-            {part === 'sleeves' && p.id === 'three' && <Row label="Espaçamento"><Slider value={p.gap ?? Math.round(((80 * Math.max(5, p.width) / 100) / 0.4) * 0.45 * 0.9)} min={0} max={120} onChange={(gap) => up((k) => ({ ...k, [field]: { ...p, gap } }))} /></Row>}
-          </>
-        )}
-      </div>
-    )
-  }
 
   // ---------------------------------------------------------------- flyout content
   let flyTitle = ''
@@ -699,7 +650,7 @@ export function Editor(): JSX.Element {
   const setList = (key: ListKey, list: LogoPlacement[]): void => setLogos((l) => ({ ...l, [key]: list }))
 
   const listProps = { openLayer, setOpenLayer, setCtx, setSetsOpen, setTexPick, setVecEdit, pv3: (...a: Parameters<typeof pv3>) => pv3(...a) /* pv3 is defined further down: call it lazily */ }
-  const tctx: TabCtx = { tab, kit, project, assets, atlases, up, setProject, setActiveSlot, notify, addAsset, go, setFly, cfg, setCfg, at, setLayer }
+  const tctx: TabCtx = { tab, kit, project, assets, atlases, up, setProject, setActiveSlot, notify, addAsset, go, setFly, cfg, setCfg, at, setLayer, setFill }
   const originTab = <OriginTab ctx={tctx} licence={licence} kitPalette={kitPalette} swapColor={swapColor} copyFrom={copyFrom} loadUserTpls={loadUserTpls} exportKitlabNow={exportKitlabNow} copyColors={copyColors} setCopyColors={setCopyColors} setKitlabFile={setKitlabFile} />
 
   const ab = kit.armband ?? { show: true, fill: solid(kit.colors.armband), text: 'C', textColor: '#111111', font: 'Arial Black' }
@@ -711,140 +662,8 @@ export function Editor(): JSX.Element {
   }
   const armbandBody = <ArmbandTab ctx={tctx} ab={ab} setAb={setAb} />
   const armbandTab = <Section title="Braçadeira de capitão" open onActivate={() => go('sleeve')}>{armbandBody}</Section>
-  const baseBody = (<>
-        <ThumbButton label={SHIRT_MODELS.find((m) => m[0] === cfg('ShirtModel', 144))?.[1] ?? 'Modelo'} onClick={() => setFly({ kind: 'shirtModel' })}
-          load={() => shirtModelPreview(cfg('ShirtModel', 144), fillMain(F.shirt, kit.colors.shirt))} deps={[kit.config.ShirtModel, F.shirt, kit.colors.shirt]} />
-        <Row label="Justa ao corpo"><Select value={String(cfg('TightKit', 1))} options={[['1', 'Sim'], ['0', 'Não']]} onChange={(v) => setCfg('TightKit', Number(v))} /></Row>
-        <Row label="Mangas compridas"><Select value={String(cfg('LongSleevesType', 62))} options={[['62', 'Normal + segunda pele'], ['187', 'Só segunda pele']]} onChange={(v) => setCfg('LongSleevesType', Number(v))} /></Row>
-        {kit.base.kind === 'template' ? <FillRow label="Cor base" value={F.shirt ?? solid(kit.colors.shirt)} onChange={(f) => setFill('shirt', f)} /> : recolorRows('shirt')}
-        <Row label="Cor secundária"><ColorInput value={kit.colors.shirt2} onChange={(v) => up((k) => ({ ...k, colors: { ...k.colors, shirt2: v } }))} /></Row>
-      </>)
-  const collarBody = (<>
-        <ThumbButton label={`Gola ${kit.config.Collar ?? 66}`} onClick={() => { setCollarShape(''); setFly({ kind: 'collar' }) }}
-          load={() => collarPreview(cfg('Collar', 66), smallTex, collarKey)} deps={[kit.config.Collar, collarKey, !!smallTex]} />
-        {kit.base.kind === 'template' ? (() => {
-          const cs = kit.collar ?? { style: 'solid' as const, c1: kit.colors.collar, c2: '#ffffff', c3: '#000000' }
-          const setC = (patch: Partial<typeof cs>): void => up((k) => ({ ...k, collar: { ...cs, ...k.collar, ...patch } }))
-          return (
-            <>
-              <Row label="Cor"><ColorInput value={cs.c1} onChange={(c1) => { setC({ c1, style: 'solid' }); up((k) => ({ ...k, colors: { ...k.colors, collar: c1 } })) }} /></Row>
-              <div className="muted small">Os designs da gola (riscas, V, rebordos…) são camadas: Adicionar camada → Designs → Gola.</div>
-            </>
-          )
-        })() : <div className="muted small">Num kit importado as cores da gola vêm da imagem (usa as cores detetadas em "Modelo").</div>}
-      </>)
-  const rg = kit.raglan
-  const setRg = (patch: Partial<NonNullable<KitDesign['raglan']>>): void => up((k) => ({ ...k, raglan: { ...k.raglan, ...patch } }))
-  const sleevesBody = (<>
-        {kit.base.kind === 'template' && <FillRow label="Cor" value={F.sleeves ?? solid(kit.colors.sleeves)} onChange={(f) => setFill('sleeves', f)} />}
-        {kit.base.kind === 'template' && <Row label="Mangas"><Select value={rg ? 'with' : 'without'} options={[['without', 'Mangas sem ombros'], ['with', 'Mangas com ombros']]} onChange={(v) => up((k) => ({ ...k, raglan: v === 'with' ? { ...RAGLAN_DEFAULT } : undefined }))} /></Row>}
-        {rg && (
-          <>
-            <Row label="Curva"><Slider value={raglanBend(rg)} min={-140} max={140} snaps={[0]} onChange={(bend) => setRg({ bend, curve: undefined })} /></Row>
-            <Row label="Ângulo"><Slider value={rg.sharp ?? 0} min={0} max={100} onChange={(sharp) => setRg({ sharp: sharp || undefined })} /></Row>
-            <Sub id="raglan-adv" title="Avançado: braço e pescoço">
-            <Row label="Braço X"><Slider value={rg.armX ?? 0} min={-100} max={100} snaps={[0]} onChange={(armX) => setRg({ armX: armX || undefined })} /></Row>
-            <Row label="Braço Y"><Slider value={rg.arm ?? 0} min={-200} max={200} snaps={[0]} onChange={(arm) => setRg({ arm: arm || undefined })} /></Row>
-            <Row label="Pescoço (Frente) X"><Slider value={rg.neck ?? 0} min={-150} max={400} snaps={[0]} onChange={(neck) => setRg({ neck: neck || undefined })} /></Row>
-            <Row label="Pescoço (Frente) Y"><Slider value={rg.down ?? 0} min={0} max={800} onChange={(down) => setRg({ down: down || undefined })} /></Row>
-            <Row label="Pescoço (Costas) X"><Slider value={rg.neckB ?? rg.neck ?? 0} min={-150} max={400} snaps={[0]} onChange={(neckB) => setRg({ neckB })} /></Row>
-            <Row label="Pescoço (Costas) Y"><Slider value={rg.downB ?? rg.down ?? 0} min={0} max={800} onChange={(downB) => setRg({ downB })} /></Row>
-            </Sub>
-          </>
-        )}
-        {kit.base.kind === 'template' && <StitchEditor value={kit.sleeveStitch} onChange={(sleeveStitch) => up((k) => ({ ...k, sleeveStitch }))} />}
-        {kit.base.kind === 'template' && (rg || kit.sleevePattern.id !== 'none') && (
-          <>
-            <Row label="Máscara">
-              <Select value={kit.sleevePattern.maskLayer ?? ''} options={[['', '—'], ...kit.layers.filter((x) => maskable(x) && (x.part === 'torso' || x.part === 'shirt')).map((x) => [x.id, layerLabel(x)] as [string, string])]} onChange={(maskLayer) => up((k) => ({ ...k, sleevePattern: { ...k.sleevePattern, maskLayer: maskLayer || undefined } }))} />
-              {kit.sleevePattern.maskLayer && <label className="check"><input type="checkbox" checked={!!kit.sleevePattern.maskInvert} onChange={(e) => up((k) => ({ ...k, sleevePattern: { ...k.sleevePattern, maskInvert: e.target.checked || undefined } }))} /> Inverter</label>}
-            </Row>
-            <div className="muted small">{kit.sleeveAfter === undefined ? 'Arrasta a linha "Mangas" para a pôr entre as camadas.' : kit.sleeveAfter === '' ? 'Por baixo de todas as camadas.' : 'Por cima de: ' + layerLabel(kit.layers.find((x) => x.id === kit.sleeveAfter) ?? kit.layers[0])}
-              {kit.sleeveAfter !== undefined && <button className="btn tiny ghost" onClick={() => up((k) => ({ ...k, sleeveAfter: undefined }))}>Repor</button>}</div>
-          </>
-        )}
-        {kit.base.kind === 'template' && kit.sleevePattern.id !== 'none' && (
-          <div className="muted small">Este kit tem um design antigo nas mangas ({PATTERN_LISTS.sleeves.find((x) => x[0] === kit.sleevePattern.id)?.[1]}). Para riscas nas mangas usa uma camada de Designs com "Mostrar em: Mangas".
-            <button className="btn tiny ghost" onClick={() => up((k) => ({ ...k, sleevePattern: { ...k.sleevePattern, id: 'none' } }))}>Remover</button></div>
-        )}
-      </>)
-  const cuffsBody = (<>
-        {kit.base.kind === 'template' && (
-          <>
-                        <ThumbButton label={'Punho · ' + (CUFF_STYLES.find((c) => c[0] === kit.cuffs?.style)?.[1] ?? '')} onClick={() => setTexPick({ kind: 'graphics', part: 'torso', category: 'Punhos' })}
-              load={() => kitPreview3d({ ...stripLogos(kit), layers: [] }, assets, 'torso', 'cuff:' + JSON.stringify([kit.cuffs, kit.colors, kit.fills]))} deps={[JSON.stringify(kit.cuffs), kit.colors.shirt]} />
-            <button className="btn small ghost" onClick={() => up((k) => ({ ...k, cuffs: { ...k.cuffs!, style: 'none' } }))}>Tirar os punhos</button>
-            {kit.cuffs?.style !== 'none' && (
-              <>
-                <Row label="Cor"><ColorInput value={kit.cuffs?.c1 ?? kit.colors.cuffs} onChange={(c1) => up((k) => ({ ...k, cuffs: { ...k.cuffs!, c1 }, colors: { ...k.colors, cuffs: c1 } }))} /></Row>
-                {kit.cuffs?.style !== 'solid' && <Row label="Cor 2"><ColorInput value={kit.cuffs?.c2 ?? '#ffffff'} onChange={(c2) => up((k) => ({ ...k, cuffs: { ...k.cuffs!, c2 } }))} /></Row>}
-                <Row label="Largura do punho"><Slider value={kit.cuffs?.width ?? 60} min={10} max={160} onChange={(width) => up((k) => ({ ...k, cuffs: { ...k.cuffs!, width } }))} /></Row>
-                {kit.cuffs && kit.cuffs.style !== 'solid' && (() => {
-                  const cf = kit.cuffs, w = cf.width, n = cf.style === 'stripes3' ? 3 : 2
-                  const sw = cf.stripeW ?? (cf.style === 'tipped' ? 10 : n === 3 ? 7 : 8)
-                  const setC = (patch: Partial<typeof cf>): void => up((k) => ({ ...k, cuffs: { ...k.cuffs!, ...patch } }))
-                  return (
-                    <>
-                      <Row label={cf.style === 'tipped' ? 'Largura do rebordo' : 'Largura de cada risca'}><Slider value={sw} min={1} max={80} onChange={(stripeW) => setC({ stripeW })} /></Row>
-                      {cf.style !== 'tipped' && <Row label="Espaçamento"><Slider value={Math.round(cf.gap ?? (n === 3 ? w * 0.25 - sw : w * 0.35 - sw))} min={0} max={120} onChange={(gap) => setC({ gap })} /></Row>}
-                      <Row label={cf.style === 'tipped' ? 'Distância da ponta' : 'Distância da ponta (1.ª risca)'}><Slider value={Math.round(cf.offset ?? (cf.style === 'tipped' ? 0 : n === 3 ? w * 0.2 : w * 0.25))} min={0} max={160} onChange={(offset) => setC({ offset })} /></Row>
-                      <button className="btn tiny ghost" onClick={() => setC({ stripeW: undefined, gap: undefined, offset: undefined })}>Repor riscas</button>
-                    </>
-                  )
-                })()}
-                <StitchEditor value={kit.cuffs?.stitch} onChange={(stitch) => up((k) => ({ ...k, cuffs: { ...k.cuffs!, stitch } }))} />
-                <TextureRow label="Tecido" defaults={FABRIC_CUFF} list={LAYER_FABRICS} value={kit.cuffs?.fabric} onChange={(fabric) => up((k) => ({ ...k, cuffs: { ...k.cuffs!, fabric } }))}
-                  slots={kit.cuffs?.style !== 'solid' ? { names: ['Cor 1', 'Cor 2'], value: kit.cuffs?.fabricSlots, onChange: (fabricSlots) => up((k) => ({ ...k, cuffs: { ...k.cuffs!, fabricSlots } })) } : undefined} />
-              </>
-            )}
-          </>
-        )}
-      </>)
-  const fabricBody = (<>
-        <Row label="Brilho do tecido"><Slider value={kit.shine ?? 0} min={0} max={100} onChange={(shine) => up((k) => ({ ...k, shine: shine || undefined }))} /></Row>
-        <div className="muted small">Brilho só na pré-visualização 3D (0 = mate, 100 = brilhante). Cada camada pode ter o seu em "Brilho próprio".</div>
-        <TextureRow label="Tecido" list={LAYER_FABRICS} value={kit.fabric ?? undefined} defaults={{ scale: 48, opacity: 0.31 }} onChange={(fabric) => up((k) => ({ ...k, fabric: fabric ?? null }))} />
-        {kit.fabric && <Toggle on={kit.fabricShorts !== false} label="Também nos calções" onChange={(v) => up((k) => ({ ...k, fabricShorts: v ? undefined : false }))} />}
-        <div className="muted small">O tecido do kit cobre tudo (em luz suave), menos as meias (têm o seu), e as camadas e logótipos com brilho próprio.</div>
-        <StitchEditor label="Costura da bainha" def={HEM_STITCH} value={kit.hemStitch ?? undefined} onChange={(hemStitch) => up((k) => ({ ...k, hemStitch: hemStitch ?? null }))} />
-        {(kit.fabrics ?? []).some((f) => f.visible) && <div className="muted small">Tecidos e costuras de versões anteriores deste kit:</div>}
-        {(kit.fabrics ?? []).filter((f) => f.visible).map((f) => {
-          const ch = (patch: Partial<FabricLayer>): void => up((k) => ({ ...k, fabrics: (k.fabrics ?? []).map((x) => (x.id === f.id ? { ...x, ...patch } : x)) }))
-          const isAsset = f.source.startsWith('asset:')
-          return (
-            <div key={f.id} className="layer">
-              <div className="layer-head">
-                <input type="checkbox" checked={f.visible} onChange={(e) => ch({ visible: e.target.checked })} />
-                <b>{isAsset ? assets[f.source.slice(6)]?.name ?? 'PNG' : FABRICS.find((x) => x[0] === f.source)?.[1]}</b>
-                <span className="grow" />
-                {!isAsset && <button className="btn tiny" onClick={() => setFly({ kind: 'fabric', id: f.id })}>Trocar ▸</button>}
-                <button className="btn tiny ghost" onClick={() => up((k) => ({ ...k, fabrics: (k.fabrics ?? []).filter((x) => x.id !== f.id) }))}>✕</button>
-              </div>
-              {f.visible && (
-                <div className="layer-body">
-                  <ZonePicker value={f.source === 'seams' && !f.v2 ? [...f.zones, 'shorts', 'socks'] : f.zones} onChange={(zones) => ch({ zones, v2: true })} />
-                  <Row label="Intensidade"><Slider value={Math.round(f.opacity * 100)} min={0} max={100} onChange={(v) => ch({ opacity: v / 100 })} /></Row>
-                  {f.source !== 'seams' && <Row label="Escala"><Slider value={f.scale} min={25} max={400} onChange={(scale) => ch({ scale })} /></Row>}
-                  <Row label="Mistura"><Select value={f.blend as string} options={[['soft-light', 'Luz suave'], ['multiply', 'Multiplicar'], ['overlay', 'Sobrepor'], ['screen', 'Clarear']]} onChange={(b) => ch({ blend: b as GlobalCompositeOperation })} /></Row>
-                </div>
-              )}
-            </div>
-          )
-        })}
-      </>)
 
-  const shirtTab = (
-    <>
-      <div className="layers-panel"><LayerList ctx={tctx} part="torso" {...listProps} fixed={[
-          { id: 'sleeves', label: 'Mangas', icon: 'sleeves', color: fillMain(F.sleeves, kit.colors.sleeves), setColor: (c) => setFill('sleeves', solid(c)), body: sleevesBody, cam: 'front', movable: kit.base.kind === 'template', mask: kit.sleevePattern.maskLayer ? layerLabel(kit.layers.find((x) => x.id === kit.sleevePattern.maskLayer) ?? kit.layers[0]) : undefined },
-          ...(kit.base.kind === 'template' && kit.cuffs && kit.cuffs.style !== 'none' ? [{ id: 'cuffs', label: 'Punhos', icon: 'sleeves' as IconName, color: kit.cuffs.c1, setColor: (c1: string) => up((k) => ({ ...k, cuffs: { ...k.cuffs!, c1 }, colors: { ...k.colors, cuffs: c1 } })), body: cuffsBody, cam: 'sleeve' as CamView }] : []),
-          { id: 'collar', label: `Gola ${kit.config.Collar ?? 66}`, icon: 'collar', color: kit.collar?.c1 ?? kit.colors.collar, setColor: (c1) => up((k) => ({ ...k, collar: { ...k.collar!, c1 }, colors: { ...k.colors, collar: c1 } })), body: collarBody, cam: 'collar' },
-          { id: 'base', label: 'Base', icon: 'base', color: fillMain(F.shirt, kit.colors.shirt), setColor: (c) => setFill('shirt', solid(c)), body: baseBody },
-          { id: 'fabric', label: 'Tecido e costuras', icon: 'fabric', body: fabricBody }
-        ]} /></div>
-
-    </>
-  )
+  const shirtTab = <ShirtTab ctx={tctx} partPal={partPal} smallTex={smallTex} collarKey={collarKey} setTexPick={setTexPick} setCollarShape={setCollarShape} listProps={listProps} />
 
   const shortsTab = (
     <>
@@ -854,7 +673,7 @@ export function Editor(): JSX.Element {
           <>
             <FillRow label="Cor base" value={F.shorts ?? solid(kit.colors.shorts)} onChange={(f) => setFill('shorts', f)} />
           </>
-        ) : recolorRows('shorts')}
+        ) : <RecolorRows ctx={tctx} group="shorts" partPal={partPal} />}
         {kit.fabric && <Toggle on={kit.fabricShorts !== false} label="Tecido do kit nos calções" onChange={(v) => up((k) => ({ ...k, fabricShorts: v ? undefined : false }))} />}
         <StitchEditor label="Costura da bainha" def={SHORTS_HEM_STITCH} value={kit.shortsHem ?? undefined} onChange={(shortsHem) => up((k) => ({ ...k, shortsHem: shortsHem ?? null }))} />
         <StitchEditor label="Costura da braguilha e de trás" def={MID_STITCH} value={kit.shortsMid ?? undefined} onChange={(shortsMid) => up((k) => ({ ...k, shortsMid: shortsMid ?? null }))} />
@@ -870,7 +689,7 @@ export function Editor(): JSX.Element {
 
   const socksTab = (
     <div className="layers-panel"><LayerList ctx={tctx} part="socks" {...listProps} fixed={[
-      { id: 'socksBase', label: 'Base', icon: 'base', movable: kit.base.kind === 'template', color: fillMain(F.socks, kit.colors.socks), setColor: (c) => setFill('socks', solid(c)), body: (kit.base.kind === 'template' ? <><FillRow label="Cor" value={F.socks ?? solid(kit.colors.socks)} onChange={(f) => setFill('socks', f)} /><Toggle on={!!kit.socksColor2} label="Uma cor por meia" onChange={(v) => up((k) => ({ ...k, socksColor2: v ? k.socksColor2 ?? k.colors.shirt2 : undefined }))} />{kit.socksColor2 && <Row label="Cor da outra meia"><ColorInput value={kit.socksColor2} onChange={(socksColor2) => up((k) => ({ ...k, socksColor2 }))} /></Row>}<TextureRow label="Tecido" list={LAYER_FABRICS} value={kit.socksFabric ?? undefined} defaults={{ scale: 110, opacity: 0.1, mix: 50 }} mix onChange={(socksFabric) => up((k) => ({ ...k, socksFabric: socksFabric ?? null }))} /></> : <>{recolorRows('socks')}<TextureRow label="Tecido" list={LAYER_FABRICS} value={kit.socksFabric ?? undefined} defaults={{ scale: 110, opacity: 0.1, mix: 50 }} mix onChange={(socksFabric) => up((k) => ({ ...k, socksFabric: socksFabric ?? null }))} /></>) }
+      { id: 'socksBase', label: 'Base', icon: 'base', movable: kit.base.kind === 'template', color: fillMain(F.socks, kit.colors.socks), setColor: (c) => setFill('socks', solid(c)), body: (kit.base.kind === 'template' ? <><FillRow label="Cor" value={F.socks ?? solid(kit.colors.socks)} onChange={(f) => setFill('socks', f)} /><Toggle on={!!kit.socksColor2} label="Uma cor por meia" onChange={(v) => up((k) => ({ ...k, socksColor2: v ? k.socksColor2 ?? k.colors.shirt2 : undefined }))} />{kit.socksColor2 && <Row label="Cor da outra meia"><ColorInput value={kit.socksColor2} onChange={(socksColor2) => up((k) => ({ ...k, socksColor2 }))} /></Row>}<TextureRow label="Tecido" list={LAYER_FABRICS} value={kit.socksFabric ?? undefined} defaults={{ scale: 110, opacity: 0.1, mix: 50 }} mix onChange={(socksFabric) => up((k) => ({ ...k, socksFabric: socksFabric ?? null }))} /></> : <>{<RecolorRows ctx={tctx} group="socks" partPal={partPal} />}<TextureRow label="Tecido" list={LAYER_FABRICS} value={kit.socksFabric ?? undefined} defaults={{ scale: 110, opacity: 0.1, mix: 50 }} mix onChange={(socksFabric) => up((k) => ({ ...k, socksFabric: socksFabric ?? null }))} /></>) }
     ]} /></div>
   )
 
@@ -886,7 +705,6 @@ export function Editor(): JSX.Element {
     sleevePattern: { ...kit.sleevePattern, id: 'none' }, shortsPattern: { ...kit.shortsPattern, id: 'none' }, socksPattern: { ...kit.socksPattern, id: 'none' },
     cuffs: { ...(kit.cuffs ?? { c1: PVB, c2: PVB, width: 60 }), style: 'none' }, collar: { style: 'solid', c1: '#cfcfcf', c2: PV[1], c3: PV[2] }
   }
-  const stripLogos = (k: KitDesign): KitDesign => ({ ...k, logos: { ...k.logos, sponsors: [], backSponsors: [], sleeveBadges: [], crest: { ...k.logos.crest, enabled: false }, brand: { ...k.logos.brand, enabled: false } } })
   const pv3 = (L: OverlayLayer, P: 'torso' | 'shorts' | 'socks' | 'cuff' | 'side' | 'shoulder', key: string, base: KitDesign = kit): Promise<string> =>
     kitPreview3d({ ...stripLogos(base), layers: [L] }, assets, P, key + JSON.stringify([base.colors, base.config.Collar, base.config.ShortsModel, base === pvKit ? PV : 0]))
   // the grids show every design in the preview colours (Definições → Pré-visualizações) on a plain kit
