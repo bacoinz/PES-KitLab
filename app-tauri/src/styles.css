@@ -789,3 +789,12 @@ nav[data-ind]::after { content: ''; position: absolute; left: 0; bottom: 0; heig
 .pv-empty { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 14px 2px; }
 .pv-tools { min-width: 200px; }
 .pv-tools .btn { width: 100%; justify-content: flex-start; }
+
+/* teams: selection bar, empty state, play button in the top bar */
+.sel-wrap { padding: 0 14px 12px; overflow: hidden; }
+.sel-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; background: var(--bg3); border: 1px solid var(--line2); border-radius: 12px; padding: 8px 10px; box-shadow: var(--sh-pop); animation: kc-bar 220ms var(--ease-out); }
+@keyframes kc-bar { from { opacity: 0; transform: translateY(100%); } }
+.team-empty { grid-column: 1 / -1; padding: 40px 10px; align-items: center; }
+.team-more { grid-column: 1 / -1; text-align: center; padding: 4px 0 8px; }
+.team-actions .pop-wrap { margin-left: auto; }
+.topbar .btn.play { padding: 4px 10px; display: inline-flex; align-items: center; gap: 6px; }

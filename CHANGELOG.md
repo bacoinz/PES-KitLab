@@ -2,6 +2,16 @@
 
 All notable changes to PES KitLab. Newest first. Format based on [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.5.60] - 2026-11-28
+UI/UX revamp, step 7: the Teams screen.
+### Changed
+- The Teams toolbar now only has search, filter, card size, "Select all" and refresh. The actions that apply to selected teams moved to a bar at the bottom that slides up when something is selected (or when there are teams with changes to import): Import to the game, Export to Sider and Bulk generate (the main button). Before there were seven buttons in the toolbar, three of them coloured.
+- "Launch game" moved to the top bar, next to the game chip, since it is not about the teams list.
+- Each team card has one main button (Continue editing, or Create kits) plus a "⋯" menu with Export to Sider, Export .kitlab, Import .kitlab, Versions… and Start over… (in red, with confirmation).
+- The first cards fade in one after another.
+### Added
+- Empty state ("No team matches the filters" with a Clear filters button) and a note when more than 400 teams match ("Showing 400 of N teams — refine the search").
+
 ## [0.5.59] - 2026-11-28
 UI/UX revamp, step 6: the pickers (Designs, Patterns, saved templates, number sets…).
 ### Changed

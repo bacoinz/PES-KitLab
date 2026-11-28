@@ -1,3 +1,4 @@
+import { Icon } from './ui/icons'
 import { DialogHost } from './ui/dialogs'
 import { installSliders } from './ui/sliders'
 import { useEffect, useState } from 'react'
@@ -63,7 +64,7 @@ function Splash({ version, booting }: { version: string; booting: boolean }): JS
 }
 
 export function App(): JSX.Element {
-  const { status, view, setView, toast, progress, init, project, undo, redo } = useApp()
+  const { status, view, setView, toast, progress, init, project, undo, redo, notify } = useApp()
   const lang = useApp((s) => s.settings?.lang)
   useEffect(() => { setLang(lang) }, [lang])
   useEffect(() => {
@@ -131,6 +132,9 @@ export function App(): JSX.Element {
         )}
         <div className="grow" />
         {status && progress && <div className="progress"><span className="spinner" />{progress}</div>}
+        <button className="btn play small" title="Arranca o Sider (se não estiver aberto) e depois o jogo" onClick={() => {
+          window.kc.launchGame().then((m) => notify('ok', m), (e) => notify('err', String((e as Error)?.message ?? e)))
+        }}><Icon name="play" size={12} /> Abrir jogo</button>
         <div className="game-chip" title={status.root}>{status.teamCount} equipas · {status.kitsRoot ? 'Sider kit-server ✓' : 'sem kit-server'}</div>
       </header>}
       <main className="content">

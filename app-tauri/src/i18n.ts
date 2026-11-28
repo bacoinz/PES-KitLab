@@ -15,6 +15,9 @@ const LI = { en: 0, es: 1 } as const
 
 /** Messages with values: [regex, en, es]; $1.. are the captured groups (translated too when they are known). */
 const RULES: [RegExp, string, string][] = [
+  [/^(\d+) selecionada\(s\)$/, '$1 selected', '$1 seleccionada(s)'],
+  [/^(\d+) equipa\(s\) com alterações por importar$/, '$1 team(s) with changes to import', '$1 equipo(s) con cambios por importar'],
+  [/^A mostrar (\d+) de (\d+) equipas — refina a pesquisa\.$/, 'Showing $1 of $2 teams — refine the search.', 'Mostrando $1 de $2 equipos — afina la búsqueda.'],
   [/^Nenhum resultado para "(.+)"\.$/, 'No results for "$1".', 'Sin resultados para "$1".'],
   [/^O map.txt dá estes kits a: (.+)$/, 'map.txt gives these kits to: $1', 'map.txt da estos kits a: $1'],
   [/^(sem equipa (d+))$/, '(no team $1)', '(sin equipo $1)'],

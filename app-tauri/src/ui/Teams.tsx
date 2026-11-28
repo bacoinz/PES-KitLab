@@ -1,3 +1,5 @@
+import { Pop, MenuList, type MenuItem } from './common'
+import { Icon } from './icons'
 import { askConfirm } from './dialogs'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { TeamInfo } from '@shared/types'
@@ -113,10 +115,11 @@ export function Teams(): JSX.Element {
         leagues: [...ls].sort((a, b) => a[1].tier - b[1].tier || a[0].localeCompare(b[0], 'pt')).map(([l, x]) => ({ league: l, n: x.n, tier: x.tier }))
       }))
   }, [teams])
-  const list = useMemo(() => teams.filter((t) =>
+  const filtered = useMemo(() => teams.filter((t) =>
     (!country || t.country === country) && (!league || t.league === league) && (kitsF === 'all' || (kitsF === 'with' ? t.slots.length > 0 : t.slots.length === 0)) &&
     (!q || t.name.toLowerCase().includes(q.toLowerCase()) || String(t.id) === q)
-  ).sort((a, b) => (a.tier ?? 99) - (b.tier ?? 99) || a.league.localeCompare(b.league, 'pt') || a.name.localeCompare(b.name, 'pt')).slice(0, 400), [teams, country, league, q, kitsF])
+  ).sort((a, b) => (a.tier ?? 99) - (b.tier ?? 99) || a.league.localeCompare(b.league, 'pt') || a.name.localeCompare(b.name, 'pt')), [teams, country, league, q, kitsF])
+  const list = useMemo(() => filtered.slice(0, 400), [filtered])
   const sel = new Set(bulkSelection)
 
   const leaveOk = async (): Promise<boolean> => {
@@ -197,23 +200,14 @@ export function Teams(): JSX.Element {
         <div className="toolbar">
           <input className="search" placeholder="Pesquisar equipa ou ID…" value={q} onChange={(e) => setQ(e.target.value)} />
           <select value={kitsF} onChange={(e) => setF({ kits: e.target.value as 'all' | 'with' | 'without' })}><option value="all">Todas as equipas</option><option value="with">Só com kits</option><option value="without">Sem kits</option></select>
-          <span className="muted small">Tamanho</span><input type="range" min={240} max={640} value={gridW} onChange={(e) => { const v = Number(e.target.value); setGridW(v); try { localStorage.setItem('kc.teamGrid', String(v)) } catch { /* ignore */ } }} />
+          <label className="fh-size" title="Tamanho dos cartões"><Icon name="image" size={14} /><input type="range" aria-label="Tamanho dos cartões" min={240} max={640} value={gridW} onChange={(e) => { const v = Number(e.target.value); setGridW(v); try { localStorage.setItem('kc.teamGrid', String(v)) } catch { /* ignore */ } }} /></label>
           <div className="grow" />
-          <button className="btn" title="Recarregar equipas e rascunhos" onClick={() => { refreshTeams(); refreshDrafts() }}>⟳ Atualizar</button>
-          <button className="btn" onClick={() => setBulk([...new Set([...bulkSelection, ...list.map((t) => t.id)])])}>Selecionar todas ({list.length})</button>
-          {bulkSelection.length > 0 && <button className="btn" onClick={() => setBulk([])}>Limpar seleção</button>}
-          <button className="btn primary" disabled={!bulkSelection.length} onClick={() => setView('bulk')}>Gerar em massa ({bulkSelection.length}) →</button>
-          <button className="btn primary" disabled={!pendingIds.length || !!progress} title="Escreve no jogo todas as equipas com alterações guardadas" onClick={async () => {
-            if (await askConfirm(`Importar ${pendingIds.length} equipa(s) com alterações para o jogo? Os originais podem ser repostos em "Versões".`, { ok: 'Importar' })) exportTeams(pendingIds)
-          }}>⬆ Importar para o jogo ({pendingIds.length})</button>
-          <button className="btn" disabled={!bulkSelection.length || !!progress} title="Guarda os kits das equipas selecionadas numa pasta (uma pasta por clube), no formato do Sider kit-server" onClick={() => exportKitserverTeams(bulkSelection)}>Exportar ({bulkSelection.length})</button>
-          <button className="btn play" title="Arranca o Sider (se não estiver aberto) e depois o jogo" onClick={() => {
-            window.kc.launchGame().then((m) => notify('ok', m), (e) => notify('err', String((e as Error)?.message ?? e)))
-          }}>▶ ABRIR JOGO</button>
+          {list.length > 0 && <button className="btn ghost" onClick={() => setBulk([...new Set([...bulkSelection, ...list.map((t) => t.id)])])}>Selecionar todas ({list.length})</button>}
+          <button className="btn ghost" title="Recarregar equipas e rascunhos" aria-label="Atualizar" onClick={() => { refreshTeams(); refreshDrafts() }}><Icon name="refresh" size={15} /></button>
         </div>
         <div className="team-grid" style={{ gridTemplateColumns: `repeat(auto-fill, minmax(${gridW}px, 1fr))`, ['--thumb' as string]: `${Math.round(64 * gridW / 330)}px` }}>
-          {list.map((t) => (
-            <div key={t.id} className={'team-card' + (sel.has(t.id) ? ' selected' : '')}>
+          {list.map((t, i) => (
+            <div key={t.id} className={'team-card' + (sel.has(t.id) ? ' selected' : '') + (i < 12 ? ' pv-in' : '')} style={i < 12 ? { animationDelay: i * 30 + 'ms' } : undefined}>
               <div className="team-top">
                 <input type="checkbox" checked={sel.has(t.id)} onChange={() => toggleBulk(t.id)} />
                 <Emblem id={t.id} />
@@ -233,12 +227,7 @@ export function Teams(): JSX.Element {
                 {draftOf.has(t.id) ? (
                   <>
                     <button className="btn small primary" onClick={async () => { if (await leaveOk()) openDraft(t.id) }}>Continuar edição</button>
-                    {isPending(t.id) && <button className="btn small" title="Escreve esta equipa no jogo" disabled={!!progress} onClick={() => exportTeams([t.id])}>⬆ Importar</button>}
-                    <button className="btn small" title="Guarda os kits desta equipa numa pasta, no formato kitserver" disabled={!!progress} onClick={() => exportKitserverTeams([t.id])}>Exportar</button>
-                    <button className="btn small ghost" title="Apaga o rascunho guardado (não mexe no jogo nem nas versões exportadas)" onClick={async () => {
-                      if (!(await askConfirm(`Apagar o trabalho guardado de ${t.name}? O que já estiver exportado no jogo não muda.`, { ok: 'Apagar', danger: true }))) return
-                      await window.kc.deleteDraft(t.id); await refreshDrafts()
-                    }}>Recomeçar</button>
+                    {isPending(t.id) && <button className="btn small" title="Escreve esta equipa no jogo" disabled={!!progress} onClick={() => exportTeams([t.id])}>Importar para o jogo</button>}
                   </>
                 ) : (
                   <>
@@ -254,13 +243,48 @@ export function Teams(): JSX.Element {
                     <button className="btn small" disabled={!t.slots.length} onClick={() => open(t, true)}>Editar kit do jogo</button>
                   </>
                 )}
-                {draftOf.has(t.id) && <button className="btn small ghost" title="Grava um dos kits guardados desta equipa num ficheiro .kitlab (com emblema, marca e imagens) para partilhar" onClick={() => exportKitlabOf(t)}>Exportar .kitlab</button>}
-                <button className="btn small ghost" title="Abre um ficheiro .kitlab e põe o kit num equipamento desta equipa" onClick={() => importKitlabInto(t)}>Importar .kitlab</button>
-                <button className="btn small ghost" onClick={() => setSnapTeam(t)}>Versões</button>
+                <div className="grow" />
+                <Pop iconOnly icon="dotsH" title="Mais ações" align="right">
+                  {(close) => (
+                    <MenuList close={close} items={[
+                      ...(draftOf.has(t.id) ? [
+                        { label: 'Exportar para o Sider', icon: 'folder', disabled: !!progress, title: 'Guarda os kits desta equipa numa pasta, no formato kitserver', onClick: () => exportKitserverTeams([t.id]) },
+                        { label: 'Exportar .kitlab', icon: 'upload', title: 'Grava um dos kits guardados desta equipa num ficheiro .kitlab (com emblema, marca e imagens) para partilhar', onClick: () => exportKitlabOf(t) }
+                      ] as MenuItem[] : []),
+                      { label: 'Importar .kitlab', icon: 'download', title: 'Abre um ficheiro .kitlab e põe o kit num equipamento desta equipa', onClick: () => importKitlabInto(t) },
+                      { label: 'Versões…', icon: 'history', onClick: () => setSnapTeam(t) },
+                      ...(draftOf.has(t.id) ? ['sep', { label: 'Recomeçar…', icon: 'trash', danger: true, title: 'Apaga o rascunho guardado (não mexe no jogo nem nas versões exportadas)', onClick: async () => {
+                        if (!(await askConfirm(`Apagar o trabalho guardado de ${t.name}? O que já estiver exportado no jogo não muda.`, { ok: 'Apagar', danger: true }))) return
+                        await window.kc.deleteDraft(t.id); await refreshDrafts()
+                      } }] as MenuItem[] : [])
+                    ]} />
+                  )}
+                </Pop>
               </div>
             </div>
           ))}
+          {!list.length && (
+            <div className="pv-empty team-empty">
+              <div className="muted">Nenhuma equipa corresponde aos filtros.</div>
+              <button className="btn small" onClick={() => { setQ(''); setF({ kits: 'all', league: '', country: '', recent: false }) }}>Limpar filtros</button>
+            </div>
+          )}
+          {filtered.length > list.length && <div className="muted small team-more">{`A mostrar ${list.length} de ${filtered.length} equipas — refina a pesquisa.`}</div>}
         </div>
+        {(bulkSelection.length > 0 || pendingIds.length > 0) && (
+          <div className="sel-wrap">
+            <div className="sel-bar">
+              <b>{bulkSelection.length > 0 ? `${bulkSelection.length} selecionada(s)` : `${pendingIds.length} equipa(s) com alterações por importar`}</b>
+              {bulkSelection.length > 0 && <button className="btn small ghost" onClick={() => setBulk([])}>Limpar seleção</button>}
+              <div className="grow" />
+              <button className={'btn' + (bulkSelection.length ? '' : ' primary')} disabled={!pendingIds.length || !!progress} title="Escreve no jogo todas as equipas com alterações guardadas" onClick={async () => {
+                if (await askConfirm(`Importar ${pendingIds.length} equipa(s) com alterações para o jogo? Os originais podem ser repostos em "Versões".`, { ok: 'Importar' })) exportTeams(pendingIds)
+              }}><Icon name="upload" size={14} /> Importar para o jogo ({pendingIds.length})</button>
+              {bulkSelection.length > 0 && <button className="btn" disabled={!!progress} title="Guarda os kits das equipas selecionadas numa pasta (uma pasta por clube), no formato do Sider kit-server" onClick={() => exportKitserverTeams(bulkSelection)}>Exportar para o Sider ({bulkSelection.length})</button>}
+              {bulkSelection.length > 0 && <button className="btn primary" onClick={() => setView('bulk')}>Gerar em massa ({bulkSelection.length}) →</button>}
+            </div>
+          </div>
+        )}
       </section>}
       {snapTeam && <Snapshots team={snapTeam} onClose={() => setSnapTeam(null)} />}
       {kitPick && (

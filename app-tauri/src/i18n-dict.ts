@@ -1443,4 +1443,13 @@ export const DICT: Record<string, [string, string]> = {
   'Mais': ['More', 'Más'],
   'Fechar': ['Close', 'Cerrar'],
   'Limpar pesquisa': ['Clear search', 'Borrar búsqueda'],
+  // ---- revamp
+  'Tamanho dos cartões': ['Card size', 'Tamaño de las tarjetas'],
+  'Importar para o jogo (': ['Import to the game (', 'Importar al juego ('],
+  'Importar para o jogo': ['Import to the game', 'Importar al juego'],
+  'Exportar para o Sider (': ['Export to Sider (', 'Exportar a Sider ('],
+  'Exportar para o Sider': ['Export to Sider', 'Exportar a Sider'],
+  'Nenhuma equipa corresponde aos filtros.': ['No team matches the filters.', 'Ningún equipo coincide con los filtros.'],
+  'Limpar filtros': ['Clear filters', 'Borrar filtros'],
+  'Abrir jogo': ['Launch game', 'Abrir juego'],
 }
