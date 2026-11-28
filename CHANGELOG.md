@@ -15,6 +15,7 @@ All notable changes to PES KitLab. Newest first. Format based on [Keep a Changel
 - **Light intensity range**: 0 is now much darker (the old −50) and 100 is the old 75, so the slider covers dim to bright without the unused top end. Your saved value is converted, so the view looks the same as before until you move it.
 
 ### Fixed
+- Fonts installed only for the current user (for example Gotham) no longer default to the italic style: a font family loaded from files is now registered with all its faces (or none), so a lone italic face cannot become the regular one.
 - Fonts installed only for the current user (for example Gotham) fall back to the default font in some cases; they are now loaded from their file when the web view does not find them. Typographic family names that the web view does not know are no longer listed.
 - The 3D chest no longer shows a lighter rectangle under the collar: the collar's chest piece fills a hole in the shirt and each mesh had one-sided normals along that edge, so they now share one welded normal (also on the inside copies).
 - The collar previews (picker and thumbnails) no longer show a vertical strip down the middle: the shirt and the collar piece now share one welded normal along their edge.

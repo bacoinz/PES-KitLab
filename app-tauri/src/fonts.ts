@@ -37,10 +37,13 @@ function resolves(family: string): boolean {
 }
 async function loadUserFonts(): Promise<void> {
   try {
-    for (const [family, italic, path] of await window.kc.userFontFiles()) {
-      if (loadedFiles.has(path)) continue
+    const files = (await window.kc.userFontFiles()).filter(([, , p]) => !loadedFiles.has(p))
+    // a family we register shadows the system one, so decide per family (before adding any face of it) and load all
+    // its faces or none; otherwise a lone italic face becomes the "normal" style
+    const skip = new Set(files.map(([f]) => f).filter((f) => resolves(f)))
+    for (const [family, italic, path] of files) {
       loadedFiles.add(path)
-      if (!italic && resolves(family)) continue
+      if (skip.has(family)) continue
       try {
         const face = new FontFace(family, (await window.kc.readFile(path)).buffer as ArrayBuffer, { style: italic ? 'italic' : 'normal' })
         document.fonts.add(await face.load())
