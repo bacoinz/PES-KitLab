@@ -23,6 +23,8 @@ code { background: var(--bg3); padding: 1px 5px; border-radius: 4px; }
 .app { display: flex; flex-direction: column; height: 100%; }
 .topbar { display: flex; align-items: center; gap: 14px; padding: 0 14px; height: 48px; background: var(--bg2); border-bottom: 1px solid var(--line); flex-shrink: 0; }
 .brand { font-weight: 700; font-size: 15px; display: inline-flex; align-items: center; gap: 7px; }
+.wordmark { font-family: 'Sora', 'Inter Variable', sans-serif; font-weight: 700; letter-spacing: -0.02em; }
+.wordmark > span { font-weight: 400; color: var(--accent); }
 .brand-logo { width: 22px; height: 22px; }
 button, input, select, textarea { font-family: inherit; }
 nav { display: flex; gap: 2px; }

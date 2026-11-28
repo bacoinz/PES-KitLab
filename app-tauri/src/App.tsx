@@ -18,11 +18,15 @@ import { installShortcuts, registerHandlers, setUserKeys } from './ui/shortcuts'
 
 const NAV: [View, string][] = [['teams', 'Equipas'], ['editor', 'Editor'], ['bulk', 'Gerador em massa'], ['analyzer', 'Analisador'], ['library', 'Biblioteca'], ['settings', 'Definições']]
 
+function Wordmark(): JSX.Element {
+  return <span className="wordmark">PES Kit<span>Lab</span></span>
+}
+
 function Brand({ version }: { version: string }): JSX.Element {
   return (
     <div className="splash-brand">
       <img src="/logo.png" alt="" />
-      <h1>PES KitLab{version && <small>v{version}</small>}</h1>
+      <h1><Wordmark />{version && <small>v{version}</small>}</h1>
     </div>
   )
 }
@@ -122,7 +126,7 @@ export function App(): JSX.Element {
   return (
     <div className="app">
       {status && <header className="topbar">
-        <div className="brand"><img className="brand-logo" src="/logo.png" alt="" /> PES KitLab <span className="version">v{version}</span></div>
+        <div className="brand"><img className="brand-logo" src="/logo.png" alt="" /> <Wordmark /> <span className="version">v{version}</span></div>
         {status && (
           <nav>
             {NAV.map(([v, l]) => (

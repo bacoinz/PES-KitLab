@@ -2,6 +2,11 @@
 
 All notable changes to PES KitLab. Newest first. Format based on [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.5.66] - 2026-11-28
+### Changed
+- New logo: green rounded square with a dark shirt and a white lab flask inside it (app icon, window icon and header).
+- The "PES KitLab" wordmark now uses the Sora typeface (bold "PES Kit", regular green "Lab").
+
 ## [0.5.65] - 2026-11-28
 ### Changed
 - The "Add layer" button now sits right below the last row of the layer list (under "Fabric and stitching"), not at the top.
