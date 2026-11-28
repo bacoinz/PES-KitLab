@@ -51,6 +51,8 @@ import { LayerEditor } from './editor/LayerEditor'
 import { LayerList } from './editor/LayerList'
 import { RecolorRows } from './editor/RecolorRows'
 import { ShirtTab } from './editor/ShirtTab'
+import { ShortsTab } from './editor/ShortsTab'
+import { SocksTab } from './editor/SocksTab'
 import { LogoShineCtx, TextureRow, EMB_DEFAULTS, LogoBlock, FontSelect, FontPicker, Chip, Toggle, BlendSelect, ZonePicker, StitchEditor, ShineRow, patternMask } from './editor/parts'
 
 let layerClipboard: { layers: OverlayLayer[]; assets: Record<string, Asset> } | null = null
@@ -665,33 +667,13 @@ export function Editor(): JSX.Element {
 
   const shirtTab = <ShirtTab ctx={tctx} partPal={partPal} smallTex={smallTex} collarKey={collarKey} setTexPick={setTexPick} setCollarShape={setCollarShape} listProps={listProps} />
 
-  const shortsTab = (
-    <>
-      <div className="layers-panel"><LayerList ctx={tctx} part="shorts" {...listProps} fixed={[
-        { id: 'shortsBase', label: 'Base', icon: 'base', movable: kit.base.kind === 'template', color: fillMain(F.shorts, kit.colors.shorts), setColor: (c) => setFill('shorts', solid(c)), body: (<>
-        {kit.base.kind === 'template' ? (
-          <>
-            <FillRow label="Cor base" value={F.shorts ?? solid(kit.colors.shorts)} onChange={(f) => setFill('shorts', f)} />
-          </>
-        ) : <RecolorRows ctx={tctx} group="shorts" partPal={partPal} />}
-        {kit.fabric && <Toggle on={kit.fabricShorts !== false} label="Tecido do kit nos calções" onChange={(v) => up((k) => ({ ...k, fabricShorts: v ? undefined : false }))} />}
-        <StitchEditor label="Costura da bainha" def={SHORTS_HEM_STITCH} value={kit.shortsHem ?? undefined} onChange={(shortsHem) => up((k) => ({ ...k, shortsHem: shortsHem ?? null }))} />
-        <StitchEditor label="Costura da braguilha e de trás" def={MID_STITCH} value={kit.shortsMid ?? undefined} onChange={(shortsMid) => up((k) => ({ ...k, shortsMid: shortsMid ?? null }))} />
-        {kit.base.kind !== 'template' && <div className="muted small">O tecido do kit (separador da camisola, "Tecido e costuras") também cobre os calções.</div>}
-      </>) }
-      ]} /></div>
-    </>
-  )
+  const shortsTab = <ShortsTab ctx={tctx} partPal={partPal} listProps={listProps} />
 
   const lsh = kit.logoShine
   const logosTab = <LogosTab ctx={tctx} lsh={lsh} clean={clean} logos={logos} listOf={listOf} setList={setList} toOthersBtn={toOthersBtn} logoMenu={logoMenu} />
   const numbersTab = <NumbersTab ctx={tctx} importAtlas={importAtlas} sampleName={sampleName} sampleNum={sampleNum} />
 
-  const socksTab = (
-    <div className="layers-panel"><LayerList ctx={tctx} part="socks" {...listProps} fixed={[
-      { id: 'socksBase', label: 'Base', icon: 'base', movable: kit.base.kind === 'template', color: fillMain(F.socks, kit.colors.socks), setColor: (c) => setFill('socks', solid(c)), body: (kit.base.kind === 'template' ? <><FillRow label="Cor" value={F.socks ?? solid(kit.colors.socks)} onChange={(f) => setFill('socks', f)} /><Toggle on={!!kit.socksColor2} label="Uma cor por meia" onChange={(v) => up((k) => ({ ...k, socksColor2: v ? k.socksColor2 ?? k.colors.shirt2 : undefined }))} />{kit.socksColor2 && <Row label="Cor da outra meia"><ColorInput value={kit.socksColor2} onChange={(socksColor2) => up((k) => ({ ...k, socksColor2 }))} /></Row>}<TextureRow label="Tecido" list={LAYER_FABRICS} value={kit.socksFabric ?? undefined} defaults={{ scale: 110, opacity: 0.1, mix: 50 }} mix onChange={(socksFabric) => up((k) => ({ ...k, socksFabric: socksFabric ?? null }))} /></> : <>{<RecolorRows ctx={tctx} group="socks" partPal={partPal} />}<TextureRow label="Tecido" list={LAYER_FABRICS} value={kit.socksFabric ?? undefined} defaults={{ scale: 110, opacity: 0.1, mix: 50 }} mix onChange={(socksFabric) => up((k) => ({ ...k, socksFabric: socksFabric ?? null }))} /></>) }
-    ]} /></div>
-  )
+  const socksTab = <SocksTab ctx={tctx} partPal={partPal} listProps={listProps} />
 
 
 
