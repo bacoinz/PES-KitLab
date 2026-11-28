@@ -798,3 +798,7 @@ nav[data-ind]::after { content: ''; position: absolute; left: 0; bottom: 0; heig
 .team-more { grid-column: 1 / -1; text-align: center; padding: 4px 0 8px; }
 .team-actions .pop-wrap { margin-left: auto; }
 .topbar .btn.play { padding: 4px 10px; display: inline-flex; align-items: center; gap: 6px; }
+.lib-empty { grid-column: 1 / -1; }
+.tpl-card .btn-row .pop-wrap { margin-left: auto; }
+.az-seg { flex-wrap: wrap; }
+.az-seg button { flex: 1; white-space: nowrap; }

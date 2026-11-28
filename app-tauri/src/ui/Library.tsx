@@ -4,7 +4,8 @@ import { useApp, assetFromFile, previewAssetFromFile, type UserTemplate, type Us
 import { kitPreview3d } from '../previews'
 import type { KitDesign } from '../model/design'
 import { defaultDesign } from '../model/design'
-import { LocalImg, AssetPicker } from './common'
+import { LocalImg, AssetPicker, Pop, MenuList } from './common'
+import { Icon } from './icons'
 import { MonoLogoModal } from './MonoLogo'
 import { listLayerSets } from './LayerSets'
 import type { Asset } from '../model/design'
@@ -91,12 +92,11 @@ export function Library(): JSX.Element {
           <div className="muted small">Converte um logo numa só cor (branco, preto, dourado…). Também podes clicar num logo da lista.</div>
           <AssetPicker label="Escolher logo…" onPick={setMono} />
         </div>
-        <div className="muted small pad">Formato e tamanho de exportação estão agora em Definições.</div>
       </aside>
       <section className="team-list">
         <div className="toolbar">
           <input className="search" placeholder="Pesquisar…" value={q} onChange={(e) => setQ(e.target.value)} />
-          <button className="btn ghost" onClick={refreshLibrary}>⟳</button>
+          <button className="btn ghost" title="Voltar a ler as pastas" aria-label="Atualizar" onClick={refreshLibrary}><Icon name="refresh" size={15} /></button>
         </div>
         {showSets && (
           <div className="tpl-grid">
@@ -108,13 +108,20 @@ export function Library(): JSX.Element {
                 <span className="muted small">{`${t.layers.length} camada(s) · ${new Date(t.date).toLocaleDateString()}`}</span>
                 <div className="btn-row">
                   <button className="btn small" title="Abre no editor (3D e textura 2D) para mudar, vetorizar e acrescentar camadas" onClick={() => openLayerSet(t)}>Editar</button>
-                  <button className="btn small ghost" onClick={async () => {
-                    const name = await askPrompt('Nome do conjunto de camadas', t.name)
-                    if (!name || name === t.name) return
-                    await window.kc.saveUserLayers(t.id, JSON.stringify({ ...t, name }))
-                    loadSets()
-                  }}>Renomear</button>
-                  <button className="btn small ghost danger-text" onClick={async () => { if (!(await askConfirm(`Apagar "${t.name}"?`, { ok: 'Apagar', danger: true }))) return; await window.kc.deleteUserLayers(t.id); loadSets() }}>Apagar</button>
+                  <Pop iconOnly icon="dotsH" title="Mais ações" align="right">
+                    {(close) => (
+                      <MenuList close={close} items={[
+                        { label: 'Renomear…', icon: 'swap', onClick: async () => {
+                          const name = await askPrompt('Nome do conjunto de camadas', t.name)
+                          if (!name || name === t.name) return
+                          await window.kc.saveUserLayers(t.id, JSON.stringify({ ...t, name }))
+                          loadSets()
+                        } },
+                        'sep',
+                        { label: 'Apagar…', icon: 'trash', danger: true, onClick: async () => { if (!(await askConfirm(`Apagar "${t.name}"?`, { ok: 'Apagar', danger: true }))) return; await window.kc.deleteUserLayers(t.id); loadSets() } }
+                      ]} />
+                    )}
+                  </Pop>
                 </div>
               </div>
             ))}
@@ -130,13 +137,20 @@ export function Library(): JSX.Element {
                 <span className="muted small">{new Date(t.date).toLocaleDateString()}</span>
                 <div className="btn-row">
                   <button className="btn small" onClick={() => openUserTemplate(t)}>Editar</button>
-                  <button className="btn small ghost" onClick={async () => {
-                    const name = await askPrompt('Nome do template', t.name)
-                    if (!name || name === t.name) return
-                    await window.kc.saveUserTemplate(t.id, JSON.stringify({ ...t, name }))
-                    loadTpls()
-                  }}>Renomear</button>
-                  <button className="btn small ghost danger-text" onClick={async () => { if (!(await askConfirm(`Apagar o template "${t.name}"?`, { ok: 'Apagar', danger: true }))) return; await window.kc.deleteUserTemplate(t.id); loadTpls() }}>Apagar</button>
+                  <Pop iconOnly icon="dotsH" title="Mais ações" align="right">
+                    {(close) => (
+                      <MenuList close={close} items={[
+                        { label: 'Renomear…', icon: 'swap', onClick: async () => {
+                          const name = await askPrompt('Nome do template', t.name)
+                          if (!name || name === t.name) return
+                          await window.kc.saveUserTemplate(t.id, JSON.stringify({ ...t, name }))
+                          loadTpls()
+                        } },
+                        'sep',
+                        { label: 'Apagar…', icon: 'trash', danger: true, onClick: async () => { if (!(await askConfirm(`Apagar o template "${t.name}"?`, { ok: 'Apagar', danger: true }))) return; await window.kc.deleteUserTemplate(t.id); loadTpls() } }
+                      ]} />
+                    )}
+                  </Pop>
                 </div>
               </div>
             ))}
@@ -147,8 +161,9 @@ export function Library(): JSX.Element {
             <div className="tpl-head">
               <span className="muted small">Texturas completas do kit (PNG 2048×2048) em KitCreatorData\\templates. No editor: Origem → Carregar template ▸ → Texturas PNG.</span>
               <button className="btn small" onClick={async () => window.kc.openPath(await window.kc.templateDirPath())}>Abrir pasta</button>
-              <button className="btn small ghost" onClick={loadImgs}>⟳</button>
+              <button className="btn small ghost" title="Voltar a ler a pasta" aria-label="Atualizar" onClick={loadImgs}><Icon name="refresh" size={14} /></button>
             </div>
+            {!imgs.length && <div className="muted pad">Ainda não há texturas PNG. Põe-nas na pasta KitCreatorData\\templates (botão "Abrir pasta").</div>}
             {imgs.filter((t) => t.name.toLowerCase().includes(q.toLowerCase())).map((t) => (
               <div key={t.path} className="tpl-card">
                 <ImgThumb path={t.path} />
@@ -159,6 +174,7 @@ export function Library(): JSX.Element {
           </div>
         )}
         {!showTpls && !showImgs && !showSets && <div className="lib-grid big">
+          {!items.length && <div className="muted pad lib-empty">{q ? `Nenhum logo corresponde a "${q}".` : 'Esta pasta ainda não tem imagens. Põe PNG, WEBP ou SVG nela e aparecem aqui.'}</div>}
           {items.map((it) => (
             <div key={it.path} className="lib-item" title={it.path + ' — clicar para fazer uma versão monocromática'} onClick={() => assetFromFile(it.path).then(setMono).catch((e) => notify('err', String(e)))}><LocalImg path={it.path} /><span>{it.name}</span></div>
           ))}

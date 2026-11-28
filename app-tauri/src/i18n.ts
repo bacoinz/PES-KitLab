@@ -15,6 +15,7 @@ const LI = { en: 0, es: 1 } as const
 
 /** Messages with values: [regex, en, es]; $1.. are the captured groups (translated too when they are known). */
 const RULES: [RegExp, string, string][] = [
+  [/^Nenhum logo corresponde a "(.+)"\.$/, 'No logo matches "$1".', 'Ningún logo coincide con "$1".'],
   [/^(\d+) selecionada\(s\)$/, '$1 selected', '$1 seleccionada(s)'],
   [/^(\d+) equipa\(s\) com alterações por importar$/, '$1 team(s) with changes to import', '$1 equipo(s) con cambios por importar'],
   [/^A mostrar (\d+) de (\d+) equipas — refina a pesquisa\.$/, 'Showing $1 of $2 teams — refine the search.', 'Mostrando $1 de $2 equipos — afina la búsqueda.'],
@@ -58,7 +59,7 @@ const RULES: [RegExp, string, string][] = [
   [/^A gerar (\d+)\/(\d+): (.+)$/, 'Generating $1/$2: $3', 'Generando $1/$2: $3'],
   [/^A guardar (\d+)\/(\d+): (.+)$/, 'Saving $1/$2: $3', 'Guardando $1/$2: $3'],
   [/^A desenhar (.+)$/, 'Drawing $1', 'Dibujando $1'],
-  [/^(\d+) de (\d+) equipas guardadas — exporta-as para o jogo no ecrã Equipas$/, '$1 of $2 teams saved — export them to the game in the Teams screen', '$1 de $2 equipos guardados — expórtalos al juego en la pantalla Equipos'],
+  [/^(\d+) de (\d+) equipas guardadas — importa-as para o jogo no ecrã Equipas$/, '$1 of $2 teams saved — import them to the game in the Teams screen', '$1 de $2 equipos guardados — impórtalos al juego en la pantalla Equipos'],
   [/^(\d+) equipa\(s\) exportada\(s\) para o jogo$/, '$1 team(s) exported to the game', '$1 equipo(s) exportado(s) al juego'],
   [/^Cor (#[0-9a-fA-F]+) aplicada ao último campo de cor$/, 'Colour $1 applied to the last colour field', 'Color $1 aplicado al último campo de color'],
   [/^Cor (#[0-9a-fA-F]+) copiada — clica num campo de cor para a usar$/, 'Colour $1 copied — click a colour field to use it', 'Color $1 copiado — haz clic en un campo de color para usarlo'],

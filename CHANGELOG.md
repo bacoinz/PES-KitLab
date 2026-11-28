@@ -2,6 +2,20 @@
 
 All notable changes to PES KitLab. Newest first. Format based on [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.5.61] - 2026-11-28
+UI/UX revamp, step 8: Bulk generator, Library, Versions and Analyzer.
+### Changed
+- Bulk generator: one main button that follows the flow — "Generate N team(s)" first, then "Save N team(s)" as the main button with "Generate again" next to it. Import/Export CSV moved into a "⋯" menu.
+- Bulk generator: the message after saving now says to *import* the teams to the game from the Teams screen (it used to say "export", which was the other button).
+- Library: the layer set and template cards have Edit plus a "⋯" menu (Rename…, Delete… in red). The refresh buttons are icons with a label.
+- Versions window: each version has Activate, Edit and a "⋯" menu (Rename…, Export .zip, Delete…), and a proper close icon.
+- Analyzer: the selection tools and the keep/cut mode are now segmented controls with a sliding indicator instead of several green buttons.
+### Fixed
+- Bulk generator: it no longer says "Select teams…" while the selected teams are still loading; it shows "Loading the teams…".
+- Library: empty folders, no search results and an empty PNG templates folder now explain what to do.
+### Removed
+- Analyzer: the duplicated Undo/Redo buttons and "Zoom 1×" in the left panel (the bar under the texture has them). The obsolete note about export settings in the Library.
+
 ## [0.5.60] - 2026-11-28
 UI/UX revamp, step 7: the Teams screen.
 ### Changed

@@ -1452,4 +1452,12 @@ export const DICT: Record<string, [string, string]> = {
   'Nenhuma equipa corresponde aos filtros.': ['No team matches the filters.', 'Ningún equipo coincide con los filtros.'],
   'Limpar filtros': ['Clear filters', 'Borrar filtros'],
   'Abrir jogo': ['Launch game', 'Abrir juego'],
+  // ---- revamp
+  'Gerar de novo': ['Generate again', 'Generar de nuevo'],
+  'A carregar as equipas': ['Loading the teams…', 'Cargando los equipos…'],
+  'Importar ou exportar CSV': ['Import or export CSV', 'Importar o exportar CSV'],
+  'Exportar .zip': ['Export .zip', 'Exportar .zip'],
+  'Voltar a ler a pasta': ['Read the folder again', 'Volver a leer la carpeta'],
+  'Ainda não há texturas PNG. Põe-nas na pasta KitCreatorData	emplates (botão "Abrir pasta").': ['There are no PNG textures yet. Put them in the KitCreatorData	emplates folder ("Open folder" button).', 'Aún no hay texturas PNG. Ponlas en la carpeta KitCreatorData	emplates (botón "Abrir carpeta").'],
+  'Esta pasta ainda não tem imagens. Põe PNG, WEBP ou SVG nela e aparecem aqui.': ['This folder has no images yet. Put PNG, WEBP or SVG files in it and they show up here.', 'Esta carpeta aún no tiene imágenes. Pon PNG, WEBP o SVG en ella y aparecen aquí.'],
 }

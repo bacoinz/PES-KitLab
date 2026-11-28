@@ -3,6 +3,8 @@ import { useCallback, useEffect, useState } from 'react'
 import type { SnapshotInfo, TeamInfo } from '@shared/types'
 import type { TeamProject } from '../model/design'
 import { useApp } from '../state'
+import { Pop, MenuList } from './common'
+import { Icon } from './icons'
 
 /** Team versions: the fixed "Original" plus every exported/saved snapshot. Activate = write to the game. */
 export function Snapshots({ team, onClose }: { team: Pick<TeamInfo, 'id' | 'name'>; onClose: () => void }): JSX.Element {
@@ -26,7 +28,7 @@ export function Snapshots({ team, onClose }: { team: Pick<TeamInfo, 'id' | 'name
             const name = await askPrompt('Nome da versão (ex.: "2026/27 real", "Retro 90s")')
             if (name) run(() => window.kc.saveSnapshot(team.id, name), 'Versão guardada')
           }}>Guardar versão ativa como…</button>
-          <button className="btn ghost" onClick={onClose}>✕</button>
+          <button className="btn ghost" onClick={onClose} aria-label="Fechar" title="Fechar (Esc)"><Icon name="close" size={15} /></button>
         </div>
         <p className="muted pad">Clica em <b>Ativar</b> para o jogo passar a usar essa versão. "Original" remove as alterações do Kit Creator para esta equipa.</p>
         <div className="snap-grid">
@@ -46,9 +48,16 @@ export function Snapshots({ team, onClose }: { team: Pick<TeamInfo, 'id' | 'name
                       setView('editor')
                       onClose()
                     })}>Editar</button>
-                    <button className="btn small ghost" disabled={busy} onClick={async () => { const n = await askPrompt('Novo nome', s.name); if (n) run(() => window.kc.renameSnapshot(team.id, s.id, n)) }}>Renomear</button>
-                    <button className="btn small ghost" disabled={busy} onClick={() => run(async () => { const p = await window.kc.exportSnapshotZip(team.id, s.id); if (p) notify('ok', 'Exportado: ' + p) })}>.zip</button>
-                    <button className="btn small danger" disabled={busy} onClick={async () => { if (await askConfirm(`Apagar a versão "${s.name}"? Não pode ser desfeito.`, { ok: 'Apagar', danger: true })) run(() => window.kc.deleteSnapshot(team.id, s.id), 'Versão apagada') }}>Apagar</button>
+                    <Pop iconOnly icon="dotsH" title="Mais ações" align="right">
+                      {(close) => (
+                        <MenuList close={close} items={[
+                          { label: 'Renomear…', icon: 'swap', disabled: busy, onClick: async () => { const n = await askPrompt('Novo nome', s.name); if (n) run(() => window.kc.renameSnapshot(team.id, s.id, n)) } },
+                          { label: 'Exportar .zip', icon: 'upload', disabled: busy, onClick: () => run(async () => { const p = await window.kc.exportSnapshotZip(team.id, s.id); if (p) notify('ok', 'Exportado: ' + p) }) },
+                          'sep',
+                          { label: 'Apagar…', icon: 'trash', danger: true, disabled: busy, onClick: async () => { if (await askConfirm(`Apagar a versão "${s.name}"? Não pode ser desfeito.`, { ok: 'Apagar', danger: true })) run(() => window.kc.deleteSnapshot(team.id, s.id), 'Versão apagada') } }
+                        ]} />
+                      )}
+                    </Pop>
                   </>
                 )}
               </div>

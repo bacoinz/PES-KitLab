@@ -323,26 +323,21 @@ export function Analyzer(): JSX.Element {
         {res && (
           <>
             <div className="sub-title">Ferramentas de seleção</div>
-            <div className="az-tools">
-              <button className="btn small" title="Desfazer (Ctrl+Z)" disabled={!past.length} onClick={undo}>↶ Desfazer</button>
-              <button className="btn small" title="Refazer (Ctrl+Shift+Z)" disabled={!future.length} onClick={redo}>↷ Refazer</button>
-            </div>
-            <div className="az-tools">
+            <div className="seg az-seg">
               {([['pick', '☝ Cor', 'Clica na textura para destacar a camada (Ctrl / Shift: várias). Não a desliga'], ['rect', '▭ Retângulo', 'Desenha um retângulo na textura'], ['lasso', '➰ Laço', 'Desenha à mão livre à volta do que queres'], ['pan', '✥ Mover', 'Arrasta a textura (também: botão direito ou Alt). A roda do rato faz zoom']] as [Tool, string, string][]).map(([t, l, h]) => (
-                <button key={t} className={'btn small' + (tool === t ? ' primary' : '')} title={h} onClick={() => setTool(t)}>{l}</button>
+                <button key={t} className={tool === t ? 'active' : ''} title={h} onClick={() => setTool(t)}>{l}</button>
               ))}
             </div>
             {(tool === 'rect' || tool === 'lasso') && (
-              <div className="az-tools">
-                <button className={'btn small' + (mode === 'keep' ? ' primary' : '')} title="Só o que está dentro das seleções fica nas camadas (várias seleções somam-se)" onClick={() => setMode('keep')}>Ficar só com o de dentro</button>
-                <button className={'btn small' + (mode === 'cut' ? ' primary' : '')} title="O que fica dentro da seleção sai das camadas" onClick={() => setMode('cut')}>Tirar o que está dentro</button>
+              <div className="seg az-seg">
+                <button className={mode === 'keep' ? 'active' : ''} title="Só o que está dentro das seleções fica nas camadas (várias seleções somam-se)" onClick={() => setMode('keep')}>Ficar só com o de dentro</button>
+                <button className={mode === 'cut' ? 'active' : ''} title="O que fica dentro da seleção sai das camadas" onClick={() => setMode('cut')}>Tirar o que está dentro</button>
               </div>
             )}
             <div className="muted small">{tool === 'pick' ? 'Clica na textura para destacar a camada na lista e no kit. Para a desligar usa a caixa da lista.' : tool === 'pan' ? 'Arrasta para mover; roda do rato para o zoom.' : 'Desenha na textura. Verde = ficar só, vermelho = tirar.'}</div>
             <div className="btn-row">
               <button className="btn small ghost" disabled={!ed.regions.length} onClick={() => edit((x) => ({ ...x, regions: x.regions.slice(0, -1) }))}>Desfazer seleção</button>
               <button className="btn small ghost" disabled={!ed.regions.length && !dropped && !Object.keys(ed.pm).length} onClick={() => edit((x) => ({ ...x, regions: [], drop: {}, noDetail: {}, off: {}, skipPart: {}, pm: {} }))}>Repor tudo</button>
-              <button className="btn small ghost" disabled={view.z === 1} onClick={() => setViewBox({ z: 1, x: 0, y: 0 })}>Zoom 1×</button>
             </div>
             <div className="muted small">{`${ed.regions.length} seleção(ões) desenhada(s); ${dropped} cor(es) tirada(s).`}</div>
           </>

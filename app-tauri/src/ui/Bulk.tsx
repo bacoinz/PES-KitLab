@@ -6,7 +6,7 @@ import { defaultLogos, SLOT_LABEL, slotOrder } from '../model/design'
 import { TEMPLATES, generateSet, teamColorsFromPalette } from '../model/templates'
 import { composeKit, frontThumb } from '../compositor/compose'
 import { palette, loadAsset, dataUrlFromBytes, trim, canvasToDataUrl } from '../compositor/images'
-import { ColorInput, AssetPicker, Select } from './common'
+import { ColorInput, AssetPicker, Select, Pop, MenuList } from './common'
 import { Emblem } from './Teams'
 import { registerHandlers } from './shortcuts'
 
@@ -36,12 +36,14 @@ export function Bulk(): JSX.Element {
   const [sponsor, setSponsor] = useState<Asset | undefined>()
   const [emblemInGame, setEmblemInGame] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [loadingRows, setLoadingRows] = useState(false)
 
   // load selected teams with crest-derived colours
   useEffect(() => {
     let alive = true
     ;(async () => {
       const sel = teams.filter((t) => bulkSelection.includes(t.id))
+      if (sel.some((t) => !rows.some((r) => r.teamId === t.id))) setLoadingRows(true)
       const keep = new Map(rows.map((r) => [r.teamId, r]))
       const out: Row[] = []
       for (const t of sel) {
@@ -57,7 +59,7 @@ export function Bulk(): JSX.Element {
         if (kc) [r.c1, r.c2, r.c3] = kc
         out.push(r)
       }
-      if (alive) setRows(out)
+      if (alive) { setRows(out); setLoadingRows(false) }
     })()
     return () => { alive = false }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -116,7 +118,7 @@ export function Bulk(): JSX.Element {
         } catch (e) { setRow(r.teamId, { status: '✗ ' + String((e as Error).message ?? e) }) }
       }
       await refreshDrafts()
-      notify('ok', `${ok} de ${n} equipas guardadas — exporta-as para o jogo no ecrã Equipas`)
+      notify('ok', `${ok} de ${n} equipas guardadas — importa-as para o jogo no ecrã Equipas`)
     } finally { setBusy(false); useApp.setState({ progress: '' }) }
   }
 
@@ -185,13 +187,23 @@ export function Bulk(): JSX.Element {
           <label className="check"><input type="checkbox" checked={emblemInGame} onChange={(e) => setEmblemInGame(e.target.checked)} /> Atualizar emblemas no jogo</label>
         </div>
         <div className="bs-group actions">
-          <button className="btn" onClick={importCsv} disabled={busy}>Importar CSV</button>
-          <button className="btn" onClick={exportCsv} disabled={!rows.length}>Exportar CSV</button>
-          <button className="btn primary" onClick={generateAll} disabled={busy || !rows.length || !slots.length}>{rows.length ? `Gerar ${rows.length} equipa(s)` : 'Gerar equipas'}</button>
-          <button className="btn primary" onClick={exportAll} disabled={busy || !generated}>{generated ? `Guardar ${generated} equipa(s)` : 'Guardar equipas'}</button>
+          <div className="btn-row">
+            <Pop iconOnly icon="dotsH" title="Importar ou exportar CSV" align="right">
+              {(close) => (
+                <MenuList close={close} items={[
+                  { label: 'Importar CSV…', icon: 'download', disabled: busy, onClick: importCsv },
+                  { label: 'Exportar CSV…', icon: 'upload', disabled: !rows.length, onClick: exportCsv }
+                ]} />
+              )}
+            </Pop>
+            <button className={'btn' + (generated ? '' : ' primary')} onClick={generateAll} disabled={busy || !rows.length || !slots.length}>{generated ? 'Gerar de novo' : rows.length ? `Gerar ${rows.length} equipa(s)` : 'Gerar equipas'}</button>
+            {generated > 0 && <button className="btn primary" onClick={exportAll} disabled={busy}>{`Guardar ${generated} equipa(s)`}</button>}
+          </div>
         </div>
       </div>
-      {!rows.length && <div className="empty">Seleciona equipas no separador <b>Equipas</b> (caixas de seleção) ou importa um CSV.</div>}
+      {!rows.length && (loadingRows
+        ? <div className="empty"><span className="spinner" /> A carregar as equipas…</div>
+        : <div className="empty">Seleciona equipas no separador <b>Equipas</b> (caixas de seleção) ou importa um CSV.</div>)}
       <div className="bulk-rows">
         {rows.map((r) => (
           <div key={r.teamId} className="bulk-row">
