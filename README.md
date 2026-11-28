@@ -27,11 +27,12 @@ It only ever writes its own files, so removing everything it did takes one butto
 
 ## Highlights of 0.6
 
+- **A fresh look.** New visual identity (logo and Sora wordmark), a darker palette with hairline borders, new line icons and a tidier layout with "View" and "Export" menus and collapsible sections.
+- **A new home screen: Recent Kits.** Pinned at the top of the sidebar, it lists the teams you saved last, each with a turning 3D preview of its first kits, so you can jump straight back into editing.
 - **Analyzer: any texture becomes editable layers.** Load a PNG, an FTEX or a kit from the game and get real layers back, to merge, recolour and save to your Library.
 - **Share kits with `.kitlab` files.** One file carries the layers, colours, fabrics, numbers, names, crest, brand and images. Import it on any team.
 - **Pattern generator and colour variants.** Pick a style, get a full editable kit, then create inverted, complementary or triad versions in the free kit slots.
 - **Reference image window** floating over the 3D and 2D views, with an eyedropper that reads from it.
-- **Recent Kits home page** with a turning 3D preview of the teams you saved last.
 - **Command palette (Ctrl+K)** and shortcuts you can rebind, plus a **legibility check** for names and numbers.
 
 ## Features
