@@ -3,14 +3,12 @@ import type { KitDesign, LogoPlacement, Logos } from '../../model/design'
 import { LOGO_SIZES } from '../../model/design'
 import { Row, Slider, Select, AssetPicker, Sub } from '../common'
 import { CLEAN_AREAS, type ListKey } from './consts'
-import type { CamView } from '../../three/KitViewer'
 import { newLogo } from './helpers'
 import { LogoShineCtx, LogoBlock, Toggle } from './parts'
 import type { TabCtx } from './ctx'
 
 export function LogosTab({ ctx, lsh, clean, logos, listOf, setList, toOthersBtn, logoMenu }: { ctx: TabCtx; lsh: KitDesign['logoShine']; clean: string[]; logos: Logos; listOf: (key: ListKey) => LogoPlacement[]; setList: (key: ListKey, list: LogoPlacement[]) => void; toOthersBtn: (key: ListKey, lp: LogoPlacement) => JSX.Element; logoMenu: (lp: LogoPlacement, set: (n: LogoPlacement) => void, key?: ListKey, i?: number) => object }): JSX.Element {
-  const { kit, project, assets, up, setProject, notify, addAsset, go, setFly } = ctx
-  const at = (view: CamView) => (e: React.PointerEvent): void => { e.stopPropagation(); go(view) }
+  const { kit, project, assets, up, setProject, notify, addAsset, go, setFly, at } = ctx
   const setLogos = (fn: (l: Logos) => Logos): void => up((k) => ({ ...k, logos: fn(k.logos) }))
   return (
     <LogoShineCtx.Provider value={lsh}>
