@@ -2,6 +2,19 @@
 
 All notable changes to PES KitLab. Newest first. Format based on [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.5.55] - 2026-11-28
+UI/UX revamp, step 2: a much simpler Editor top bar.
+### Changed
+- The Editor top bar is now: 3D/Textura, **View ▾**, undo, redo, history, **Export ▾**, **⋯**, **Save**, close. Before there were about 12 loose buttons.
+- **View ▾** holds the preview toggles (Long sleeves, Shirt tucked into the shorts, Armband, Hide shorts, Hide socks, and in Texture mode Mesh/Fabrics/Stitches) plus Light, Intensity, Environment and Background. It replaces the ⚙ menu, the light slider and the toggles that were spread over the bar and the camera.
+- **Export ▾** holds Texture PNG, 3D view PNG and the .kitlab file (the 3D PNG used to be buried in the camera menu).
+- **⋯** holds Discard changes and Delete this kit, away from the everyday buttons.
+- The Save button briefly shows "✓ Saved" after saving.
+- The camera menu now only has the extra views and the spin button (one level less).
+- Undo, redo, history and close use line icons instead of text symbols.
+### Removed
+- Duplicated controls: "Show on 3D" in the Armband tab and the name/number preview fields in the Numbers tab (they are in View ▾ and at the bottom left of the 3D view).
+
 ## [0.5.54] - 2026-11-28
 First step of the UI/UX revamp: foundations, a more modern look and smoother motion. No feature changes.
 ### Added

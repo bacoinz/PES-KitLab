@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import type { Asset, LogoPlacement, LogoTint } from '../model/design'
 import { useApp, assetFromFile, assetFromUrl, libraryAsset } from '../state'
 import { Swatch, armColorTarget } from './ColorPicker'
-import { Icon } from './icons'
+import { Icon, type IconName } from './icons'
 
 // ---------------------------------------------------------------- accordion state (one open section per group, remembered)
 const ACC_KEY = 'kc.accordion'
@@ -398,5 +398,57 @@ export function CropModal({ asset, onDone, onCancel, initialMode = 'crop' }: { a
       </div>
     </div>,
     document.body
+  )
+}
+
+// ---------------------------------------------------------------- popover menus (one pattern for every "▾" and "⋯")
+export type MenuItem =
+  | { label: string; icon?: IconName; onClick: () => void; checked?: boolean; danger?: boolean; disabled?: boolean; keep?: boolean; hint?: string; title?: string }
+  | { caption: string }
+  | 'sep'
+
+/** The rows of a menu. `checked` (true/false) shows a tick column; `keep` leaves the menu open after the click. */
+export function MenuList({ items, close }: { items: MenuItem[]; close?: () => void }): JSX.Element {
+  const hasTick = items.some((i) => typeof i === 'object' && 'label' in i && i.checked !== undefined)
+  return (
+    <>
+      {items.map((it, n) => {
+        if (it === 'sep') return <div key={n} className="pop-sep" />
+        if ('caption' in it) return <div key={n} className="pop-cap">{it.caption}</div>
+        return (
+          <button key={n} role="menuitem" className={'pop-item' + (it.danger ? ' danger' : '')} disabled={it.disabled} title={it.title}
+            onClick={() => { it.onClick(); if (!it.keep) close?.() }}>
+            {hasTick && <span className="pi-tick">{it.checked && <Icon name="check" size={13} />}</span>}
+            {it.icon && <Icon name={it.icon} size={14} />}
+            <span>{it.label}</span>
+            {it.hint && <span className="pi-hint">{it.hint}</span>}
+          </button>
+        )
+      })}
+    </>
+  )
+}
+
+/** Button + popover. Closes on outside click and Esc; `children` get a `close` function. */
+export function Pop({ label, icon, title, align = 'left', iconOnly, children }: {
+  label?: string; icon?: IconName; title?: string; align?: 'left' | 'right'; iconOnly?: boolean; children: (close: () => void) => ReactNode
+}): JSX.Element {
+  const [open, setOpen] = useState(false)
+  const ref = useRef<HTMLSpanElement>(null)
+  useEffect(() => {
+    if (!open) return
+    const down = (e: PointerEvent): void => { if (!ref.current?.contains(e.target as Node)) setOpen(false) }
+    const key = (e: KeyboardEvent): void => { if (e.key === 'Escape') { e.stopPropagation(); setOpen(false) } }
+    window.addEventListener('pointerdown', down, true)
+    window.addEventListener('keydown', key, true)
+    return () => { window.removeEventListener('pointerdown', down, true); window.removeEventListener('keydown', key, true) }
+  }, [open])
+  return (
+    <span className="pop-wrap" ref={ref}>
+      <button className={'btn' + (iconOnly ? ' ghost' : '') + (open ? ' active' : '')} title={title} aria-label={iconOnly ? title ?? label : undefined} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
+        {icon && <Icon name={icon} size={15} />}{label}{!iconOnly && <Icon name="chevD" size={11} />}
+      </button>
+      {open && <div className={'pop ' + align} role="menu">{children(() => setOpen(false))}</div>}
+    </span>
   )
 }

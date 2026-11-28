@@ -35,7 +35,7 @@ import { ReferenceWindow } from './ReferenceWindow'
 import { useRef2, useReferenceInput, loadReferenceFromPath, REF_EXTS } from './reference'
 import { nudgeLayer, resizeLayer, rotateLayer, reorderLayer, duplicateLayer } from './layerKeys'
 import { layerBox, handleAt, hitLayer, toFrame, dragTo, boxOutline, type Zone2D, type DragStart } from './select2d'
-import { Section, Row, ColorInput, Slider, Select, AssetPicker, CropModal, pickColorTarget, TeamColors } from './common'
+import { Section, Row, ColorInput, Slider, Select, AssetPicker, CropModal, pickColorTarget, TeamColors, Pop, MenuList } from './common'
 import { FillRow } from './FillInput'
 import { Flyout, PreviewGrid, ThumbButton, CatGrid, type PreviewItem, type CatItem } from './Picker'
 import { kitPreview3d, templatePreview, patternPreview, texturePreview, shapePreview, collarPreview, shortsPreview, shirtModelPreview, fabricPreview, numberSetPreview, type PatternPart } from '../previews'
@@ -388,7 +388,7 @@ export function Editor(): JSX.Element {
     try { localStorage.setItem('kc.v3.preset', n.preset); localStorage.setItem('kc.v3.env', n.env); localStorage.setItem('kc.v3.bg', n.bg); localStorage.setItem('kc.v3.hs', n.hideShorts ? '1' : '0'); localStorage.setItem('kc.v3.hk', n.hideSocks ? '1' : '0'); localStorage.setItem('kc.v3.sk', n.sockKnit ? '1' : '0'); localStorage.setItem('kc.v3.ss', String(n.sockScale)); localStorage.setItem('kc.v3.sg', String(n.sockStrength)); localStorage.setItem('kc.v3.sm', String(n.sockMix)) } catch { /* ignore */ }
     return n
   })
-  const [viewMenu, setViewMenu] = useState(false)
+  const [savedFlash, setSavedFlash] = useState(false)
   const [camMenu, setCamMenu] = useState(false)
   const [light, setLight] = useState(() => { try { return Number(localStorage.getItem('kc.light') ?? 40) } catch { return 40 } })
   const shot3d = useRef<(() => Promise<Blob | null>) | null>(null)
@@ -717,6 +717,18 @@ export function Editor(): JSX.Element {
   const presetMode = project.teamId === PRESET_TEAM
   const tplMode = project.teamId === USER_TPL_TEAM
   const lsMode = project.teamId === LAYERSET_TEAM
+  const exportKitlabNow = async (): Promise<void> => {
+    try {
+      if (!localStorage.getItem('kc.kitlabWarned')) {
+        if (!(await askConfirm('O ficheiro .kitlab leva o emblema, a marca e todas as imagens deste kit. Logótipos e marcas oficiais podem ter direitos de autor: partilha-o só se tiveres esse direito. Exportar?', { ok: 'Exportar' }))) return
+        localStorage.setItem('kc.kitlabWarned', '1')
+      }
+    } catch { /* no storage: ask every time */ if (!(await askConfirm('O ficheiro .kitlab leva o emblema, a marca e todas as imagens deste kit. Logótipos e marcas oficiais podem ter direitos de autor: partilha-o só se tiveres esse direito. Exportar?', { ok: 'Exportar' }))) return }
+    try {
+      const r = await exportKitlab(project, kit, await window.kc.getVersion())
+      if (r.path) notify('ok', 'Kit exportado: ' + r.path)
+    } catch (e) { notify('err', String((e as Error).message ?? e)) }
+  }
   const doSave = async (): Promise<void> => {
     setBusy(true)
     if (lsMode) {
@@ -1685,18 +1697,7 @@ export function Editor(): JSX.Element {
         </div>
         <div className="btn-row">
           <span className="muted small">Partilhar:</span>
-          <button className="btn small" title="Grava este equipamento com tudo o que usa (camadas, cores, números, patrocinadores, emblema, marca e imagens) num único ficheiro .kitlab" onClick={async () => {
-            try {
-              if (!localStorage.getItem('kc.kitlabWarned')) {
-                if (!(await askConfirm('O ficheiro .kitlab leva o emblema, a marca e todas as imagens deste kit. Logótipos e marcas oficiais podem ter direitos de autor: partilha-o só se tiveres esse direito. Exportar?', { ok: 'Exportar' }))) return
-                localStorage.setItem('kc.kitlabWarned', '1')
-              }
-            } catch { /* no storage: ask every time */ if (!(await askConfirm('O ficheiro .kitlab leva o emblema, a marca e todas as imagens deste kit. Logótipos e marcas oficiais podem ter direitos de autor: partilha-o só se tiveres esse direito. Exportar?', { ok: 'Exportar' }))) return }
-            try {
-              const r = await exportKitlab(project, kit, await window.kc.getVersion())
-              if (r.path) notify('ok', 'Kit exportado: ' + r.path)
-            } catch (e) { notify('err', String((e as Error).message ?? e)) }
-          }}>Exportar .kitlab…</button>
+          <button className="btn small" title="Grava este equipamento com tudo o que usa (camadas, cores, números, patrocinadores, emblema, marca e imagens) num único ficheiro .kitlab" onClick={exportKitlabNow}>Exportar .kitlab…</button>
           <button className="btn small" title="Abre um ficheiro .kitlab e põe o kit num equipamento desta equipa" onClick={async () => {
             try {
               const [p] = await window.kc.pickFiles([{ name: 'PES KitLab', extensions: ['kitlab'] }])
@@ -1760,7 +1761,6 @@ export function Editor(): JSX.Element {
         if (e.target.checked) setAb({ all: true })
         else setProject((p) => ({ ...p, kits: p.kits.map((k) => (k.armband ? { ...k, armband: { ...k.armband, all: undefined } } : k)) }))
       }} /> Aplicar a todos os kits</label>
-      <label className="check"><input type="checkbox" checked={ab.show} onChange={(e) => setAb({ show: e.target.checked })} /> Mostrar no 3D</label>
       <FillRow label="Cor" value={ab.fill} onChange={(fill) => setAb({ fill })} />
       <Row label="Texto"><input value={ab.text} maxLength={10} onChange={(e) => setAb({ text: e.target.value })} /></Row>
       <Row label="Cor do texto"><ColorInput value={ab.textColor} onChange={(textColor) => setAb({ textColor })} /></Row>
@@ -2105,17 +2105,14 @@ export function Editor(): JSX.Element {
             : (['back', 'name', 'chest', 'leg'] as const).map((part) => (
               <ShineRow key={part} label={{ back: 'Número das costas', name: 'Nome', chest: 'Número do peito', leg: 'Número dos calções' }[part]} value={ns[part]} fallback={ns.value} onChange={(v) => setNs({ [part]: v })} />
             ))}
-          <div className="muted small">Só na pré-visualização 3D (com "Mostrar nome e número no 3D").</div>
+          <div className="muted small">Só na pré-visualização 3D (com "Nome e número" ligado no 3D).</div>
         </>
       )}
     </>
   )
   const numbersTab = (
     <div className="layers-panel numbers-tab">
-      <div className="sub-title">Pré-visualização</div>
-      <Row label="Nome de exemplo"><input value={sampleName} maxLength={16} onChange={(e) => setSampleName(e.target.value.toUpperCase().replace(/[^A-Z. ]/g, ''))} /></Row>
-      <Row label="Número de exemplo"><input value={sampleNum} maxLength={2} onChange={(e) => setSampleNum(e.target.value.replace(/\D/g, ''))} /></Row>
-      <label className="check"><input type="checkbox" checked={showNames} onChange={(e) => setShowNames(e.target.checked)} /> Mostrar nome e número no 3D</label>
+      <div className="muted small">O nome e o número de exemplo editam-se em baixo à esquerda do 3D.</div>
       {numberShineBlock}
       <ContrastPanel kit={kit} assets={assets} atlases={atlases} sampleName={sampleName} sampleNum={sampleNum} onNumbers={(numbers) => up((k) => ({ ...k, numbers }))} />
       <div className="sub-title">Impressão</div>
@@ -2518,29 +2515,39 @@ export function Editor(): JSX.Element {
             <button className={mode === '3d' ? 'active' : ''} onClick={() => setMode('3d')}>3D</button>
             <button className={mode === '2d' ? 'active' : ''} onClick={() => setMode('2d')}>Textura</button>
           </div>
-          {mode === '2d' && (
-            <div className="seg">
-              <button className={showMesh ? 'active' : ''} title="Mostrar ou esconder a malha (contornos) do modelo 3D sobre a textura"
-                onClick={() => { const v = !showMesh; setShowMesh(v); try { localStorage.setItem('kc.mesh3d', v ? '1' : '0') } catch { /* ignore */ } }}>Malha 3D</button>
-              <button className={showFabric ? 'active' : ''} title="Mostrar ou esconder a textura dos tecidos (no 3D e na textura)"
-                onClick={() => { const v = !showFabric; setShowFabric(v); try { localStorage.setItem('kc.showFabric', v ? '1' : '0') } catch { /* ignore */ } }}>Mostrar tecidos</button>
-              <button className={showStitch ? 'active' : ''} title="Mostrar ou esconder as costuras (no 3D e na textura)"
-                onClick={() => { const v = !showStitch; setShowStitch(v); try { localStorage.setItem('kc.showStitch', v ? '1' : '0') } catch { /* ignore */ } }}>Mostrar costuras</button>
-            </div>
-          )}
-          {mode === '3d' && (
-            <div className="seg">
-              <button className={longSleeves ? 'active' : ''} onClick={() => setLongSleeves(!longSleeves)}>Manga comprida</button>
-              <button className={tucked ? 'active' : ''} title="Camisola por dentro ou por fora dos calções (só na pré-visualização)"
-                onClick={() => { const v = !tucked; setTucked(v); try { localStorage.setItem('kc.tucked', v ? '1' : '0') } catch { /* ignore */ } }}>{tucked ? 'Dentro dos calções' : 'Fora dos calções'}</button>
-              <button className={ab.show ? 'active' : ''} title="Mostrar ou esconder a braçadeira de capitão no 3D" onClick={() => setAb({ show: !ab.show })}>Braçadeira</button>
-            </div>
-          )}
+
+          <Pop label="Vista" icon="eye" title="Mostrar ou esconder partes, luz e fundo da pré-visualização">
+            {() => mode === '2d' ? (
+              <MenuList items={[
+                { label: 'Malha 3D', checked: showMesh, keep: true, title: 'Mostrar ou esconder a malha (contornos) do modelo 3D sobre a textura', onClick: () => { const v = !showMesh; setShowMesh(v); try { localStorage.setItem('kc.mesh3d', v ? '1' : '0') } catch { /* ignore */ } } },
+                { label: 'Mostrar tecidos', checked: showFabric, keep: true, title: 'Mostrar ou esconder a textura dos tecidos (no 3D e na textura)', onClick: () => { const v = !showFabric; setShowFabric(v); try { localStorage.setItem('kc.showFabric', v ? '1' : '0') } catch { /* ignore */ } } },
+                { label: 'Mostrar costuras', checked: showStitch, keep: true, title: 'Mostrar ou esconder as costuras (no 3D e na textura)', onClick: () => { const v = !showStitch; setShowStitch(v); try { localStorage.setItem('kc.showStitch', v ? '1' : '0') } catch { /* ignore */ } } }
+              ]} />
+            ) : (
+              <>
+                <MenuList items={[
+                  { label: 'Manga comprida', checked: longSleeves, keep: true, onClick: () => setLongSleeves(!longSleeves) },
+                  { label: 'Camisola por dentro dos calções', checked: tucked, keep: true, title: 'Só na pré-visualização', onClick: () => { const v = !tucked; setTucked(v); try { localStorage.setItem('kc.tucked', v ? '1' : '0') } catch { /* ignore */ } } },
+                  { label: 'Braçadeira', checked: !!ab.show, keep: true, title: 'Mostrar ou esconder a braçadeira de capitão no 3D', onClick: () => setAb({ show: !ab.show }) },
+                  { label: 'Esconder calções', checked: view3d.hideShorts, keep: true, onClick: () => setView3d({ hideShorts: !view3d.hideShorts }) },
+                  { label: 'Esconder meias', checked: view3d.hideSocks, keep: true, onClick: () => setView3d({ hideSocks: !view3d.hideSocks }) }
+                ]} />
+                <div className="pop-sep" />
+                <div className="pop-body">
+                  <Row label="Luz"><Select value={view3d.preset} options={LIGHT_PRESETS} onChange={(preset) => setView3d({ preset })} /></Row>
+                  <Row label="Intensidade"><Slider value={light} min={0} max={100} onChange={(v) => { setLight(v); try { localStorage.setItem('kc.light', String(v)) } catch { /* ignore */ } }} /></Row>
+                  <Row label="Ambiente"><Select value={view3d.env} options={ENVS} onChange={(env) => setView3d({ env })} /></Row>
+                  <Row label="Fundo"><Select value={view3d.bg} options={[['', 'Escuro (da app)'], ['#2a2d36', 'Cinzento escuro'], ['#8a8d95', 'Cinzento'], ['#e9e9ec', 'Claro'], ['#ffffff', 'Branco'], ['#2f6b3a', 'Relva']]} onChange={(bg) => setView3d({ bg })} /></Row>
+                  <div className="muted small">Só muda a pré-visualização; o jogo usa a sua própria luz.</div>
+                </div>
+              </>
+            )}
+          </Pop>
           <div className="grow" />
-          <button className="btn ghost" disabled={!past.length} onClick={undo} title="Desfazer (Ctrl+Z)">↶</button>
-          <button className="btn ghost" disabled={!future.length} onClick={redo} title="Refazer (Ctrl+Y)">↷</button>
+          <button className="btn ghost" disabled={!past.length} onClick={undo} title="Desfazer (Ctrl+Z)" aria-label="Desfazer"><Icon name="undo" size={16} /></button>
+          <button className="btn ghost" disabled={!future.length} onClick={redo} title="Refazer (Ctrl+Y)" aria-label="Refazer"><Icon name="redo" size={16} /></button>
           <span className="hist-wrap">
-            <button className={'btn ghost' + (histOpen ? ' active' : '')} disabled={!past.length && !future.length} onClick={() => setHistOpen(!histOpen)} title="Histórico: volta atrás ou para a frente nas alterações">🕘</button>
+            <button className={'btn ghost' + (histOpen ? ' active' : '')} disabled={!past.length && !future.length} onClick={() => setHistOpen(!histOpen)} title="Histórico: volta atrás ou para a frente nas alterações" aria-label="Histórico"><Icon name="history" size={16} /></button>
             {histOpen && (() => {
               const all = [...past, project, ...future]
               const cur = past.length
@@ -2564,20 +2571,43 @@ export function Editor(): JSX.Element {
               )
             })()}
           </span>
-          <button className="btn" onClick={async () => {
-            if (!kit) return
-            const b = await (await composeKit(kit, project.assets)).convertToBlob({ type: 'image/png' })
-            const p = await window.kc.saveFile(`${project.teamName}_${kit.slot}.png`, new Uint8Array(await b.arrayBuffer()))
-            if (p) notify('ok', 'PNG guardado: ' + p)
-          }}>PNG</button>
-          <button className="btn danger" disabled={project.kits.length < 2} title="Apaga este equipamento da equipa" onClick={async () => {
-            if (!(await askConfirm(`Eliminar o equipamento ${SLOT_LABEL[kit.slot] ?? kit.slot}? (Só fica definitivo quando guardares.)`, { ok: 'Eliminar', danger: true }))) return
-            setProject((p) => ({ ...p, kits: p.kits.filter((k) => k.slot !== kit.slot) }))
-            setActiveSlot(project.kits.find((k) => k.slot !== kit.slot)!.slot)
-          }}>Eliminar kit</button>
-          <button className="btn" disabled={!dirty || !savedProject} onClick={async () => { if (await askConfirm('Descartar todas as alterações por guardar desta equipa?', { ok: 'Descartar', danger: true })) discardAll() }}>Descartar tudo</button>
-          <button className="btn primary" disabled={busy || !dirty} onClick={doSave}>{busy ? 'A guardar…' : 'Guardar'}</button>
-          <button className="btn ghost" onClick={() => setView(presetMode ? 'settings' : tplMode || lsMode ? 'library' : 'teams')} title={presetMode ? 'Voltar às Definições' : tplMode || lsMode ? 'Voltar à Biblioteca' : 'Voltar às equipas'}>✕</button>
+          <Pop label="Exportar" icon="download" align="right" title="Guardar imagens e ficheiros deste kit">
+            {(close) => (
+              <MenuList close={close} items={[
+                { label: 'PNG da textura', icon: 'image', onClick: async () => {
+                  if (!kit) return
+                  const b = await (await composeKit(kit, project.assets)).convertToBlob({ type: 'image/png' })
+                  const p = await window.kc.saveFile(`${project.teamName}_${kit.slot}.png`, new Uint8Array(await b.arrayBuffer()))
+                  if (p) notify('ok', 'PNG guardado: ' + p)
+                } },
+                { label: 'PNG da vista 3D', icon: 'camera', disabled: mode !== '3d', hint: mode !== '3d' ? 'só em 3D' : undefined, title: 'Guarda a vista 3D atual como PNG (fundo transparente)', onClick: async () => {
+                  const b = await shot3d.current?.()
+                  if (!b) return
+                  const p = await window.kc.saveFile(`${project.teamName}_${kit.slot}_3d.png`, new Uint8Array(await b.arrayBuffer()))
+                  if (p) notify('ok', 'Imagem guardada: ' + p)
+                } },
+                'sep',
+                { label: 'Ficheiro .kitlab…', icon: 'upload', title: 'Grava este equipamento com tudo o que usa num único ficheiro', onClick: exportKitlabNow }
+              ]} />
+            )}
+          </Pop>
+          <Pop iconOnly icon="more" title="Mais ações" align="right">
+            {(close) => (
+              <MenuList close={close} items={[
+                { label: 'Descartar alterações', icon: 'refresh', disabled: !dirty || !savedProject, title: 'Volta ao último estado guardado', onClick: async () => { if (await askConfirm('Descartar todas as alterações por guardar desta equipa?', { ok: 'Descartar', danger: true })) discardAll() } },
+                'sep',
+                { label: 'Eliminar este kit…', icon: 'trash', danger: true, disabled: project.kits.length < 2, title: 'Apaga este equipamento da equipa', onClick: async () => {
+                  if (!(await askConfirm(`Eliminar o equipamento ${SLOT_LABEL[kit.slot] ?? kit.slot}? (Só fica definitivo quando guardares.)`, { ok: 'Eliminar', danger: true }))) return
+                  setProject((p) => ({ ...p, kits: p.kits.filter((k) => k.slot !== kit.slot) }))
+                  setActiveSlot(project.kits.find((k) => k.slot !== kit.slot)!.slot)
+                } }
+              ]} />
+            )}
+          </Pop>
+          <button className="btn primary save-btn" disabled={busy || !dirty} onClick={async () => { await doSave(); if (useApp.getState().toast?.kind !== 'err') { setSavedFlash(true); setTimeout(() => setSavedFlash(false), 1600) } }}>
+            {busy ? 'A guardar…' : savedFlash ? <><Icon name="check" size={14} /> Guardado</> : 'Guardar'}
+          </button>
+          <button className="btn ghost" aria-label="Fechar o editor" onClick={() => setView(presetMode ? 'settings' : tplMode || lsMode ? 'library' : 'teams')} title={presetMode ? 'Voltar às Definições' : tplMode || lsMode ? 'Voltar à Biblioteca' : 'Voltar às equipas'}><Icon name="close" size={15} /></button>
         </div>
         <div className="viewport">
           {mode === '3d'
@@ -2693,30 +2723,7 @@ export function Editor(): JSX.Element {
           {mode === '3d' && camMenu && (
             <div className="cam-buttons cam-buttons-2">
               {([['threeL', '¾ esquerda', 'rotL'], ['side', 'Lado esquerdo', 'sideL'], ['threeBack', '¾ costas', 'back'], ['sideR', 'Lado direito', 'sideR'], ['threeR', '¾ direita', 'rotR']] as [CamView, string, IconName][]).map(([v, label, ic]) => <button key={v} className={'icon-cam' + (cam.view === v ? ' active' : '')} title={label} onClick={() => { setSpin(false); go(v, true) }}><Icon name={ic} size={18} /></button>)}
-              <label className="cam-light" title="Luz da cena (0 = escura, 100 = clara). Ajuda a ver a cor real."><Icon name="sun" size={16} />
-                <input type="range" min={0} max={100} value={light} onChange={(e) => { const v = Number(e.target.value); setLight(v); try { localStorage.setItem('kc.light', String(v)) } catch { /* ignore */ } }} />
-              </label>
               <button className={'icon-cam' + (spin ? ' active' : '')} title="Rodar o equipamento sem parar" onClick={() => setSpin(!spin)}><Icon name="spin" size={18} /></button>
-              <button className={'icon-cam' + (viewMenu ? ' active' : '')} title="Vista: luz, ambiente, fundo e peças visíveis" onClick={() => setViewMenu(!viewMenu)}><Icon name="gear" size={18} /></button>
-              {viewMenu && (
-                <div className="view-menu">
-                  <Row label="Luz"><Select value={view3d.preset} options={LIGHT_PRESETS} onChange={(preset) => setView3d({ preset })} /></Row>
-                  <Row label="Ambiente"><Select value={view3d.env} options={ENVS} onChange={(env) => setView3d({ env })} /></Row>
-                  <Row label="Fundo"><Select value={view3d.bg} options={[['', 'Escuro (da app)'], ['#2a2d36', 'Cinzento escuro'], ['#8a8d95', 'Cinzento'], ['#e9e9ec', 'Claro'], ['#ffffff', 'Branco'], ['#2f6b3a', 'Relva']]} onChange={(bg) => setView3d({ bg })} /></Row>
-                  <div className="toggles">
-                    <Toggle on={view3d.hideShorts} label="Esconder calções" onChange={(hideShorts) => setView3d({ hideShorts })} />
-                    <Toggle on={view3d.hideSocks} label="Esconder meias" onChange={(hideSocks) => setView3d({ hideSocks })} />
-                    <Toggle on={tucked} label="Camisola por dentro" onChange={(v) => { setTucked(v); try { localStorage.setItem('kc.tucked', v ? '1' : '0') } catch { /* ignore */ } }} />
-                  </div>
-                  <div className="muted small">Só muda a pré-visualização; o jogo usa a sua própria luz.</div>
-                </div>
-              )}
-              <button className="icon-cam" title="Guardar esta vista 3D como PNG (fundo transparente)" onClick={async () => {
-                const b = await shot3d.current?.()
-                if (!b) return
-                const p = await window.kc.saveFile(`${project.teamName}_${kit.slot}_3d.png`, new Uint8Array(await b.arrayBuffer()))
-                if (p) notify('ok', 'Imagem guardada: ' + p)
-              }}><Icon name="save" size={18} /></button>
             </div>
           )}
         </div>
