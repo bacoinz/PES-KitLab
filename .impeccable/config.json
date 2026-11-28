@@ -1,0 +1,32 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "overused-font",
+        "value": "inter",
+        "createdAt": "2026-11-28T15:05:16.053Z",
+        "reason": "user confirmed: bundled Inter Variable is intentional"
+      },
+      {
+        "rule": "side-tab",
+        "value": "*",
+        "files": [
+          "app-tauri/src/styles.css"
+        ],
+        "createdAt": "2026-11-28T15:05:16.514Z",
+        "reason": "user confirmed: intentional markers/grip handle"
+      },
+      {
+        "rule": "border-accent-on-rounded",
+        "value": "*",
+        "files": [
+          "app-tauri/src/styles.css"
+        ],
+        "createdAt": "2026-11-28T15:05:17.002Z",
+        "reason": "user confirmed: intentional markers/grip handle"
+      }
+    ]
+  }
+}
