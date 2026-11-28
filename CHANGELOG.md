@@ -15,6 +15,7 @@ All notable changes to PES KitLab. Newest first. Format based on [Keep a Changel
 - **Light intensity range**: 0 is now much darker (the old −50) and 100 is the old 75, so the slider covers dim to bright without the unused top end. Your saved value is converted, so the view looks the same as before until you move it.
 
 ### Fixed
+- **Open neck in 3D**: the game's collar models include a fan of triangles across the neck opening (it only carries one plain texel row of the back-collar strip, no design), which showed as a filled disc inside the collar. It is now left out, so the neck is open and the inner side of the collar band still shows. The 2D texture is unchanged; the small collar thumbnails in the picker still use the full model.
 - **Shorts are one piece per leg in 3D**: the body and the leg-end piece are now a single mesh (no more crease or ridge round the thigh and no double ring at the leg opening); the seam zone is reshaped so the radius eases smoothly from one to the other. The texture is not touched.
 - Fonts installed only for the current user (for example Gotham) no longer default to the italic style: a font family loaded from files is now registered with all its faces (or none), so a lone italic face cannot become the regular one.
 - Fonts installed only for the current user (for example Gotham) fall back to the default font in some cases; they are now loaded from their file when the web view does not find them. Typographic family names that the web view does not know are no longer listed.

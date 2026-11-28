@@ -153,6 +153,32 @@ export function collarFitted(collarFile: string, shirtFile: string): Promise<THR
   return p
 }
 
+/**
+ * The game's collar models carry a "cap": a fan of long triangles from the V-neck's tip across the neck opening (all
+ * textured with one texel row of the back-collar strip, so it carries no design). In 3D it showed as a filled disc inside
+ * the collar; without it the neck is open and the inner side of the band still shows. Cached meshes are never changed.
+ */
+export function openCollar<T extends { positions: Float32Array; indices: ArrayLike<number> }>(m: T): T {
+  const P = m.positions, I = m.indices, key = (i: number): string => P[i * 3].toFixed(3) + ',' + P[i * 3 + 1].toFixed(3) + ',' + P[i * 3 + 2].toFixed(3)
+  const long: boolean[] = []
+  const hub = new Map<string, number>()
+  for (let t = 0; t < I.length; t += 3) {
+    let mx = 0
+    for (let k = 0; k < 3; k++) { const a = I[t + k], b = I[t + (k + 1) % 3]; mx = Math.max(mx, Math.hypot(P[a * 3] - P[b * 3], P[a * 3 + 1] - P[b * 3 + 1], P[a * 3 + 2] - P[b * 3 + 2])) }
+    long.push(mx > 0.07)
+    if (mx > 0.07) for (let k = 0; k < 3; k++) { const h = key(I[t + k]); hub.set(h, (hub.get(h) ?? 0) + 1) }
+  }
+  let tip = '', n = 0
+  for (const [h, c] of hub) if (c > n) { tip = h; n = c }
+  if (n < 8) return m // no fan in this collar
+  const keep: number[] = []
+  for (let t = 0; t < I.length; t += 3) {
+    if (long[t / 3] || key(I[t]) === tip || key(I[t + 1]) === tip || key(I[t + 2]) === tip) continue
+    keep.push(I[t], I[t + 1], I[t + 2])
+  }
+  return { ...m, indices: new Uint16Array(keep) }
+}
+
 const shortsFits = new Map<string, Promise<THREE.BufferGeometry | null>>()
 /**
  * Shorts body + leg-end piece (MESH_pants_NNN) overlap in a ~3 cm band: both edges showed as a line on the thigh.

@@ -3,7 +3,7 @@ import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 import type { MeshDto } from '@shared/ipc'
-import { cometFiles, loadGlb, collarFitted, shortsFitted } from './comet'
+import { cometFiles, loadGlb, collarFitted, shortsFitted, openCollar } from './comet'
 import { shineToRoughness } from '../compositor/compose'
 import { attachSharedContext, consumeSharedTouched } from '../compositor/gpu'
 import { fabricTile } from '../compositor/fabric'
@@ -547,7 +547,7 @@ export function KitViewer({ texture, version = 0, collar, longSleeves, shortsMod
         // collar: the game's own collar model (its UVs match the game texture exactly); the template's collar,
         // re-mapped onto the shirt, only when the game model is not available
         const shirt = files.find((f) => f.startsWith('shirt'))
-        const gameCollar = await loadModel(`nocloth/#Win/collar_${String(collar).padStart(3, '0')}.fmdl`)
+        const gameCollar = (await loadModel(`nocloth/#Win/collar_${String(collar).padStart(3, '0')}.fmdl`)).map(openCollar)
         // with the game's collar, the shirt body and sleeves also come from the game: they are made to fit together
         // (the template's shirt has a wider neck opening, which its own collars cover)
         const [gameShirt, gameSleeve] = gameCollar.length ? await Promise.all([
