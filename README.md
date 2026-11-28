@@ -95,6 +95,21 @@ It only ever writes its own files, so removing everything it did takes one butto
 4. Press **Exportar alterações**. The app writes the kits to Sider's kit-server (`SiderAddons\content\kits`) and adds its own section at the end of `map.txt`.
 5. Press **ABRIR JOGO**.
 
+### Optional: the asset packs (brands, graphics, patterns)
+
+The portable exe starts with an empty library. The release also has four optional zips with about 1,400 ready-to-use files: 792 brand logos, graphics and 1,393 patterns.
+
+1. Download the `PES-KitLab-assets-*.zip` files you want from the [latest release](https://github.com/bacoinz/PES-KitLab/releases/latest). Each one works on its own.
+2. Extract them into the folder where the exe is, so the `KitCreatorData` folder merges with yours. Nothing is overwritten.
+3. Open PES KitLab. The files appear in the `Brands`, `Graphics` and `Patterns` folders of the library (Library tab, or Add layer → Pattern / Designs).
+
+| Zip | Contents | Size |
+|---|---|---|
+| `assets-1-brands-graphics` | Brands and Graphics | 19 MB |
+| `assets-2-patterns-teams` | Patterns / Teams | 502 MB |
+| `assets-3-patterns-a` | Geometric, Abstract, Brands, Nature, Grunge | 452 MB |
+| `assets-4-patterns-b` | The other pattern categories | 407 MB |
+
 > [!IMPORTANT]
 > Teams created by a **FL26 Mod Studio** pack generated with "Kits you can edit in the game" have no licensed kit, so Sider's `kits.lua` turns the kit-server off for them ("team is unlicensed"). Generate the pack without that option. PES KitLab shows a warning for these teams.
 

@@ -14,6 +14,7 @@ First release of the 0.6 line. It rolls up everything since 0.5.0:
 - **Command palette (Ctrl+K)** and fully rebindable keyboard shortcuts.
 - **Legibility check** for names and numbers (WCAG contrast).
 - Revamped interface: new icons, darker palette, "View ▾" and "Export ▾" menus, a single "Add layer" menu, collapsible sections that remember their state.
+- **Optional asset packs** on the release page: four independent zips (`PES-KitLab-assets-1-brands-graphics`, `-2-patterns-teams`, `-3-patterns-a`, `-4-patterns-b`, about 1.4 GB in total) with 792 brand logos, the graphics and 1,393 patterns. Extract them next to the exe and they merge into `KitCreatorData\library` without overwriting anything. The exe itself still starts with an empty library.
 
 ### Changed
 - New logo (green rounded square, dark shirt and a white lab flask) and the Sora typeface for the "PES KitLab" wordmark.
