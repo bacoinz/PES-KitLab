@@ -1,3 +1,4 @@
+import { askConfirm, askPrompt } from './dialogs'
 import { useEffect, useMemo, useState } from 'react'
 import { useApp, assetFromFile, previewAssetFromFile, type UserTemplate, type UserLayerSet } from '../state'
 import { kitPreview3d } from '../previews'
@@ -108,12 +109,12 @@ export function Library(): JSX.Element {
                 <div className="btn-row">
                   <button className="btn small" title="Abre no editor (3D e textura 2D) para mudar, vetorizar e acrescentar camadas" onClick={() => openLayerSet(t)}>Editar</button>
                   <button className="btn small ghost" onClick={async () => {
-                    const name = prompt('Nome do conjunto de camadas', t.name)
+                    const name = await askPrompt('Nome do conjunto de camadas', t.name)
                     if (!name || name === t.name) return
                     await window.kc.saveUserLayers(t.id, JSON.stringify({ ...t, name }))
                     loadSets()
                   }}>Renomear</button>
-                  <button className="btn small ghost danger-text" onClick={async () => { if (!confirm(`Apagar "${t.name}"?`)) return; await window.kc.deleteUserLayers(t.id); loadSets() }}>Apagar</button>
+                  <button className="btn small ghost danger-text" onClick={async () => { if (!(await askConfirm(`Apagar "${t.name}"?`, { ok: 'Apagar', danger: true }))) return; await window.kc.deleteUserLayers(t.id); loadSets() }}>Apagar</button>
                 </div>
               </div>
             ))}
@@ -130,12 +131,12 @@ export function Library(): JSX.Element {
                 <div className="btn-row">
                   <button className="btn small" onClick={() => openUserTemplate(t)}>Editar</button>
                   <button className="btn small ghost" onClick={async () => {
-                    const name = prompt('Nome do template', t.name)
+                    const name = await askPrompt('Nome do template', t.name)
                     if (!name || name === t.name) return
                     await window.kc.saveUserTemplate(t.id, JSON.stringify({ ...t, name }))
                     loadTpls()
                   }}>Renomear</button>
-                  <button className="btn small ghost danger-text" onClick={async () => { if (!confirm(`Apagar o template "${t.name}"?`)) return; await window.kc.deleteUserTemplate(t.id); loadTpls() }}>Apagar</button>
+                  <button className="btn small ghost danger-text" onClick={async () => { if (!(await askConfirm(`Apagar o template "${t.name}"?`, { ok: 'Apagar', danger: true }))) return; await window.kc.deleteUserTemplate(t.id); loadTpls() }}>Apagar</button>
                 </div>
               </div>
             ))}

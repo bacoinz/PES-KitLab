@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import type { Asset, LogoPlacement, LogoTint } from '../model/design'
 import { useApp, assetFromFile, assetFromUrl, libraryAsset } from '../state'
 import { Swatch, armColorTarget } from './ColorPicker'
+import { Icon } from './icons'
 
 // ---------------------------------------------------------------- accordion state (one open section per group, remembered)
 const ACC_KEY = 'kc.accordion'
@@ -37,7 +38,7 @@ export function Section({ title, children, open = true, right, onActivate, group
   return (
     <div className={'section' + (o ? ' open' : '')} onPointerDown={onActivate}>
       <div className="section-head" onClick={toggle}>
-        <span className="chev">{o ? '▾' : '▸'}</span>
+        <span className="chev"><Icon name="chevR" size={11} /></span>
         <span className="section-title">{title}</span>
         <span className="section-right" onClick={(e) => e.stopPropagation()}>{right}</span>
       </div>

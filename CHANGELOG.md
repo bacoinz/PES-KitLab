@@ -2,6 +2,18 @@
 
 All notable changes to PES KitLab. Newest first. Format based on [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.5.54] - 2026-11-28
+First step of the UI/UX revamp: foundations, a more modern look and smoother motion. No feature changes.
+### Added
+- In-app confirmation and name dialogs replace the browser's native `confirm`/`prompt` (same look as the rest of the app, translated, Enter/Esc work, destructive actions get a red button).
+- Esc closes the top-most window (modals) everywhere.
+- New line icons (undo, redo, history, close, more, copy, trash, crop, wand, refresh, play, upload, download, folder, star, hand, select, picker, fit, check, plus, swap, paste).
+### Changed
+- New darker palette with hairline borders and a softer, more consistent look; thin scrollbars.
+- Smoother motion: a sliding indicator in the top navigation and in every segmented control (3D/Textura…), menus and pop-ups open from their trigger, windows fade and scale in, side panels slide in, sections reveal with a short fade, toasts slide up. Buttons give a small press feedback and have a clear keyboard focus ring.
+- Switches (toggles) now use the app's green instead of red.
+- Everything respects the system "reduce motion" setting.
+
 ## [0.5.53] - 2026-11-27
 ### Added
 - Recent Kits: a new "↗" button next to "Continuar edição" opens the team's league in the teams list.

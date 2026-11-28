@@ -1,3 +1,4 @@
+import { askConfirm } from './dialogs'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useApp, assetFromUrl, gameKitColors } from '../state'
 import type { Asset, TeamProject, Logos } from '../model/design'
@@ -102,7 +103,7 @@ export function Bulk(): JSX.Element {
   const exportAll = async (): Promise<void> => {
     const n = rows.filter((r) => r.project).length
     const existing = rows.filter((r) => r.project && drafts.some((d) => d.teamId === r.teamId)).length
-    if (existing && !confirm(`${existing} destas equipas já têm alterações guardadas, que vão ser substituídas. Continuar?`)) return
+    if (existing && !(await askConfirm(`${existing} destas equipas já têm alterações guardadas, que vão ser substituídas. Continuar?`, { ok: 'Substituir' }))) return
     setBusy(true)
     let ok = 0
     try {

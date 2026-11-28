@@ -1,3 +1,5 @@
+import { DialogHost } from './ui/dialogs'
+import { installSliders } from './ui/sliders'
 import { useEffect, useState } from 'react'
 import { useApp, type View } from './state'
 import { Teams } from './ui/Teams'
@@ -93,8 +95,20 @@ export function App(): JSX.Element {
   useEffect(() => { if (gameReady) void checkWorldMismatch() }, [gameReady])
   // keyboard shortcuts (ui/shortcuts.ts): the user's own keys come from the settings
   const userKeysSaved = useApp((s) => s.settings?.shortcuts)
-  useEffect(() => { installShortcuts() }, [])
+  useEffect(() => { installShortcuts(); installSliders() }, [])
   useEffect(() => { setUserKeys(userKeysSaved) }, [userKeysSaved])
+  // Esc closes the top-most modal (same path as a click on its backdrop)
+  useEffect(() => {
+    const h = (e: KeyboardEvent): void => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return
+      const bg = [...document.querySelectorAll<HTMLElement>('.modal-bg')].pop()
+      if (!bg) return
+      bg.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))
+      bg.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    }
+    window.addEventListener('keydown', h)
+    return () => window.removeEventListener('keydown', h)
+  }, [])
   const [palette, setPalette] = useState(false)
   const [sheet, setSheet] = useState(false)
   useEffect(() => registerHandlers((id) => ({
@@ -124,6 +138,7 @@ export function App(): JSX.Element {
       </main>
       <UpdateModal />
       <WorldMismatchModal />
+      <DialogHost />
       {palette && <CommandPalette onClose={() => setPalette(false)} />}
       {sheet && <ShortcutSheet onClose={() => setSheet(false)} />}
       {toast && <div className={'toast ' + toast.kind} onClick={() => useApp.setState({ toast: null })}>{toast.text}</div>}

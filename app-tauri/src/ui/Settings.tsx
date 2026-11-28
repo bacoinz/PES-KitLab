@@ -1,3 +1,4 @@
+import { askConfirm } from './dialogs'
 /**
  * Settings tab, three cards sized to their content:
  *  - Geral: language, game folder, data folder, export;
@@ -56,7 +57,7 @@ export function Settings(): JSX.Element {
         <div className="set-sub">Dados</div>
         <div className="set-row">
           <button className="btn small" onClick={async () => { const t = await window.kc.listTextures('patterns'); window.kc.openPath(t.root.replace(/[\\/]library[\\/][^\\/]+$/, '')) }}>Abrir a pasta KitCreatorData</button>
-          <button className="btn small ghost" onClick={() => { if (!confirm('Repor as preferências da interface (painéis, vista 3D, cores guardadas)?')) return; try { Object.keys(localStorage).filter((k) => k.startsWith('kc.')).forEach((k) => localStorage.removeItem(k)) } catch { /* ignore */ } notify('ok', 'Preferências repostas') }}>Repor preferências da interface</button>
+          <button className="btn small ghost" onClick={async () => { if (!(await askConfirm('Repor as preferências da interface (painéis, vista 3D, cores guardadas)?', { ok: 'Repor' }))) return; try { Object.keys(localStorage).filter((k) => k.startsWith('kc.')).forEach((k) => localStorage.removeItem(k)) } catch { /* ignore */ } notify('ok', 'Preferências repostas') }}>Repor preferências da interface</button>
         </div>
 
         <div className="set-sub">Gravação automática</div>

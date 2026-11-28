@@ -1,3 +1,4 @@
+import { askConfirm } from './dialogs'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { TeamInfo } from '@shared/types'
 import { useApp } from '../state'
@@ -118,9 +119,9 @@ export function Teams(): JSX.Element {
   ).sort((a, b) => (a.tier ?? 99) - (b.tier ?? 99) || a.league.localeCompare(b.league, 'pt') || a.name.localeCompare(b.name, 'pt')).slice(0, 400), [teams, country, league, q, kitsF])
   const sel = new Set(bulkSelection)
 
-  const leaveOk = (): boolean => {
+  const leaveOk = async (): Promise<boolean> => {
     const s = useApp.getState()
-    return !s.project || s.project === s.savedProject || confirm(`Há alterações por guardar em ${s.project.teamName}. Continuar sem guardar?`)
+    return !s.project || s.project === s.savedProject || askConfirm(`Há alterações por guardar em ${s.project.teamName}. Continuar sem guardar?`, { ok: 'Continuar sem guardar' })
   }
   /** .kitlab of one of the team's saved kits (the work in progress of the team) */
   const exportKitlabOf = async (t: TeamInfo): Promise<void> => {
@@ -138,7 +139,7 @@ export function Teams(): JSX.Element {
       if (!kit) return
       try {
         if (!localStorage.getItem('kc.kitlabWarned')) {
-          if (!confirm('O ficheiro .kitlab leva o emblema, a marca e todas as imagens deste kit. Logótipos e marcas oficiais podem ter direitos de autor: partilha-o só se tiveres esse direito. Exportar?')) return
+          if (!(await askConfirm('O ficheiro .kitlab leva o emblema, a marca e todas as imagens deste kit. Logótipos e marcas oficiais podem ter direitos de autor: partilha-o só se tiveres esse direito. Exportar?', { ok: 'Exportar' }))) return
           localStorage.setItem('kc.kitlabWarned', '1')
         }
       } catch { /* no storage: nothing to remember */ }
@@ -152,14 +153,14 @@ export function Teams(): JSX.Element {
       const [path] = await window.kc.pickFiles([{ name: 'PES KitLab', extensions: ['kitlab'] }])
       if (!path) return
       const file = await parseKitlab(path)
-      if (!leaveOk()) return
+      if (!(await leaveOk())) return
       if (draftOf.has(t.id)) await openDraft(t.id)
       else await openTeam(t, { fromGame: false })
       usePendingKitlab.getState().set(file)
     } catch (e) { notify('err', String((e as Error).message ?? e)) }
   }
   const open = async (t: TeamInfo, fromGame: boolean): Promise<void> => {
-    if (!leaveOk()) return
+    if (!(await leaveOk())) return
     try { await openTeam(t, { fromGame }) } catch (e) { notify('err', String((e as Error).message ?? e)) }
   }
 
@@ -202,8 +203,8 @@ export function Teams(): JSX.Element {
           <button className="btn" onClick={() => setBulk([...new Set([...bulkSelection, ...list.map((t) => t.id)])])}>Selecionar todas ({list.length})</button>
           {bulkSelection.length > 0 && <button className="btn" onClick={() => setBulk([])}>Limpar seleção</button>}
           <button className="btn primary" disabled={!bulkSelection.length} onClick={() => setView('bulk')}>Gerar em massa ({bulkSelection.length}) →</button>
-          <button className="btn primary" disabled={!pendingIds.length || !!progress} title="Escreve no jogo todas as equipas com alterações guardadas" onClick={() => {
-            if (confirm(`Importar ${pendingIds.length} equipa(s) com alterações para o jogo? Os originais podem ser repostos em "Versões".`)) exportTeams(pendingIds)
+          <button className="btn primary" disabled={!pendingIds.length || !!progress} title="Escreve no jogo todas as equipas com alterações guardadas" onClick={async () => {
+            if (await askConfirm(`Importar ${pendingIds.length} equipa(s) com alterações para o jogo? Os originais podem ser repostos em "Versões".`, { ok: 'Importar' })) exportTeams(pendingIds)
           }}>⬆ Importar para o jogo ({pendingIds.length})</button>
           <button className="btn" disabled={!bulkSelection.length || !!progress} title="Guarda os kits das equipas selecionadas numa pasta (uma pasta por clube), no formato do Sider kit-server" onClick={() => exportKitserverTeams(bulkSelection)}>Exportar ({bulkSelection.length})</button>
           <button className="btn play" title="Arranca o Sider (se não estiver aberto) e depois o jogo" onClick={() => {
@@ -231,18 +232,18 @@ export function Teams(): JSX.Element {
               <div className="team-actions">
                 {draftOf.has(t.id) ? (
                   <>
-                    <button className="btn small primary" onClick={() => { if (leaveOk()) openDraft(t.id) }}>Continuar edição</button>
+                    <button className="btn small primary" onClick={async () => { if (await leaveOk()) openDraft(t.id) }}>Continuar edição</button>
                     {isPending(t.id) && <button className="btn small" title="Escreve esta equipa no jogo" disabled={!!progress} onClick={() => exportTeams([t.id])}>⬆ Importar</button>}
                     <button className="btn small" title="Guarda os kits desta equipa numa pasta, no formato kitserver" disabled={!!progress} onClick={() => exportKitserverTeams([t.id])}>Exportar</button>
                     <button className="btn small ghost" title="Apaga o rascunho guardado (não mexe no jogo nem nas versões exportadas)" onClick={async () => {
-                      if (!confirm(`Apagar o trabalho guardado de ${t.name}? O que já estiver exportado no jogo não muda.`)) return
+                      if (!(await askConfirm(`Apagar o trabalho guardado de ${t.name}? O que já estiver exportado no jogo não muda.`, { ok: 'Apagar', danger: true }))) return
                       await window.kc.deleteDraft(t.id); await refreshDrafts()
                     }}>Recomeçar</button>
                   </>
                 ) : (
                   <>
                     {t.managedByUs && <button className="btn small primary" title="Reabre o projeto editável da versão que está no jogo" onClick={async () => {
-                      if (!leaveOk()) return
+                      if (!(await leaveOk())) return
                       const snap = (await window.kc.listSnapshots(t.id)).find((x) => x.active && !x.fixed)
                       const j = snap && await window.kc.loadSnapshotProject(t.id, snap.id)
                       if (!j) return notify('err', 'Esta versão não tem projeto editável')

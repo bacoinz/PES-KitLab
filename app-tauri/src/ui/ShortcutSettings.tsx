@@ -1,3 +1,4 @@
+import { askConfirm } from './dialogs'
 /** Settings card "Atalhos de teclado": every command, its key, and a way to change, remove or reset it. */
 import { useEffect, useState } from 'react'
 import { useApp } from '../state'
@@ -24,7 +25,7 @@ export function ShortcutSettings(): JSX.Element {
   useEffect(() => {
     if (!rec) return
     setCapturing(true)
-    const k = (e: KeyboardEvent): void => {
+    const k = async (e: KeyboardEvent): Promise<void> => {
       e.preventDefault(); e.stopPropagation()
       if (e.key === 'Escape') { setRec(null); return }
       if (e.key === 'Backspace') { void assign(rec, null); setRec(null); return }
@@ -33,7 +34,7 @@ export function ShortcutSettings(): JSX.Element {
       if (RESERVED.includes(combo)) { notify('err', 'Essa combinação é do próprio programa (recarregar, imprimir, procurar) e não pode ser usada.'); return }
       const other = conflictOf(rec, combo)
       if (other) {
-        if (!confirm(`${prettyKeys(combo)} já é usado em "${other.label}". Trocar? (O outro fica sem atalho.)`)) return
+        if (!(await askConfirm(`${prettyKeys(combo)} já é usado em "${other.label}". Trocar? (O outro fica sem atalho.)`, { ok: 'Trocar' }))) return
         const next = { ...userKeys() }
         next[other.id] = null
         const def = CATALOG.find((c) => c.id === rec)!.keys
@@ -53,7 +54,7 @@ export function ShortcutSettings(): JSX.Element {
       <div className="muted small">Carrega num atalho e prime a nova combinação (Esc cancela, Backspace tira o atalho). Ctrl+K abre o painel de comandos e ? mostra a folha de atalhos.</div>
       <div className="set-row">
         <input className="grow" value={q} placeholder="Procurar um comando…" onChange={(e) => setQ(e.target.value)} />
-        <button className="btn small ghost" disabled={!changed} onClick={() => { if (confirm('Repor todos os atalhos para os predefinidos?')) void persist({}) }}>Repor todos</button>
+        <button className="btn small ghost" disabled={!changed} onClick={async () => { if (await askConfirm('Repor todos os atalhos para os predefinidos?', { ok: 'Repor' })) void persist({}) }}>Repor todos</button>
       </div>
       <div className="keys-list">
         {GROUPS.map((g) => {

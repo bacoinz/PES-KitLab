@@ -1,3 +1,4 @@
+import { askConfirm, askPrompt } from './dialogs'
 import { useCallback, useEffect, useState } from 'react'
 import type { SnapshotInfo, TeamInfo } from '@shared/types'
 import type { TeamProject } from '../model/design'
@@ -21,8 +22,8 @@ export function Snapshots({ team, onClose }: { team: Pick<TeamInfo, 'id' | 'name
           <b>Versões de {team.name}</b>
           <div className="grow" />
           <button className="btn small" disabled={busy} onClick={() => run(async () => { const p = await window.kc.backupOriginalZip(team.id); if (p) notify('ok', 'Backup guardado em ' + p) })}>Guardar originais (.zip)</button>
-          <button className="btn small" disabled={busy || !list.some((s) => s.active && !s.fixed)} onClick={() => {
-            const name = prompt('Nome da versão (ex.: "2026/27 real", "Retro 90s")')
+          <button className="btn small" disabled={busy || !list.some((s) => s.active && !s.fixed)} onClick={async () => {
+            const name = await askPrompt('Nome da versão (ex.: "2026/27 real", "Retro 90s")')
             if (name) run(() => window.kc.saveSnapshot(team.id, name), 'Versão guardada')
           }}>Guardar versão ativa como…</button>
           <button className="btn ghost" onClick={onClose}>✕</button>
@@ -45,9 +46,9 @@ export function Snapshots({ team, onClose }: { team: Pick<TeamInfo, 'id' | 'name
                       setView('editor')
                       onClose()
                     })}>Editar</button>
-                    <button className="btn small ghost" disabled={busy} onClick={() => { const n = prompt('Novo nome', s.name); if (n) run(() => window.kc.renameSnapshot(team.id, s.id, n)) }}>Renomear</button>
+                    <button className="btn small ghost" disabled={busy} onClick={async () => { const n = await askPrompt('Novo nome', s.name); if (n) run(() => window.kc.renameSnapshot(team.id, s.id, n)) }}>Renomear</button>
                     <button className="btn small ghost" disabled={busy} onClick={() => run(async () => { const p = await window.kc.exportSnapshotZip(team.id, s.id); if (p) notify('ok', 'Exportado: ' + p) })}>.zip</button>
-                    <button className="btn small danger" disabled={busy} onClick={() => { if (confirm(`Apagar a versão "${s.name}"? Não pode ser desfeito.`)) run(() => window.kc.deleteSnapshot(team.id, s.id), 'Versão apagada') }}>Apagar</button>
+                    <button className="btn small danger" disabled={busy} onClick={async () => { if (await askConfirm(`Apagar a versão "${s.name}"? Não pode ser desfeito.`, { ok: 'Apagar', danger: true })) run(() => window.kc.deleteSnapshot(team.id, s.id), 'Versão apagada') }}>Apagar</button>
                   </>
                 )}
               </div>

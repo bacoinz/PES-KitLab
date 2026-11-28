@@ -1,3 +1,4 @@
+import { askConfirm } from './dialogs'
 /** Import dialog for a `.kitlab` file: preview, target slot, and whether to use the file's crest / brand / sponsors. */
 import { useEffect, useMemo, useState } from 'react'
 import { useApp } from '../state'
@@ -27,8 +28,8 @@ export function KitlabImportModal({ file, onClose }: { file: ParsedKitlab; onClo
   }, [onClose])
   if (!project) return null
   const Thumb = ({ a }: { a?: { dataUrl: string; name: string } }): JSX.Element => (a ? <img className="logo-thumb big" src={a.dataUrl} alt="" title={a.name} /> : <span className="muted small">—</span>)
-  const doImport = (): void => {
-    if (taken.has(slot) && !confirm(`Substituir o equipamento ${SLOT_LABEL[slot] ?? slot}? (Podes desfazer com Ctrl+Z.)`)) return
+  const doImport = async (): Promise<void> => {
+    if (taken.has(slot) && !(await askConfirm(`Substituir o equipamento ${SLOT_LABEL[slot] ?? slot}? (Podes desfazer com Ctrl+Z.)`, { ok: 'Substituir' }))) return
     setProject((p) => applyKitlab(p, file, { slot, crest, brand, sponsors }))
     setActiveSlot(slot)
     notify('ok', 'Kit importado: ' + (SLOT_LABEL[slot] ?? slot))

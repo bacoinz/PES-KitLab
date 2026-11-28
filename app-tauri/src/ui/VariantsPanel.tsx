@@ -1,3 +1,4 @@
+import { askConfirm } from './dialogs'
 /**
  * "Variantes de cor" in the Origin tab: proposals of the kit in other colours (inverted, complementary, analogous,
  * triad, darker), checked for legibility of the name and numbers, to be created in free slots in one go.
@@ -66,10 +67,10 @@ export function VariantsPanel({ project, kit, assets, atlases, onCreate }: Props
   const shown = (items ?? []).filter((i) => i.ok || showBad)
   const hidden = (items ?? []).length - (items ?? []).filter((i) => i.ok).length
   const chosen = shown.filter((i) => picked[i.v.id])
-  const create = (): void => {
+  const create = async (): Promise<void> => {
     let list = chosen
     if (list.length > free.length) {
-      if (!confirm(`Só há ${free.length} equipamento(s) livre(s). Criar só os primeiros ${free.length}?`)) return
+      if (!(await askConfirm(`Só há ${free.length} equipamento(s) livre(s). Criar só os primeiros ${free.length}?`, { ok: 'Criar' }))) return
       list = list.slice(0, free.length)
     }
     onCreate(list.map((i, n) => ({ ...i.kit, slot: free[n] })))

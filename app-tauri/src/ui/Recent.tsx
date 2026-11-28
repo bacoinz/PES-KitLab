@@ -1,3 +1,4 @@
+import { askConfirm } from './dialogs'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useApp } from '../state'
 import { composeKit } from '../compositor/compose'
@@ -90,9 +91,9 @@ export function Recent(): JSX.Element {
     setShown(n === 0 ? [slot, shown[1]] : [shown[0], slot])
     nextRef.current = 1 - n
   }
-  const edit = (id: number): void => {
+  const edit = async (id: number): Promise<void> => {
     const s = useApp.getState()
-    if (s.project && s.project !== s.savedProject && s.project.teamId !== id && !confirm(`Há alterações por guardar em ${s.project.teamName}. Continuar sem guardar?`)) return
+    if (s.project && s.project !== s.savedProject && s.project.teamId !== id && !(await askConfirm(`Há alterações por guardar em ${s.project.teamName}. Continuar sem guardar?`, { ok: 'Continuar sem guardar' }))) return
     void openDraft(id)
   }
 

@@ -1,3 +1,4 @@
+import { askConfirm, askPrompt } from './dialogs'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { useApp, assetFromFile, rawAssetFromFile, previewAssetFromFile, PRESET_TEAM, USER_TPL_TEAM, LAYERSET_TEAM, stepTime } from '../state'
 import type { PanelStyle, TextPlacement, PanelKind, KitDesign, OverlayLayer, Asset, LogoPlacement, LogoTint, Fill, PatternSpec, FabricLayer, FabricZone, Zone, Logos, StitchKind, StitchSpec, TextureSpec } from '../model/design'
@@ -668,9 +669,11 @@ export function Editor(): JSX.Element {
       'layer.forward': onLayer((L) => { const r = reorderLayer(kit.layers, L.id, 1); if (!r) return false; up((x) => ({ ...x, layers: r })) }),
       'layer.backward': onLayer((L) => { const r = reorderLayer(kit.layers, L.id, -1); if (!r) return false; up((x) => ({ ...x, layers: r })) }),
       'layer.delete': onLayer((L) => {
-        if (L.kind === 'group' && kit.layers.some((x) => x.group === L.id) && !confirm('Apagar o grupo e todas as camadas dele? (Para manter as camadas usa "Desagrupar".)')) return
-        up((x) => ({ ...x, layers: x.layers.filter((y) => y.id !== L.id && y.group !== L.id) }))
-        setSel(null); setOpenLayer(null)
+        void (async () => {
+          if (L.kind === 'group' && kit.layers.some((x) => x.group === L.id) && !(await askConfirm('Apagar o grupo e todas as camadas dele? (Para manter as camadas usa "Desagrupar".)', { ok: 'Apagar', danger: true }))) return
+          up((x) => ({ ...x, layers: x.layers.filter((y) => y.id !== L.id && y.group !== L.id) }))
+          setSel(null); setOpenLayer(null)
+        })()
       }),
       'layer.duplicate': onLayer((L) => { up((x) => ({ ...x, layers: duplicateLayer(x.layers, L) })) }, false),
       'layer.hide': onLayer((L) => { setLayer(L.id, (x) => ({ ...x, visible: !x.visible })) }, false),
@@ -934,7 +937,7 @@ export function Editor(): JSX.Element {
           <Row label="Espessura"><Slider value={L.size ?? 24} min={2} max={300} onChange={(size) => ch({ size })} /></Row>
           <div className="btn-row">
             <button className="btn small" disabled={!strokes.length} onClick={() => ch({ strokes: strokes.slice(0, -1) })}>Apagar último traço</button>
-            <button className="btn small" disabled={!strokes.length} onClick={() => { if (confirm('Apagar todo o desenho desta camada?')) ch({ strokes: [] }) }}>Limpar desenho</button>
+            <button className="btn small" disabled={!strokes.length} onClick={async () => { if (await askConfirm('Apagar todo o desenho desta camada?', { ok: 'Apagar', danger: true })) ch({ strokes: [] }) }}>Limpar desenho</button>
             <span className="muted small">{strokes.length} traço(s)</span>
           </div>
           <div className="pm-sep" />
@@ -1355,8 +1358,8 @@ export function Editor(): JSX.Element {
         const end = i + members.length + 1
         return { ...k, layers: [...ls.slice(0, end), ...block, ...ls.slice(end)] }
       })
-      const remove = (): void => {
-        if (isGroup && count && !confirm('Apagar o grupo e todas as camadas dele? (Para manter as camadas usa "Desagrupar".)')) return
+      const remove = async (): Promise<void> => {
+        if (isGroup && count && !(await askConfirm('Apagar o grupo e todas as camadas dele? (Para manter as camadas usa "Desagrupar".)', { ok: 'Apagar', danger: true }))) return
         up((k) => ({ ...k, layers: k.layers.filter((x) => x.id !== L.id && x.group !== L.id) }))
       }
       const open = openLayer === L.id
@@ -1666,7 +1669,7 @@ export function Editor(): JSX.Element {
         <div className="btn-row">
           <span className="muted small">Templates guardados:</span>
           <button className="btn small" title="Guarda este equipamento (camadas, cores, gola, punhos, marca) como template, sem o emblema nem os patrocinadores" onClick={async () => {
-            const name = prompt('Nome do template', `${project.teamName} ${SLOT_LABEL[kit.slot] ?? kit.slot}`)
+            const name = await askPrompt('Nome do template', `${project.teamName} ${SLOT_LABEL[kit.slot] ?? kit.slot}`)
             if (!name) return
             // without the crest and the sponsors; the brand stays
             const L = kit.logos
@@ -1685,10 +1688,10 @@ export function Editor(): JSX.Element {
           <button className="btn small" title="Grava este equipamento com tudo o que usa (camadas, cores, números, patrocinadores, emblema, marca e imagens) num único ficheiro .kitlab" onClick={async () => {
             try {
               if (!localStorage.getItem('kc.kitlabWarned')) {
-                if (!confirm('O ficheiro .kitlab leva o emblema, a marca e todas as imagens deste kit. Logótipos e marcas oficiais podem ter direitos de autor: partilha-o só se tiveres esse direito. Exportar?')) return
+                if (!(await askConfirm('O ficheiro .kitlab leva o emblema, a marca e todas as imagens deste kit. Logótipos e marcas oficiais podem ter direitos de autor: partilha-o só se tiveres esse direito. Exportar?', { ok: 'Exportar' }))) return
                 localStorage.setItem('kc.kitlabWarned', '1')
               }
-            } catch { /* no storage: ask every time */ if (!confirm('O ficheiro .kitlab leva o emblema, a marca e todas as imagens deste kit. Logótipos e marcas oficiais podem ter direitos de autor: partilha-o só se tiveres esse direito. Exportar?')) return }
+            } catch { /* no storage: ask every time */ if (!(await askConfirm('O ficheiro .kitlab leva o emblema, a marca e todas as imagens deste kit. Logótipos e marcas oficiais podem ter direitos de autor: partilha-o só se tiveres esse direito. Exportar?', { ok: 'Exportar' }))) return }
             try {
               const r = await exportKitlab(project, kit, await window.kc.getVersion())
               if (r.path) notify('ok', 'Kit exportado: ' + r.path)
@@ -1725,14 +1728,14 @@ export function Editor(): JSX.Element {
         <div className="muted small">Copia deste kit ({SLOT_LABEL[kit.slot] ?? kit.slot}) para os outros equipamentos da equipa. Os logos que um kit já tem ficam como estão; só se acrescenta o que falta.</div>
         <label className="check"><input type="checkbox" checked={copyColors} onChange={(e) => setCopyColors(e.target.checked)} /> Copiar também as cores</label>
         <div className="btn-row">
-          <button className="btn small" onClick={() => {
+          <button className="btn small" onClick={async () => {
             const others = project.kits.filter((k) => k.slot !== kit.slot).map((k) => SLOT_LABEL[k.slot] ?? k.slot).join(', ')
-            if (!confirm(`Copiar os emblemas, marcas e patrocínios deste kit para ${others}?` + (copyColors ? ' (com as cores)' : ' (sem as cores)'))) return
+            if (!(await askConfirm(`Copiar os emblemas, marcas e patrocínios deste kit para ${others}?` + (copyColors ? ' (com as cores)' : ' (sem as cores)'), { ok: 'Copiar' }))) return
             setProject((p) => ({ ...p, kits: p.kits.map((k) => (k.slot === kit.slot ? k : { ...k, logos: mergeLogos(k.logos, kit.logos, copyColors) })) }))
           }}>Logos e patrocínios → todos</button>
-          <button className="btn small" onClick={() => {
+          <button className="btn small" onClick={async () => {
             const others = project.kits.filter((k) => k.slot !== kit.slot).map((k) => SLOT_LABEL[k.slot] ?? k.slot).join(', ')
-            if (!confirm(`Copiar os números, nomes, fontes e posições deste kit para ${others}?` + (copyColors ? ' (com as cores)' : ' (sem as cores)'))) return
+            if (!(await askConfirm(`Copiar os números, nomes, fontes e posições deste kit para ${others}?` + (copyColors ? ' (com as cores)' : ' (sem as cores)'), { ok: 'Copiar' }))) return
             const keys = ['Name', 'NameShape', 'NameY', 'NameSize', 'NameStretch', 'BackNumberY', 'BackNumberSize', 'BackNumberSpacing', 'BackNumberType', 'ChestNumberX', 'ChestNumberY', 'ChestNumberSize', 'ShortsNumberSide', 'ShortsNumberX', 'ShortsNumberY', 'ShortsNumberSize']
             setProject((p) => ({ ...p, kits: p.kits.map((k) => (k.slot === kit.slot ? k : { ...k, numbers: copyNumbers(k.numbers, kit.numbers, copyColors), config: { ...k.config, ...Object.fromEntries(keys.filter((x) => kit.config[x] !== undefined).map((x) => [x, kit.config[x]])) } })) }))
           }}>Números, nomes e fontes → todos</button>
@@ -2217,7 +2220,7 @@ export function Editor(): JSX.Element {
           ...userTpl.map((t) => ({
             id: t.id, label: t.name, category: 'Guardados na app',
             load: () => kitPreview3d(stripLogos({ ...t.kit, slot: kit.slot }), { ...assets, ...t.assets }, 'torso', 'utpl:' + t.id),
-            onDelete: () => { if (confirm(`Apagar o template "${t.name}"?`)) window.kc.deleteUserTemplate(t.id).then(loadUserTpls) }
+            onDelete: async () => { if (await askConfirm(`Apagar o template "${t.name}"?`, { ok: 'Apagar', danger: true })) window.kc.deleteUserTemplate(t.id).then(loadUserTpls) }
           })),
           // PNG textures in KitCreatorData/templates: they become the kit's base image
           ...tplImgs.map((f) => ({
@@ -2567,12 +2570,12 @@ export function Editor(): JSX.Element {
             const p = await window.kc.saveFile(`${project.teamName}_${kit.slot}.png`, new Uint8Array(await b.arrayBuffer()))
             if (p) notify('ok', 'PNG guardado: ' + p)
           }}>PNG</button>
-          <button className="btn danger" disabled={project.kits.length < 2} title="Apaga este equipamento da equipa" onClick={() => {
-            if (!confirm(`Eliminar o equipamento ${SLOT_LABEL[kit.slot] ?? kit.slot}? (Só fica definitivo quando guardares.)`)) return
+          <button className="btn danger" disabled={project.kits.length < 2} title="Apaga este equipamento da equipa" onClick={async () => {
+            if (!(await askConfirm(`Eliminar o equipamento ${SLOT_LABEL[kit.slot] ?? kit.slot}? (Só fica definitivo quando guardares.)`, { ok: 'Eliminar', danger: true }))) return
             setProject((p) => ({ ...p, kits: p.kits.filter((k) => k.slot !== kit.slot) }))
             setActiveSlot(project.kits.find((k) => k.slot !== kit.slot)!.slot)
           }}>Eliminar kit</button>
-          <button className="btn" disabled={!dirty || !savedProject} onClick={() => { if (confirm('Descartar todas as alterações por guardar desta equipa?')) discardAll() }}>Descartar tudo</button>
+          <button className="btn" disabled={!dirty || !savedProject} onClick={async () => { if (await askConfirm('Descartar todas as alterações por guardar desta equipa?', { ok: 'Descartar', danger: true })) discardAll() }}>Descartar tudo</button>
           <button className="btn primary" disabled={busy || !dirty} onClick={doSave}>{busy ? 'A guardar…' : 'Guardar'}</button>
           <button className="btn ghost" onClick={() => setView(presetMode ? 'settings' : tplMode || lsMode ? 'library' : 'teams')} title={presetMode ? 'Voltar às Definições' : tplMode || lsMode ? 'Voltar à Biblioteca' : 'Voltar às equipas'}>✕</button>
         </div>

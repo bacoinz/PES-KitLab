@@ -1,3 +1,4 @@
+import { askPrompt } from './dialogs'
 /**
  * Colour picker (popover): a grid of ready colours, named presets (kit / team / saved / common football colours,
  * searchable), a saturation-brightness square with a hue bar, hex, eyedropper, old vs new, and
@@ -136,7 +137,7 @@ export function ColorPicker({ value, anchor, title, onApply, onClose }: { value:
                     <button key={p.name + p.color + i} className="cp-pre" style={{ background: p.color, color: lum(p.color) > 150 ? '#111' : '#fff' }} title={p.color} onClick={() => setColor(p.color)}>{p.name}</button>
                   ))}
                 </div>
-                <button className="btn tiny" onClick={() => { const name = prompt('Nome para esta cor', cur) ?? ''; const n = [{ name: name || cur, color: cur }, ...saved.filter((s) => s.color !== cur)].slice(0, 40); setSaved(n); try { localStorage.setItem(SAVED_KEY, JSON.stringify(n)) } catch { /* ignore */ } }}>+ Guardar esta cor</button>
+                <button className="btn tiny" onClick={async () => { const name = await askPrompt('Nome para esta cor', cur); if (name === null) return; const n = [{ name: name || cur, color: cur }, ...saved.filter((s) => s.color !== cur)].slice(0, 40); setSaved(n); try { localStorage.setItem(SAVED_KEY, JSON.stringify(n)) } catch { /* ignore */ } }}>+ Guardar esta cor</button>
               </div>
             )}
           </div>

@@ -1,3 +1,4 @@
+import { askConfirm } from './dialogs'
 /**
  * Compact vector editor for "Desenho livre" layers (Illustrator-style pen): paths live in a unit box
  * (−0.5 … 0.5). Pen: click adds a corner point, click-drag pulls Bézier handles, click the first point closes the
@@ -357,7 +358,7 @@ export function VectorEditor({ value, color, onApply, onClose }: { value: VPath[
             {btn('−', 'Afastar (roda do rato)', false, () => zoomAt(1 / 1.25))}
             {btn('+', 'Aproximar (roda do rato)', false, () => zoomAt(1.25))}
             {btn('⤢', 'Ajustar', false, () => { setZoom(1); setPan({ x: 0, y: 0 }) })}
-            {btn('⟲', 'Repor (apagar tudo)', false, () => { if (confirm('Apagar todas as formas?')) { commit([]); setSel(null); setActive(null) } }, !paths.length)}
+            {btn('⟲', 'Repor (apagar tudo)', false, async () => { if (await askConfirm('Apagar todas as formas?', { ok: 'Apagar', danger: true })) { commit([]); setSel(null); setActive(null) } }, !paths.length)}
           </div>
           <svg ref={svg} width={SIZE} height={SIZE} className={'ve-canvas tool-' + tool} onWheel={onWheel}
             onPointerDownCapture={(e) => {
