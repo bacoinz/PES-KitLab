@@ -285,18 +285,18 @@ export type CamView = 'all' | 'front' | 'back' | 'side' | 'sideR' | 'threeL' | '
 
 /** Camera presets: [position, target] */
 export const CAMS: Record<CamView, [[number, number, number], [number, number, number]]> = {
-  all: [[0, 0.95, 3.5], [0, 0.82, 0]], // the whole kit: shirt, shorts and socks
-  front: [[0, 1.15, 2.6], [0, 1.0, 0]],
-  back: [[0, 1.15, -2.6], [0, 1.0, 0]],
-  side: [[2.6, 1.15, 0], [0, 1.0, 0]], // player's left
-  sideR: [[-2.6, 1.15, 0], [0, 1.0, 0]],
-  threeL: [[1.85, 1.2, 1.85], [0, 1.0, 0]],
-  threeR: [[-1.85, 1.2, 1.85], [0, 1.0, 0]],
-  threeBack: [[1.85, 1.2, -1.85], [0, 1.0, 0]],
-  sleeve: [[1.5, 1.35, 0.9], [0.22, 1.3, 0]],
-  collar: [[0, 1.66, 1.35], [0, 1.42, 0]],
-  shorts: [[0.25, 0.85, 1.55], [0, 0.76, 0]],
-  socks: [[0.3, 0.5, 1.45], [0, 0.36, 0]]
+  all: [[0.061, 1.603, 2.741], [0.043, 0.857, -0.01]], // the whole kit: shirt, shorts and socks
+  front: [[0.015, 1.755, 1.38], [0.033, 1.202, -0.033]],
+  back: [[-0.018, 1.647, -1.338], [-0.057, 1.246, -0.03]],
+  side: [[1.227, 1.773, 0.361], [-0.037, 1.202, -0.031]], // player's left
+  sideR: [[-1.226, 1.936, 0.432], [-0.021, 1.232, 0.074]],
+  threeL: [[1.461, 1.86, 1.809], [0.035, 0.949, -0.022]],
+  threeR: [[-1.381, 2.024, 1.76], [0.048, 0.959, 0.021]],
+  threeBack: [[1.139, 1.848, -1.878], [-0.009, 0.955, -0.012]],
+  sleeve: [[0.944, 2.003, 0.416], [0.169, 1.356, -0.005]],
+  collar: [[0.005, 1.849, 0.615], [0.017, 1.408, -0.053]],
+  shorts: [[-0.074, 0.942, 1.113], [0.017, 0.77, 0.2]],
+  socks: [[-0.076, 0.535, 1.287], [0.026, 0.409, 0.266]]
 }
 
 /** Developer tool: camera presets saved by hand are kept in localStorage and replace the built-in ones. */

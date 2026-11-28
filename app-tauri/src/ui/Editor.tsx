@@ -45,7 +45,7 @@ import type { PartNumSpec } from '../model/design'
 type Tab = 'origin' | 'shirt' | 'shorts' | 'socks' | 'armband' | 'logos' | 'numbers'
 const TAB_ICONS: Record<Tab, IconName> = { origin: 'gear', shirt: 'base', shorts: 'shorts', socks: 'sock', armband: 'armband', logos: 'logo', numbers: 'number' }
 const TAB_SHORT: Record<Tab, string> = { origin: 'Geral', shirt: 'Camisola', shorts: 'Calções', socks: 'Meias', armband: 'Capitão', logos: 'Logos', numbers: 'Números' }
-const TABS: [Tab, string, CamView][] = [['origin', 'Configurações', 'front'], ['shirt', 'Camisola', 'front'], ['shorts', 'Calções', 'shorts'], ['socks', 'Meias', 'socks'], ['armband', 'Braçadeira', 'sleeve'], ['logos', 'Logos', 'front'], ['numbers', 'Números', 'back']]
+const TABS: [Tab, string, CamView][] = [['origin', 'Configurações', 'all'], ['shirt', 'Camisola', 'front'], ['shorts', 'Calções', 'shorts'], ['socks', 'Meias', 'socks'], ['armband', 'Braçadeira', 'sleeve'], ['logos', 'Logos', 'front'], ['numbers', 'Números', 'back']]
 const TINTS: [LogoTint, string][] = [['original', 'Cores originais'], ['bw', 'Preto e branco (monocromático)'], ['auto', 'Automático (contraste)'], ['mono', 'Uma cor'], ['white', 'Branco'], ['black', 'Preto']]
 const CLEAN_AREAS: [string, string][] = [['crest', 'Emblema'], ['brand', 'Marca'], ['sponsor', 'Patrocinador (peito)'], ['back', 'Patrocinador (costas)'], ['sleeves', 'Mangas'], ['shorts', 'Calções'], ['socks', 'Meias']]
 const SHAPES: [NonNullable<OverlayLayer['shape']>, string][] = [
@@ -1309,7 +1309,14 @@ export function Editor(): JSX.Element {
    */
   const layerList = (part: 'torso' | 'shorts' | 'socks', fixed: FixedRow[] = []): JSX.Element => {
     const inPart = (l: OverlayLayer): boolean => (part === 'torso' ? l.part === 'torso' || l.part === 'shirt' || l.part === 'sleeves' : l.part === part)
-    const camFor = (l: OverlayLayer): CamView => (part !== 'torso' ? (part as CamView) : l.zones?.length === 1 && l.zones[0] === 'back' ? 'back' : l.zones?.length === 1 && l.zones[0] === 'sleeves' ? 'sleeve' : 'front')
+    // where the layer is drawn ("Mostrar em"): chest first, then back, then the sleeves (a single sleeve → that side)
+    const camFor = (l: OverlayLayer): CamView => {
+      if (part !== 'torso') return part as CamView
+      const zs = l.zones ?? (l.part === 'sleeves' ? ['sleeves'] : ['front', 'back'])
+      if (zs.includes('front') || !zs.length) return 'front'
+      if (zs.includes('back')) return 'back'
+      return l.sleeveSide === 'right' ? 'sideR' : 'sleeve'
+    }
     // display order: top of the list = drawn last; a group shows its header first, then its members (top first)
     const ordered = normalizeGroups(kit.layers).filter(inPart)
     const units: OverlayLayer[][] = []
@@ -1652,13 +1659,13 @@ export function Editor(): JSX.Element {
   const originTab = (
     <>
       {licence && <div className="warn-box" data-notr>⚠ {licence}</div>}
-      <Section group={tab} title="Cores do kit" onActivate={() => go('front')}>
+      <Section group={tab} title="Cores do kit" onActivate={() => go('all')}>
         <div className="muted small">Todas as cores deste equipamento. Muda uma e todas as camadas, designs, gola e punhos com essa cor mudam também — para fazer variantes do mesmo kit noutras cores.</div>
         <div className="kit-palette">
           {kitPalette.map((c) => <Swatch key={c} value={c} title={c} className="swatch-btn kp-sw" onChange={(v) => { if (v.toLowerCase() !== c) swapColor(c, v) }} />)}
         </div>
       </Section>
-      <Section group={tab} title="Ponto de partida" onActivate={() => go('front')}>
+      <Section group={tab} title="Ponto de partida" onActivate={() => go('all')}>
         <Row label="Origem">
           <Select value={kit.base.kind} options={[['template', 'Criado aqui (camadas)'], ['image', 'Imagem / kit do jogo']]} onChange={(kind) => up((k) => ({ ...k, base: { ...k.base, kind } }))} />
         </Row>
@@ -1954,7 +1961,7 @@ export function Editor(): JSX.Element {
   const shirtTab = (
     <>
       <div className="layers-panel">{layerList('torso', [
-          { id: 'sleeves', label: 'Mangas', icon: 'sleeves', color: fillMain(F.sleeves, kit.colors.sleeves), setColor: (c) => setFill('sleeves', solid(c)), body: sleevesBody, cam: 'sleeve', movable: kit.base.kind === 'template', mask: kit.sleevePattern.maskLayer ? layerLabel(kit.layers.find((x) => x.id === kit.sleevePattern.maskLayer) ?? kit.layers[0]) : undefined },
+          { id: 'sleeves', label: 'Mangas', icon: 'sleeves', color: fillMain(F.sleeves, kit.colors.sleeves), setColor: (c) => setFill('sleeves', solid(c)), body: sleevesBody, cam: 'front', movable: kit.base.kind === 'template', mask: kit.sleevePattern.maskLayer ? layerLabel(kit.layers.find((x) => x.id === kit.sleevePattern.maskLayer) ?? kit.layers[0]) : undefined },
           ...(kit.base.kind === 'template' && kit.cuffs && kit.cuffs.style !== 'none' ? [{ id: 'cuffs', label: 'Punhos', icon: 'sleeves' as IconName, color: kit.cuffs.c1, setColor: (c1: string) => up((k) => ({ ...k, cuffs: { ...k.cuffs!, c1 }, colors: { ...k.colors, cuffs: c1 } })), body: cuffsBody, cam: 'sleeve' as CamView }] : []),
           { id: 'collar', label: `Gola ${kit.config.Collar ?? 66}`, icon: 'collar', color: kit.collar?.c1 ?? kit.colors.collar, setColor: (c1) => up((k) => ({ ...k, collar: { ...k.collar!, c1 }, colors: { ...k.colors, collar: c1 } })), body: collarBody, cam: 'collar' },
           { id: 'base', label: 'Base', icon: 'base', color: fillMain(F.shirt, kit.colors.shirt), setColor: (c) => setFill('shirt', solid(c)), body: baseBody },

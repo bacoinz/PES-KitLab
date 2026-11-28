@@ -11,6 +11,7 @@ All notable changes to PES KitLab. Newest first. Format based on [Keep a Changel
 - **Full kit camera view** as the first 3D view preset; new icons for the Sleeves, Collar and Full kit views.
 - **Developer tools** (Settings → 2D, 3D and previews): in the camera menu, save the current 3D camera as any preset view, copy all views as JSON, or reset them.
 - **Imported pictures are scaled down**: logos, sponsors, brands and crests are kept to at most 500 px on their longest side, other images and textures to 800 px (never enlarged). Kit textures imported as a base or into the Analyzer keep their full 2048 px layout.
+- **New default 3D views** (all twelve camera presets), and the camera now jumps to where you are working: the **General** tab shows the full kit; the Cuffs row the sleeves view; the Sleeves row the shirt front; a layer goes to the view of its "Show on" zones (chest first, then back, then sleeves; a layer on the right sleeve only goes to the right side view).
 
 ### Fixed
 - Fonts installed only for the current user (for example Gotham) fall back to the default font in some cases; they are now loaded from their file when the web view does not find them. Typographic family names that the web view does not know are no longer listed.
