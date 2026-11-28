@@ -1438,4 +1438,9 @@ export const DICT: Record<string, [string, string]> = {
   'Números dos calções (opcional)': ['Shorts numbers (optional)', 'Números del pantalón (opcional)'],
   'Cor e texto': ['Colour and text', 'Color y texto'],
   'Imagem e padrão': ['Image and pattern', 'Imagen y patrón'],
+  // ---- revamp
+  'Tamanho das miniaturas': ['Thumbnail size', 'Tamaño de las miniaturas'],
+  'Mais': ['More', 'Más'],
+  'Fechar': ['Close', 'Cerrar'],
+  'Limpar pesquisa': ['Clear search', 'Borrar búsqueda'],
 }

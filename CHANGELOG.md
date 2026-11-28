@@ -2,6 +2,17 @@
 
 All notable changes to PES KitLab. Newest first. Format based on [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.5.59] - 2026-11-28
+UI/UX revamp, step 6: the pickers (Designs, Patterns, saved templates, number sets…).
+### Changed
+- The search box comes first and is focused when the panel opens; Enter applies the first result.
+- The category chips are a single row that scrolls sideways, and the selected one uses the app's green.
+- "Open folder" and refresh moved into a "⋯" menu next to the search box.
+- The panel header has a compact thumbnail-size slider and a proper close icon.
+- Thumbnails show a loading shimmer instead of a spinner, the first ones fade in one after another, and cards lift slightly on hover; the selected card has a green ring.
+- Searching with no results shows "No results for …" with a "Clear search" button.
+- The Captain tab opens with its section expanded.
+
 ## [0.5.58] - 2026-11-28
 UI/UX revamp, step 5: Logos, Numbers and Captain tabs.
 ### Changed

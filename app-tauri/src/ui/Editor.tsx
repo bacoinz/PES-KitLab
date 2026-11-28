@@ -1809,7 +1809,7 @@ export function Editor(): JSX.Element {
       </Sub>
     </>
   )
-  const armbandTab = <Section group={tab} title="Braçadeira de capitão" onActivate={() => go('sleeve')}>{armbandBody}</Section>
+  const armbandTab = <Section title="Braçadeira de capitão" open onActivate={() => go('sleeve')}>{armbandBody}</Section>
   const baseBody = (<>
         <ThumbButton label={SHIRT_MODELS.find((m) => m[0] === cfg('ShirtModel', 144))?.[1] ?? 'Modelo'} onClick={() => setFly({ kind: 'shirtModel' })}
           load={() => shirtModelPreview(cfg('ShirtModel', 144), fillMain(F.shirt, kit.colors.shirt))} deps={[kit.config.ShirtModel, F.shirt, kit.colors.shirt]} />
@@ -2392,7 +2392,7 @@ export function Editor(): JSX.Element {
           value={!target ? undefined : target.kind === 'design' ? 'design:' + target.design : target.kind === 'panel' ? `panel:${target.panel}:${target.pstyle ?? 'solid'}${target.pcount && target.pstyle === 'stripes' && target.panel === 'cuffs' && (target.pcount === 2 || target.pcount === 3) ? ':' + target.pcount : ''}` : target.kind === 'shape' ? target.shape : target.kind === 'collar' ? 'collar:' + target.collarStyle : undefined}
           tools={<>
             <button className="btn small" title="Abrir a pasta para pores aqui as tuas imagens" onClick={() => texLib.root && window.kc.openPath(texLib.root)}>Abrir pasta</button>
-            <button className="btn small" title="Voltar a ler as pastas" onClick={() => window.dispatchEvent(new Event('kc:library'))}>⟳</button>
+            <button className="btn small" title="Voltar a ler as pastas" onClick={() => window.dispatchEvent(new Event('kc:library'))}>Atualizar</button>
           </>}
           empty={(c) => <>A categoria "{c || 'Todos'}" ainda não tem imagens. Põe-nas em <code>{texLib.root}\{c}</code>.</>} />
       </Flyout>

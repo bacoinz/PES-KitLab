@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { Icon } from './icons'
+import { Pop } from './common'
 
 const GRID_KEY = 'kc.gridSize'
 let listeners: ((n: number) => void)[] = []
@@ -51,9 +53,10 @@ export function Flyout({ title, onClose, children, extra }: { title: string; onC
         <b>{title}</b>
         {extra}
         <div className="grow" />
-        <span className="muted small">Tamanho</span>
-        <input type="range" min={90} max={340} value={size} onChange={(e) => setSize(Number(e.target.value))} />
-        <button className="btn ghost" onClick={onClose} title="Fechar (Esc)">✕</button>
+        <label className="fh-size" title="Tamanho das miniaturas"><Icon name="image" size={14} />
+          <input type="range" min={90} max={340} value={size} onChange={(e) => setSize(Number(e.target.value))} aria-label="Tamanho das miniaturas" />
+        </label>
+        <button className="btn ghost" onClick={onClose} title="Fechar (Esc)" aria-label="Fechar"><Icon name="close" size={15} /></button>
       </div>
       <div className="flyout-body">{children}</div>
       <div className="resize-handle" onMouseDown={startDrag} title="Arrastar para redimensionar" />
@@ -63,7 +66,7 @@ export function Flyout({ title, onClose, children, extra }: { title: string; onC
 
 export interface PreviewItem { id: string; label: string; load: () => Promise<string>; starred?: boolean; onStar?: () => void; onDelete?: () => void }
 
-function Cell({ item, active, size, onPick }: { item: PreviewItem; active: boolean; size: number; onPick: () => void }): JSX.Element {
+function Cell({ item, active, size, onPick, idx }: { item: PreviewItem; active: boolean; size: number; onPick: () => void; idx: number }): JSX.Element {
   const ref = useRef<HTMLButtonElement>(null)
   const [src, setSrc] = useState('')
   const [vis, setVis] = useState(false)
@@ -79,8 +82,8 @@ function Cell({ item, active, size, onPick }: { item: PreviewItem; active: boole
     return () => { alive = false }
   }, [vis, item])
   return (
-    <button ref={ref} className={'pv-cell' + (active ? ' active' : '')} style={{ width: size }} onClick={onPick} title={item.label}>
-      <div className="pv-img" style={{ height: size }}>{src ? <img src={src} alt="" /> : <span className="spinner" />}</div>
+    <button ref={ref} className={'pv-cell' + (active ? ' active' : '') + (idx < 12 ? ' pv-in' : '')} style={{ width: size, animationDelay: idx < 12 ? idx * 30 + 'ms' : undefined }} onClick={onPick} title={item.label}>
+      <div className="pv-img" style={{ height: size }}>{src ? <img src={src} alt="" /> : <span className="pv-sk sk" />}</div>
       <span className="pv-label">
         {item.onDelete && <span className="pv-star pv-del" title="Apagar" onClick={(e) => { e.stopPropagation(); item.onDelete!() }}>✕</span>}
         {item.onStar && <span className={'pv-star' + (item.starred ? ' on' : '')} title="Favorito" onClick={(e) => { e.stopPropagation(); item.onStar!() }}>{item.starred ? '★' : '☆'}</span>}
@@ -94,7 +97,7 @@ export function PreviewGrid({ items, value, onPick }: { items: PreviewItem[]; va
   const [size] = useGridSize()
   return (
     <div className="pv-grid">
-      {items.map((it) => <Cell key={it.id} item={it} size={size} active={it.id === value} onPick={() => onPick(it.id)} />)}
+      {items.map((it, i) => <Cell key={it.id} idx={i} item={it} size={size} active={it.id === value} onPick={() => onPick(it.id)} />)}
     </div>
   )
 }
@@ -130,15 +133,20 @@ export function CatGrid({ items, value, onPick, initialCategory, tools, empty }:
   const shown = items.filter((it) => (!cat || it.category === cat) && (!t || it.label.toLowerCase().includes(t)))
   return (
     <div className="cat-grid">
+      <div className="picker-top">
+        <input className="grow" placeholder="Pesquisar…" value={q} autoFocus onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && shown[0]) onPick(shown[0].id) }} />
+        {tools && <Pop iconOnly icon="dotsH" title="Mais" align="right">{() => <div className="pop-body pv-tools">{tools}</div>}</Pop>}
+      </div>
       <div className="tp-chips">
         <button className={!cat ? 'on' : ''} onClick={() => setCat('')}>Todos</button>
         {cats.map((c) => { const n = items.filter((i) => i.category === c).length; return <button key={c} className={(cat === c ? 'on' : '') + (n ? '' : ' empty')} onClick={() => setCat(c)}>{c} <span>{n}</span></button> })}
       </div>
-      <div className="picker-top">
-        <input className="grow" placeholder="Pesquisar…" value={q} onChange={(e) => setQ(e.target.value)} />
-        {tools}
-      </div>
-      {shown.length ? <PreviewGrid items={shown} value={value} onPick={onPick} /> : <div className="muted small pad">{empty?.(cat) ?? 'Nada encontrado.'}</div>}
+      {shown.length
+        ? <PreviewGrid items={shown} value={value} onPick={onPick} />
+        : <div className="pv-empty">
+          <div className="muted small">{t ? `Nenhum resultado para "${q.trim()}".` : empty?.(cat) ?? 'Nada encontrado.'}</div>
+          {t && <button className="btn small" onClick={() => setQ('')}>Limpar pesquisa</button>}
+        </div>}
     </div>
   )
 }
