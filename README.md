@@ -75,12 +75,15 @@ It only ever writes its own files, so removing everything it did takes one butto
 
 <table>
   <tr>
+    <td width="50%"><img src="docs/screenshots/recent.png" alt="Recent Kits: the teams you saved last, with a turning 3D preview"></td>
+    <td width="50%"><img src="docs/screenshots/teams.png" alt="Every team of the game, with their kits"></td>
+  </tr>
+  <tr>
     <td width="50%"><img src="docs/screenshots/editor-3d.png" alt="The editor with a live 3D preview"></td>
     <td width="50%"><img src="docs/screenshots/editor-texture.png" alt="The 2D texture view"></td>
   </tr>
   <tr>
-    <td><img src="docs/screenshots/designs.png" alt="The Designs menu with 3D previews"></td>
-    <td><img src="docs/screenshots/teams.png" alt="Every team of the game, with their kits"></td>
+    <td colspan="2"><img src="docs/screenshots/designs.png" alt="The Designs menu with 3D previews"></td>
   </tr>
 </table>
 

@@ -75,12 +75,15 @@ Só escreve os ficheiros que são dele, por isso desfazer tudo é um botão.
 
 <table>
   <tr>
+    <td width="50%"><img src="docs/screenshots/recent.png" alt="Kits recentes: as equipas guardadas por último, com pré-visualização 3D a rodar"></td>
+    <td width="50%"><img src="docs/screenshots/teams.png" alt="Todas as equipas do jogo, com os kits"></td>
+  </tr>
+  <tr>
     <td width="50%"><img src="docs/screenshots/editor-3d.png" alt="O editor com pré-visualização 3D"></td>
     <td width="50%"><img src="docs/screenshots/editor-texture.png" alt="A vista 2D da textura"></td>
   </tr>
   <tr>
-    <td><img src="docs/screenshots/designs.png" alt="O menu Designs com pré-visualizações 3D"></td>
-    <td><img src="docs/screenshots/teams.png" alt="Todas as equipas do jogo, com os kits"></td>
+    <td colspan="2"><img src="docs/screenshots/designs.png" alt="O menu Designs com pré-visualizações 3D"></td>
   </tr>
 </table>
 
