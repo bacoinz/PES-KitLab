@@ -796,3 +796,15 @@ nav[data-ind]::after { content: ''; position: absolute; left: 0; bottom: 0; heig
 .az-seg button { flex: 1; white-space: nowrap; }
 .tpl-grid > .pad { grid-column: 1 / -1; }
 .recent-loading { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 8px; }
+
+/* add-layer button below the list, chips, header add links */
+.add-pop { position: static; padding: 10px 0 8px; background: none; }
+.pop.up { top: auto; bottom: calc(100% + 6px); transform-origin: bottom left; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { background: var(--bg3); border: 1px solid var(--line); color: var(--muted); border-radius: 99px; padding: 3px 10px; font-size: 12px; cursor: pointer; transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease, transform 140ms var(--ease-out); }
+.chip:active { transform: scale(.97); }
+.chip.on { background: color-mix(in srgb, var(--accent) 22%, var(--bg3)); border-color: var(--accent); color: var(--text); }
+.sub-bar { display: flex; align-items: center; gap: 8px; }
+.sub-bar .sub-head { flex: 1; }
+.link-add { background: none; border: 0; color: var(--accent); font-size: 11px; cursor: pointer; padding: 4px 2px; white-space: nowrap; }
+.link-add:hover { text-decoration: underline; }

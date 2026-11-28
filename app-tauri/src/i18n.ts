@@ -15,6 +15,9 @@ const LI = { en: 0, es: 1 } as const
 
 /** Messages with values: [regex, en, es]; $1.. are the captured groups (translated too when they are known). */
 const RULES: [RegExp, string, string][] = [
+  [/^Gerar (\d+) equipa\(s\)$/, 'Generate $1 team(s)', 'Generar $1 equipo(s)'],
+  [/^Guardar (\d+) equipa\(s\)$/, 'Save $1 team(s)', 'Guardar $1 equipo(s)'],
+  [/^A preparar (.+)$/, 'Preparing $1', 'Preparando $1'],
   [/^Nenhum logo corresponde a "(.+)"\.$/, 'No logo matches "$1".', 'Ningún logo coincide con "$1".'],
   [/^(\d+) selecionada\(s\)$/, '$1 selected', '$1 seleccionada(s)'],
   [/^(\d+) equipa\(s\) com alterações por importar$/, '$1 team(s) with changes to import', '$1 equipo(s) con cambios por importar'],

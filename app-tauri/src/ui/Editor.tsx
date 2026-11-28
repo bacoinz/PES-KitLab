@@ -291,6 +291,10 @@ async function patternMask(a: Asset): Promise<{ asset: Asset; mono: boolean }> {
 const FRONT_Y = 1400 // vertical centre of the front frame (offsets are measured from here)
 const ROT_SNAPS = [-180, -135, -90, -45, 0, 45, 90, 135, 180]
 /** PES-style switch. */
+function Chip({ on, label, onChange }: { on: boolean; label: string; onChange: (v: boolean) => void }): JSX.Element {
+  return <button type="button" className={'chip' + (on ? ' on' : '')} aria-pressed={on} onClick={() => onChange(!on)}>{label}</button>
+}
+
 function Toggle({ on, label, onChange }: { on: boolean; label: string; onChange: (v: boolean) => void }): JSX.Element {
   return <button type="button" className={'toggle' + (on ? ' on' : '')} onClick={() => onChange(!on)}><span className="knob" />{label}</button>
 }
@@ -1234,22 +1238,22 @@ export function Editor(): JSX.Element {
         {!noTransform && (
           <Sub id="show" title={part === 'torso' && L.kind !== 'text' ? 'Mostrar em e espelhos' : 'Espelhos'}>
             {part === 'torso' && L.kind !== 'text' && (
-            <div className="toggles">
+            <div className="chips">
               {ZONES.map(([z, label]) => {
                 const zs = L.zones ?? ['front', 'back']
-                return <Toggle key={z} on={zs.includes(z)} label={label} onChange={(v) => ch({ zones: v ? [...zs, z] : zs.filter((x) => x !== z) })} />
+                return <Chip key={z} on={zs.includes(z)} label={label} onChange={(v) => ch({ zones: v ? [...zs, z] : zs.filter((x) => x !== z) })} />
               })}
-              {(L.zones ?? ['front', 'back']).some((z) => z !== 'sleeves') && <Toggle on={!!L.onShoulders} label="Também nos ombros" onChange={(v) => ch({ onShoulders: v || undefined })} />}
-              {(L.zones ?? []).includes('sleeves') && <Toggle on={L.sleeveSide === 'left'} label="Só manga esquerda" onChange={(v) => ch({ sleeveSide: v ? 'left' : undefined })} />}
-              {(L.zones ?? []).includes('sleeves') && <Toggle on={L.sleeveSide === 'right'} label="Só manga direita" onChange={(v) => ch({ sleeveSide: v ? 'right' : undefined })} />}
-              {(L.zones ?? []).includes('sleeves') && <Toggle on={!!L.shortOnly} label="Só nas mangas curtas" onChange={(v) => ch({ shortOnly: v || undefined })} />}
+              {(L.zones ?? ['front', 'back']).some((z) => z !== 'sleeves') && <Chip on={!!L.onShoulders} label="Também nos ombros" onChange={(v) => ch({ onShoulders: v || undefined })} />}
+              {(L.zones ?? []).includes('sleeves') && <Chip on={L.sleeveSide === 'left'} label="Só manga esquerda" onChange={(v) => ch({ sleeveSide: v ? 'left' : undefined })} />}
+              {(L.zones ?? []).includes('sleeves') && <Chip on={L.sleeveSide === 'right'} label="Só manga direita" onChange={(v) => ch({ sleeveSide: v ? 'right' : undefined })} />}
+              {(L.zones ?? []).includes('sleeves') && <Chip on={!!L.shortOnly} label="Só nas mangas curtas" onChange={(v) => ch({ shortOnly: v || undefined })} />}
             </div>
             )}
-            <div className="toggles">
-              <Toggle on={!!L.flipX} label="Espelhar" onChange={(v) => ch({ flipX: v || undefined })} />
-              <Toggle on={!!L.mirrorCenter} label="Espelhar (centro)" onChange={(v) => ch({ mirrorCenter: v || undefined })} />
-              {part === 'torso' && <Toggle on={!!L.mirrorBack} label="Espelhar nas costas" onChange={(v) => ch({ mirrorBack: v || undefined })} />}
-              {part === 'socks' && <Toggle on={!!L.mirrorLegs} label="Espelhar para o outro lado da meia" onChange={(v) => ch({ mirrorLegs: v || undefined })} />}
+            <div className="chips">
+              <Chip on={!!L.flipX} label="Espelhar" onChange={(v) => ch({ flipX: v || undefined })} />
+              <Chip on={!!L.mirrorCenter} label="Espelhar (centro)" onChange={(v) => ch({ mirrorCenter: v || undefined })} />
+              {part === 'torso' && <Chip on={!!L.mirrorBack} label="Espelhar nas costas" onChange={(v) => ch({ mirrorBack: v || undefined })} />}
+              {part === 'socks' && <Chip on={!!L.mirrorLegs} label="Espelhar para o outro lado da meia" onChange={(v) => ch({ mirrorLegs: v || undefined })} />}
             </div>
 
           </Sub>
@@ -1435,6 +1439,10 @@ export function Editor(): JSX.Element {
     const placedAll = fixed.filter((f) => f.movable && afterOf(f) && display.some((l) => l.id === afterOf(f)))
     return (
       <>
+        <div className="lrows" onContextMenu={(e) => { e.preventDefault(); setCtx({ x: e.clientX, y: e.clientY, part }) }}>
+          {display.map((l) => { const here = placedAll.filter((f) => afterOf(f) === l.id); return here.length ? [...here.map(fixedRow), row(l)] : row(l) })}
+          {fixed.filter((f) => !placedAll.includes(f)).map(fixedRow)}
+        </div>
         <div className="add-pop">
           <Pop block primary icon="plus" label="Adicionar camada">
             {(close) => (
@@ -1445,10 +1453,6 @@ export function Editor(): JSX.Element {
               ]} />
             )}
           </Pop>
-        </div>
-        <div className="lrows" onContextMenu={(e) => { e.preventDefault(); setCtx({ x: e.clientX, y: e.clientY, part }) }}>
-          {display.map((l) => { const here = placedAll.filter((f) => afterOf(f) === l.id); return here.length ? [...here.map(fixedRow), row(l)] : row(l) })}
-          {fixed.filter((f) => !placedAll.includes(f)).map(fixedRow)}
         </div>
       </>
     )
@@ -2023,7 +2027,7 @@ export function Editor(): JSX.Element {
             </div>} />
         </div>
         </Sub>
-        <Sub id="logos-4" title="Patrocinadores (peito)" open>
+        <Sub id="logos-4" title="Patrocinadores (peito)" open action={(openIt) => <button className="link-add" onClick={() => { setList('sponsors', [...listOf('sponsors'), newLogo(listOf('sponsors').length ? 200 : 380, { dy: listOf('sponsors').length * 150, enabled: false })]); openIt() }}>+ Patrocinador no peito</button>}>
         {listOf('sponsors').map((sp, i) => (
           <div key={i} onPointerDown={at('front')} {...logoMenu(sp, (n) => setList('sponsors', listOf('sponsors').map((x, j) => (j === i ? n : x))), 'sponsors', i)}>
             <LogoBlock title={`Patrocinador ${i + 1}`} lp={sp} assets={assets} onAsset={addAsset} folderHint="Sponsors"
@@ -2031,9 +2035,8 @@ export function Editor(): JSX.Element {
               extra={toOthersBtn('sponsors', sp)} />
           </div>
         ))}
-        <button className="btn small" onClick={() => setList('sponsors', [...listOf('sponsors'), newLogo(listOf('sponsors').length ? 200 : 380, { dy: listOf('sponsors').length * 150, enabled: false })])}>+ Patrocinador no peito</button>
         </Sub>
-        <Sub id="logos-5" title="Badge / marca nas mangas">
+        <Sub id="logos-5" title="Badge / marca nas mangas" action={(openIt) => <button className="link-add" onClick={() => { setList('sleeveBadges', [...listOf('sleeveBadges'), newLogo(LOGO_SIZES.sleeveBadge, { tint: 'original', side: 'right', enabled: false, dy: listOf('sleeveBadges').filter((b) => !b.brand).length * 120 })]); openIt() }}>+ Badge nas mangas</button>}>
         {listOf('sleeveBadges').map((b, i) => (
           <div key={i} onPointerDown={at('sleeve')} {...logoMenu(b, (n) => setList('sleeveBadges', listOf('sleeveBadges').map((x, j) => (j === i ? n : x))), 'sleeveBadges', i)}>
             <LogoBlock title={b.brand ? 'Marca · Mangas' : `Badge ${i + 1}`} lp={b} assets={assets} onAsset={addAsset} folderHint={b.brand ? 'Brands' : 'Badges'}
@@ -2041,9 +2044,8 @@ export function Editor(): JSX.Element {
               extra={<><Row label="Manga"><Select value={b.side ?? 'both'} options={[['both', 'As duas'], ['left', 'Esquerda'], ['right', 'Direita']]} onChange={(side) => setList('sleeveBadges', listOf('sleeveBadges').map((x, j) => (j === i ? { ...x, side } : x)))} /></Row>{!b.brand && toOthersBtn('sleeveBadges', b)}</>} />
           </div>
         ))}
-        <button className="btn small" onClick={() => setList('sleeveBadges', [...listOf('sleeveBadges'), newLogo(LOGO_SIZES.sleeveBadge, { tint: 'original', side: 'right', enabled: false, dy: listOf('sleeveBadges').filter((b) => !b.brand).length * 120 })])}>+ Badge nas mangas</button>
         </Sub>
-        <Sub id="logos-6" title="Patrocinadores (costas)">
+        <Sub id="logos-6" title="Patrocinadores (costas)" action={(openIt) => <button className="link-add" onClick={() => { setList('backSponsors', [...listOf('backSponsors'), newLogo(LOGO_SIZES.backSponsor, { enabled: false, dy: listOf('backSponsors').length * 140 })]); openIt() }}>+ Patrocinador nas costas</button>}>
         {listOf('backSponsors').map((sp, i) => (
           <div key={i} onPointerDown={at('back')} {...logoMenu(sp, (n) => setList('backSponsors', listOf('backSponsors').map((x, j) => (j === i ? n : x))), 'backSponsors', i)}>
             <LogoBlock title={`Costas ${i + 1}`} lp={sp} assets={assets} onAsset={addAsset} folderHint="Sponsors"
@@ -2051,10 +2053,9 @@ export function Editor(): JSX.Element {
               extra={<><Row label="Posição"><Select value={sp.place ?? 'bottom'} options={[['top', 'Em cima do nome e número'], ['bottom', 'Em baixo do número']]} onChange={(place) => setList('backSponsors', listOf('backSponsors').map((x, j) => (j === i ? { ...x, place } : x)))} /></Row>{toOthersBtn('backSponsors', sp)}</>} />
           </div>
         ))}
-        <button className="btn small" onClick={() => setList('backSponsors', [...listOf('backSponsors'), newLogo(LOGO_SIZES.backSponsor, { enabled: false, dy: listOf('backSponsors').length * 140 })])}>+ Patrocinador nas costas</button>
       
         </Sub>
-        <Sub id="logos-7" title="Calções">
+        <Sub id="logos-7" title="Calções" action={(openIt) => <button className="link-add" onClick={() => { setList('shortsSponsors', [...listOf('shortsSponsors'), newLogo(160, { enabled: false, spot: listOf('shortsSponsors').length ? 'front' : 'back', dy: listOf('shortsSponsors').filter((x) => x.spot === 'front').length * 60 })]); openIt() }}>+ Patrocinador nos calções</button>}>
       <div onPointerDown={at('shorts')}>
         <div {...logoMenu(logos.shortsCrest, (shortsCrest) => setLogos((l) => ({ ...l, shortsCrest })))}>
         <LogoBlock title="Emblema · Calções" lp={logos.shortsCrest} assets={assets} onAsset={addAsset} folderHint="Logos" onChange={(shortsCrest) => setLogos((l) => ({ ...l, shortsCrest }))}
@@ -2083,10 +2084,9 @@ export function Editor(): JSX.Element {
             </div>
           )
         })}
-        <button className="btn small" onClick={() => setList('shortsSponsors', [...listOf('shortsSponsors'), newLogo(160, { enabled: false, spot: listOf('shortsSponsors').length ? 'front' : 'back', dy: listOf('shortsSponsors').filter((x) => x.spot === 'front').length * 60 })])}>+ Patrocinador nos calções</button>
       </div>
         </Sub>
-        <Sub id="logos-8" title="Meias">
+        <Sub id="logos-8" title="Meias" action={(openIt) => <button className="link-add" onClick={() => { setList('socksSponsors', [...listOf('socksSponsors'), newLogo(120, { enabled: false, shine: -1, dy: listOf('socksSponsors').length * 90 })]); openIt() }}>+ Patrocinador nas meias</button>}>
       <div onPointerDown={at('socks')} {...logoMenu(logos.socksBrand, (socksBrand) => setLogos((l) => ({ ...l, socksBrand })))}><LogoBlock title="Marca · Meias" lp={logos.socksBrand} assets={assets} onAsset={addAsset} folderHint="Brands" onChange={(socksBrand) => setLogos((l) => ({ ...l, socksBrand }))} /></div>
       {listOf('socksSponsors').map((sp, i) => {
         const setOne = (n: LogoPlacement): void => setList('socksSponsors', listOf('socksSponsors').map((x, j) => (j === i ? n : x)))
@@ -2101,8 +2101,6 @@ export function Editor(): JSX.Element {
           </div>
         )
       })}
-      <button className="btn small" onClick={() => setList('socksSponsors', [...listOf('socksSponsors'), newLogo(120, { enabled: false, shine: -1, dy: listOf('socksSponsors').length * 90 })])}>+ Patrocinador nas meias</button>
-      <button className="btn small" title="Põe a marca da camisola também nos calções e nas meias" onClick={() => setLogos((l) => ({ ...l, shortsBrand: { ...l.shortsBrand, assetId: l.brand.assetId, enabled: !!l.brand.assetId }, socksBrand: { ...l.socksBrand, assetId: l.brand.assetId, enabled: !!l.brand.assetId } }))}>Usar a marca da camisola em tudo</button>
         </Sub>
     </div>
     </LogoShineCtx.Provider>

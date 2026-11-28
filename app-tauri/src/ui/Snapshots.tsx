@@ -18,8 +18,8 @@ export function Snapshots({ team, onClose }: { team: Pick<TeamInfo, 'id' | 'name
     try { await fn(); if (ok) notify('ok', ok); await reload(); await refreshTeams() } catch (e) { notify('err', String((e as Error).message ?? e)) } finally { setBusy(false) }
   }
   return (
-    <div className="modal-bg" onClick={onClose}>
-      <div className="modal wide" onClick={(e) => e.stopPropagation()}>
+    <div className="modal-bg" onPointerDown={onClose}>
+      <div className="modal wide" onPointerDown={(e) => e.stopPropagation()}>
         <div className="modal-head">
           <b>Versões de {team.name}</b>
           <div className="grow" />

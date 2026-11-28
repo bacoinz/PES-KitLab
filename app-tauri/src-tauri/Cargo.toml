@@ -1,6 +1,6 @@
 [package]
 name = "pes-kit-creator"
-version = "0.5.63"
+version = "0.5.65"
 edition = "2021"
 description = "Portable kit creator for PES 2021 / Football Life"
 

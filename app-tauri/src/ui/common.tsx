@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import type { Asset, LogoPlacement, LogoTint } from '../model/design'
 import { useApp, assetFromFile, assetFromUrl, libraryAsset } from '../state'
@@ -357,8 +357,8 @@ export function CropModal({ asset, onDone, onCancel, initialMode = 'crop' }: { a
     onDone({ ...asset, id: asset.id + '_c' + Math.round(x) + Math.round(y) + (changed ? 'b' + history.length + '_' + tol : ''), dataUrl: c.toDataURL('image/png'), w: c.width, h: c.height })
   }
   return createPortal(
-    <div className="modal-bg" onClick={onCancel}>
-      <div className="modal" onClick={(e) => e.stopPropagation()}>
+    <div className="modal-bg" onPointerDown={onCancel}>
+      <div className="modal" onPointerDown={(e) => e.stopPropagation()}>
         <div className="modal-head"><b>{mode === 'crop' ? 'Recortar imagem' : 'Remover fundo'}</b><span className="muted small">{mode === 'crop' ? 'arrasta para escolher a área' : 'clica na cor que queres tirar'}</span><div className="grow" /><button className="btn ghost" onClick={onCancel}>✕</button></div>
         <div className="crop-tools">
           <div className="seg">
@@ -429,7 +429,15 @@ export function Pop({ label, icon, title, align = 'left', iconOnly, primary, blo
   label?: string; icon?: IconName; title?: string; align?: 'left' | 'right'; iconOnly?: boolean; primary?: boolean; block?: boolean; children: (close: () => void) => ReactNode
 }): JSX.Element {
   const [open, setOpen] = useState(false)
+  const [up, setUp] = useState(false)
   const ref = useRef<HTMLSpanElement>(null)
+  const popRef = useRef<HTMLDivElement>(null)
+  // opens downwards; flips upwards only when it does not fit below the button but does fit above
+  useLayoutEffect(() => {
+    if (!open || !popRef.current || !ref.current) { setUp(false); return }
+    const r = popRef.current.getBoundingClientRect(), t = ref.current.getBoundingClientRect().top
+    setUp(r.bottom > window.innerHeight - 8 && t > r.height + 16)
+  }, [open])
   useEffect(() => {
     if (!open) return
     const down = (e: PointerEvent): void => { if (!ref.current?.contains(e.target as Node)) setOpen(false) }
@@ -443,18 +451,22 @@ export function Pop({ label, icon, title, align = 'left', iconOnly, primary, blo
       <button className={'btn' + (primary ? ' primary' : '') + (iconOnly ? ' ghost' : '') + (open ? ' active' : '')} title={title} aria-label={iconOnly ? title ?? label : undefined} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
         {icon && <Icon name={icon} size={15} />}{label}{!iconOnly && <Icon name="chevD" size={11} />}
       </button>
-      {open && <div className={'pop ' + align} role="menu">{children(() => setOpen(false))}</div>}
+      {open && <div ref={popRef} className={'pop ' + align + (up ? ' up' : '')} role="menu">{children(() => setOpen(false))}</div>}
     </span>
   )
 }
 
 /** Light collapsible sub-block inside a settings panel; remembers whether it is open. */
-export function Sub({ id, title, open = false, children }: { id: string; title: string; open?: boolean; children: ReactNode }): JSX.Element {
+export function Sub({ id, title, open = false, action, children }: { id: string; title: string; open?: boolean; action?: (openIt: () => void) => ReactNode; children: ReactNode }): JSX.Element {
   const [o, setO] = useState<boolean>(() => { try { const v = JSON.parse(localStorage.getItem('kc.sub') ?? '{}')[id]; return v === undefined ? open : !!v } catch { return open } })
-  const flip = (): void => { const v = !o; setO(v); try { const m = JSON.parse(localStorage.getItem('kc.sub') ?? '{}'); m[id] = v; localStorage.setItem('kc.sub', JSON.stringify(m)) } catch { /* ignore */ } }
+  const set = (v: boolean): void => { setO(v); try { const m = JSON.parse(localStorage.getItem('kc.sub') ?? '{}'); m[id] = v; localStorage.setItem('kc.sub', JSON.stringify(m)) } catch { /* ignore */ } }
+  const flip = (): void => set(!o)
   return (
     <div className={'sub' + (o ? ' open' : '')}>
-      <button type="button" className="sub-head" aria-expanded={o} onClick={flip}><Icon name="chevR" size={10} />{title}</button>
+      <div className="sub-bar">
+        <button type="button" className="sub-head" aria-expanded={o} onClick={flip}><Icon name="chevR" size={10} />{title}</button>
+        {action?.(() => set(true))}
+      </div>
       {o && <div className="sub-body">{children}</div>}
     </div>
   )

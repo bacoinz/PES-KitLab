@@ -66,8 +66,8 @@ export function MonoLogoModal({ asset, onClose }: { asset: Asset; onClose: () =>
   }, [out])
   const ch = (p: Partial<MonoOptions>): void => setO((x) => ({ ...x, ...p }))
   return createPortal(
-    <div className="modal-bg" onClick={onClose}>
-      <div className="modal wide mono-logo" onClick={(e) => e.stopPropagation()}>
+    <div className="modal-bg" onPointerDown={onClose}>
+      <div className="modal wide mono-logo" onPointerDown={(e) => e.stopPropagation()}>
         <div className="modal-head"><b>Logo monocromático — {asset.name}</b><button className="btn ghost" onClick={onClose}>✕</button></div>
         <div className="mono-body">
           <canvas ref={view} width={420} height={320} className={'mono-view' + (dark ? ' dark' : ' light')} />

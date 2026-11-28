@@ -2,6 +2,17 @@
 
 All notable changes to PES KitLab. Newest first. Format based on [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.5.65] - 2026-11-28
+### Changed
+- The "Add layer" button now sits right below the last row of the layer list (under "Fabric and stitching"), not at the top.
+- Drop-down menus open downwards and only flip upwards when they do not fit below the button.
+- A dozen interface texts that were still missing in English and Spanish are now translated (view background names, armband and copy hints, Bulk generator buttons, Settings hints).
+- "Show on" and mirror options of a layer are compact chips instead of switches.
+- The "+ Sponsor…" / "+ Badge…" buttons of the Logos tab moved into the header of each block, so they can be used without opening it.
+- All windows now close when you press on the dark background around them (a few used to need a full click).
+### Removed
+- "Use the shirt brand on everything" in the Logos tab: the Brand block's "Also on the shorts" / "Also on the socks" options already do the same and keep them in sync.
+
 ## [0.5.63] - 2026-11-28
 UI/UX revamp, wrap-up.
 ### Changed

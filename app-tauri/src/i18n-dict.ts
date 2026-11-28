@@ -1463,4 +1463,19 @@ export const DICT: Record<string, [string, string]> = {
   // ---- revamp
   'A carregar o kit': ['Loading the kit…', 'Cargando la equipación…'],
   'Avançado: braço e pescoço': ['Advanced: arm and neck', 'Avanzado: brazo y cuello'],
+  // ---- revamp
+  'Só na pré-visualização': ['Preview only', 'Solo en la vista previa'],
+  'Escuro (da app)': ['Dark (app)', 'Oscuro (de la app)'],
+  'Cinzento escuro': ['Dark grey', 'Gris oscuro'],
+  'Claro': ['Light', 'Claro'],
+  'Relva': ['Grass', 'Césped'],
+  'Só muda a pré-visualização; o jogo usa a sua própria luz.': ['Only changes the preview; the game uses its own light.', 'Solo cambia la vista previa; el juego usa su propia luz.'],
+  ') para os outros equipamentos da equipa. Os logos que um kit já tem ficam como estão; só se acrescenta o que falta.': [') to the other kits of the team. The logos a kit already has stay as they are; only what is missing is added.', ') a las otras equipaciones del equipo. Los logos que una equipación ya tiene se quedan como están; solo se añade lo que falta.'],
+  'As alterações à braçadeira passam a valer para todos os equipamentos da equipa': ['Armband changes apply to every kit of the team', 'Los cambios del brazalete valen para todas las equipaciones del equipo'],
+  'Brilho': ['Shine', 'Brillo'],
+  '(geral)': ['(general)', '(general)'],
+  'por gerar': ['not generated', 'sin generar'],
+  'Compara os kits guardados em KitCreatorData/teams com as equipas do jogo (depois de atualizar o mundo)': ['Compares the kits saved in KitCreatorData/teams with the teams in the game (after updating the world)', 'Compara las equipaciones guardadas en KitCreatorData/teams con los equipos del juego (tras actualizar el mundo)'],
+  'Formato da textura': ['Texture format', 'Formato de la textura'],
+  'Guarda o design do kit aberto (camadas, gola, punhos, modelos) para todos os equipamentos novos sem template próprio. As cores são trocadas pelas da equipa.': ['Saves the design of the open kit (layers, collar, cuffs, models) for every new kit without its own template. The colours are replaced by the team\'s.', 'Guarda el diseño de la equipación abierta (capas, cuello, puños, modelos) para todas las equipaciones nuevas sin plantilla propia. Los colores se cambian por los del equipo.'],
 }
