@@ -254,11 +254,11 @@ export function shortsFitted(bodyFile: string, hemFile: string): Promise<THREE.B
         for (const v of [a, b]) {
           if (hp[v * 3 + 1] < top - 0.03 || ringPos.has(posKey(v))) continue
           let best = 0.03 * 0.03, q: number[] | null = null
-          for (const [s, e] of rim) {
-            const se = sub(e, s), t = Math.max(0, Math.min(1, dot(sub(H(v), s), se) / (dot(se, se) || 1e-12)))
-            const c = [s[0] + se[0] * t, s[1] + se[1] * t, s[2] + se[2] * t]
-            const d = dot(sub(H(v), c), sub(H(v), c))
-            if (d < best) { best = d; q = c }
+          // onto the nearest rim VERTEX (not a point along a rim edge): the leg piece's ring is then a subset of the body's
+          // rim, and mergeShorts splits the leg piece's top triangles at the other rim vertices (no T-junctions)
+          for (const [s] of rim) {
+            const d = dot(sub(H(v), s), sub(H(v), s))
+            if (d < best) { best = d; q = s }
           }
           if (q) ringPos.set(posKey(v), q)
         }
@@ -272,43 +272,13 @@ export function shortsFitted(bodyFile: string, hemFile: string): Promise<THREE.B
       for (let i = 0; i < np.length / 3; i++) {
         const q = ringPos.get(posKey(i))
         if (!q) continue
-        // …and tucked 1.5 mm under the body's rim (towards the leg's axis, 4 mm up): a chord of the leg piece between two
-        // snapped vertices can still miss the subdivided rim by a fraction of a mm, which then shows as a hairline
-        const [ax, az] = axes[q[0] > 0 ? 0 : 1], dx = ax - q[0], dz = az - q[2], l = Math.hypot(dx, dz) || 1
-        np[i * 3] = q[0] + (dx / l) * 0.0015; np[i * 3 + 1] = q[1] + 0.004; np[i * 3 + 2] = q[2] + (dz / l) * 0.0015
+        np[i * 3] = q[0]; np[i * 3 + 1] = q[1]; np[i * 3 + 2] = q[2]
       }
       const hem = hg.clone()
       hem.setAttribute('position', new THREE.BufferAttribute(np, 3))
-      hem.computeVertexNormals()
-      // shading: the body is smooth (subdivided), the leg piece faceted — smooth the leg piece's normals across
-      // split vertices, and in the joining band take the body's normal so the two read as one surface
-      const hn = hem.getAttribute('normal').array as Float32Array, bn = bg.getAttribute('normal').array as Float32Array
-      const groups = new Map<string, number[]>()
-      for (let i = 0; i < np.length / 3; i++) { const k = np[i * 3].toFixed(4) + ',' + np[i * 3 + 1].toFixed(4) + ',' + np[i * 3 + 2].toFixed(4); const g = groups.get(k); if (g) g.push(i); else groups.set(k, [i]) }
-      for (const g of groups.values()) {
-        let x = 0, y = 0, z = 0
-        for (const i of g) { x += hn[i * 3]; y += hn[i * 3 + 1]; z += hn[i * 3 + 2] }
-        const l = Math.hypot(x, y, z) || 1
-        for (const i of g) { hn[i * 3] = x / l; hn[i * 3 + 1] = y / l; hn[i * 3 + 2] = z / l }
-      }
-      for (let i = 0; i < np.length / 3; i++) {
-        const wgt = Math.max(0, Math.min(1, (np[i * 3 + 1] - (top - band)) / band))
-        if (wgt <= 0) continue
-        let best = Infinity, k = -1
-        for (let j = 0; j < bp.length / 3; j++) {
-          if (Math.abs(bp[j * 3 + 1] - np[i * 3 + 1]) > 0.04) continue
-          const d = (bp[j * 3] - np[i * 3]) ** 2 + (bp[j * 3 + 1] - np[i * 3 + 1]) ** 2 + (bp[j * 3 + 2] - np[i * 3 + 2]) ** 2
-          if (d < best) { best = d; k = j }
-        }
-        if (k < 0 || best > 0.0025) continue
-        const x = hn[i * 3] + (bn[k * 3] - hn[i * 3]) * wgt, y = hn[i * 3 + 1] + (bn[k * 3 + 1] - hn[i * 3 + 1]) * wgt, z = hn[i * 3 + 2] + (bn[k * 3 + 2] - hn[i * 3 + 2]) * wgt
-        const l = Math.hypot(x, y, z) || 1
-        hn[i * 3] = x / l; hn[i * 3 + 1] = y / l; hn[i * 3 + 2] = z / l
-      }
-      hem.getAttribute('normal').needsUpdate = true
       const hemRing: number[] = []
       for (let i = 0; i < np.length / 3; i++) if (ringPos.has(posKey(i))) hemRing.push(i)
-      return mergeShorts(body, hem, ringPos, axes, hemRing)
+      return mergeShorts(body, hem, axes, hemRing)
     }).catch(() => null)
     shortsFits.set(key, p)
   }
@@ -316,129 +286,77 @@ export function shortsFitted(bodyFile: string, hemFile: string): Promise<THREE.B
 }
 
 /**
- * Body + leg piece as a single mesh. Both are in one buffer and the seam zone (±3.5 cm) is reshaped as a function of
- * position only (radius round each leg's axis eases from the leg piece's to the body's), so vertices that coincide on
- * the two sides move together and no crack opens. UVs are never touched.
+ * Body + leg piece as a single mesh: one buffer, the seam made conforming (below) and the normals shared across it, so
+ * each leg is one continuous surface. UVs are never touched.
  */
-function mergeShorts(a: THREE.BufferGeometry, b: THREE.BufferGeometry, ring: Map<string, number[]>, axes: [number, number][], hemRing: number[]): THREE.BufferGeometry {
+function mergeShorts(a: THREE.BufferGeometry, b: THREE.BufferGeometry, axes: [number, number][], hemRing: number[]): THREE.BufferGeometry {
   const F = (g: THREE.BufferGeometry, n: string): Float32Array => g.getAttribute(n).array as Float32Array
   const na = F(a, 'position').length / 3
-  let nv = na + F(b, 'position').length / 3
+  const nv = na + F(b, 'position').length / 3
   const cat = (n: string, k: number): Float32Array => { const o = new Float32Array(nv * k); o.set(F(a, n)); o.set(F(b, n), na * k); return o }
-  let pos = cat('position', 3), nor = cat('normal', 3), uv = cat('uv', 2)
+  const pos = cat('position', 3), nor = cat('normal', 3), uv = cat('uv', 2)
   const ia = a.getIndex()!.array, ib = b.getIndex()!.array
   const tri: number[] = Array.from(ia)
-  for (let i = 0; i < ib.length; i++) tri.push(ib[i] + na)
-  // zip the body's lower rim to the leg piece's top ring with a strip of triangles (watertight: each leg is one surface).
-  // The strip takes the body's UVs/normals, so it is the body's texture continuing (a few mm).
-  const ys0 = [...ring.values()].map((q) => q[1])
-  if (ys0.length) {
-    const seam0 = ys0.reduce((s, y) => s + y, 0) / ys0.length
-    const pk = (i: number): string => pos[i * 3].toFixed(4) + ',' + pos[i * 3 + 1].toFixed(4) + ',' + pos[i * 3 + 2].toFixed(4)
-    const cnt = new Map<string, [number, number, number]>()
+  // one surface per leg: the leg piece's top ring sits on body rim vertices; each of its top triangles is split at the
+  // body rim vertices that lie between its two ring corners, so both pieces share every vertex along the seam (no
+  // T-junction, no gap, no sliver). The split uses the body's own vertices (same UVs: the layout is continuous there).
+  const pk = (i: number): string => Math.round(pos[i * 3] * 20000) + ',' + Math.round(pos[i * 3 + 1] * 20000) + ',' + Math.round(pos[i * 3 + 2] * 20000)
+  const ringK = new Set(hemRing.map((i) => pk(i + na)))
+  const rimA: number[][] = [[], []]
+  {
+    const cnt = new Map<string, [number, number, number]>(), seen = new Set<string>()
     for (let t = 0; t < ia.length; t += 3) for (const [p, q] of [[ia[t], ia[t + 1]], [ia[t + 1], ia[t + 2]], [ia[t + 2], ia[t]]]) {
       const k1 = pk(p), k2 = pk(q), k = k1 < k2 ? k1 + '|' + k2 : k2 + '|' + k1, e = cnt.get(k)
       if (e) e[2]++; else cnt.set(k, [p, q, 1])
     }
-    const nA: number[][] = [[], []], nB: number[][] = [[], []]
-    const seen = new Set<string>()
-    const side = (i: number): number => pos[i * 3] > 0 ? 0 : 1
-    for (const [p, q, n] of cnt.values()) if (n === 1 && pos[p * 3 + 1] < seam0 + 0.06 && pos[q * 3 + 1] < seam0 + 0.06) for (const v of [p, q]) { const k = pk(v); if (!seen.has(k)) { seen.add(k); nA[side(v)].push(v) } }
-    for (const v of hemRing) { const k = 'h' + pk(v + na); if (!seen.has(k)) { seen.add(k); nB[side(v + na)].push(v + na) } }
-    const extra: number[] = []
-    const newV: { src: number; uvFrom: number }[] = []
-    for (let s = 0; s < 2; s++) {
-      const A = nA[s], B = nB[s], [ax, az] = axes[s]
-      if (A.length < 3 || B.length < 3) continue
-      const th = (i: number): number => Math.atan2(pos[i * 3 + 2] - az, pos[i * 3] - ax)
-      A.sort((x, y) => th(x) - th(y)); B.sort((x, y) => th(x) - th(y))
-      const T = (i: number): number => { let d = th(i) - th(A[0]); while (d < 0) d += 2 * Math.PI; return d }
-      const nearA = (i: number): number => { let best = 0, bd = Infinity; for (let k = 0; k < A.length; k++) { let d = Math.abs(th(A[k]) - th(i)); d = Math.min(d, 2 * Math.PI - d); if (d < bd) { bd = d; best = k } } return A[best] }
-      let j0 = 0; { let bt = Infinity; for (let j = 0; j < B.length; j++) { const t = T(B[j]); if (t < bt) { bt = t; j0 = j } } }
-      const Bs = B.slice(j0).concat(B.slice(0, j0))
-      const base = nv + newV.length // index of the first ring copy
-      for (const v of Bs) newV.push({ src: v, uvFrom: nearA(v) })
-      const TB = (j: number): number => j >= Bs.length ? T(Bs[0]) + 2 * Math.PI : T(Bs[j]) + (j > 0 && T(Bs[j]) < T(Bs[0]) ? 2 * Math.PI : 0)
-      const TA = (i: number): number => i >= A.length ? 2 * Math.PI : T(A[i])
-      let i = 0, j = 0
-      const add = (p: number, q: number, r: number): void => {
-        // outward = away from the leg's axis; flip the triangle if it faces inwards
-        const P = (k: number, c: number): number => k < nv ? pos[k * 3 + c] : pos[newV[k - nv].src * 3 + c]
-        const ux = P(q, 0) - P(p, 0), uy = P(q, 1) - P(p, 1), uz = P(q, 2) - P(p, 2), vx = P(r, 0) - P(p, 0), vy = P(r, 1) - P(p, 1), vz = P(r, 2) - P(p, 2)
-        const nx = uy * vz - uz * vy, nz = ux * vy - uy * vx
-        const cx = (P(p, 0) + P(q, 0) + P(r, 0)) / 3 - ax, cz = (P(p, 2) + P(q, 2) + P(r, 2)) / 3 - az
-        if (nx * cx + nz * cz >= 0) extra.push(p, q, r); else extra.push(p, r, q)
-      }
-      while (i < A.length || j < Bs.length) {
-        const advA = i < A.length && (j >= Bs.length || TA(i + 1) <= TB(j + 1))
-        const bj = base + (j % Bs.length), bj1 = base + ((j + 1) % Bs.length)
-        if (advA) { add(A[i], A[(i + 1) % A.length], bj); i++ } else { add(A[i % A.length], bj1, bj); j++ }
-      }
+    const lowY = Math.max(...hemRing.map((i) => pos[(i + na) * 3 + 1]), -Infinity) + 0.03
+    for (const [p, q, n] of cnt.values()) if (n === 1 && pos[p * 3 + 1] < lowY && pos[q * 3 + 1] < lowY) for (const v of [p, q]) { const k = pk(v); if (!seen.has(k)) { seen.add(k); rimA[pos[v * 3] > 0 ? 0 : 1].push(v) } }
+  }
+  const wrap = (d: number): number => Math.atan2(Math.sin(d), Math.cos(d))
+  const th = (i: number, s: number): number => Math.atan2(pos[i * 3 + 2] - axes[s][1], pos[i * 3] - axes[s][0])
+  for (let t = 0; t < ib.length; t += 3) {
+    const v = [ib[t] + na, ib[t + 1] + na, ib[t + 2] + na]
+    let done = false
+    for (let e = 0; e < 3 && !done; e++) {
+      const x = v[e], y = v[(e + 1) % 3], w = v[(e + 2) % 3]
+      if (!ringK.has(pk(x)) || !ringK.has(pk(y)) || pk(x) === pk(y)) continue
+      const s = pos[x * 3] > 0 ? 0 : 1, t0 = th(x, s), d = wrap(th(y, s) - t0)
+      if (Math.abs(d) > 1) continue
+      const mid = rimA[s].map((a) => ({ a, f: wrap(th(a, s) - t0) / d })).filter((m) => m.f > 1e-6 && m.f < 1 - 1e-6 && pk(m.a) !== pk(x) && pk(m.a) !== pk(y)).sort((p, q) => p.f - q.f)
+      if (!mid.length) continue
+      const chain = [x, ...mid.map((m) => m.a), y]
+      for (let k = 0; k + 1 < chain.length; k++) tri.push(chain[k], chain[k + 1], w)
+      done = true
     }
-    if (newV.length) {
-      const nn = nv + newV.length
-      const grow = (arr: Float32Array, k: number): Float32Array => { const o = new Float32Array(nn * k); o.set(arr); return o }
-      pos = grow(pos, 3); nor = grow(nor, 3); uv = grow(uv, 2)
-      newV.forEach((n, q) => {
-        const d = nv + q
-        pos.set(pos.subarray(n.src * 3, n.src * 3 + 3), d * 3); nor.set(nor.subarray(n.uvFrom * 3, n.uvFrom * 3 + 3), d * 3); uv.set(uv.subarray(n.uvFrom * 2, n.uvFrom * 2 + 2), d * 2)
-      })
-      nv = nn
-    }
-    for (const t of extra) tri.push(t)
+    if (!done) tri.push(v[0], v[1], v[2])
   }
   const idx = new Uint32Array(tri)
   const g = new THREE.BufferGeometry()
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2))
   g.setIndex(new THREE.BufferAttribute(idx, 1))
-  const ys = [...ring.values()].map((q) => q[1])
-  if (!ys.length) return g
-  const seam = ys.reduce((s, y) => s + y, 0) / ys.length, Z = 0.035, NB = 48
-  const bin = (th: number): number => Math.min(NB - 1, Math.floor(((th + Math.PI) / (2 * Math.PI)) * NB))
-  const polar = (i: number): { side: number; r: number; th: number } => {
-    const side = pos[i * 3] > 0 ? 0 : 1, dx = pos[i * 3] - axes[side][0], dz = pos[i * 3 + 2] - axes[side][1]
-    return { side, r: Math.hypot(dx, dz), th: Math.atan2(dz, dx) }
+  return smoothNormals(g)
+}
+
+/**
+ * Normals from the faces, shared by every vertex at the same spot (UV splits and the body / leg piece / strip copies
+ * alike), so each leg shades as one surface with no line where the pieces meet.
+ */
+function smoothNormals(g: THREE.BufferGeometry): THREE.BufferGeometry {
+  const P = g.getAttribute('position').array as Float32Array, I = g.getIndex()!.array, n = P.length / 3
+  const key = (i: number): string => Math.round(P[i * 3] * 2000) + ',' + Math.round(P[i * 3 + 1] * 2000) + ',' + Math.round(P[i * 3 + 2] * 2000)
+  const id = new Map<string, number>(), of = new Int32Array(n)
+  for (let i = 0; i < n; i++) { const k = key(i); let v = id.get(k); if (v === undefined) { v = id.size; id.set(k, v) } of[i] = v }
+  const acc = new Float64Array(id.size * 3)
+  for (let t = 0; t < I.length; t += 3) {
+    const a = I[t] * 3, b = I[t + 1] * 3, c = I[t + 2] * 3
+    const ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2], vx = P[c] - P[a], vy = P[c + 1] - P[a + 1], vz = P[c + 2] - P[a + 2]
+    const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx // area-weighted
+    for (const v of [I[t], I[t + 1], I[t + 2]]) { const o = of[v] * 3; acc[o] += nx; acc[o + 1] += ny; acc[o + 2] += nz }
   }
-  // radius per angle just above (body) and just below (leg piece) the seam zone
-  const prof = [0, 1].map(() => [0, 1].map(() => ({ s: new Float64Array(NB), n: new Float64Array(NB) })))
-  for (let i = 0; i < nv; i++) {
-    const y = pos[i * 3 + 1], hi = y > seam + Z * 0.6 && y < seam + Z * 1.4, lo = y < seam - Z * 0.6 && y > seam - Z * 1.4
-    if (!hi && !lo) continue
-    const p = polar(i), t = prof[p.side][hi ? 0 : 1], k = bin(p.th)
-    t.s[k] += p.r; t.n[k]++
-  }
-  const mean = (t: { s: Float64Array; n: Float64Array }): Float64Array | null => {
-    const o = new Float64Array(NB).fill(NaN)
-    let any = false
-    for (let k = 0; k < NB; k++) if (t.n[k]) { o[k] = t.s[k] / t.n[k]; any = true }
-    if (!any) return null
-    for (let k = 0; k < NB; k++) {
-      if (!Number.isNaN(o[k])) continue
-      let p = 1, q = 1
-      while (Number.isNaN(o[(k - p + NB) % NB])) p++
-      while (Number.isNaN(o[(k + q) % NB])) q++
-      o[k] = (o[(k - p + NB) % NB] * q + o[(k + q) % NB] * p) / (p + q)
-    }
-    return o
-  }
-  const prb = [0, 1].map((s) => mean(prof[s][0])), prh = [0, 1].map((s) => mean(prof[s][1]))
-  const so = (x: number): number => x * x * (3 - 2 * x)
-  for (let i = 0; i < nv; i++) {
-    const y = pos[i * 3 + 1], s = (y - seam) / Z
-    if (Math.abs(s) >= 1) continue
-    const p = polar(i), rb = prb[p.side], rh = prh[p.side]
-    if (!rb || !rh || p.r < 0.02) continue
-    const k = bin(p.th), t = so((s + 1) / 2), w = 1 - s * s
-    const rt = rh[k] + (rb[k] - rh[k]) * t
-    const dr = (rb[k] - rh[k]) * 6 * t * (1 - t) / (2 * Z) // slope of the eased radius along y
-    const nr = p.r + (rt - p.r) * w
-    const ux = Math.cos(p.th), uz = Math.sin(p.th)
-    pos[i * 3] = axes[p.side][0] + ux * nr; pos[i * 3 + 2] = axes[p.side][1] + uz * nr
-    // normal of the eased tube, blended in with the same weight (it is 0 at the edges of the zone)
-    const m = Math.hypot(1, dr), tx = ux / m, ty = -dr / m, tz = uz / m
-    const bx = nor[i * 3] + (tx - nor[i * 3]) * w, by = nor[i * 3 + 1] + (ty - nor[i * 3 + 1]) * w, bz = nor[i * 3 + 2] + (tz - nor[i * 3 + 2]) * w
-    const l = Math.hypot(bx, by, bz) || 1
-    nor[i * 3] = bx / l; nor[i * 3 + 1] = by / l; nor[i * 3 + 2] = bz / l
+  const N = g.getAttribute('normal').array as Float32Array
+  for (let i = 0; i < n; i++) {
+    const o = of[i] * 3, l = Math.hypot(acc[o], acc[o + 1], acc[o + 2]) || 1
+    N[i * 3] = acc[o] / l; N[i * 3 + 1] = acc[o + 1] / l; N[i * 3 + 2] = acc[o + 2] / l
   }
   return g
 }
