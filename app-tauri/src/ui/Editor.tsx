@@ -35,7 +35,7 @@ import { ReferenceWindow } from './ReferenceWindow'
 import { useRef2, useReferenceInput, loadReferenceFromPath, REF_EXTS } from './reference'
 import { nudgeLayer, resizeLayer, rotateLayer, reorderLayer, duplicateLayer } from './layerKeys'
 import { layerBox, handleAt, hitLayer, toFrame, dragTo, boxOutline, type Zone2D, type DragStart } from './select2d'
-import { Section, Row, ColorInput, Slider, Select, AssetPicker, CropModal, pickColorTarget, TeamColors, Pop, MenuList } from './common'
+import { Section, Row, ColorInput, Slider, Select, AssetPicker, CropModal, pickColorTarget, TeamColors, Pop, MenuList, type MenuItem } from './common'
 import { FillRow } from './FillInput'
 import { Flyout, PreviewGrid, ThumbButton, CatGrid, type PreviewItem, type CatItem } from './Picker'
 import { kitPreview3d, templatePreview, patternPreview, texturePreview, shapePreview, collarPreview, shortsPreview, shirtModelPreview, fabricPreview, numberSetPreview, type PatternPart } from '../previews'
@@ -44,6 +44,7 @@ import type { PartNumSpec } from '../model/design'
 
 type Tab = 'origin' | 'shirt' | 'shorts' | 'socks' | 'armband' | 'logos' | 'numbers'
 const TAB_ICONS: Record<Tab, IconName> = { origin: 'gear', shirt: 'base', shorts: 'shorts', socks: 'sock', armband: 'armband', logos: 'logo', numbers: 'number' }
+const TAB_SHORT: Record<Tab, string> = { origin: 'Geral', shirt: 'Camisola', shorts: 'Calções', socks: 'Meias', armband: 'Capitão', logos: 'Logos', numbers: 'Números' }
 const TABS: [Tab, string, CamView][] = [['origin', 'Configurações', 'front'], ['shirt', 'Camisola', 'front'], ['shorts', 'Calções', 'shorts'], ['socks', 'Meias', 'socks'], ['armband', 'Braçadeira', 'sleeve'], ['logos', 'Logos', 'front'], ['numbers', 'Números', 'back']]
 const TINTS: [LogoTint, string][] = [['original', 'Cores originais'], ['bw', 'Preto e branco (monocromático)'], ['auto', 'Automático (contraste)'], ['mono', 'Uma cor'], ['white', 'Branco'], ['black', 'Preto']]
 const CLEAN_AREAS: [string, string][] = [['crest', 'Emblema'], ['brand', 'Marca'], ['sponsor', 'Patrocinador (peito)'], ['back', 'Patrocinador (costas)'], ['sleeves', 'Mangas'], ['shorts', 'Calções'], ['socks', 'Meias']]
@@ -1646,7 +1647,7 @@ export function Editor(): JSX.Element {
           {kitPalette.map((c) => <Swatch key={c} value={c} title={c} className="swatch-btn kp-sw" onChange={(v) => { if (v.toLowerCase() !== c) swapColor(c, v) }} />)}
         </div>
       </Section>
-      <Section group={tab} title="Origem" onActivate={() => go('front')}>
+      <Section group={tab} title="Ponto de partida" onActivate={() => go('front')}>
         <Row label="Origem">
           <Select value={kit.base.kind} options={[['template', 'Criado aqui (camadas)'], ['image', 'Imagem / kit do jogo']]} onChange={(kind) => up((k) => ({ ...k, base: { ...k.base, kind } }))} />
         </Row>
@@ -1669,17 +1670,24 @@ export function Editor(): JSX.Element {
           }}>Importar…</button>
         </div>
         <div className="btn-row">
-          <span className="muted small">Copiar de:</span>
-          {project.kits.filter((k) => k.slot !== kit.slot).map((k) => (
-            <span key={k.slot}>
-              <button className="btn small ghost" onClick={() => copyFrom(k.slot, false)}>{SLOT_LABEL[k.slot] ?? k.slot}</button>
-              <button className="btn small ghost" title="cores invertidas" onClick={() => copyFrom(k.slot, true)}>⇄</button>
-            </span>
-          ))}
+          {project.kits.length > 1 && (
+            <Pop label="Copiar de…" icon="copy" title="Copia o design de outro equipamento da equipa">
+              {(close) => (
+                <MenuList close={close} items={[
+                  { caption: 'Design de' },
+                  ...project.kits.filter((k) => k.slot !== kit.slot).map((k): MenuItem => ({ label: SLOT_LABEL[k.slot] ?? k.slot, onClick: () => copyFrom(k.slot, false) })),
+                  'sep',
+                  { caption: 'Com as cores invertidas' },
+                  ...project.kits.filter((k) => k.slot !== kit.slot).map((k): MenuItem => ({ label: SLOT_LABEL[k.slot] ?? k.slot, icon: 'swap', onClick: () => copyFrom(k.slot, true) }))
+                ]} />
+              )}
+            </Pop>
+          )}
           <button className="btn small ghost" onClick={() => up((k) => ({ ...defaultDesign(k.slot), logos: k.logos }))}>Começar do zero</button>
         </div>
+      </Section>
+      <Section group={tab} title="Templates" open={false}>
         <div className="btn-row">
-          <span className="muted small">Templates guardados:</span>
           <button className="btn small" title="Guarda este equipamento (camadas, cores, gola, punhos, marca) como template, sem o emblema nem os patrocinadores" onClick={async () => {
             const name = await askPrompt('Nome do template', `${project.teamName} ${SLOT_LABEL[kit.slot] ?? kit.slot}`)
             if (!name) return
@@ -1695,37 +1703,29 @@ export function Editor(): JSX.Element {
           }}>Guardar como template…</button>
           <button className="btn small" onClick={loadUserTpls}>Carregar template ▸</button>
         </div>
-        <div className="btn-row">
-          <span className="muted small">Partilhar:</span>
-          <button className="btn small" title="Grava este equipamento com tudo o que usa (camadas, cores, números, patrocinadores, emblema, marca e imagens) num único ficheiro .kitlab" onClick={exportKitlabNow}>Exportar .kitlab…</button>
-          <button className="btn small" title="Abre um ficheiro .kitlab e põe o kit num equipamento desta equipa" onClick={async () => {
-            try {
-              const [p] = await window.kc.pickFiles([{ name: 'PES KitLab', extensions: ['kitlab'] }])
-              if (p) setKitlabFile(await parseKitlab(p))
-            } catch (e) { notify('err', String((e as Error).message ?? e)) }
-          }}>Importar .kitlab…</button>
-        </div>
+        {kit.base.kind === 'template' && (
+          <>
+          <div className="muted small">Aplica um conjunto pronto (design da camisola, mangas, calções e meias) com as cores atuais. Depois afinas tudo nas outras abas.</div>
+          <ThumbButton label={TEMPLATES.find((t) => t.id === kit.templateId)?.name ?? 'Escolher template'} onClick={() => setFly({ kind: 'template' })}
+            load={() => templatePreview(kit, kit.templateId ?? 'classic', assets)} deps={[kit.templateId, kit.colors.shirt, kit.colors.shirt2, kit.colors.shirt3]} />
+          </>
+        )}
       </Section>
-      {kit.base.kind === 'template' && (
-        <Section group={tab} title="Gerador de padrões">
+      <Section group={tab} title="Gerar" open={false}>
+        {kit.base.kind === 'template' && (
+          <>
+            <div className="sub-title">Gerador de padrões</div>
           <PatternGenPanel kit={kit} assets={assets} onApply={(tpl, c1, c2, c3) => up((k) => applyTpl(k, tpl, c1, c2, c3))} />
-        </Section>
-      )}
-      <Section group={tab} title="Variantes de cor">
+          </>
+        )}
+        <div className="sub-title">Variantes de cor</div>
         <VariantsPanel project={project} kit={kit} assets={assets} atlases={atlases} onCreate={(kits) => {
           setProject((pr) => ({ ...pr, kits: [...pr.kits, ...kits].sort((a, b) => slotOrder(a.slot, b.slot)) }))
           setActiveSlot(kits[0].slot)
           notify('ok', `${kits.length} variante(s) criada(s)`)
         }} />
       </Section>
-      {kit.base.kind === 'template' && (
-        <Section group={tab} title="Template completo">
-          <div className="muted small">Aplica um conjunto pronto (design da camisola, mangas, calções e meias) com as cores atuais. Depois afinas tudo nas outras abas.</div>
-          <ThumbButton label={TEMPLATES.find((t) => t.id === kit.templateId)?.name ?? 'Escolher template'} onClick={() => setFly({ kind: 'template' })}
-            load={() => templatePreview(kit, kit.templateId ?? 'classic', assets)} deps={[kit.templateId, kit.colors.shirt, kit.colors.shirt2, kit.colors.shirt3]} />
-        </Section>
-      )}
-      <Section group={tab} title="Copiar para todos os kits">
+      <Section group={tab} title="Copiar para todos os kits" open={false}>
         <div className="muted small">Copia deste kit ({SLOT_LABEL[kit.slot] ?? kit.slot}) para os outros equipamentos da equipa. Os logos que um kit já tem ficam como estão; só se acrescenta o que falta.</div>
         <label className="check"><input type="checkbox" checked={copyColors} onChange={(e) => setCopyColors(e.target.checked)} /> Copiar também as cores</label>
         <div className="btn-row">
@@ -1742,7 +1742,18 @@ export function Editor(): JSX.Element {
           }}>Números, nomes e fontes → todos</button>
         </div>
       </Section>
-      <Section group={tab} title="Imagem de referência">
+      <Section group={tab} title="Partilhar (.kitlab)" open={false}>
+        <div className="btn-row">
+          <button className="btn small" title="Grava este equipamento com tudo o que usa (camadas, cores, números, patrocinadores, emblema, marca e imagens) num único ficheiro .kitlab" onClick={exportKitlabNow}>Exportar .kitlab…</button>
+          <button className="btn small" title="Abre um ficheiro .kitlab e põe o kit num equipamento desta equipa" onClick={async () => {
+            try {
+              const [p] = await window.kc.pickFiles([{ name: 'PES KitLab', extensions: ['kitlab'] }])
+              if (p) setKitlabFile(await parseKitlab(p))
+            } catch (e) { notify('err', String((e as Error).message ?? e)) }
+          }}>Importar .kitlab…</button>
+        </div>
+      </Section>
+      <Section group={tab} title="Imagem de referência" open={false}>
         <ReferencePanel />
       </Section>
     </>
@@ -2492,7 +2503,7 @@ export function Editor(): JSX.Element {
             </select>
           </div>
           <div className="cat-tabs">
-            {TABS.map(([t, label, view]) => <button key={t} className={'icon-tab' + (tab === t ? ' active' : '')} title={label} onClick={() => { setTab(t); go(view); setFly(null) }}><Icon name={TAB_ICONS[t]} size={20} /></button>)}
+            {TABS.map(([t, label, view]) => <button key={t} className={'icon-tab' + (tab === t ? ' active' : '')} title={label} aria-label={label} onClick={() => { setTab(t); go(view); setFly(null) }}><Icon name={TAB_ICONS[t]} size={18} /><span className="tab-l">{TAB_SHORT[t]}</span></button>)}
           </div>
         </div>
         <div className="panel-scroll">

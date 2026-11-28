@@ -24,17 +24,12 @@ function useAcc(group?: string): string | null | undefined {
 export function Section({ title, children, open = true, right, onActivate, group }: { title: string; children: ReactNode; open?: boolean; right?: ReactNode; onActivate?: () => void; group?: string }): JSX.Element {
   const [local, setLocal] = useState(open)
   const current = useAcc(group)
-  // the settings tab shows everything at once (no accordion)
-  if (group === 'origin') {
-    return (
-      <div className="section open flat" onPointerDown={onActivate}>
-        <div className="section-head flat"><span className="section-title">{title}</span><span className="section-right">{right}</span></div>
-        <div className="section-body">{children}</div>
-      </div>
-    )
-  }
-  const o = group ? current === title : local
-  const toggle = (): void => (group ? setAcc(group, o ? null : title) : setLocal(!local))
+  // the settings tab: each section opens and closes on its own and is remembered
+  const [own, setOwn] = useState<boolean>(() => { try { const v = JSON.parse(localStorage.getItem('kc.sections') ?? '{}')[title]; return v === undefined ? open : !!v } catch { return open } })
+  const flip = (): void => { const v = !own; setOwn(v); try { const m = JSON.parse(localStorage.getItem('kc.sections') ?? '{}'); m[title] = v; localStorage.setItem('kc.sections', JSON.stringify(m)) } catch { /* ignore */ } }
+  const isOwn = group === 'origin'
+  const o = isOwn ? own : group ? current === title : local
+  const toggle = (): void => (isOwn ? flip() : group ? setAcc(group, o ? null : title) : setLocal(!local))
   return (
     <div className={'section' + (o ? ' open' : '')} onPointerDown={onActivate}>
       <div className="section-head" onClick={toggle}>

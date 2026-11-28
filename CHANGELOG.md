@@ -2,6 +2,15 @@
 
 All notable changes to PES KitLab. Newest first. Format based on [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.5.56] - 2026-11-28
+UI/UX revamp, step 3: category tabs with labels and a tidier Settings tab in the Editor.
+### Changed
+- The category tabs of the Editor sidebar now show a short label under each icon (General, Shirt, Shorts, Socks, Captain, Logos, Numbers) instead of icons only.
+- The Editor's first tab ("Configurações") is organised in sections that open and close on their own and remember their state: Kit colours, Starting point, Templates, Generate (pattern generator and colour variants), Copy to all kits, Share (.kitlab), Reference image. Only Kit colours and Starting point are open by default.
+- "Copy from" is now a single menu (design from another kit, or with inverted colours) instead of a row of buttons.
+- "Full template" moved into Templates; pattern generator and colour variants share the Generate section.
+- Buttons with a drop-down arrow have proper spacing between icon and text.
+
 ## [0.5.55] - 2026-11-28
 UI/UX revamp, step 2: a much simpler Editor top bar.
 ### Changed

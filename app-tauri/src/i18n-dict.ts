@@ -1411,4 +1411,11 @@ export const DICT: Record<string, [string, string]> = {
   'Guardar imagens e ficheiros deste kit': ['Save images and files of this kit', 'Guardar imágenes y archivos de esta equipación'],
   'O nome e o número de exemplo editam-se em baixo à esquerda do 3D.': ['The sample name and number are edited at the bottom left of the 3D view.', 'El nombre y el número de ejemplo se editan abajo a la izquierda del 3D.'],
   'Só na pré-visualização 3D (com "Nome e número" ligado no 3D).': ['Only in the 3D preview (with "Name and number" on in the 3D view).', 'Solo en la vista previa 3D (con "Nombre y número" activado en el 3D).'],
+  // ---- revamp
+  'Capitão': ['Captain', 'Capitán'],
+  'Ponto de partida': ['Starting point', 'Punto de partida'],
+  'Partilhar (.kitlab)': ['Share (.kitlab)', 'Compartir (.kitlab)'],
+  'Design de': ['Design from', 'Diseño de'],
+  'Com as cores invertidas': ['With inverted colours', 'Con los colores invertidos'],
+  'Copia o design de outro equipamento da equipa': ['Copies the design of another kit of the team', 'Copia el diseño de otra equipación del equipo'],
 }
