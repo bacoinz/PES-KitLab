@@ -767,3 +767,4 @@ nav[data-ind]::after { content: ''; position: absolute; left: 0; bottom: 0; heig
 .sub.open > .sub-head svg { transform: rotate(90deg); }
 .sub-body { display: flex; flex-direction: column; gap: 6px; padding-bottom: 6px; animation: kc-reveal 180ms var(--ease-out); }
 .btn.primary.active { background: var(--accent2); border-color: var(--accent); }
+.lr-tools .pop-wrap > .btn { padding: 2px 4px; }

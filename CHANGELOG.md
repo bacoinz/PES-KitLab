@@ -2,6 +2,15 @@
 
 All notable changes to PES KitLab. Newest first. Format based on [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.5.58] - 2026-11-28
+UI/UX revamp, step 5: Logos, Numbers and Captain tabs.
+### Changed
+- The Logos tab is split into collapsible blocks that remember their state: Glow (3D) and "Remove from the imported kit" are closed by default; Club crest, Brand and Chest sponsors are open; Sleeve badges, Back sponsors, Shorts and Socks are closed.
+- Each logo row now has a single "⋯" menu (Crop, Remove background, Remove) instead of the ✂, 🪄 and ✕ buttons.
+- Numbers tab: the six buttons for choosing numbers and letters are now two menus, "Pick from the game" (Numbers + letters, Numbers only, Letters only) and "Import file" (Numbers, Letters, Shorts numbers), with a tick on what is already imported.
+- Captain tab: split into "Colour and text" (open) and "Image and pattern".
+- The green "Add layer" button no longer turns grey while its menu is open.
+
 ## [0.5.57] - 2026-11-28
 UI/UX revamp, step 4: layers.
 ### Changed

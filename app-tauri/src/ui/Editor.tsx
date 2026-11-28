@@ -193,10 +193,16 @@ function LogoBlock({ title, lp, assets, onChange, onAsset, folderHint, onRemove,
         <span className="lr-name">{title}{a ? '' : ' — sem logo'}</span>
         <span onClick={stop} className="lr-tools">
           <AssetPicker label={a ? '↻' : '+ Logo'} onPick={(x) => { onAsset(x); onChange({ ...lp, assetId: x.id, enabled: true }) }} folderHint={folderHint} />
-          {a && <button className="lr-act show" title="Recortar este logo" onClick={() => setCrop(true)}>✂</button>}
-          {a && <button className="lr-act show" title="Remover o fundo: clica na cor a tirar" onClick={() => setBgCut(true)}>🪄</button>}
-          {onRemove ? <button className="lr-act show" title="Remover" onClick={onRemove}>✕</button>
-            : a && <button className="lr-act show" title="Remover este logo" onClick={() => onChange({ ...lp, assetId: undefined, enabled: false })}>✕</button>}
+          {(a || onRemove) && (
+            <Pop iconOnly icon="dotsH" title="Mais ações" align="right">
+              {(close) => (
+                <MenuList close={close} items={[
+                  ...(a ? [{ label: 'Recortar…', icon: 'crop', title: 'Recortar este logo', onClick: () => setCrop(true) }, { label: 'Remover o fundo…', icon: 'wand', title: 'Remover o fundo: clica na cor a tirar', onClick: () => setBgCut(true) }, 'sep'] as MenuItem[] : []),
+                  { label: 'Remover', icon: 'trash', danger: true, onClick: onRemove ?? (() => onChange({ ...lp, assetId: undefined, enabled: false })) }
+                ]} />
+              )}
+            </Pop>
+          )}
         </span>
         {crop && a && <CropModal asset={a} onCancel={() => setCrop(false)} onDone={(x) => { setCrop(false); if (x.id !== a.id) { onAsset(x); onChange({ ...lp, assetId: x.id }) } }} />}
         {bgCut && a && <CropModal asset={a} initialMode="bg" onCancel={() => setBgCut(false)} onDone={(x) => { setBgCut(false); if (x.id !== a.id) { onAsset(x); onChange({ ...lp, assetId: x.id }) } }} />}
@@ -1758,6 +1764,7 @@ export function Editor(): JSX.Element {
         if (e.target.checked) setAb({ all: true })
         else setProject((p) => ({ ...p, kits: p.kits.map((k) => (k.armband ? { ...k, armband: { ...k.armband, all: undefined } } : k)) }))
       }} /> Aplicar a todos os kits</label>
+      <Sub id="ab-text" title="Cor e texto" open>
       <FillRow label="Cor" value={ab.fill} onChange={(fill) => setAb({ fill })} />
       <Row label="Texto"><input value={ab.text} maxLength={10} onChange={(e) => setAb({ text: e.target.value })} /></Row>
       <Row label="Cor do texto"><ColorInput value={ab.textColor} onChange={(textColor) => setAb({ textColor })} /></Row>
@@ -1765,6 +1772,8 @@ export function Editor(): JSX.Element {
       <Row label="Tamanho da fonte"><Slider value={ab.textSize ?? 100} min={30} max={160} snaps={[100]} onChange={(textSize) => setAb({ textSize })} /></Row>
       <label className="check"><input type="checkbox" checked={!!ab.crest} onChange={(e) => setAb({ crest: e.target.checked })} /> Emblema do clube na braçadeira</label>
       {ab.crest && <Row label="Tamanho do emblema"><Slider value={ab.crestSize ?? 100} min={40} max={128} onChange={(crestSize) => setAb({ crestSize })} /></Row>}
+      </Sub>
+      <Sub id="ab-image" title="Imagem e padrão">
       <Row label="Imagem/textura">
         {ab.image && assets[ab.image] && <img className="logo-thumb" src={assets[ab.image].dataUrl} alt="" />}
         <AssetPicker label={ab.image ? 'Trocar' : 'Escolher'} onPick={async (a) => {
@@ -1797,6 +1806,7 @@ export function Editor(): JSX.Element {
           <Row label="Deslocamento"><Slider value={ab.patternDx ?? 0} min={-256} max={256} snaps={[0]} onChange={(patternDx) => setAb({ patternDx })} /></Row>
         </>
       )}
+      </Sub>
     </>
   )
   const armbandTab = <Section group={tab} title="Braçadeira de capitão" onActivate={() => go('sleeve')}>{armbandBody}</Section>
@@ -1955,7 +1965,7 @@ export function Editor(): JSX.Element {
   const logosTab = (
     <LogoShineCtx.Provider value={lsh}>
     <div className="layers-panel logos-tab">
-        <div className="sub-title">Brilho (3D)</div>
+        <Sub id="logos-0" title="Brilho (3D)">
         <label className="check"><input type="checkbox" checked={!!lsh} onChange={(e) => up((k) => ({ ...k, logoShine: e.target.checked ? { all: true, value: 60 } : undefined }))} /> Brilho próprio nos emblemas, marcas e patrocínios</label>
         {lsh && (
           <>
@@ -1964,10 +1974,9 @@ export function Editor(): JSX.Element {
             <div className="muted small">{lsh.all ? 'Todos ligados por defeito; cada logo tem o seu "Brilho" (abre a linha do logo) para mudar a intensidade ou desligar.' : 'Cada logo tem agora o seu "Brilho" (abre a linha do logo).'}</div>
           </>
         )}
-
+        </Sub>
         {kit.base.kind === 'image' && (
-          <>
-            <div className="sub-title">Remover do kit importado</div>
+        <Sub id="logos-1" title="Remover do kit importado">
             <div className="check-grid">
               {CLEAN_AREAS.map(([key, label]) => (
                 <label key={key} className="check">
@@ -1975,9 +1984,9 @@ export function Editor(): JSX.Element {
                 </label>
               ))}
             </div>
-          </>
+        </Sub>
         )}
-        <div className="sub-title">Emblema do clube</div>
+        <Sub id="logos-2" title="Emblema do clube" open>
         <Row label="Emblema">
           {project.crestAssetId && project.assets[project.crestAssetId] && <img className="logo-thumb big" src={project.assets[project.crestAssetId].dataUrl} alt="" />}
           <AssetPicker label="Trocar emblema" folderHint="Logos" onPick={(a) => setProject((p) => ({
@@ -1987,7 +1996,8 @@ export function Editor(): JSX.Element {
         </Row>
         <label className="check"><input type="checkbox" checked={project.updateGameEmblem} onChange={(e) => setProject((p) => ({ ...p, updateGameEmblem: e.target.checked }))} /> Substituir também o emblema no jogo (menus, placar)</label>
         <div onPointerDown={at('front')} {...logoMenu(logos.crest, (crest) => setLogos((l) => ({ ...l, crest })))}><LogoBlock title="Emblema · Camisola" lp={logos.crest} assets={assets} onAsset={addAsset} folderHint="Logos" onChange={(crest) => setLogos((l) => ({ ...l, crest }))} /></div>
-        <div className="sub-title">Marca</div>
+        </Sub>
+        <Sub id="logos-3" title="Marca" open>
         <div onPointerDown={at('front')} {...logoMenu(logos.brand, (brand) => setLogos((l) => ({ ...l, brand })))}>
           <LogoBlock title="Marca · Camisola" lp={logos.brand} assets={assets} onAsset={addAsset} folderHint="Brands"
             onChange={(brand) => setLogos((l) => ({
@@ -2009,7 +2019,8 @@ export function Editor(): JSX.Element {
               })} /> Também nas mangas</label>
             </div>} />
         </div>
-        <div className="sub-title">Patrocinadores (peito)</div>
+        </Sub>
+        <Sub id="logos-4" title="Patrocinadores (peito)" open>
         {listOf('sponsors').map((sp, i) => (
           <div key={i} onPointerDown={at('front')} {...logoMenu(sp, (n) => setList('sponsors', listOf('sponsors').map((x, j) => (j === i ? n : x))), 'sponsors', i)}>
             <LogoBlock title={`Patrocinador ${i + 1}`} lp={sp} assets={assets} onAsset={addAsset} folderHint="Sponsors"
@@ -2018,7 +2029,8 @@ export function Editor(): JSX.Element {
           </div>
         ))}
         <button className="btn small" onClick={() => setList('sponsors', [...listOf('sponsors'), newLogo(listOf('sponsors').length ? 200 : 380, { dy: listOf('sponsors').length * 150, enabled: false })])}>+ Patrocinador no peito</button>
-        <div className="sub-title">Badge / marca nas mangas</div>
+        </Sub>
+        <Sub id="logos-5" title="Badge / marca nas mangas">
         {listOf('sleeveBadges').map((b, i) => (
           <div key={i} onPointerDown={at('sleeve')} {...logoMenu(b, (n) => setList('sleeveBadges', listOf('sleeveBadges').map((x, j) => (j === i ? n : x))), 'sleeveBadges', i)}>
             <LogoBlock title={b.brand ? 'Marca · Mangas' : `Badge ${i + 1}`} lp={b} assets={assets} onAsset={addAsset} folderHint={b.brand ? 'Brands' : 'Badges'}
@@ -2027,7 +2039,8 @@ export function Editor(): JSX.Element {
           </div>
         ))}
         <button className="btn small" onClick={() => setList('sleeveBadges', [...listOf('sleeveBadges'), newLogo(LOGO_SIZES.sleeveBadge, { tint: 'original', side: 'right', enabled: false, dy: listOf('sleeveBadges').filter((b) => !b.brand).length * 120 })])}>+ Badge nas mangas</button>
-        <div className="sub-title">Patrocinadores (costas)</div>
+        </Sub>
+        <Sub id="logos-6" title="Patrocinadores (costas)">
         {listOf('backSponsors').map((sp, i) => (
           <div key={i} onPointerDown={at('back')} {...logoMenu(sp, (n) => setList('backSponsors', listOf('backSponsors').map((x, j) => (j === i ? n : x))), 'backSponsors', i)}>
             <LogoBlock title={`Costas ${i + 1}`} lp={sp} assets={assets} onAsset={addAsset} folderHint="Sponsors"
@@ -2037,7 +2050,8 @@ export function Editor(): JSX.Element {
         ))}
         <button className="btn small" onClick={() => setList('backSponsors', [...listOf('backSponsors'), newLogo(LOGO_SIZES.backSponsor, { enabled: false, dy: listOf('backSponsors').length * 140 })])}>+ Patrocinador nas costas</button>
       
-      <div className="sub-title">Calções</div>
+        </Sub>
+        <Sub id="logos-7" title="Calções">
       <div onPointerDown={at('shorts')}>
         <div {...logoMenu(logos.shortsCrest, (shortsCrest) => setLogos((l) => ({ ...l, shortsCrest })))}>
         <LogoBlock title="Emblema · Calções" lp={logos.shortsCrest} assets={assets} onAsset={addAsset} folderHint="Logos" onChange={(shortsCrest) => setLogos((l) => ({ ...l, shortsCrest }))}
@@ -2068,7 +2082,8 @@ export function Editor(): JSX.Element {
         })}
         <button className="btn small" onClick={() => setList('shortsSponsors', [...listOf('shortsSponsors'), newLogo(160, { enabled: false, spot: listOf('shortsSponsors').length ? 'front' : 'back', dy: listOf('shortsSponsors').filter((x) => x.spot === 'front').length * 60 })])}>+ Patrocinador nos calções</button>
       </div>
-      <div className="sub-title">Meias</div>
+        </Sub>
+        <Sub id="logos-8" title="Meias">
       <div onPointerDown={at('socks')} {...logoMenu(logos.socksBrand, (socksBrand) => setLogos((l) => ({ ...l, socksBrand })))}><LogoBlock title="Marca · Meias" lp={logos.socksBrand} assets={assets} onAsset={addAsset} folderHint="Brands" onChange={(socksBrand) => setLogos((l) => ({ ...l, socksBrand }))} /></div>
       {listOf('socksSponsors').map((sp, i) => {
         const setOne = (n: LogoPlacement): void => setList('socksSponsors', listOf('socksSponsors').map((x, j) => (j === i ? n : x)))
@@ -2085,6 +2100,7 @@ export function Editor(): JSX.Element {
       })}
       <button className="btn small" onClick={() => setList('socksSponsors', [...listOf('socksSponsors'), newLogo(120, { enabled: false, shine: -1, dy: listOf('socksSponsors').length * 90 })])}>+ Patrocinador nas meias</button>
       <button className="btn small" title="Põe a marca da camisola também nos calções e nas meias" onClick={() => setLogos((l) => ({ ...l, shortsBrand: { ...l.shortsBrand, assetId: l.brand.assetId, enabled: !!l.brand.assetId }, socksBrand: { ...l.socksBrand, assetId: l.brand.assetId, enabled: !!l.brand.assetId } }))}>Usar a marca da camisola em tudo</button>
+        </Sub>
     </div>
     </LogoShineCtx.Provider>
   )
@@ -2119,12 +2135,24 @@ export function Editor(): JSX.Element {
         </Row>
         {kit.numbers.mode === 'file' && (
           <div className="btn-row">
-            <button className="btn small" onClick={() => setFly({ kind: 'numberSet', target: 'both' })}>Números + letras do jogo ▸</button>
-            <button className="btn small" onClick={() => setFly({ kind: 'numberSet', target: 'numbers' })}>Só números ▸</button>
-            <button className="btn small" onClick={() => setFly({ kind: 'numberSet', target: 'name' })}>Só letras ▸</button>
-            <button className="btn small" onClick={() => importAtlas('backAsset')}>{kit.numbers.backAsset ? 'Números ✓' : 'Importar números'}</button>
-            <button className="btn small" onClick={() => importAtlas('nameAsset')}>{kit.numbers.nameAsset ? 'Letras ✓' : 'Importar letras'}</button>
-            <button className="btn small" onClick={() => importAtlas('legAsset')}>{kit.numbers.legAsset ? 'Nº calções ✓' : 'Nº calções (opcional)'}</button>
+            <Pop label="Escolher do jogo" icon="folder" title="Usa os números e letras de uma camisola do jogo">
+              {(close) => (
+                <MenuList close={close} items={[
+                  { label: 'Números + letras', onClick: () => setFly({ kind: 'numberSet', target: 'both' }) },
+                  { label: 'Só números', onClick: () => setFly({ kind: 'numberSet', target: 'numbers' }) },
+                  { label: 'Só letras', onClick: () => setFly({ kind: 'numberSet', target: 'name' }) }
+                ]} />
+              )}
+            </Pop>
+            <Pop label="Importar ficheiro" icon="upload" title="Importa uma textura (FTEX, DDS ou PNG)">
+              {(close) => (
+                <MenuList close={close} items={[
+                  { label: 'Números', checked: !!kit.numbers.backAsset, onClick: () => importAtlas('backAsset') },
+                  { label: 'Letras', checked: !!kit.numbers.nameAsset, onClick: () => importAtlas('nameAsset') },
+                  { label: 'Números dos calções (opcional)', checked: !!kit.numbers.legAsset, onClick: () => importAtlas('legAsset') }
+                ]} />
+              )}
+            </Pop>
           </div>
         )}
         {kit.numbers.mode === 'font' && (

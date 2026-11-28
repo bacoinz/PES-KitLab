@@ -1429,4 +1429,13 @@ export const DICT: Record<string, [string, string]> = {
   'Duplicar camada': ['Duplicate layer', 'Duplicar capa'],
   'Apagar grupo': ['Delete group', 'Borrar grupo'],
   'Apagar camada': ['Delete layer', 'Borrar capa'],
+  // ---- revamp
+  'Remover o fundo': ['Remove background', 'Quitar el fondo'],
+  'Importar ficheiro': ['Import file', 'Importar archivo'],
+  'Usa os números e letras de uma camisola do jogo': ['Uses the numbers and letters of a kit in the game', 'Usa los números y letras de una camiseta del juego'],
+  'Importa uma textura (FTEX, DDS ou PNG)': ['Imports a texture (FTEX, DDS or PNG)', 'Importa una textura (FTEX, DDS o PNG)'],
+  'Números + letras': ['Numbers + letters', 'Números + letras'],
+  'Números dos calções (opcional)': ['Shorts numbers (optional)', 'Números del pantalón (opcional)'],
+  'Cor e texto': ['Colour and text', 'Color y texto'],
+  'Imagem e padrão': ['Image and pattern', 'Imagen y patrón'],
 }
