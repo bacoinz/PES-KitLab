@@ -35,7 +35,7 @@ import { ReferenceWindow } from './ReferenceWindow'
 import { useRef2, useReferenceInput, loadReferenceFromPath, REF_EXTS } from './reference'
 import { nudgeLayer, resizeLayer, rotateLayer, reorderLayer, duplicateLayer } from './layerKeys'
 import { layerBox, handleAt, hitLayer, toFrame, dragTo, boxOutline, type Zone2D, type DragStart } from './select2d'
-import { Section, Row, ColorInput, Slider, Select, AssetPicker, CropModal, pickColorTarget, TeamColors, Pop, MenuList, type MenuItem } from './common'
+import { Section, Row, ColorInput, Slider, Select, AssetPicker, CropModal, pickColorTarget, TeamColors, Pop, MenuList, Sub, type MenuItem } from './common'
 import { FillRow } from './FillInput'
 import { Flyout, PreviewGrid, ThumbButton, CatGrid, type PreviewItem, type CatItem } from './Picker'
 import { kitPreview3d, templatePreview, patternPreview, texturePreview, shapePreview, collarPreview, shortsPreview, shirtModelPreview, fabricPreview, numberSetPreview, type PatternPart } from '../previews'
@@ -53,8 +53,6 @@ const SHAPES: [NonNullable<OverlayLayer['shape']>, string][] = [
   ['shoulders', 'Ombros'], ['yoke', 'Peitilho em V'], ['hem', 'Bainha'], ['collarV', 'Decote em V']
 ]
 const STRIPED = ['stripes', 'pinstripes', 'hoops', 'thinHoops', 'halfHoops']
-/** Order of the "Adicionar camada" grid (Grupo spans both columns). */
-const ADD_ORDER = ['Designs', 'Caneta', 'Padrão', 'Padrão personalizado', 'Imagem/textura', 'Texto', 'Da biblioteca', 'Grupo']
 /** Categories of the built-in designs in the Designs panel. */
 const DESIGN_CAT: Record<string, string> = { vbands: 'Riscas', hbands: 'Faixas & Xadrez', checkers: 'Faixas & Xadrez', zigzag: 'Riscas', waves: 'Riscas', cross: 'Faixas & Xadrez', cross2: 'Faixas & Xadrez', cross2v2: 'Faixas & Xadrez', rect: 'Padrões & Formas', triangle: 'Padrões & Formas', circle: 'Padrões & Formas', shapes: 'Padrões & Formas' }
 const SHAPE_CAT: Record<string, string> = { band: 'Faixas & Xadrez', stripeH: 'Faixas & Xadrez', stripeV: 'Faixas & Xadrez', hem: 'Faixas & Xadrez', panelSides: 'Painéis Laterais', shoulders: 'Painéis de Ombro', yoke: 'Gola', collarV: 'Gola' }
@@ -1216,11 +1214,19 @@ export function Editor(): JSX.Element {
         )}
         {showColor && <FillRow label="Cor" value={L.fill ?? solid(L.color)} onChange={(f) => ch({ fill: f.kind === 'solid' ? undefined : f, color: fillMain(f, L.color) })} />}
 
-        {/* 3. where it shows */}
-        {part === 'torso' && L.kind !== 'text' && !noTransform && (
-          <>
-            <div className="pm-sep" />
-            <div className="pm-label">Mostrar em</div>
+        {!noTransform && (
+          <Sub id="pos" title="Posição e tamanho" open>
+            <Row label="Deslocamento (x)"><Slider value={Math.round(offX)} min={-offMax} max={offMax} snaps={[0]} onChange={(x) => setOff(x, offY)} /></Row>
+            <Row label="Deslocamento (y)"><Slider value={Math.round(offY)} min={-offMax} max={offMax} snaps={[0]} onChange={(y) => setOff(offX, y)} /></Row>
+            <Row label="Tamanho"><Slider value={L.zoom ?? 100} min={10} max={800} onChange={(zoom) => ch({ zoom: zoom === 100 ? undefined : zoom })} /></Row>
+            <Row label="Tamanho (x)"><Slider value={Math.round((L.sx ?? 1) * 100)} min={10} max={800} onChange={(v) => ch({ sx: v / 100 })} /></Row>
+            <Row label="Tamanho (y)"><Slider value={Math.round((L.sy ?? 1) * 100)} min={10} max={800} onChange={(v) => ch({ sy: v / 100 })} /></Row>
+            <Row label="Rotação"><Slider value={L.rotation ?? 0} min={-180} max={180} snaps={ROT_SNAPS} onChange={(rotation) => ch({ rotation })} /></Row>
+          </Sub>
+        )}
+        {!noTransform && (
+          <Sub id="show" title={part === 'torso' && L.kind !== 'text' ? 'Mostrar em e espelhos' : 'Espelhos'}>
+            {part === 'torso' && L.kind !== 'text' && (
             <div className="toggles">
               {ZONES.map(([z, label]) => {
                 const zs = L.zones ?? ['front', 'back']
@@ -1231,13 +1237,7 @@ export function Editor(): JSX.Element {
               {(L.zones ?? []).includes('sleeves') && <Toggle on={L.sleeveSide === 'right'} label="Só manga direita" onChange={(v) => ch({ sleeveSide: v ? 'right' : undefined })} />}
               {(L.zones ?? []).includes('sleeves') && <Toggle on={!!L.shortOnly} label="Só nas mangas curtas" onChange={(v) => ch({ shortOnly: v || undefined })} />}
             </div>
-          </>
-        )}
-
-        {!noTransform && (
-          <>
-            {/* 4. mirrors */}
-            <div className="pm-sep" />
+            )}
             <div className="toggles">
               <Toggle on={!!L.flipX} label="Espelhar" onChange={(v) => ch({ flipX: v || undefined })} />
               <Toggle on={!!L.mirrorCenter} label="Espelhar (centro)" onChange={(v) => ch({ mirrorCenter: v || undefined })} />
@@ -1245,15 +1245,7 @@ export function Editor(): JSX.Element {
               {part === 'socks' && <Toggle on={!!L.mirrorLegs} label="Espelhar para o outro lado da meia" onChange={(v) => ch({ mirrorLegs: v || undefined })} />}
             </div>
 
-            {/* 5. offset, size, rotation */}
-            <div className="pm-sep" />
-            <Row label="Deslocamento (x)"><Slider value={Math.round(offX)} min={-offMax} max={offMax} snaps={[0]} onChange={(x) => setOff(x, offY)} /></Row>
-            <Row label="Deslocamento (y)"><Slider value={Math.round(offY)} min={-offMax} max={offMax} snaps={[0]} onChange={(y) => setOff(offX, y)} /></Row>
-            <Row label="Tamanho"><Slider value={L.zoom ?? 100} min={10} max={800} onChange={(zoom) => ch({ zoom: zoom === 100 ? undefined : zoom })} /></Row>
-            <Row label="Tamanho (x)"><Slider value={Math.round((L.sx ?? 1) * 100)} min={10} max={800} onChange={(v) => ch({ sx: v / 100 })} /></Row>
-            <Row label="Tamanho (y)"><Slider value={Math.round((L.sy ?? 1) * 100)} min={10} max={800} onChange={(v) => ch({ sy: v / 100 })} /></Row>
-            <Row label="Rotação"><Slider value={L.rotation ?? 0} min={-180} max={180} snaps={ROT_SNAPS} onChange={(rotation) => ch({ rotation })} /></Row>
-          </>
+          </Sub>
         )}
 
         {/* 6. rounding and deformation (text: its arc) */}
@@ -1267,8 +1259,7 @@ export function Editor(): JSX.Element {
           </>
         )}
 
-        {/* 7. blend, opacity, blur */}
-        <div className="pm-sep" />
+        <Sub id="finish" title="Acabamento">
         <Row label="Modo de mistura"><BlendSelect value={(L.blend ?? 'source-over') as string} onChange={(b) => ch({ blend: b as GlobalCompositeOperation })} /></Row>
         <Row label="Opacidade"><Slider value={Math.round(L.opacity * 100)} min={0} max={100} onChange={(o) => ch({ opacity: o / 100 })} /></Row>
         <Row label="Desfoque"><Slider value={L.blur ?? 0} min={0} max={100} onChange={(blur) => ch({ blur: blur || undefined })} /></Row>
@@ -1288,6 +1279,7 @@ export function Editor(): JSX.Element {
         {embroRow}
         {fabricRow}
         {shineRow}
+        </Sub>
         <div className="pm-sep" />
         <button className="btn small" title="Tamanho, rotação, posição, espelhos, deformação, desfoque, opacidade, mistura, brilho e costura voltam aos valores iniciais (o design, as cores e as zonas ficam)" onClick={resetLayer}>Repor valores por defeito</button>
       </div>
@@ -1324,6 +1316,7 @@ export function Editor(): JSX.Element {
       ['Texto', 'text', () => addLayer(base('text', { x: 1024, y: 1350, size: 90 }))],
       ['Grupo', 'group', () => addLayer({ id: uid(), kind: 'group', part, visible: true, opacity: 1, color: '#888888', name: 'Grupo ' + (kit.layers.filter((x) => x.kind === 'group').length + 1) })]
     ]
+    const addItem = (n: string): MenuItem => { const a = adds.find((x) => x[0] === n)!; return { label: n, icon: a[1], onClick: a[2] } }
     const iconOf = (L: OverlayLayer): IconName => L.kind === 'collar' ? 'collar' : L.kind === 'pattern' || L.kind === 'design' ? 'design' : L.kind === 'texture' ? 'pattern' : L.kind === 'shape' ? 'graphic' : L.kind === 'text' ? 'text'
       : L.kind === 'image' ? (L.fit === 'tile' ? 'tile' : 'logo') : L.kind === 'panel' ? 'panel' : L.kind === 'freeform' || L.kind === 'vector' ? 'freeform' : 'group'
     // drag & drop: a layer moves; the mask handle of a layer dropped on another makes it that layer's mask (and
@@ -1362,19 +1355,6 @@ export function Editor(): JSX.Element {
       if (parent?.collapsed) return null
       const count = kit.layers.filter((x) => x.group === L.id).length
       const asset = L.assetId ? assets[L.assetId] : undefined
-      const duplicate = (): void => up((k) => {
-        const ls = normalizeGroups(k.layers)
-        const i = ls.findIndex((x) => x.id === L.id)
-        if (!isGroup) return { ...k, layers: [...ls.slice(0, i + 1), { ...L, id: uid() }, ...ls.slice(i + 1)] }
-        const nid = uid(), members = ls.filter((x) => x.group === L.id)
-        const block = [{ ...L, id: nid, name: (L.name ?? 'Grupo') + ' (cópia)' }, ...members.map((m) => ({ ...m, id: uid(), group: nid }))]
-        const end = i + members.length + 1
-        return { ...k, layers: [...ls.slice(0, end), ...block, ...ls.slice(end)] }
-      })
-      const remove = async (): Promise<void> => {
-        if (isGroup && count && !(await askConfirm('Apagar o grupo e todas as camadas dele? (Para manter as camadas usa "Desagrupar".)', { ok: 'Apagar', danger: true }))) return
-        up((k) => ({ ...k, layers: k.layers.filter((x) => x.id !== L.id && x.group !== L.id) }))
-      }
       const open = openLayer === L.id
       const locked = !!L.locked || !!parent?.locked
       return (
@@ -1404,8 +1384,7 @@ export function Editor(): JSX.Element {
               onDragStart={(e) => { e.stopPropagation(); dragId.current = 'mask:' + L.id; e.dataTransfer.effectAllowed = 'link'; e.dataTransfer.setData(KC_DRAG, 'mask:' + L.id) }} onDragEnd={() => { dragId.current = null }}
               onClick={(e) => { e.stopPropagation(); notify('ok', 'Arrasta o botão de máscara para cima da camada que queres mascarar') }}><Icon name="mask" size={13} /></button>
             <button className={'lr-act' + (L.locked ? ' show on' : '')} title={L.locked ? 'Desbloquear' : 'Bloquear (não se seleciona, move nem edita)'} onClick={(e) => { e.stopPropagation(); setLayer(L.id, (x) => ({ ...x, locked: !x.locked || undefined })) }}><Icon name="lock" size={13} /></button>
-            <button className="lr-act" title={isGroup ? 'Duplicar o grupo' : 'Duplicar'} onClick={(e) => { e.stopPropagation(); duplicate() }}>⧉</button>
-            <button className="lr-act" title={isGroup ? 'Apagar o grupo e as camadas dele' : 'Apagar'} onClick={(e) => { e.stopPropagation(); remove() }}>✕</button>
+            <button className="lr-act" title="Mais ações (duplicar, copiar, apagar)" aria-label="Mais ações" onClick={(e) => { e.stopPropagation(); const r = e.currentTarget.getBoundingClientRect(); setCtx({ x: Math.max(8, r.right - 190), y: r.bottom + 4, layer: L.id, part }) }}><Icon name="dotsH" size={15} /></button>
           </div>
           {open && <div className="lrow-body" onClick={(e) => e.stopPropagation()}>{locked ? <><div className="muted small">Camada bloqueada — desbloqueia-a (cadeado) para a mudar.</div><fieldset disabled className="locked-body">{layerEditor(L, part)}</fieldset></> : layerEditor(L, part)}</div>}
         </div>
@@ -1449,13 +1428,20 @@ export function Editor(): JSX.Element {
     const placedAll = fixed.filter((f) => f.movable && afterOf(f) && display.some((l) => l.id === afterOf(f)))
     return (
       <>
+        <div className="add-pop">
+          <Pop block primary icon="plus" label="Adicionar camada">
+            {(close) => (
+              <MenuList close={close} items={[
+                { caption: 'Padrões' }, addItem('Designs'), addItem('Padrão'), addItem('Padrão personalizado'),
+                { caption: 'Criar' }, addItem('Caneta'), addItem('Texto'), addItem('Imagem/textura'),
+                { caption: 'Organizar' }, addItem('Da biblioteca'), addItem('Grupo')
+              ]} />
+            )}
+          </Pop>
+        </div>
         <div className="lrows" onContextMenu={(e) => { e.preventDefault(); setCtx({ x: e.clientX, y: e.clientY, part }) }}>
           {display.map((l) => { const here = placedAll.filter((f) => afterOf(f) === l.id); return here.length ? [...here.map(fixedRow), row(l)] : row(l) })}
           {fixed.filter((f) => !placedAll.includes(f)).map(fixedRow)}
-        </div>
-        <div className="add-title">ADICIONAR CAMADA</div>
-        <div className="add-grid">
-          {ADD_ORDER.map((n) => adds.find((a) => a[0] === n)).filter((a): a is [string, IconName, () => void] => !!a).map(([label, icon, fn]) => <button key={label} className={'add-btn' + (label === 'Grupo' ? ' wide' : '')} onClick={fn}><Icon name={icon} /> {label}</button>)}
         </div>
       </>
     )
@@ -2437,7 +2423,15 @@ export function Editor(): JSX.Element {
         <div className="ctx-menu" style={{ left: ctx.x, top: ctx.y }} onPointerDown={(e) => e.stopPropagation()} onContextMenu={(e) => e.preventDefault()}>
           <button disabled={!L} onClick={() => { copy(); setCtx(null) }}>{L?.kind === 'group' ? 'Copiar grupo' : 'Copiar camada'}</button>
           <button disabled={!layerClipboard} onClick={() => { paste(); setCtx(null) }}>Colar{layerClipboard && layerClipboard.layers.length > 1 ? ` (${layerClipboard.layers.length} camadas)` : ' camada'}</button>
-          <button disabled={!L} onClick={() => { if (L) up((k) => { const ls = normalizeGroups(k.layers); const i = ls.findIndex((x) => x.id === L.id); return { ...k, layers: [...ls.slice(0, i + 1), { ...L, id: uid() }, ...ls.slice(i + 1)] } }); setCtx(null) }}>Duplicar</button>
+          <button disabled={!L} onClick={() => { if (L) up((k) => ({ ...k, layers: duplicateLayer(k.layers, L) })); setCtx(null) }}>{L?.kind === 'group' ? 'Duplicar grupo' : 'Duplicar camada'}</button>
+          <div className="ctx-sep" />
+          <button className="danger" disabled={!L} onClick={async () => {
+            setCtx(null)
+            if (!L) return
+            if (L.kind === 'group' && kit.layers.some((x) => x.group === L.id) && !(await askConfirm('Apagar o grupo e todas as camadas dele? (Para manter as camadas usa "Desagrupar".)', { ok: 'Apagar', danger: true }))) return
+            up((k) => ({ ...k, layers: k.layers.filter((x) => x.id !== L.id && x.group !== L.id) }))
+            setSel(null); setOpenLayer(null)
+          }}>{L?.kind === 'group' ? 'Apagar grupo' : 'Apagar camada'}</button>
         </div>
       )
     })()}

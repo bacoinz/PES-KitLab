@@ -1418,4 +1418,15 @@ export const DICT: Record<string, [string, string]> = {
   'Design de': ['Design from', 'Diseño de'],
   'Com as cores invertidas': ['With inverted colours', 'Con los colores invertidos'],
   'Copia o design de outro equipamento da equipa': ['Copies the design of another kit of the team', 'Copia el diseño de otra equipación del equipo'],
+  // ---- revamp
+  'Organizar': ['Organise', 'Organizar'],
+  'Mais ações (duplicar, copiar, apagar)': ['More actions (duplicate, copy, delete)', 'Más acciones (duplicar, copiar, borrar)'],
+  'Posição e tamanho': ['Position and size', 'Posición y tamaño'],
+  'Mostrar em e espelhos': ['Show on and mirrors', 'Mostrar en y espejos'],
+  'Espelhos': ['Mirrors', 'Espejos'],
+  'Acabamento': ['Finish', 'Acabado'],
+  'Duplicar grupo': ['Duplicate group', 'Duplicar grupo'],
+  'Duplicar camada': ['Duplicate layer', 'Duplicar capa'],
+  'Apagar grupo': ['Delete group', 'Borrar grupo'],
+  'Apagar camada': ['Delete layer', 'Borrar capa'],
 }

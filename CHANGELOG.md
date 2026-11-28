@@ -2,6 +2,15 @@
 
 All notable changes to PES KitLab. Newest first. Format based on [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.5.57] - 2026-11-28
+UI/UX revamp, step 4: layers.
+### Changed
+- "Add layer" is now a single button above the layer list (it stays visible while scrolling) that opens a menu grouped into Patterns (Designs, Pattern, Custom pattern), Create (Pen, Text, Image/texture) and Organise (From the library, Group). It replaces the grid of eight buttons at the bottom.
+- Each layer row shows the eye, colour, icon, name, mask handle, lock and a "⋯" button. Duplicate and delete moved into the "⋯" menu, which is the same menu as right-click (Copy, Paste, Duplicate, and a new red Delete). Duplicating a group now also duplicates its layers from this menu.
+- The layer settings are grouped into collapsible blocks that remember their state: Position and size (open), Show on and mirrors, and Finish (blend mode, opacity, blur, stitching, embroidery, fabric, shine).
+### Removed
+- The "⧉" and "✕" buttons on every layer row.
+
 ## [0.5.56] - 2026-11-28
 UI/UX revamp, step 3: category tabs with labels and a tidier Settings tab in the Editor.
 ### Changed

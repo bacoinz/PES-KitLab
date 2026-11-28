@@ -425,8 +425,8 @@ export function MenuList({ items, close }: { items: MenuItem[]; close?: () => vo
 }
 
 /** Button + popover. Closes on outside click and Esc; `children` get a `close` function. */
-export function Pop({ label, icon, title, align = 'left', iconOnly, children }: {
-  label?: string; icon?: IconName; title?: string; align?: 'left' | 'right'; iconOnly?: boolean; children: (close: () => void) => ReactNode
+export function Pop({ label, icon, title, align = 'left', iconOnly, primary, block, children }: {
+  label?: string; icon?: IconName; title?: string; align?: 'left' | 'right'; iconOnly?: boolean; primary?: boolean; block?: boolean; children: (close: () => void) => ReactNode
 }): JSX.Element {
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLSpanElement>(null)
@@ -439,11 +439,23 @@ export function Pop({ label, icon, title, align = 'left', iconOnly, children }: 
     return () => { window.removeEventListener('pointerdown', down, true); window.removeEventListener('keydown', key, true) }
   }, [open])
   return (
-    <span className="pop-wrap" ref={ref}>
-      <button className={'btn' + (iconOnly ? ' ghost' : '') + (open ? ' active' : '')} title={title} aria-label={iconOnly ? title ?? label : undefined} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
+    <span className={'pop-wrap' + (block ? ' block' : '')} ref={ref}>
+      <button className={'btn' + (primary ? ' primary' : '') + (iconOnly ? ' ghost' : '') + (open ? ' active' : '')} title={title} aria-label={iconOnly ? title ?? label : undefined} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
         {icon && <Icon name={icon} size={15} />}{label}{!iconOnly && <Icon name="chevD" size={11} />}
       </button>
       {open && <div className={'pop ' + align} role="menu">{children(() => setOpen(false))}</div>}
     </span>
+  )
+}
+
+/** Light collapsible sub-block inside a settings panel; remembers whether it is open. */
+export function Sub({ id, title, open = false, children }: { id: string; title: string; open?: boolean; children: ReactNode }): JSX.Element {
+  const [o, setO] = useState<boolean>(() => { try { const v = JSON.parse(localStorage.getItem('kc.sub') ?? '{}')[id]; return v === undefined ? open : !!v } catch { return open } })
+  const flip = (): void => { const v = !o; setO(v); try { const m = JSON.parse(localStorage.getItem('kc.sub') ?? '{}'); m[id] = v; localStorage.setItem('kc.sub', JSON.stringify(m)) } catch { /* ignore */ } }
+  return (
+    <div className={'sub' + (o ? ' open' : '')}>
+      <button type="button" className="sub-head" aria-expanded={o} onClick={flip}><Icon name="chevR" size={10} />{title}</button>
+      {o && <div className="sub-body">{children}</div>}
+    </div>
   )
 }
