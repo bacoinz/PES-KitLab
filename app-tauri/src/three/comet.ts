@@ -306,7 +306,9 @@ export function shortsFitted(bodyFile: string, hemFile: string): Promise<THREE.B
         hn[i * 3] = x / l; hn[i * 3 + 1] = y / l; hn[i * 3 + 2] = z / l
       }
       hem.getAttribute('normal').needsUpdate = true
-      return mergeShorts(body, hem, ringPos, axes)
+      const hemRing: number[] = []
+      for (let i = 0; i < np.length / 3; i++) if (ringPos.has(posKey(i))) hemRing.push(i)
+      return mergeShorts(body, hem, ringPos, axes, hemRing)
     }).catch(() => null)
     shortsFits.set(key, p)
   }
@@ -318,14 +320,74 @@ export function shortsFitted(bodyFile: string, hemFile: string): Promise<THREE.B
  * position only (radius round each leg's axis eases from the leg piece's to the body's), so vertices that coincide on
  * the two sides move together and no crack opens. UVs are never touched.
  */
-function mergeShorts(a: THREE.BufferGeometry, b: THREE.BufferGeometry, ring: Map<string, number[]>, axes: [number, number][]): THREE.BufferGeometry {
+function mergeShorts(a: THREE.BufferGeometry, b: THREE.BufferGeometry, ring: Map<string, number[]>, axes: [number, number][], hemRing: number[]): THREE.BufferGeometry {
   const F = (g: THREE.BufferGeometry, n: string): Float32Array => g.getAttribute(n).array as Float32Array
-  const na = F(a, 'position').length / 3, nv = na + F(b, 'position').length / 3
+  const na = F(a, 'position').length / 3
+  let nv = na + F(b, 'position').length / 3
   const cat = (n: string, k: number): Float32Array => { const o = new Float32Array(nv * k); o.set(F(a, n)); o.set(F(b, n), na * k); return o }
-  const pos = cat('position', 3), nor = cat('normal', 3), uv = cat('uv', 2)
+  let pos = cat('position', 3), nor = cat('normal', 3), uv = cat('uv', 2)
   const ia = a.getIndex()!.array, ib = b.getIndex()!.array
-  const idx = new Uint32Array(ia.length + ib.length)
-  idx.set(ia); for (let i = 0; i < ib.length; i++) idx[ia.length + i] = ib[i] + na
+  const tri: number[] = Array.from(ia)
+  for (let i = 0; i < ib.length; i++) tri.push(ib[i] + na)
+  // zip the body's lower rim to the leg piece's top ring with a strip of triangles (watertight: each leg is one surface).
+  // The strip takes the body's UVs/normals, so it is the body's texture continuing (a few mm).
+  const ys0 = [...ring.values()].map((q) => q[1])
+  if (ys0.length) {
+    const seam0 = ys0.reduce((s, y) => s + y, 0) / ys0.length
+    const pk = (i: number): string => pos[i * 3].toFixed(4) + ',' + pos[i * 3 + 1].toFixed(4) + ',' + pos[i * 3 + 2].toFixed(4)
+    const cnt = new Map<string, [number, number, number]>()
+    for (let t = 0; t < ia.length; t += 3) for (const [p, q] of [[ia[t], ia[t + 1]], [ia[t + 1], ia[t + 2]], [ia[t + 2], ia[t]]]) {
+      const k1 = pk(p), k2 = pk(q), k = k1 < k2 ? k1 + '|' + k2 : k2 + '|' + k1, e = cnt.get(k)
+      if (e) e[2]++; else cnt.set(k, [p, q, 1])
+    }
+    const nA: number[][] = [[], []], nB: number[][] = [[], []]
+    const seen = new Set<string>()
+    const side = (i: number): number => pos[i * 3] > 0 ? 0 : 1
+    for (const [p, q, n] of cnt.values()) if (n === 1 && pos[p * 3 + 1] < seam0 + 0.06 && pos[q * 3 + 1] < seam0 + 0.06) for (const v of [p, q]) { const k = pk(v); if (!seen.has(k)) { seen.add(k); nA[side(v)].push(v) } }
+    for (const v of hemRing) { const k = 'h' + pk(v + na); if (!seen.has(k)) { seen.add(k); nB[side(v + na)].push(v + na) } }
+    const extra: number[] = []
+    const newV: { src: number; uvFrom: number }[] = []
+    for (let s = 0; s < 2; s++) {
+      const A = nA[s], B = nB[s], [ax, az] = axes[s]
+      if (A.length < 3 || B.length < 3) continue
+      const th = (i: number): number => Math.atan2(pos[i * 3 + 2] - az, pos[i * 3] - ax)
+      A.sort((x, y) => th(x) - th(y)); B.sort((x, y) => th(x) - th(y))
+      const T = (i: number): number => { let d = th(i) - th(A[0]); while (d < 0) d += 2 * Math.PI; return d }
+      const nearA = (i: number): number => { let best = 0, bd = Infinity; for (let k = 0; k < A.length; k++) { let d = Math.abs(th(A[k]) - th(i)); d = Math.min(d, 2 * Math.PI - d); if (d < bd) { bd = d; best = k } } return A[best] }
+      let j0 = 0; { let bt = Infinity; for (let j = 0; j < B.length; j++) { const t = T(B[j]); if (t < bt) { bt = t; j0 = j } } }
+      const Bs = B.slice(j0).concat(B.slice(0, j0))
+      const base = nv + newV.length // index of the first ring copy
+      for (const v of Bs) newV.push({ src: v, uvFrom: nearA(v) })
+      const TB = (j: number): number => j >= Bs.length ? T(Bs[0]) + 2 * Math.PI : T(Bs[j]) + (j > 0 && T(Bs[j]) < T(Bs[0]) ? 2 * Math.PI : 0)
+      const TA = (i: number): number => i >= A.length ? 2 * Math.PI : T(A[i])
+      let i = 0, j = 0
+      const add = (p: number, q: number, r: number): void => {
+        // outward = away from the leg's axis; flip the triangle if it faces inwards
+        const P = (k: number, c: number): number => k < nv ? pos[k * 3 + c] : pos[newV[k - nv].src * 3 + c]
+        const ux = P(q, 0) - P(p, 0), uy = P(q, 1) - P(p, 1), uz = P(q, 2) - P(p, 2), vx = P(r, 0) - P(p, 0), vy = P(r, 1) - P(p, 1), vz = P(r, 2) - P(p, 2)
+        const nx = uy * vz - uz * vy, nz = ux * vy - uy * vx
+        const cx = (P(p, 0) + P(q, 0) + P(r, 0)) / 3 - ax, cz = (P(p, 2) + P(q, 2) + P(r, 2)) / 3 - az
+        if (nx * cx + nz * cz >= 0) extra.push(p, q, r); else extra.push(p, r, q)
+      }
+      while (i < A.length || j < Bs.length) {
+        const advA = i < A.length && (j >= Bs.length || TA(i + 1) <= TB(j + 1))
+        const bj = base + (j % Bs.length), bj1 = base + ((j + 1) % Bs.length)
+        if (advA) { add(A[i], A[(i + 1) % A.length], bj); i++ } else { add(A[i % A.length], bj1, bj); j++ }
+      }
+    }
+    if (newV.length) {
+      const nn = nv + newV.length
+      const grow = (arr: Float32Array, k: number): Float32Array => { const o = new Float32Array(nn * k); o.set(arr); return o }
+      pos = grow(pos, 3); nor = grow(nor, 3); uv = grow(uv, 2)
+      newV.forEach((n, q) => {
+        const d = nv + q
+        pos.set(pos.subarray(n.src * 3, n.src * 3 + 3), d * 3); nor.set(nor.subarray(n.uvFrom * 3, n.uvFrom * 3 + 3), d * 3); uv.set(uv.subarray(n.uvFrom * 2, n.uvFrom * 2 + 2), d * 2)
+      })
+      nv = nn
+    }
+    for (const t of extra) tri.push(t)
+  }
+  const idx = new Uint32Array(tri)
   const g = new THREE.BufferGeometry()
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2))
   g.setIndex(new THREE.BufferAttribute(idx, 1))
