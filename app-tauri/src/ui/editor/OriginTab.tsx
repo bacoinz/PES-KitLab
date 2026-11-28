@@ -1,0 +1,140 @@
+import type { ParsedKitlab } from '../../kitlab'
+import { askConfirm, askPrompt } from '../dialogs'
+import { assetFromFile } from '../../state'
+import type { Asset, LogoPlacement, Logos } from '../../model/design'
+import { SLOT_LABEL, uid, defaultDesign, slotOrder, mergeLogos, copyNumbers, kitAssetIds } from '../../model/design'
+import { TEMPLATES, applyTpl } from '../../model/templates'
+import { PatternGenPanel } from '../PatternGenPanel'
+import { VariantsPanel } from '../VariantsPanel'
+import { palette, rgbaToCanvas, canvasToDataUrl } from '../../compositor/images'
+import { Swatch } from '../ColorPicker'
+import { parseKitlab } from '../../kitlab'
+import { ReferencePanel } from '../ReferencePanel'
+import { Section, Row, Select, Pop, MenuList, type MenuItem } from '../common'
+import { ThumbButton } from '../Picker'
+import { templatePreview } from '../../previews'
+import type { TabCtx } from './ctx'
+
+export function OriginTab({ ctx, licence, kitPalette, swapColor, copyFrom, loadUserTpls, exportKitlabNow, copyColors, setCopyColors, setKitlabFile }: { ctx: TabCtx; licence: string | null; kitPalette: string[]; swapColor: (from: string, to: string) => void; copyFrom: (slot: string, invert: boolean) => void; loadUserTpls: () => void; exportKitlabNow: () => Promise<void>; copyColors: boolean; setCopyColors: (v: boolean) => void; setKitlabFile: (f: ParsedKitlab | null) => void }): JSX.Element {
+  const { tab, kit, project, assets, atlases, up, setProject, setActiveSlot, notify, addAsset, go, setFly } = ctx
+  return (
+    <>
+      {licence && <div className="warn-box" data-notr>⚠ {licence}</div>}
+      <Section group={tab} title="Cores do kit" onActivate={() => go('all')}>
+        <div className="muted small">Todas as cores deste equipamento. Muda uma e todas as camadas, designs, gola e punhos com essa cor mudam também — para fazer variantes do mesmo kit noutras cores.</div>
+        <div className="kit-palette">
+          {kitPalette.map((c) => <Swatch key={c} value={c} title={c} className="swatch-btn kp-sw" onChange={(v) => { if (v.toLowerCase() !== c) swapColor(c, v) }} />)}
+        </div>
+      </Section>
+      <Section group={tab} title="Ponto de partida" onActivate={() => go('all')}>
+        <Row label="Origem">
+          <Select value={kit.base.kind} options={[['template', 'Criado aqui (camadas)'], ['image', 'Imagem / kit do jogo']]} onChange={(kind) => up((k) => ({ ...k, base: { ...k.base, kind } }))} />
+        </Row>
+        <div className="btn-row">
+          <button className="btn small" onClick={async () => {
+            const img = await window.kc.readKitTexture(project.teamId, kit.slot, 'kit', 0)
+            if (!img) return notify('err', 'Esta equipa não tem este kit no jogo')
+            const a: Asset = { id: uid(), name: 'kit do jogo ' + kit.slot, dataUrl: await canvasToDataUrl(rgbaToCanvas(img)) }
+            addAsset(a)
+            up((k) => ({ ...k, base: { ...k.base, kind: 'image', imageAssetId: a.id, recolor: [] } }))
+          }}>Kit atual do jogo</button>
+          <button className="btn small" onClick={async () => {
+            const f = await window.kc.pickFiles([{ name: 'Kits', extensions: ['png', 'dds', 'ftex', 'jpg', 'webp'] }])
+            if (!f[0]) return
+            try {
+              const a = await assetFromFile(f[0], Infinity)
+              addAsset(a)
+              up((k) => ({ ...k, base: { ...k.base, kind: 'image', imageAssetId: a.id, recolor: [] } }))
+            } catch (e) { notify('err', String(e)) }
+          }}>Importar…</button>
+        </div>
+        <div className="btn-row">
+          {project.kits.length > 1 && (
+            <Pop label="Copiar de…" icon="copy" title="Copia o design de outro equipamento da equipa">
+              {(close) => (
+                <MenuList close={close} items={[
+                  { caption: 'Design de' },
+                  ...project.kits.filter((k) => k.slot !== kit.slot).map((k): MenuItem => ({ label: SLOT_LABEL[k.slot] ?? k.slot, onClick: () => copyFrom(k.slot, false) })),
+                  'sep',
+                  { caption: 'Com as cores invertidas' },
+                  ...project.kits.filter((k) => k.slot !== kit.slot).map((k): MenuItem => ({ label: SLOT_LABEL[k.slot] ?? k.slot, icon: 'swap', onClick: () => copyFrom(k.slot, true) }))
+                ]} />
+              )}
+            </Pop>
+          )}
+          <button className="btn small ghost" onClick={() => up((k) => ({ ...defaultDesign(k.slot), logos: k.logos }))}>Começar do zero</button>
+        </div>
+      </Section>
+      <Section group={tab} title="Templates" open={false}>
+        <div className="btn-row">
+          <button className="btn small" title="Guarda este equipamento (camadas, cores, gola, punhos, marca) como template, sem o emblema nem os patrocinadores" onClick={async () => {
+            const name = await askPrompt('Nome do template', `${project.teamName} ${SLOT_LABEL[kit.slot] ?? kit.slot}`)
+            if (!name) return
+            // without the crest and the sponsors; the brand stays
+            const L = kit.logos
+            const off = (lp: LogoPlacement): LogoPlacement => ({ ...lp, assetId: undefined, enabled: false })
+            const logos: Logos = { ...L, crest: off(L.crest), shortsCrest: off(L.shortsCrest), sponsor: off(L.sponsor), backSponsor: off(L.backSponsor), sponsors: [], backSponsors: [], sleeveBadges: (L.sleeveBadges ?? []).filter((b) => b.brand), shortsSponsor: L.shortsSponsor ? off(L.shortsSponsor) : undefined, shortsSponsors: [] }
+            const t = { ...kit, logos, armband: kit.armband ? { ...kit.armband, crest: false } : kit.armband }
+            const used = kitAssetIds(t)
+            const id = uid() + Date.now().toString(36)
+            await window.kc.saveUserTemplate(id, JSON.stringify({ id, name, date: new Date().toISOString(), kit: t, assets: Object.fromEntries([...used].filter((a) => assets[a]).map((a) => [a, assets[a]])) }))
+            notify('ok', 'Template guardado: ' + name)
+          }}>Guardar como template…</button>
+          <button className="btn small" onClick={loadUserTpls}>Carregar template ▸</button>
+        </div>
+        {kit.base.kind === 'template' && (
+          <>
+          <div className="muted small">Aplica um conjunto pronto (design da camisola, mangas, calções e meias) com as cores atuais. Depois afinas tudo nas outras abas.</div>
+          <ThumbButton label={TEMPLATES.find((t) => t.id === kit.templateId)?.name ?? 'Escolher template'} onClick={() => setFly({ kind: 'template' })}
+            load={() => templatePreview(kit, kit.templateId ?? 'classic', assets)} deps={[kit.templateId, kit.colors.shirt, kit.colors.shirt2, kit.colors.shirt3]} />
+          </>
+        )}
+      </Section>
+      <Section group={tab} title="Gerar" open={false}>
+        {kit.base.kind === 'template' && (
+          <>
+            <div className="sub-title">Gerador de padrões</div>
+          <PatternGenPanel kit={kit} assets={assets} onApply={(tpl, c1, c2, c3) => up((k) => applyTpl(k, tpl, c1, c2, c3))} />
+          </>
+        )}
+        <div className="sub-title">Variantes de cor</div>
+        <VariantsPanel project={project} kit={kit} assets={assets} atlases={atlases} onCreate={(kits) => {
+          setProject((pr) => ({ ...pr, kits: [...pr.kits, ...kits].sort((a, b) => slotOrder(a.slot, b.slot)) }))
+          setActiveSlot(kits[0].slot)
+          notify('ok', `${kits.length} variante(s) criada(s)`)
+        }} />
+      </Section>
+      <Section group={tab} title="Copiar para todos os kits" open={false}>
+        <div className="muted small">Copia deste kit ({SLOT_LABEL[kit.slot] ?? kit.slot}) para os outros equipamentos da equipa. Os logos que um kit já tem ficam como estão; só se acrescenta o que falta.</div>
+        <label className="check"><input type="checkbox" checked={copyColors} onChange={(e) => setCopyColors(e.target.checked)} /> Copiar também as cores</label>
+        <div className="btn-row">
+          <button className="btn small" onClick={async () => {
+            const others = project.kits.filter((k) => k.slot !== kit.slot).map((k) => SLOT_LABEL[k.slot] ?? k.slot).join(', ')
+            if (!(await askConfirm(`Copiar os emblemas, marcas e patrocínios deste kit para ${others}?` + (copyColors ? ' (com as cores)' : ' (sem as cores)'), { ok: 'Copiar' }))) return
+            setProject((p) => ({ ...p, kits: p.kits.map((k) => (k.slot === kit.slot ? k : { ...k, logos: mergeLogos(k.logos, kit.logos, copyColors) })) }))
+          }}>Logos e patrocínios → todos</button>
+          <button className="btn small" onClick={async () => {
+            const others = project.kits.filter((k) => k.slot !== kit.slot).map((k) => SLOT_LABEL[k.slot] ?? k.slot).join(', ')
+            if (!(await askConfirm(`Copiar os números, nomes, fontes e posições deste kit para ${others}?` + (copyColors ? ' (com as cores)' : ' (sem as cores)'), { ok: 'Copiar' }))) return
+            const keys = ['Name', 'NameShape', 'NameY', 'NameSize', 'NameStretch', 'BackNumberY', 'BackNumberSize', 'BackNumberSpacing', 'BackNumberType', 'ChestNumberX', 'ChestNumberY', 'ChestNumberSize', 'ShortsNumberSide', 'ShortsNumberX', 'ShortsNumberY', 'ShortsNumberSize']
+            setProject((p) => ({ ...p, kits: p.kits.map((k) => (k.slot === kit.slot ? k : { ...k, numbers: copyNumbers(k.numbers, kit.numbers, copyColors), config: { ...k.config, ...Object.fromEntries(keys.filter((x) => kit.config[x] !== undefined).map((x) => [x, kit.config[x]])) } })) }))
+          }}>Números, nomes e fontes → todos</button>
+        </div>
+      </Section>
+      <Section group={tab} title="Partilhar (.kitlab)" open={false}>
+        <div className="btn-row">
+          <button className="btn small" title="Grava este equipamento com tudo o que usa (camadas, cores, números, patrocinadores, emblema, marca e imagens) num único ficheiro .kitlab" onClick={exportKitlabNow}>Exportar .kitlab…</button>
+          <button className="btn small" title="Abre um ficheiro .kitlab e põe o kit num equipamento desta equipa" onClick={async () => {
+            try {
+              const [p] = await window.kc.pickFiles([{ name: 'PES KitLab', extensions: ['kitlab'] }])
+              if (p) setKitlabFile(await parseKitlab(p))
+            } catch (e) { notify('err', String((e as Error).message ?? e)) }
+          }}>Importar .kitlab…</button>
+        </div>
+      </Section>
+      <Section group={tab} title="Imagem de referência" open={false}>
+        <ReferencePanel />
+      </Section>
+    </>
+  )
+}
