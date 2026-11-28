@@ -216,6 +216,39 @@ function drawPanel(l: G, L: OverlayLayer): void {
 
 /** Images used by custom-pattern layers, loaded before the masks are drawn (mask drawing is synchronous). */
 const tileImgs = new Map<string, ImageSource>()
+/** Layers that can be used as another layer's mask: everything except an image laid over the whole texture ('uv'). */
+export const maskable = (x: OverlayLayer): boolean => x.kind !== 'image' || x.fit !== 'uv'
+/** An image as a mask: white where it is opaque (an image without transparency: where it is light), made once per image. */
+const maskImgs = new Map<string, OffscreenCanvas>()
+function maskImage(src: ImageSource, id: string): OffscreenCanvas {
+  let c = maskImgs.get(id)
+  if (c) return c
+  const k = Math.min(1, 1024 / Math.max(1, imgW(src), imgH(src)))
+  c = new OffscreenCanvas(Math.max(1, Math.round(imgW(src) * k)), Math.max(1, Math.round(imgH(src) * k)))
+  const g = c.getContext('2d', { willReadFrequently: true })!
+  g.drawImage(src as CanvasImageSource, 0, 0, c.width, c.height)
+  const d = g.getImageData(0, 0, c.width, c.height), px = d.data
+  let clear = false
+  for (let i = 3; i < px.length; i += 4) if (px[i] < 250) { clear = true; break }
+  for (let i = 0; i < px.length; i += 4) {
+    const a = clear ? px[i + 3] : Math.round((0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2]) * px[i + 3] / 255)
+    px[i] = px[i + 1] = px[i + 2] = 255; px[i + 3] = a
+  }
+  g.putImageData(d, 0, 0)
+  if (maskImgs.size > 24) maskImgs.clear()
+  maskImgs.set(id, c)
+  return c
+}
+/** Loads the images of the layers that serve as a mask (mask drawing is synchronous). */
+async function preloadMaskImages(layers: OverlayLayer[], assets: Record<string, Asset>): Promise<void> {
+  const ids = new Set(layers.map((l) => l.maskLayer).filter(Boolean))
+  for (const m of layers) {
+    if (m.kind !== 'image' || m.fit === 'tile' || m.fit === 'uv' || !m.assetId || !assets[m.assetId]) continue
+    if (!ids.has(m.id) && !(m.group && ids.has(m.group))) continue
+    const a = assets[m.assetId]
+    if (!tileImgs.has(a.id)) { tileImgs.set(a.id, await loadAsset(a)) }
+  }
+}
 const tileCells = new Map<string, OffscreenCanvas>()
 /** One repeat of a custom pattern: the motif fitted in a `size` box plus `gap` px of spacing. */
 function tileCell(L: OverlayLayer): OffscreenCanvas | null {
@@ -349,6 +382,21 @@ function frontContent(l: G, L: OverlayLayer): void {
   } else if (L.kind === 'image' && L.fit === 'tile') {
     const cell = tileCell(L)
     if (cell) { const pt = l.createPattern(cell, 'repeat')!; if (cellK !== 1) pt.setTransform(new DOMMatrix().scale(1 / cellK)); l.fillStyle = pt; l.imageSmoothingQuality = 'high'; l.fillRect(TORSO.x0 - 1400, SEAM - 1400, TORSO.x1 - TORSO.x0 + 2800, 3800) }
+  } else if (L.kind === 'image' && L.fit !== 'uv') {
+    // a picture used as a mask (its own colours are painted by its own passes): its shape in the layer's place
+    const src = L.assetId ? tileImgs.get(L.assetId) : undefined
+    if (src) {
+      const m = maskImage(src, L.assetId + ':' + imgW(src) + 'x' + imgH(src))
+      const z = (L.zoom ?? 100) / 100, sx = (L.sx ?? 1) * z, sy = (L.sy ?? 1) * z
+      const r = Math.min((L.size ?? 300) / m.width, (L.size ?? 300) / m.height)
+      const part = L.fit === 'part'
+      const w = part ? FW * sx : m.width * r * sx, h = part ? 1000 * sy : m.height * r * sy
+      l.save()
+      l.translate(part ? 1024 + (L.dx ?? 0) : L.x ?? 1024, part ? (SEAM + TORSO.hem) / 2 + (L.dy ?? 0) : L.y ?? 1300)
+      l.rotate(((L.rotation ?? 0) * Math.PI) / 180)
+      l.drawImage(m, -w / 2, -h / 2, w, h)
+      l.restore()
+    }
   } else if (L.kind === 'texture' && L.pattern) drawTexture(l, L.pattern, TORSO.x0 - 700, SEAM - 700, TORSO.x1 + 700, TORSO.hem + 700, L.scale ?? 70, L.stroke, L.lineWidth, !!L.texOutline)
   else if (L.kind === 'shape') drawShape(l, L)
   else if (L.kind === 'text' && L.text) {
@@ -825,8 +873,11 @@ function refMask(L: OverlayLayer, all: OverlayLayer[], s2s: boolean): MaskSrc | 
   }
 }
 
+/** Cache key part of an image mask: the picture itself, so a replaced picture redraws the mask. */
+function maskKeyOf(L: OverlayLayer): string { const i = L.assetId ? tileImgs.get(L.assetId) : undefined; return i ? L.assetId + ':' + imgW(i) + 'x' + imgH(i) : 'x' }
+
 function layerMask(L: OverlayLayer, s2s: boolean): MaskSrc | null {
-  if (L.kind === 'image' && L.fit !== 'tile') return null
+  if (L.kind === 'image' && L.fit === 'uv') return null
   if (L.kind === 'panel') return { key: 'panel:' + geomKey(L, 0), draw: blurred(L, (g) => drawPanel(g, L)) }
   if (L.kind === 'freeform') return { key: 'free:' + geomKey(L, 0), draw: blurred(L, (g) => drawStrokes(g, L)) }
   const part = L.part === 'shirt' ? 'torso' : L.part
@@ -836,9 +887,9 @@ function layerMask(L: OverlayLayer, s2s: boolean): MaskSrc | null {
   }
   if (part === 'torso') {
     const zones = L.zones ?? ['front', 'back']
-    return { key: 'layer:' + geomKey(L, [zones, s2s, JSON.stringify(shoulderShape)]), zones: true, draw: blurred(L, (g) => zoneChannels(g, zoneDraws(L))) }
+    return { key: 'layer:' + geomKey(L, [zones, s2s, JSON.stringify(shoulderShape), L.kind === 'image' ? maskKeyOf(L) : 0]), zones: true, draw: blurred(L, (g) => zoneChannels(g, zoneDraws(L))) }
   }
-  return { key: 'part2:' + geomKey(L, s2s), draw: blurred(L, partDraw(L, part)) }
+  return { key: 'part2:' + geomKey(L, [s2s, L.kind === 'image' ? maskKeyOf(L) : 0]), draw: blurred(L, partDraw(L, part)) }
 }
 
 /** Custom pattern in its own colours: one RGBA canvas per shirt zone (or one for shorts / socks). */
@@ -1737,7 +1788,8 @@ function shortsSeamPasses(out: Pass[], hem: KitDesign['shortsHem'], mid: KitDesi
 /** Stitching on the hem of the shirt (bottom edge, front and back). */
 function hemStitchPasses(out: Pass[], st: NonNullable<KitDesign['hemStitch']>): void {
   const X0 = TORSO.x0 + 6, X1 = TORSO.x1 - 6
-  seamLinePass(out, st, 'hem', 'all', [[[X0, 1838], [X1, 1838]], [[X0, 82], [X1, 82]]])
+  // the model's hem is at v 1856 in front and v 48 behind: the same 18 px in from the edge on both sides
+  seamLinePass(out, st, 'hem', 'all', [[[X0, 1838], [X1, 1838]], [[X0, 66], [X1, 66]]])
 }
 
 async function fabricPasses(out: Pass[], d: KitDesign, assets: Record<string, Asset>): Promise<void> {
@@ -1914,6 +1966,7 @@ export async function buildPasses(design: KitDesign, assets: Record<string, Asse
   const late = (L: OverlayLayer): boolean => L.kind === 'text' && (L.placement === 'armband' || L.placement === 'backCollar')
   // groups with stitching: round everything their visible members draw, after the group's last member
   const stitched = new Map(d.layers.filter((g) => g.kind === 'group' && (g.stitch || g.fabric) && g.visible).map((g) => [g.id, g]))
+  await preloadMaskImages(layers, assets)
   const lastOf = new Map<string, string>()
   for (const L of layers) if (L.group && stitched.has(L.group) && !late(L)) lastOf.set(L.group, L.id)
   const after = d.sleeveAfter

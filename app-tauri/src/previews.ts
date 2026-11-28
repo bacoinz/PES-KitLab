@@ -1,6 +1,7 @@
 /** Thumbnail generators for the picker grids (cached object URLs). */
 import * as THREE from 'three'
 import type { KitDesign, Asset, OverlayLayer, PatternSpec } from './model/design'
+import { weldNormalsAcross } from './three/KitViewer'
 import { applyTemplate, applyTpl, type Tpl } from './model/templates'
 import { composeKit, frontThumb } from './compositor/compose'
 import { drawTexture } from './compositor/patterns'
@@ -145,11 +146,15 @@ function renderer3d(): NonNullable<typeof r3> {
   return r3
 }
 
-interface Part3d { name: string; color?: string; tex?: OffscreenCanvas }
+interface Part3d { name: string; color?: string; tex?: OffscreenCanvas; weld?: boolean }
 
 /** Render models framed on the bounding box of the `focus` parts (meshes smaller than 2 cm are ignored). */
 async function render3d(parts: Part3d[], focus: number[], view: { dir: [number, number, number]; pad: number }): Promise<string> {
   const loaded = await Promise.all(parts.map((p) => geoms(p.name)))
+  // shirt and collar piece share the vertices along the collar's chest piece: one normal there, else a strip shows down the middle
+  // (on copies: the cached models are shared by every preview)
+  loaded.forEach((gs, i) => { if (parts[i].weld) loaded[i] = gs.map((g) => g.clone()) })
+  weldNormalsAcross(loaded.filter((_, i) => parts[i].weld).flat())
   if (!focus.some((i) => loaded[i]?.length)) return ''
   const job = chain.then(async () => {
     const { renderer, scene, cam } = renderer3d()
@@ -187,7 +192,7 @@ async function render3d(parts: Part3d[], focus: number[], view: { dir: [number, 
 export function collarPreview(n: number, tex: OffscreenCanvas | null, texKey: string): Promise<string> {
   const name = `nocloth/#Win/collar_${String(n).padStart(3, '0')}.fmdl`
   return memo(`collar:${n}:${texKey}`, () =>
-    render3d([{ name: 'nocloth/#Win/shirt_out.fmdl', tex: tex ?? undefined, color: '#888' }, { name, tex: tex ?? undefined, color: '#ddd' }], [1], { dir: [0, 0.45, 1], pad: 0.62 }))
+    render3d([{ name: 'nocloth/#Win/shirt_out.fmdl', tex: tex ?? undefined, color: '#888', weld: true }, { name, tex: tex ?? undefined, color: '#ddd', weld: true }], [1], { dir: [0, 0.45, 1], pad: 0.62 }))
 }
 
 export function shortsPreview(n: number, tex: OffscreenCanvas | null, texKey: string): Promise<string> {
@@ -278,13 +283,13 @@ export function kitPreview3d(k: KitDesign, assets: Record<string, Asset>, part: 
     const tex = await composeKit(k, assets, { scale: PREVIEW_SCALE })
     if (part === 'torso') {
       const collar = `nocloth/#Win/collar_${String(Number(k.config.Collar ?? 66)).padStart(3, '0')}.fmdl`
-      return render3d([{ name: 'nocloth/#Win/shirt_out.fmdl', tex }, { name: 'nocloth/#Win/sleeve_short_001.fmdl', tex }, { name: collar, tex }], [0, 1], { dir: [0.35, 0.12, 1], pad: 0.47 })
+      return render3d([{ name: 'nocloth/#Win/shirt_out.fmdl', tex, weld: true }, { name: 'nocloth/#Win/sleeve_short_001.fmdl', tex }, { name: collar, tex, weld: true }], [0, 1], { dir: [0.35, 0.12, 1], pad: 0.47 })
     }
     // close-ups: the side of the shirt (side panels) and the shoulder from above (shoulder panels)
     if (part === 'side' || part === 'shoulder') {
       const collar = `nocloth/#Win/collar_${String(Number(k.config.Collar ?? 66)).padStart(3, '0')}.fmdl`
       // shoulder: from the side and a little above, framed on the sleeve so the whole arm shows
-      return render3d([{ name: 'nocloth/#Win/shirt_out.fmdl', tex }, { name: 'nocloth/#Win/sleeve_short_001.fmdl', tex }, { name: collar, tex }], part === 'side' ? [0] : [1], part === 'side' ? { dir: [1, 0.05, 0.12], pad: 0.4 } : { dir: [1, 0.55, 0.45], pad: 0.68 })
+      return render3d([{ name: 'nocloth/#Win/shirt_out.fmdl', tex, weld: true }, { name: 'nocloth/#Win/sleeve_short_001.fmdl', tex }, { name: collar, tex, weld: true }], part === 'side' ? [0] : [1], part === 'side' ? { dir: [1, 0.05, 0.12], pad: 0.4 } : { dir: [1, 0.55, 0.45], pad: 0.68 })
     }
     // close-up of one sleeve's end (cuffs)
     if (part === 'cuff') return render3d([{ name: 'nocloth/#Win/shirt_out.fmdl', tex }, { name: 'nocloth/#Win/sleeve_short_001.fmdl', tex }], [1], { dir: [1, 0.1, 0.55], pad: 0.36 })

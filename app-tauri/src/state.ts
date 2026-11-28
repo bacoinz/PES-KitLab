@@ -375,17 +375,32 @@ export async function gameKitColors(teamId: number): Promise<[string, string, st
 }
 
 // ---------------------------------------------------------------- asset helpers
-export async function assetFromFile(path: string): Promise<Asset> {
+/** Longest side kept for imported pictures: logos / sponsors / brands 500 px, images and textures 800 px. */
+export const MAX_LOGO = 500, MAX_IMAGE = 800
+
+/** The picture scaled down so its longest side is at most `max` px (never enlarged). */
+function fitMax(c: ReturnType<typeof canvas>, max: number): ReturnType<typeof canvas> {
+  const k = Math.min(1, max / Math.max(c.width, c.height))
+  if (k >= 1) return c
+  const o = canvas(Math.max(1, Math.round(c.width * k)), Math.max(1, Math.round(c.height * k)))
+  const g = ctx2d(o)
+  g.imageSmoothingQuality = 'high'
+  g.drawImage(c as CanvasImageSource, 0, 0, o.width, o.height)
+  return o
+}
+
+export async function assetFromFile(path: string, max = MAX_IMAGE): Promise<Asset> {
   const name = path.split(/[\\/]/).pop() ?? 'imagem'
   const ext = name.split('.').pop()?.toLowerCase() ?? ''
   if (ext === 'dds' || ext === 'ftex') {
     const img = await window.kc.decodeImageFile(path)
     if (!img) throw new Error('Não foi possível ler ' + name)
-    return { id: uid(), name, dataUrl: await canvasToDataUrl(rgbaToCanvas(img)), w: img.width, h: img.height }
+    const c = fitMax(rgbaToCanvas(img), max)
+    return { id: uid(), name, dataUrl: await canvasToDataUrl(c), w: c.width, h: c.height }
   }
   const mime = ext === 'svg' ? 'image/svg+xml' : ext === 'jpg' || ext === 'jpeg' ? 'image/jpeg' : `image/${ext}`
   const bytes = await window.kc.readFile(path)
-  return normaliseAsset({ id: uid(), name, dataUrl: await dataUrlFromBytes(bytes, mime) })
+  return normaliseAsset({ id: uid(), name, dataUrl: await dataUrlFromBytes(bytes, mime) }, max)
 }
 
 /** A small copy of an image file for grid previews (at most `max` px, stable id per file so caches are reused). */
@@ -409,34 +424,35 @@ export async function rawAssetFromFile(path: string): Promise<Asset> {
   return { id: uid(), name, dataUrl: await dataUrlFromBytes(await window.kc.readFile(path), mime) }
 }
 
-export async function assetFromUrl(url: string): Promise<Asset> {
+export async function assetFromUrl(url: string, max = MAX_IMAGE): Promise<Asset> {
   const r = await window.kc.fetchUrl(url)
   let mime = r.mime.split(';')[0]
   if (!mime.startsWith('image/')) mime = /\.svg(\?|$)/i.test(url) ? 'image/svg+xml' : 'image/png'
   const name = decodeURIComponent(url.split('/').pop()?.split('?')[0] ?? 'logo')
-  return normaliseAsset({ id: uid(), name, dataUrl: await dataUrlFromBytes(r.data, mime) })
+  return normaliseAsset({ id: uid(), name, dataUrl: await dataUrlFromBytes(r.data, mime) }, max)
 }
 
-/** Rasterise (SVG) and crop transparent borders so every logo is a tight PNG. */
-async function normaliseAsset(a: Asset): Promise<Asset> {
+/** Rasterise (SVG), crop transparent borders and scale down to `max` px so every logo is a tight, light PNG. */
+async function normaliseAsset(a: Asset, max: number): Promise<Asset> {
   let bmp: ImageBitmap
   if (a.dataUrl.startsWith('data:image/svg')) {
     const img = new Image()
     img.src = a.dataUrl
     await img.decode()
-    const s = 1024 / Math.max(img.naturalWidth || 512, img.naturalHeight || 512)
+    const s = Math.min(1024, max) / Math.max(img.naturalWidth || 512, img.naturalHeight || 512)
     const c = canvas(Math.round((img.naturalWidth || 512) * s), Math.round((img.naturalHeight || 512) * s))
     ctx2d(c).drawImage(img, 0, 0, c.width, c.height)
     bmp = await createImageBitmap(c)
   } else bmp = await createImageBitmap(await (await fetch(a.dataUrl)).blob())
   const t = trim(bmp)
-  const c = canvas((t as ImageBitmap).width, (t as ImageBitmap).height)
-  ctx2d(c).drawImage(t as CanvasImageSource, 0, 0)
+  const full = canvas((t as ImageBitmap).width, (t as ImageBitmap).height)
+  ctx2d(full).drawImage(t as CanvasImageSource, 0, 0)
+  const c = fitMax(full, max)
   return { ...a, dataUrl: await canvasToDataUrl(c), w: c.width, h: c.height }
 }
 
-export async function libraryAsset(item: LibraryItem): Promise<Asset> {
-  return assetFromFile(item.path)
+export async function libraryAsset(item: LibraryItem, max = MAX_IMAGE): Promise<Asset> {
+  return assetFromFile(item.path, max)
 }
 
 // ---------------------------------------------------------------- export
@@ -535,4 +551,4 @@ const refreshLib = (): void => {
 }
 window.addEventListener('focus', refreshLib)
 setInterval(() => { if (document.visibilityState === 'visible') refreshLib() }, 4000)
-;(window as unknown as { __kcTest: object }).__kcTest = { applyTemplate, TEMPLATES, frontThumb, composeKit, composeRgba, composeLive, renderNumbers, findBoxes, recolorNumbers, canvasToDataUrl, rgbaToCanvas, exportKitserverTeams, defaultDesign, composeRelief, composeShine, migrateKit }
+;(window as unknown as { __kcTest: object }).__kcTest = { assetFromFile, assetFromUrl, applyTemplate, TEMPLATES, frontThumb, composeKit, composeRgba, composeLive, renderNumbers, findBoxes, recolorNumbers, canvasToDataUrl, rgbaToCanvas, exportKitserverTeams, defaultDesign, composeRelief, composeShine, migrateKit }

@@ -1,24 +1,62 @@
 /** "Imagem de referência" section of the Origin tab: load, show as a floating window, show over the kit on the 2D view. */
-import { loadReferenceFromPath, REF_EXTS, useRef2 } from './reference'
+import { useState } from 'react'
+import { loadReferenceFromPath, loadReferenceFromUrl, REF_EXTS, useRef2 } from './reference'
 import { Row, Slider, Select } from './common'
 import { useApp } from '../state'
 
+/** Where the reference comes from: a file on the PC or the address of an image on the web. */
+export function RefSource({ onDone }: { onDone?: () => void }): JSX.Element {
+  const { url, clear } = useRef2()
+  const notify = useApp((s) => s.notify)
+  const [addr, setAddr] = useState('')
+  const [busy, setBusy] = useState(false)
+  const run = async (fn: () => Promise<void>): Promise<void> => {
+    setBusy(true)
+    try { await fn(); onDone?.() } catch (e) { notify('err', String((e as Error).message ?? e)) } finally { setBusy(false) }
+  }
+  const pick = (): Promise<void> => run(async () => {
+    const [p] = await window.kc.pickFiles([{ name: 'Imagens', extensions: REF_EXTS }])
+    if (p) await loadReferenceFromPath(p)
+  })
+  const fromUrl = (): Promise<void> => run(async () => { await loadReferenceFromUrl(addr); setAddr('') })
+  return (
+    <>
+      <div className="btn-row">
+        <input className="grow" placeholder="https://…/imagem.jpg" value={addr} disabled={busy} onChange={(e) => setAddr(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && addr.trim()) void fromUrl() }} />
+        <button className="btn small primary" disabled={busy || !addr.trim()} onClick={fromUrl}>Carregar</button>
+      </div>
+      <div className="btn-row">
+        <button className="btn small" disabled={busy} onClick={pick}>{url ? 'Trocar por ficheiro…' : 'Escolher ficheiro…'}</button>
+        {url && <button className="btn small ghost" onClick={clear}>Remover</button>}
+      </div>
+    </>
+  )
+}
+
+/** Menu of the reference button (bottom left of the viewer): load from a file or a URL, show / hide the window. */
+export function RefMenu(): JSX.Element {
+  const { url, name, win, setWin } = useRef2()
+  return (
+    <div className="pop-body ref-menu">
+      <RefSource />
+      {url && (
+        <>
+          <div className="pop-sep" />
+          <label className="check"><input type="checkbox" checked={win.open} onChange={(e) => setWin({ open: e.target.checked, min: false })} /> Mostrar a janela de referência</label>
+          <div className="muted small" title={name}>{name}</div>
+        </>
+      )}
+      <div className="muted small">Também podes colar (Ctrl+V) ou largar uma imagem em cima do visualizador.</div>
+    </div>
+  )
+}
+
 export function ReferencePanel(): JSX.Element {
   const { url, name, img, overlay: o, win, setOverlay, setWin, resetWin, clear } = useRef2()
-  const notify = useApp((s) => s.notify)
-  const pick = async (): Promise<void> => {
-    try {
-      const [p] = await window.kc.pickFiles([{ name: 'Imagens', extensions: REF_EXTS }])
-      if (p) await loadReferenceFromPath(p)
-    } catch (e) { notify('err', String((e as Error).message ?? e)) }
-  }
   return (
     <div className="ref-panel">
       <div className="muted small">Uma foto ou captura de um equipamento real para copiar. Fica só neste computador, nesta sessão: nunca entra na textura exportada nem no 3D. Funciona melhor com equipamentos esticados ou planos; fotos de jogadores em movimento não encaixam no molde.</div>
-      <div className="btn-row">
-        <button className="btn small" onClick={pick}>{url ? 'Trocar imagem…' : 'Escolher imagem…'}</button>
-        {url && <button className="btn small ghost" onClick={clear}>Remover</button>}
-      </div>
+      <RefSource />
       <div className="muted small">Também podes colar (Ctrl+V) ou largar uma imagem em cima do visualizador.</div>
       {url && img && (
         <>

@@ -76,6 +76,7 @@ export interface KcApi {
   listNumberSets(): Promise<NumberSet[]>
 
   listFonts(): Promise<string[]>
+  userFontFiles(): Promise<[string, boolean, string][]>
   readFile(path: string): Promise<Uint8Array>
   decodeImageFile(path: string): Promise<RgbaImage | null> // DDS / FTEX → RGBA (PNG etc. are decoded in the renderer)
   fetchUrl(url: string): Promise<{ data: Uint8Array; mime: string }>

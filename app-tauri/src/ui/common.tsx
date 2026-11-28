@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import type { Asset, LogoPlacement, LogoTint } from '../model/design'
-import { useApp, assetFromFile, assetFromUrl, libraryAsset } from '../state'
+import { useApp, assetFromFile, assetFromUrl, libraryAsset, MAX_IMAGE, MAX_LOGO } from '../state'
 import { Swatch, armColorTarget } from './ColorPicker'
 import { Icon, type IconName } from './icons'
 
@@ -153,7 +153,7 @@ export function Select<T extends string>({ value, options, onChange }: { value: 
 }
 
 /** Choose an image: from the library, a file on disk or a URL. Returns a normalised Asset. */
-export function AssetPicker({ onPick, label = 'Escolher imagem', folderHint, autoOpen }: { onPick: (a: Asset) => void; label?: string; folderHint?: string; autoOpen?: boolean }): JSX.Element {
+export function AssetPicker({ onPick, label = 'Escolher imagem', folderHint, autoOpen, max = MAX_IMAGE }: { onPick: (a: Asset) => void; label?: string; folderHint?: string; autoOpen?: boolean; max?: number }): JSX.Element {
   const [open, setOpen] = useState(!!autoOpen)
   const [url, setUrl] = useState('')
   const [busy, setBusy] = useState(false)
@@ -183,10 +183,10 @@ export function AssetPicker({ onPick, label = 'Escolher imagem', folderHint, aut
               <button className="btn" disabled={busy} onClick={() => run(async () => {
                 const f = await window.kc.pickFiles([{ name: 'Imagens', extensions: ['png', 'webp', 'jpg', 'jpeg', 'svg', 'gif', 'bmp', 'dds', 'ftex'] }])
                 if (!f[0]) throw new Error('Nenhum ficheiro escolhido')
-                return assetFromFile(f[0])
+                return assetFromFile(f[0], max)
               })}>📁 Ficheiro…</button>
               <input className="grow" placeholder="https://…/logo.png" value={url} onChange={(e) => setUrl(e.target.value)} />
-              <button className="btn primary" disabled={busy || !url} onClick={() => run(() => assetFromUrl(url.trim()))}>Descarregar</button>
+              <button className="btn primary" disabled={busy || !url} onClick={() => run(() => assetFromUrl(url.trim(), max))}>Descarregar</button>
             </div>
             <div className="tp-chips">
               <button className={!cur ? 'on' : ''} onClick={() => setFolder('')}>Todas</button>
@@ -197,7 +197,7 @@ export function AssetPicker({ onPick, label = 'Escolher imagem', folderHint, aut
             </div>
             <div className="lib-grid">
               {items.map((it) => (
-                <button key={it.path} className="lib-item" title={it.name} disabled={busy} onClick={() => run(() => libraryAsset(it))}>
+                <button key={it.path} className="lib-item" title={it.name} disabled={busy} onClick={() => run(() => libraryAsset(it, max))}>
                   <LocalImg path={it.path} />
                   <span>{it.name}</span>
                 </button>
@@ -248,7 +248,7 @@ export function LogoControls({ title, lp, assets, onChange, onAsset, folderHint 
         <b>{title}</b>
         {a && <img className="logo-thumb" src={a.dataUrl} alt="" />}
         <span className="grow" />
-        <AssetPicker label={a ? 'Trocar' : 'Escolher'} onPick={(x) => { onAsset(x); onChange({ ...lp, assetId: x.id, enabled: true }) }} folderHint={folderHint} />
+        <AssetPicker label={a ? 'Trocar' : 'Escolher'} max={MAX_LOGO} onPick={(x) => { onAsset(x); onChange({ ...lp, assetId: x.id, enabled: true }) }} folderHint={folderHint} />
       </div>
       {lp.enabled && a && (
         <>

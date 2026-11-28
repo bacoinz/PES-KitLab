@@ -1,6 +1,6 @@
 /** Small line icons for the layer list (inline SVG: emoji fonts are not always available in the WebView). */
 export type IconName = 'eye' | 'eyeOff' | 'lock' | 'mask' | 'design' | 'freeform' | 'graphic' | 'pattern' | 'text' | 'tile' | 'logo' | 'panel' | 'group'
-  | 'fabric' | 'collar' | 'sleeves' | 'armband' | 'base' | 'gear' | 'shorts' | 'sock' | 'number' | 'camera' | 'back' | 'rotL' | 'rotR' | 'sideL' | 'sideR' | 'spin' | 'sun' | 'save' | 'image'
+  | 'fabric' | 'collar' | 'sleeves' | 'kit' | 'armband' | 'base' | 'gear' | 'shorts' | 'sock' | 'number' | 'camera' | 'back' | 'rotL' | 'rotR' | 'sideL' | 'sideR' | 'spin' | 'sun' | 'save' | 'image'
   | 'chevR' | 'chevD' | 'undo' | 'redo' | 'history' | 'close' | 'more' | 'copy' | 'trash' | 'crop' | 'wand' | 'refresh' | 'play' | 'upload' | 'download' | 'folder' | 'star' | 'hand' | 'select' | 'picker' | 'fit' | 'check' | 'plus' | 'swap' | 'paste' | 'dotsH'
 
 const P: Record<IconName, JSX.Element> = {
@@ -18,8 +18,9 @@ const P: Record<IconName, JSX.Element> = {
   panel: <><path d="M4 2.5h8l1.5 3-2 1V14h-7V6.5l-2-1z" /><path d="M5.5 7v7M10.5 7v7" /></>,
   group: <><path d="M2 4.5h4l1.5 1.5H14v7.5H2z" /></>,
   fabric: <><path d="M2 5c2-2 4 2 6 0s4 2 6 0M2 9c2-2 4 2 6 0s4 2 6 0M2 13c2-2 4 2 6 0s4 2 6 0" /></>,
-  collar: <><path d="M3 4l5 4 5-4M3 4l1 5 4-1 4 1 1-5" /></>,
-  sleeves: <><path d="M6 3L2 6l2 3 2-1v6h4V8l2 1 2-3-4-3" /></>,
+  collar: <><path d="M2 5.6C2 3.9 4.7 2.5 8 2.5s6 1.4 6 3.1" /><path d="M4.3 5.8C4.7 4.8 6.1 4.2 8 4.2s3.3.6 3.7 1.6" /><path d="M2 5.6L6.3 12 8 9.2 9.7 12 14 5.6" /></>,
+  sleeves: <><path d="M5.3 4.2v9.3h5.4V4.2" strokeDasharray="1.3 1.7" opacity=".5" /><path d="M5.5 2.6C6 3.6 6.8 4 8 4s2-.4 2.5-1.4" /><path d="M5.5 2.6L1.8 4.6l1.2 3.8 2.3-.9M10.5 2.6l3.7 2-1.2 3.8-2.3-.9" /></>,
+  kit: <><path d="M5.3 1.4L2.6 3l.9 2.2 1.6-.6v3.9h5.8V4.6l1.6.6.9-2.2-2.7-1.6c-.4.9-1.4 1.3-2.7 1.3S5.7 2.3 5.3 1.4z" /><path d="M5 10h6l.8 4.6H9.1L8 11.8l-1.1 2.8H4.2z" /></>,
   armband: <><rect x="3" y="5" width="10" height="6" rx="1" /><path d="M9.5 6.8a2 2 0 1 0 0 2.4" /></>,
   base: <><path d="M5 2.5L2 5l1.5 2.5L5 7v7h6V7l1.5.5L14 5l-3-2.5a3 3 0 0 1-6 0z" /></>,
   gear: <><circle cx="8" cy="8" r="2.2" /><path d="M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4" /></>,

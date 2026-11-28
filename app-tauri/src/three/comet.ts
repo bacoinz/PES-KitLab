@@ -208,6 +208,49 @@ export function shortsFitted(bodyFile: string, hemFile: string): Promise<[THREE.
         const e = wgt * wgt * (3 - 2 * wgt)
         np[i * 3] = p[0] + (q[0] - p[0]) * e; np[i * 3 + 2] = p[2] + (q[2] - p[2]) * e
       }
+      // seam: the leg piece's top edge is put exactly on the body's lower rim (the body is subdivided, the leg piece is
+      // not, so the two rims differed by a few mm and let the background or the shirt show through as a thin slit)
+      const edgeCount = (idx: ArrayLike<number>, P: Float32Array): Map<string, [number, number, number]> => {
+        const k = (i: number): string => P[i * 3].toFixed(4) + ',' + P[i * 3 + 1].toFixed(4) + ',' + P[i * 3 + 2].toFixed(4)
+        const m = new Map<string, [number, number, number]>()
+        for (let t = 0; t < idx.length; t += 3) for (const [a, b] of [[idx[t], idx[t + 1]], [idx[t + 1], idx[t + 2]], [idx[t + 2], idx[t]]]) {
+          const ka = k(a), kb = k(b), key = ka < kb ? ka + '|' + kb : kb + '|' + ka, e = m.get(key)
+          if (e) e[2]++; else m.set(key, [a, b, 1])
+        }
+        return m
+      }
+      const rim: [number[], number[]][] = []
+      for (const [a, b, n] of edgeCount(bi, bp).values()) if (n === 1 && bp[a * 3 + 1] < top + 0.05 && bp[b * 3 + 1] < top + 0.05) rim.push([B(a), B(b)])
+      const ringPos = new Map<string, number[]>() // hem top ring position → snapped position (all UV-split copies together)
+      const posKey = (i: number): string => hp[i * 3].toFixed(4) + ',' + hp[i * 3 + 1].toFixed(4) + ',' + hp[i * 3 + 2].toFixed(4)
+      for (const [a, b, n] of edgeCount(hi, hp).values()) {
+        if (n !== 1) continue
+        for (const v of [a, b]) {
+          if (hp[v * 3 + 1] < top - 0.03 || ringPos.has(posKey(v))) continue
+          let best = 0.03 * 0.03, q: number[] | null = null
+          for (const [s, e] of rim) {
+            const se = sub(e, s), t = Math.max(0, Math.min(1, dot(sub(H(v), s), se) / (dot(se, se) || 1e-12)))
+            const c = [s[0] + se[0] * t, s[1] + se[1] * t, s[2] + se[2] * t]
+            const d = dot(sub(H(v), c), sub(H(v), c))
+            if (d < best) { best = d; q = c }
+          }
+          if (q) ringPos.set(posKey(v), q)
+        }
+      }
+      const axis = (side: number): [number, number] => {
+        let n = 0, x = 0, z = 0
+        for (const [s] of rim) if (s[0] * side > 0) { n++; x += s[0]; z += s[2] }
+        return [x / (n || 1), z / (n || 1)]
+      }
+      const axes = [axis(1), axis(-1)]
+      for (let i = 0; i < np.length / 3; i++) {
+        const q = ringPos.get(posKey(i))
+        if (!q) continue
+        // …and tucked 1.5 mm under the body's rim (towards the leg's axis, 4 mm up): a chord of the leg piece between two
+        // snapped vertices can still miss the subdivided rim by a fraction of a mm, which then shows as a hairline
+        const [ax, az] = axes[q[0] > 0 ? 0 : 1], dx = ax - q[0], dz = az - q[2], l = Math.hypot(dx, dz) || 1
+        np[i * 3] = q[0] + (dx / l) * 0.0015; np[i * 3 + 1] = q[1] + 0.004; np[i * 3 + 2] = q[2] + (dz / l) * 0.0015
+      }
       const hem = hg.clone()
       hem.setAttribute('position', new THREE.BufferAttribute(np, 3))
       hem.computeVertexNormals()

@@ -75,6 +75,17 @@ export async function loadReferenceFromPath(path: string): Promise<void> {
   await useRef2.getState().load(new Blob([bytes], { type: MIME[ext] }), path.split(/[\\/]/).pop() ?? 'referência')
 }
 
+/** Loads an image from the web (http / https URL) as the reference. */
+export async function loadReferenceFromUrl(url: string): Promise<void> {
+  const u = url.trim()
+  if (!/^https?:\/\//i.test(u)) throw new Error('Escreve um endereço que comece por http:// ou https://')
+  const r = await window.kc.fetchUrl(u)
+  const ext = (u.split('?')[0].split('.').pop() ?? '').toLowerCase()
+  const type = r.mime.startsWith('image/') ? r.mime.split(';')[0] : MIME[ext]
+  if (!type) throw new Error('Esse endereço não é uma imagem (PNG, JPG, WebP, GIF ou BMP).')
+  await useRef2.getState().load(new Blob([r.data], { type }), decodeURIComponent(u.split('?')[0].split('/').pop() || 'referência'))
+}
+
 /** Paste (Ctrl+V) or drop an image anywhere over the viewer to use it as the reference. */
 export function useReferenceInput(onError: (msg: string) => void): void {
   useEffect(() => {
@@ -100,3 +111,4 @@ export function useReferenceInput(onError: (msg: string) => void): void {
 
 // exposed for scripted verification runs (KC_SCRIPT)
 ;(window as unknown as { __kcRef: typeof useRef2 }).__kcRef = useRef2
+;(window as unknown as { __kcRefUrl: typeof loadReferenceFromUrl }).__kcRefUrl = loadReferenceFromUrl

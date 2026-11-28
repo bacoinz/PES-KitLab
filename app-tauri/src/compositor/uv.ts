@@ -17,8 +17,9 @@ export const mirrorX = (pts: Pt[]): Pt[] => pts.map(([x, y]) => [S - x, y])
 export const rect = (x0: number, y0: number, x1: number, y1: number): Pt[] => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]
 
 // Comet models (2026-11): shorts island x 33..640, y 1167..1946; the top steps down 1167 → 1254 between x 265 and 345
-// bleed up to x 700 (the torso starts at 704) so mip-mapping at the waist never picks up shirt colours
-const SHORTS_POLY: Pt[] = [[0, 1160], [265, 1160], [300, 1236], [345, 1250], [700, 1250], [700, 1964], [0, 1964]]
+// bleed up to x 700 (the torso starts at 704) so mip-mapping at the waist never picks up shirt colours; above the back-centre
+// seam (y 1254) it reaches y 1224 (the short sleeves' underside ends at 1218), so the seam never shows a line of shirt colour
+const SHORTS_POLY: Pt[] = [[0, 1160], [400, 1160], [400, 1224], [700, 1224], [700, 1964], [0, 1964]]
 /** Long sleeves are a taper: cuff x≈7 spans y 218..566, shoulder x≈640 spans y 134..647 (socks only use x ≤ 370). */
 const LONG_SLEEVE: Pt[] = [[0, 128], [700, 128], [700, 656], [640, 656], [0, 576]]
 /** Short sleeve island, measured on the game's sleeve_short_001 UVs: the shoulder end is the curved sleeve cap

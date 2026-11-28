@@ -2,6 +2,25 @@
 
 All notable changes to PES KitLab. Newest first. Format based on [Keep a Changelog](https://keepachangelog.com/).
 
+## [Unreleased]
+### Added
+- **Collar categories**: the collar picker opens on one example per neckline (Square, Wide U, Deep square, V, Henley slit, Round with pointed fabric, Other collars); click a category to see its collars, "← Categories" goes back. The categories are a first pass sorted by eye.
+- **Images as masks**: a picture layer can now be the mask of another layer (white where it is opaque; for an image without transparency, where it is light), like patterns and textures already could.
+- **Reference image from the web**: the reference menu takes an image URL as well as a file. Its button moved to the bottom left of the viewer, next to a new **Light** menu (light, intensity, environment, background, moved out of the View menu).
+- **View menu** now holds the sample **Name and number** (they used to float over the viewer).
+- **Full kit camera view** as the first 3D view preset; new icons for the Sleeves, Collar and Full kit views.
+- **Developer tools** (Settings → 2D, 3D and previews): in the camera menu, save the current 3D camera as any preset view, copy all views as JSON, or reset them.
+- **Imported pictures are scaled down**: logos, sponsors, brands and crests are kept to at most 500 px on their longest side, other images and textures to 800 px (never enlarged). Kit textures imported as a base or into the Analyzer keep their full 2048 px layout.
+
+### Fixed
+- Fonts installed only for the current user (for example Gotham) fall back to the default font in some cases; they are now loaded from their file when the web view does not find them. Typographic family names that the web view does not know are no longer listed.
+- The 3D chest no longer shows a lighter rectangle under the collar: the collar's chest piece fills a hole in the shirt and each mesh had one-sided normals along that edge, so they now share one welded normal (also on the inside copies).
+- The collar previews (picker and thumbnails) no longer show a vertical strip down the middle: the shirt and the collar piece now share one welded normal along their edge.
+- The back of the kit was darker than the front in 3D: the key and fill lights followed the camera but the room's reflections did not. They turn with the camera now, so every side you look at is lit the same.
+- The collapsed categories row in the Designs panel is no longer cut off: the categories wrap onto several lines.
+- **Shorts, no more slits in 3D**: the thin slits along the back inseam (the shirt showed through) and round the thigh where the leg piece meets the body no longer appear. The inseam slit was shirt colour bleeding in through the texture filter at the back-centre seam, so the shorts texture now extends further past that edge (it stays inside the free area of the layout); the thigh slit was the subdivided body rim and the leg piece missing each other by a fraction of a millimetre, so the leg piece's top edge now sits exactly on the body's rim, tucked a hair under it.
+- **Shirt hem is symmetric in 3D**: the game's shirt hangs with a hem that is not level (the front 2 cm higher than the back and tilted) and a black notch at each side seam where the front and the back skirt are separate meshes. The preview now levels the hem and closes the side vents across both meshes. The hem stitching on the back also sits the same 18 px from the hem as the front (it was 34 px), so the dashes line up round the side seam.
+
 ## [0.6.0] - 2026-11-28
 First release of the 0.6 line. It rolls up everything since 0.5.0:
 

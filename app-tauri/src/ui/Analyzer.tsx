@@ -76,7 +76,7 @@ export function Analyzer(): JSX.Element {
   const pickFile = (): Promise<void> => guard(async () => {
     const [p] = await window.kc.pickFiles([{ name: 'Texturas', extensions: ['png', 'ftex', 'dds', 'jpg', 'jpeg', 'webp'] }])
     if (!p) return
-    const a = await assetFromFile(p)
+    const a = await assetFromFile(p, Infinity)
     take(a.name, a.dataUrl)
   })
   const fromGame = (): Promise<void> => guard(async () => {

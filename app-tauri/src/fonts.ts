@@ -28,12 +28,34 @@ export async function refreshFonts(): Promise<void> {
   } catch { /* keep the current list */ }
 }
 
+/** Fonts installed for the user only may be invisible to the web view: when a family does not resolve, load its file. */
+const loadedFiles = new Set<string>()
+function resolves(family: string): boolean {
+  const c = new OffscreenCanvas(10, 10).getContext('2d')!
+  const w = (f: string): number => { c.font = `100px ${f}`; return c.measureText('Hamburgefonstiv 0123').width }
+  return w(`"${family}", serif`) !== w('serif') || w(`"${family}", monospace`) !== w('monospace')
+}
+async function loadUserFonts(): Promise<void> {
+  try {
+    for (const [family, italic, path] of await window.kc.userFontFiles()) {
+      if (loadedFiles.has(path)) continue
+      loadedFiles.add(path)
+      if (!italic && resolves(family)) continue
+      try {
+        const face = new FontFace(family, (await window.kc.readFile(path)).buffer as ArrayBuffer, { style: italic ? 'italic' : 'normal' })
+        document.fonts.add(await face.load())
+      } catch { /* a broken font file is skipped */ }
+    }
+  } catch { /* keep going without them */ }
+}
+
 let started = false
 export function startFontWatcher(): void {
   if (started) return
   started = true
   void refreshFonts()
-  window.addEventListener('focus', () => { void refreshFonts() })
+  void loadUserFonts()
+  window.addEventListener('focus', () => { void refreshFonts(); void loadUserFonts() })
   document.addEventListener('visibilitychange', () => { if (!document.hidden) void refreshFonts() })
   setInterval(() => { if (!document.hidden) void refreshFonts() }, 4000)
 }

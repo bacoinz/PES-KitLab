@@ -106,6 +106,7 @@ export function Settings(): JSX.Element {
           <label>Intensidade</label><input type="number" min={0} max={100} defaultValue={Number(ls('kc.light', '40'))} onChange={(e) => lsSet('kc.light', String(Math.max(0, Math.min(100, Number(e.target.value) || 0))))} />
           <label>Camisola</label>{sel(ls('kc.tucked', '0'), [['0', 'Por fora dos calções'], ['1', 'Por dentro dos calções']], (v) => lsSet('kc.tucked', v))}
         </div>
+        <label className="check" title="Mostra, no menu da câmara do editor, a ferramenta para guardar as vistas 3D predefinidas"><input type="checkbox" defaultChecked={ls('kc.dev', '0') === '1'} onChange={(e) => lsSet('kc.dev', e.target.checked ? '1' : '0')} /> Ferramentas de desenvolvedor (guardar vistas 3D)</label>
         <div className="set-sub">Textura 2D</div>
         <label className="check"><input type="checkbox" checked={showBg} onChange={(e) => { setShowBg(e.target.checked); lsSet('kc.showTexBg', e.target.checked ? '1' : '0') }} /> Pintar o fundo (zonas que o jogo não usa)</label>
         <label className="check"><input type="checkbox" checked={outline} onChange={(e) => { setOutline(e.target.checked); lsSet('kc.tplOutline', e.target.checked ? '1' : '0') }} /> Mostrar os contornos do template</label>

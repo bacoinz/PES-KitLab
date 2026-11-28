@@ -79,6 +79,7 @@ export const kc: KcApi & { launchGame(): Promise<string> } = {
   listNumberSets: () => call('list_number_sets'),
 
   listFonts: () => call<string[]>('list_fonts'),
+  userFontFiles: () => call<[string, boolean, string][]>('user_font_files'),
   readFile: async (path) => new Uint8Array(await call<ArrayBuffer>('read_file', { path })),
   decodeImageFile: async (path) => rgba(await call<ArrayBuffer>('decode_image_file', { path })),
   fetchUrl: async (url) => {

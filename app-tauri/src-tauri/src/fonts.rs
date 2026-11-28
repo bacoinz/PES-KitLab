@@ -9,7 +9,9 @@ use std::sync::Mutex;
 use std::time::SystemTime;
 
 type Key = (u64, SystemTime);
-static CACHE: Mutex<Option<HashMap<PathBuf, (Key, Vec<String>)>>> = Mutex::new(None);
+/// A family name read from a file; `typo` = from name id 16 (the typographic family, e.g. "Montserrat" for "Montserrat Black").
+type Fam = (String, bool);
+static CACHE: Mutex<Option<HashMap<PathBuf, (Key, Vec<Fam>)>>> = Mutex::new(None);
 
 fn be16(b: &[u8], p: usize) -> usize { b.get(p..p + 2).map(|s| u16::from_be_bytes([s[0], s[1]]) as usize).unwrap_or(0) }
 fn be32(b: &[u8], p: usize) -> usize { b.get(p..p + 4).map(|s| u32::from_be_bytes([s[0], s[1], s[2], s[3]]) as usize).unwrap_or(0) }
@@ -24,7 +26,7 @@ fn read_at(f: &mut File, off: u64, len: usize) -> Option<Vec<u8>> {
 }
 
 /// Family names (name ids 1 and 16) of one font inside the file (`base` = its offset table).
-fn font_families(f: &mut File, base: u64, out: &mut BTreeSet<String>) -> Option<()> {
+fn font_families(f: &mut File, base: u64, out: &mut BTreeSet<Fam>) -> Option<()> {
     let head = read_at(f, base, 12)?;
     let n = be16(&head, 4);
     if n == 0 || n > 200 { return None; }
@@ -53,13 +55,13 @@ fn font_families(f: &mut File, base: u64, out: &mut BTreeSet<String>) -> Option<
         }
         if let Some((_, s)) = best {
             let s = s.trim().to_string();
-            if !s.is_empty() && !s.starts_with('@') { out.insert(s); }
+            if !s.is_empty() && !s.starts_with('@') { out.insert((s, id == 16)); }
         }
     }
     Some(())
 }
 
-fn file_families(path: &PathBuf) -> Vec<String> {
+fn file_families(path: &PathBuf) -> Vec<Fam> {
     let Ok(mut f) = File::open(path) else { return vec![] };
     let Some(h) = read_at(&mut f, 0, 12) else { return vec![] };
     let mut set = BTreeSet::new();
@@ -72,6 +74,24 @@ fn file_families(path: &PathBuf) -> Vec<String> {
     set.into_iter().collect()
 }
 
+/// Fonts installed for the current user only (`%LOCALAPPDATA%\Microsoft\Windows\Fonts`): (legacy family, italic, file).
+/// The web view does not always see these, so the app loads them from the file when the family does not resolve.
+pub fn user_font_files() -> Vec<(String, bool, String)> {
+    let Ok(l) = std::env::var("LOCALAPPDATA") else { return vec![] };
+    let dir = PathBuf::from(l).join("Microsoft").join("Windows").join("Fonts");
+    let Ok(rd) = std::fs::read_dir(&dir) else { return vec![] };
+    let mut out = vec![];
+    for e in rd.flatten() {
+        let p = e.path();
+        let ext = p.extension().map(|x| x.to_string_lossy().to_lowercase()).unwrap_or_default();
+        if !matches!(ext.as_str(), "ttf" | "otf") { continue; }
+        let Some(fam) = file_families(&p).into_iter().find(|f| !f.1).map(|f| f.0) else { continue };
+        let stem = p.file_stem().map(|x| x.to_string_lossy().to_lowercase()).unwrap_or_default();
+        out.push((fam, stem.contains("italic") || stem.contains("oblique"), p.to_string_lossy().into_owned()));
+    }
+    out
+}
+
 pub fn list_fonts() -> Vec<String> {
     let mut dirs = vec![];
     dirs.push(PathBuf::from(std::env::var("WINDIR").or_else(|_| std::env::var("SystemRoot")).unwrap_or_else(|_| "C:\\Windows".into())).join("Fonts"));
@@ -79,7 +99,7 @@ pub fn list_fonts() -> Vec<String> {
     let mut guard = CACHE.lock().unwrap();
     let cache = guard.get_or_insert_with(HashMap::new);
     let mut seen = std::collections::HashSet::new();
-    let mut all = BTreeSet::new();
+    let mut all: BTreeSet<Fam> = BTreeSet::new();
     for d in dirs {
         let Ok(rd) = std::fs::read_dir(&d) else { continue };
         for e in rd.flatten() {
@@ -97,7 +117,10 @@ pub fn list_fonts() -> Vec<String> {
         }
     }
     cache.retain(|p, _| seen.contains(p)); // uninstalled fonts leave the list
-    let mut v: Vec<String> = all.into_iter().collect();
+    // the web view only knows the legacy family (name id 1: "Montserrat Black" when only that weight is installed):
+    // a typographic family name nobody has as a legacy name would fall back to the default font, so it is left out
+    let legacy: BTreeSet<&String> = all.iter().filter(|f| !f.1).map(|f| &f.0).collect();
+    let mut v: Vec<String> = all.iter().filter(|f| !f.1 || legacy.contains(&f.0)).map(|f| f.0.clone()).collect::<BTreeSet<_>>().into_iter().collect();
     v.sort_by_key(|s| s.to_lowercase());
     v
 }

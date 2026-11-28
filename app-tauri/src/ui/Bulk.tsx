@@ -1,6 +1,6 @@
 import { askConfirm } from './dialogs'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useApp, assetFromUrl, gameKitColors } from '../state'
+import { useApp, assetFromUrl, gameKitColors, MAX_LOGO } from '../state'
 import type { Asset, TeamProject, Logos } from '../model/design'
 import { defaultLogos, SLOT_LABEL, slotOrder } from '../model/design'
 import { TEMPLATES, generateSet, teamColorsFromPalette } from '../model/templates'
@@ -142,9 +142,9 @@ export function Bulk(): JSX.Element {
         if (/^#[0-9a-f]{6}$/i.test(r[2] ?? '')) patch.c1 = r[2]
         if (/^#[0-9a-f]{6}$/i.test(r[3] ?? '')) patch.c2 = r[3]
         if (/^#[0-9a-f]{6}$/i.test(r[4] ?? '')) patch.c3 = r[4]
-        if (r[5]) patch.crest = await assetFromUrl(r[5]).catch(() => undefined)
-        if (r[6]) patch.brand = await assetFromUrl(r[6]).catch(() => undefined)
-        if (r[7]) patch.sponsor = await assetFromUrl(r[7]).catch(() => undefined)
+        if (r[5]) patch.crest = await assetFromUrl(r[5], MAX_LOGO).catch(() => undefined)
+        if (r[6]) patch.brand = await assetFromUrl(r[6], MAX_LOGO).catch(() => undefined)
+        if (r[7]) patch.sponsor = await assetFromUrl(r[7], MAX_LOGO).catch(() => undefined)
         setTimeout(() => setRow(id, patch), 600)
       }
       notify('ok', `${recs.length} linhas importadas`)
@@ -181,9 +181,9 @@ export function Bulk(): JSX.Element {
         </div>
         <div className="bs-group">
           <b>Para todas as equipas</b>
-          <span className="inline">Badge manga direita: {badge && <img className="logo-thumb" src={badge.dataUrl} alt="" />}<AssetPicker label={badge ? 'Trocar' : 'Escolher'} onPick={setBadge} />{badge && <button className="btn tiny ghost" onClick={() => setBadge(undefined)}>✕</button>}</span>
-          <span className="inline">Marca: {brand && <img className="logo-thumb" src={brand.dataUrl} alt="" />}<AssetPicker label={brand ? 'Trocar' : 'Escolher'} folderHint="MARCAS" onPick={setBrand} />{brand && <button className="btn tiny ghost" onClick={() => setBrand(undefined)}>✕</button>}</span>
-          <span className="inline">Patrocinador: {sponsor && <img className="logo-thumb" src={sponsor.dataUrl} alt="" />}<AssetPicker label={sponsor ? 'Trocar' : 'Escolher'} onPick={setSponsor} />{sponsor && <button className="btn tiny ghost" onClick={() => setSponsor(undefined)}>✕</button>}</span>
+          <span className="inline">Badge manga direita: {badge && <img className="logo-thumb" src={badge.dataUrl} alt="" />}<AssetPicker label={badge ? 'Trocar' : 'Escolher'} max={MAX_LOGO} onPick={setBadge} />{badge && <button className="btn tiny ghost" onClick={() => setBadge(undefined)}>✕</button>}</span>
+          <span className="inline">Marca: {brand && <img className="logo-thumb" src={brand.dataUrl} alt="" />}<AssetPicker label={brand ? 'Trocar' : 'Escolher'} folderHint="MARCAS" max={MAX_LOGO} onPick={setBrand} />{brand && <button className="btn tiny ghost" onClick={() => setBrand(undefined)}>✕</button>}</span>
+          <span className="inline">Patrocinador: {sponsor && <img className="logo-thumb" src={sponsor.dataUrl} alt="" />}<AssetPicker label={sponsor ? 'Trocar' : 'Escolher'} max={MAX_LOGO} onPick={setSponsor} />{sponsor && <button className="btn tiny ghost" onClick={() => setSponsor(undefined)}>✕</button>}</span>
           <label className="check"><input type="checkbox" checked={emblemInGame} onChange={(e) => setEmblemInGame(e.target.checked)} /> Atualizar emblemas no jogo</label>
         </div>
         <div className="bs-group actions">
@@ -227,13 +227,13 @@ export function Bulk(): JSX.Element {
               ))}
             </div>
             <div className="br-logos">
-              <AssetPicker label="Emblema" folderHint="LOGOS" onPick={async (a) => {
+              <AssetPicker label="Emblema" folderHint="LOGOS" max={MAX_LOGO} onPick={async (a) => {
                 const pal = palette(trim(await loadAsset(a)), 5)
                 const [c1, c2, c3] = teamColorsFromPalette(pal)
                 setRow(r.teamId, { crest: a, c1, c2, c3, project: undefined })
               }} />
-              <AssetPicker label={r.brand ? 'Marca ✓' : 'Marca'} folderHint="MARCAS" onPick={(brand) => setRow(r.teamId, { brand, project: undefined })} />
-              <AssetPicker label={r.sponsor ? 'Patroc. ✓' : 'Patroc.'} onPick={(sponsor) => setRow(r.teamId, { sponsor, project: undefined })} />
+              <AssetPicker label={r.brand ? 'Marca ✓' : 'Marca'} folderHint="MARCAS" max={MAX_LOGO} onPick={(brand) => setRow(r.teamId, { brand, project: undefined })} />
+              <AssetPicker label={r.sponsor ? 'Patroc. ✓' : 'Patroc.'} max={MAX_LOGO} onPick={(sponsor) => setRow(r.teamId, { sponsor, project: undefined })} />
             </div>
             <div className="br-kits">
               {r.thumbs ? slots.map((s) => r.thumbs![s] && <img key={s} src={r.thumbs![s]} title={SLOT_LABEL[s]} alt={s} />) : <span className="muted small">por gerar</span>}

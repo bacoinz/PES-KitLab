@@ -63,8 +63,39 @@ function toGeometry(m: MeshDto): THREE.BufferGeometry {
   g.setAttribute('uv', new THREE.BufferAttribute(m.uvs, 2))
   if (m.normals) g.setAttribute('normal', new THREE.BufferAttribute(m.normals, 3))
   g.setIndex(new THREE.BufferAttribute(m.indices, 1))
-  if (!m.normals) g.computeVertexNormals()
+  if (!m.normals) { g.computeVertexNormals(); weldNormals(g) }
   return g
+}
+
+/** Vertices at the same place (texture seams, separate pieces of one cloth) share one averaged normal: no shading step along a seam. */
+function weldNormals(g: THREE.BufferGeometry): void {
+  const p = g.getAttribute('position').array as Float32Array, n = g.getAttribute('normal').array as Float32Array
+  const sum = new Map<string, [number, number, number]>()
+  const key = (i: number): string => Math.round(p[i * 3] * 2000) + ',' + Math.round(p[i * 3 + 1] * 2000) + ',' + Math.round(p[i * 3 + 2] * 2000)
+  for (let i = 0; i < p.length / 3; i++) {
+    const k = key(i), t = sum.get(k) ?? [0, 0, 0]
+    t[0] += n[i * 3]; t[1] += n[i * 3 + 1]; t[2] += n[i * 3 + 2]; sum.set(k, t)
+  }
+  for (let i = 0; i < p.length / 3; i++) {
+    const t = sum.get(key(i))!, l = Math.hypot(t[0], t[1], t[2]) || 1
+    n[i * 3] = t[0] / l; n[i * 3 + 1] = t[1] / l; n[i * 3 + 2] = t[2] / l
+  }
+  g.getAttribute('normal').needsUpdate = true
+}
+
+/** Vertices at the same place in any of these meshes share one averaged normal. */
+export function weldNormalsAcross(gs: THREE.BufferGeometry[]): void {
+  const key = (p: Float32Array, i: number): string => Math.round(p[i * 3] * 2000) + ',' + Math.round(p[i * 3 + 1] * 2000) + ',' + Math.round(p[i * 3 + 2] * 2000)
+  const sum = new Map<string, [number, number, number]>()
+  for (const g of gs) {
+    const p = g.getAttribute('position').array as Float32Array, n = g.getAttribute('normal').array as Float32Array
+    for (let i = 0; i < p.length / 3; i++) { const k = key(p, i), t = sum.get(k) ?? [0, 0, 0]; t[0] += n[i * 3]; t[1] += n[i * 3 + 1]; t[2] += n[i * 3 + 2]; sum.set(k, t) }
+  }
+  for (const g of gs) {
+    const p = g.getAttribute('position').array as Float32Array, n = g.getAttribute('normal').array as Float32Array
+    for (let i = 0; i < p.length / 3; i++) { const t = sum.get(key(p, i))!, l = Math.hypot(t[0], t[1], t[2]) || 1; n[i * 3] = t[0] / l; n[i * 3 + 1] = t[1] / l; n[i * 3 + 2] = t[2] / l }
+    g.getAttribute('normal').needsUpdate = true
+  }
 }
 
 /** Captain armband: a band round the player's left upper arm, mapped to texture x 0..512, y 0..128. */
@@ -250,10 +281,11 @@ function sockGeometry(side: 0 | 1): THREE.BufferGeometry {
   return g
 }
 
-export type CamView = 'front' | 'back' | 'side' | 'sideR' | 'threeL' | 'threeR' | 'threeBack' | 'shorts' | 'socks' | 'collar' | 'sleeve'
+export type CamView = 'all' | 'front' | 'back' | 'side' | 'sideR' | 'threeL' | 'threeR' | 'threeBack' | 'shorts' | 'socks' | 'collar' | 'sleeve'
 
 /** Camera presets: [position, target] */
 export const CAMS: Record<CamView, [[number, number, number], [number, number, number]]> = {
+  all: [[0, 0.95, 3.5], [0, 0.82, 0]], // the whole kit: shirt, shorts and socks
   front: [[0, 1.15, 2.6], [0, 1.0, 0]],
   back: [[0, 1.15, -2.6], [0, 1.0, 0]],
   side: [[2.6, 1.15, 0], [0, 1.0, 0]], // player's left
@@ -265,6 +297,18 @@ export const CAMS: Record<CamView, [[number, number, number], [number, number, n
   collar: [[0, 1.66, 1.35], [0, 1.42, 0]],
   shorts: [[0.25, 0.85, 1.55], [0, 0.76, 0]],
   socks: [[0.3, 0.5, 1.45], [0, 0.36, 0]]
+}
+
+/** Developer tool: camera presets saved by hand are kept in localStorage and replace the built-in ones. */
+export const CAMS_BUILTIN: typeof CAMS = JSON.parse(JSON.stringify(CAMS))
+try { Object.assign(CAMS, JSON.parse(localStorage.getItem('kc.cams') ?? '{}')) } catch { /* no storage */ }
+export function saveCam(view: CamView, p: [number, number, number], t: [number, number, number]): void {
+  CAMS[view] = [p, t]
+  try { localStorage.setItem('kc.cams', JSON.stringify(Object.fromEntries((Object.keys(CAMS) as CamView[]).filter((k) => JSON.stringify(CAMS[k]) !== JSON.stringify(CAMS_BUILTIN[k])).map((k) => [k, CAMS[k]])))) } catch { /* no storage */ }
+}
+export function resetCams(): void {
+  Object.assign(CAMS, JSON.parse(JSON.stringify(CAMS_BUILTIN)))
+  try { localStorage.removeItem('kc.cams') } catch { /* no storage */ }
 }
 
 /** Lighting presets: [environment strength, key light strength, key colour, key position, fill strength, fill position]. */
@@ -445,6 +489,7 @@ export function KitViewer({ texture, version = 0, collar, longSleeves, shortsMod
       const az = ctl.getAzimuthalAngle()
       s.key.position.copy(s.key.userData.base).applyAxisAngle(UP, az)
       s.fill.position.copy(s.fill.userData.base).applyAxisAngle(UP, az)
+      scene.environmentRotation.y = az // the room's reflections turn with the camera too, so the back is lit like the front
       ctl.update(); renderer.render(scene, cam); s.raf = requestAnimationFrame(loop)
     }
     // game pieces: front faces only, plus an inside-out copy lit like the outside (folds show the cloth's other side
@@ -457,6 +502,15 @@ export function KitViewer({ texture, version = 0, collar, longSleeves, shortsMod
     // scripted checks: point the camera anywhere
     ;(window as unknown as { __kcView: unknown }).__kcView = (p: [number, number, number], t: [number, number, number]): void => {
       if (st.current) st.current.fly = { pos: new THREE.Vector3(...p), target: new THREE.Vector3(...t), t: 0 }
+    }
+    // the camera now, as a preset would store it (the narrow-viewport pull undone): [position, target]
+    ;(window as unknown as { __kcGetView: unknown }).__kcGetView = (): [[number, number, number], [number, number, number]] | null => {
+      const s = st.current
+      if (!s) return null
+      const pull = Math.max(1, 1.1 / Math.max(0.2, s.cam.aspect))
+      const p = s.cam.position.clone().sub(s.ctl.target).multiplyScalar(1 / pull).add(s.ctl.target)
+      const r = (v: number): number => Math.round(v * 1000) / 1000
+      return [[r(p.x), r(p.y), r(p.z)], [r(s.ctl.target.x), r(s.ctl.target.y), r(s.ctl.target.z)]]
     }
     loop()
     return () => {
@@ -529,46 +583,84 @@ export function KitViewer({ texture, version = 0, collar, longSleeves, shortsMod
           }
           return { ...m, positions: P, normals: null, indices: new Uint16Array(keep) }
         })
-        // the game's shirt has side vents at the hem (open slits): close them in the preview by pulling the two
-        // edges of each slit together
-        const closeVents = (ms: typeof gameShirt): typeof gameShirt => ms.map((m) => {
-          const P = new Float32Array(m.positions), I = m.indices
-          const key = (i: number): string => P[i * 3].toFixed(4) + ',' + P[i * 3 + 1].toFixed(4) + ',' + P[i * 3 + 2].toFixed(4)
-          const count = new Map<string, number>(), ends = new Map<string, number[]>(), linked = new Set<string>()
-          for (let t = 0; t < I.length; t += 3) for (const [a, b] of [[I[t], I[t + 1]], [I[t + 1], I[t + 2]], [I[t + 2], I[t]]]) {
-            const ka = key(a), kb = key(b), k = ka < kb ? ka + '|' + kb : kb + '|' + ka
-            count.set(k, (count.get(k) ?? 0) + 1); ends.set(k, [a, b]); linked.add(k)
+        // the game's shirt is an unposed cloth mesh: its hem is not level (front and back at different heights, the front
+        // tilted) and the side vents are open slits between the front piece and the back skirt (separate meshes). For
+        // the preview the hem is levelled (the cloth between the hem and 12 cm up follows) and each slit is closed by
+        // pulling the two edges of the vent together, across meshes, so the hem reads as one clean, symmetric edge
+        const closeVents = (ms: typeof gameShirt): typeof gameShirt => {
+          const Ps = ms.map((m) => new Float32Array(m.positions))
+          const key = (P: Float32Array, i: number): string => P[i * 3].toFixed(4) + ',' + P[i * 3 + 1].toFixed(4) + ',' + P[i * 3 + 2].toFixed(4)
+          type Ref = [number, number] // mesh, vertex
+          const edgesOf = (): { count: Map<string, number>; ends: Map<string, [Ref, Ref]> } => {
+            const count = new Map<string, number>(), ends = new Map<string, [Ref, Ref]>()
+            ms.forEach((m, mi) => {
+              const P = Ps[mi], I = m.indices
+              for (let t = 0; t < I.length; t += 3) for (const [a, b] of [[I[t], I[t + 1]], [I[t + 1], I[t + 2]], [I[t + 2], I[t]]]) {
+                const ka = key(P, a), kb = key(P, b), k = ka < kb ? ka + '|' + kb : kb + '|' + ka
+                count.set(k, (count.get(k) ?? 0) + 1); ends.set(k, [[mi, a], [mi, b]])
+              }
+            })
+            return { count, ends }
           }
-          const edgeVerts = new Set<number>()
-          for (const [k, n] of count) if (n === 1) for (const v of ends.get(k)!) if (Math.abs(P[v * 3]) > 0.14 && P[v * 3 + 1] > 0.88 && P[v * 3 + 1] < 1.25) edgeVerts.add(v)
-          const joined = (a: number, b: number): boolean => { const ka = key(a), kb = key(b); return linked.has(ka < kb ? ka + '|' + kb : kb + '|' + ka) }
-          const vs = [...edgeVerts]
-          const moved = new Set<number>()
+          // 1. level the hem: its height by angle round the body (lowest open-edge point, gaps filled), pulled to the median
+          let { count, ends } = edgesOf()
+          const open: Ref[] = []
+          for (const [k, n] of count) if (n === 1) for (const r of ends.get(k)!) open.push(r)
+          const low = open.filter(([mi, i]) => Ps[mi][i * 3 + 1] < 0.93)
+          if (low.length >= 12) {
+            const cx = low.reduce((s, [mi, i]) => s + Ps[mi][i * 3], 0) / low.length, cz = low.reduce((s, [mi, i]) => s + Ps[mi][i * 3 + 2], 0) / low.length
+            const NB = 120, az = (x: number, z: number): number => Math.atan2(z - cz, x - cx)
+            const bin = (a: number): number => Math.min(NB - 1, Math.floor(((a + Math.PI) / (2 * Math.PI)) * NB))
+            const prof = new Array<number>(NB).fill(NaN)
+            for (const [mi, i] of low) { const b = bin(az(Ps[mi][i * 3], Ps[mi][i * 3 + 2])), y = Ps[mi][i * 3 + 1]; if (!(prof[b] <= y)) prof[b] = y }
+            const known = prof.map((v, i) => (Number.isNaN(v) ? -1 : i)).filter((i) => i >= 0)
+            if (known.length >= 8) {
+              for (let b = 0; b < NB; b++) {
+                if (!Number.isNaN(prof[b])) continue
+                let p = b, n = b
+                while (Number.isNaN(prof[p % NB])) p = (p + NB - 1) % NB
+                while (Number.isNaN(prof[n % NB])) n = (n + 1) % NB
+                const dp = (b - p + NB) % NB, dn = (n - b + NB) % NB, t = dp / ((dp + dn) || 1)
+                prof[b] = prof[p] + (prof[n] - prof[p]) * t
+              }
+              const sorted = [...prof].sort((a, b) => a - b), level = sorted[NB >> 1]
+              const SPAN = 0.12
+              for (const P of Ps) for (let i = 0; i < P.length; i += 3) {
+                const h = prof[bin(az(P[i], P[i + 2]))], w = Math.max(0, Math.min(1, 1 - (P[i + 1] - h) / SPAN))
+                if (w > 0) P[i + 1] += (level - h) * (w * w * (3 - 2 * w))
+              }
+              ;({ count, ends } = edgesOf())
+            }
+          }
+          // 2. close the vents: open-edge vertices at the sides are pulled to the middle of the nearest one across the slit
+          const linked = new Set(count.keys())
+          const vs: Ref[] = []
+          for (const [k, n] of count) if (n === 1) for (const r of ends.get(k)!) { const [mi, v] = r; const P = Ps[mi]; if (Math.abs(P[v * 3]) > 0.14 && P[v * 3 + 1] > 0.88 && P[v * 3 + 1] < 1.25) vs.push(r) }
+          const joined = (a: Ref, b: Ref): boolean => { const ka = key(Ps[a[0]], a[1]), kb = key(Ps[b[0]], b[1]); return linked.has(ka < kb ? ka + '|' + kb : kb + '|' + ka) }
+          const pos = (r: Ref, k: number): number => Ps[r[0]][r[1] * 3 + k]
+          const to = new Map<string, number[]>() // vertex position before the move → where it goes (all copies at that spot follow)
+          const moved = new Set<string>()
           for (const a of vs) {
-            if (moved.has(a)) continue
-            let best = Infinity, bb = -1
+            const ka = key(Ps[a[0]], a[1])
+            if (moved.has(ka)) continue
+            let best = Infinity, bb: Ref | null = null
             for (const b of vs) {
-              if (b === a || moved.has(b) || key(a) === key(b) || joined(a, b) || Math.abs(P[a * 3 + 1] - P[b * 3 + 1]) > 0.01 || P[a * 3] * P[b * 3] < 0) continue
-              const d = (P[a * 3] - P[b * 3]) ** 2 + (P[a * 3 + 1] - P[b * 3 + 1]) ** 2 + (P[a * 3 + 2] - P[b * 3 + 2]) ** 2
+              const kb = key(Ps[b[0]], b[1])
+              if (kb === ka || moved.has(kb) || joined(a, b) || Math.abs(pos(a, 1) - pos(b, 1)) > 0.01 || pos(a, 0) * pos(b, 0) < 0) continue
+              const d = (pos(a, 0) - pos(b, 0)) ** 2 + (pos(a, 1) - pos(b, 1)) ** 2 + (pos(a, 2) - pos(b, 2)) ** 2
               if (d < best) { best = d; bb = b }
             }
-            if (bb < 0 || best > 0.03 * 0.03) continue
-            for (let k = 0; k < 3; k++) { const mid = (P[a * 3 + k] + P[bb * 3 + k]) / 2; P[a * 3 + k] = mid; P[bb * 3 + k] = mid }
-            moved.add(a); moved.add(bb)
+            if (!bb || best > 0.03 * 0.03) continue
+            const mid = [0, 1, 2].map((k) => (pos(a, k) + pos(bb!, k)) / 2)
+            to.set(ka, mid); to.set(key(Ps[bb[0]], bb[1]), mid)
+            moved.add(ka); moved.add(key(Ps[bb[0]], bb[1]))
           }
-          // vertex copies (UV seams) at a moved vertex's original position follow it
-          const O = m.positions
-          const okey = (i: number): string => O[i * 3].toFixed(4) + ',' + O[i * 3 + 1].toFixed(4) + ',' + O[i * 3 + 2].toFixed(4)
-          const to = new Map<string, number>()
-          for (const v of moved) to.set(okey(v), v)
-          for (let i = 0; i < P.length / 3; i++) {
-            const v = to.get(okey(i))
-            if (v === undefined || v === i) continue
-            P[i * 3] = P[v * 3]; P[i * 3 + 1] = P[v * 3 + 1]; P[i * 3 + 2] = P[v * 3 + 2]
-          }
-          // copies of the moved vertices at the same original position follow
-          return { ...m, positions: P, normals: null }
-        })
+          return ms.map((m, mi) => {
+            const P = Ps[mi], O = new Float32Array(P)
+            for (let i = 0; i < P.length / 3; i++) { const t = to.get(key(O, i)); if (t) { P[i * 3] = t[0]; P[i * 3 + 1] = t[1]; P[i * 3 + 2] = t[2] } }
+            return { ...m, positions: P, normals: null }
+          })
+        }
         const gameCollarLen = gameCollar.length
         // a copy: the arrays from loadModel are cached (pushing into them kept old sleeves in every later build)
         const gameParts = useGame ? [...gameCollar, ...closeVents(cutShirt(gameShirt)), ...gameSleeve] : [...gameCollar]
@@ -584,15 +676,18 @@ export function KitViewer({ texture, version = 0, collar, longSleeves, shortsMod
           const collarCount = gameCollarLen
           // with the game's sleeves the template's armband sleeve is not used: add the armband band itself
           if (bandFit) s.group.add(armbandMesh(s.mat, bandFit))
-          for (const [mi, m] of gameParts.entries()) {
-            // collar pieces: the game's normals make the flaps lighter than the shirt under them — rebuild them
-            const g = toGeometry(mi < collarCount ? { ...m, normals: null } : m)
+          // the collar's chest piece fills a hole in the shirt: where their edges meet the vertices share one normal
+          // (each mesh alone has one-sided normals along that edge, which showed as a step in the shading)
+          const built = gameParts.map((m, mi) => toGeometry(mi < collarCount ? { ...m, normals: null } : m))
+          weldNormalsAcross(built.slice(0, collarCount + (useGame ? gameShirt.length : 0)))
+          for (const [mi, g] of built.entries()) {
             s.group.add(new THREE.Mesh(g, s.front))
             const inside = g.clone()
             const idx = inside.getIndex()!.array as Uint16Array | Uint32Array
             for (let t = 0; t < idx.length; t += 3) { const a = idx[t + 1]; idx[t + 1] = idx[t + 2]; idx[t + 2] = a }
             inside.getIndex()!.needsUpdate = true
-            inside.computeVertexNormals()
+            // the flipped copy faces the other way: its normals are the welded ones of the outside, turned round
+            if (mi < collarCount + (useGame ? gameShirt.length : 0)) { const gn = g.getAttribute('normal').array as Float32Array, nn = new Float32Array(gn.length); for (let q = 0; q < gn.length; q++) nn[q] = -gn[q]; inside.setAttribute('normal', new THREE.BufferAttribute(nn, 3)) } else inside.computeVertexNormals()
             s.group.add(new THREE.Mesh(inside, s.front))
           }
           setNoModels(false)
