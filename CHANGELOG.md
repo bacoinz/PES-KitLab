@@ -2,6 +2,22 @@
 
 All notable changes to PES KitLab. Newest first. Format based on [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.6.0] - 2026-11-28
+First release of the 0.6 line. It rolls up everything since 0.5.0:
+
+### Added
+- **Analyzer** tab: turns any kit texture (PNG, FTEX or a kit read from the game) into editable layers, with zoom, rectangle / lasso selection, merge, undo / redo and a before / after view. Generated layers can be saved to the Library.
+- **Shareable `.kitlab` files**: export a kit with everything it uses (layers, colours, fabrics, numbers, names, crest, brand, images) and import it on any team, choosing the target slot.
+- **Pattern generator** (stripes, bands, halves and quarters, sash, 70s retro, Italian classic) and **Colour variants** (inverted, complementary, analogous, triad, darker) that fill free kit slots in one undoable step.
+- **Reference image** with a floating window over the 3D and 2D views and an eyedropper that reads from it.
+- **Recent Kits** home page: your last saved teams with a turning 3D preview.
+- **Command palette (Ctrl+K)** and fully rebindable keyboard shortcuts.
+- **Legibility check** for names and numbers (WCAG contrast).
+- Revamped interface: new icons, darker palette, "View ▾" and "Export ▾" menus, a single "Add layer" menu, collapsible sections that remember their state.
+
+### Changed
+- New logo (green rounded square, dark shirt and a white lab flask) and the Sora typeface for the "PES KitLab" wordmark.
+
 ## [0.5.67] - 2026-11-28
 ### Changed
 - The flask in the logo is smaller, so it sits comfortably inside the shirt.

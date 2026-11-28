@@ -25,6 +25,15 @@ O PES KitLab faz a cadeia toda:
 
 Só escreve os ficheiros que são dele, por isso desfazer tudo é um botão.
 
+## Destaques da 0.6
+
+- **Analisador: qualquer textura vira camadas editáveis.** Carrega um PNG, um FTEX ou um kit do jogo e recebes camadas reais, para juntar, recolorir e guardar na Biblioteca.
+- **Partilha kits com ficheiros `.kitlab`.** Um ficheiro leva as camadas, cores, tecidos, números, nomes, emblema, marca e imagens. Importa-o em qualquer equipa.
+- **Gerador de padrões e variantes de cor.** Escolhe um estilo, recebes um kit completo editável e cria versões invertidas, complementares ou em tríade nos espaços livres.
+- **Janela de imagem de referência** sobre a vista 3D e 2D, com conta-gotas que lê dela.
+- **Página inicial Recentes** com pré-visualização 3D a rodar das últimas equipas guardadas.
+- **Paleta de comandos (Ctrl+K)** e atalhos configuráveis, mais uma **verificação de legibilidade** de nomes e números.
+
 ## O que faz
 
 **Editor**
