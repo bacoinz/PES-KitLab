@@ -16,7 +16,7 @@ import { palette, loadAsset, rgbaToCanvas, canvasToDataUrl, canvas, ctx2d, imgW,
 import { partAt, REGIONS, pathOf } from '../compositor/uv'
 import { registerFont, findBoxes } from '../compositor/numbers'
 import { useFontList, addUserFont } from '../fonts'
-import { KitViewer, LIGHT_PRESETS, ENVS, CAMS, saveCam, resetCams, type CamView, type LightPreset, type EnvKind } from '../three/KitViewer'
+import { KitViewer, LIGHT_PRESETS, ENVS, CAMS, readLight, saveCam, resetCams, type CamView, type LightPreset, type EnvKind } from '../three/KitViewer'
 import { uvWireframe } from '../compositor/uvmesh'
 import { kitTemplate } from '../compositor/template'
 import { TexView, type Tool2D } from './TexView'
@@ -414,7 +414,7 @@ export function Editor(): JSX.Element {
   // developer tool (Settings): save the camera as one of the preset views
   const [dev] = useState(() => { try { return localStorage.getItem('kc.dev') === '1' } catch { return false } })
   const [devCam, setDevCam] = useState<CamView>('front')
-  const [light, setLight] = useState(() => { try { return Number(localStorage.getItem('kc.light') ?? 40) } catch { return 40 } })
+  const [light, setLight] = useState(readLight)
   const shot3d = useRef<(() => Promise<Blob | null>) | null>(null)
   const setShot3d = useCallback((f: () => Promise<Blob | null>) => { shot3d.current = f }, [])
   const [longSleeves, setLongSleeves] = useState(false)
@@ -2760,7 +2760,7 @@ export function Editor(): JSX.Element {
                 {() => (
                   <div className="pop-body">
                   <Row label="Luz"><Select value={view3d.preset} options={LIGHT_PRESETS} onChange={(preset) => setView3d({ preset })} /></Row>
-                  <Row label="Intensidade"><Slider value={light} min={0} max={100} onChange={(v) => { setLight(v); try { localStorage.setItem('kc.light', String(v)) } catch { /* ignore */ } }} /></Row>
+                  <Row label="Intensidade"><Slider value={light} min={0} max={100} onChange={(v) => { setLight(v); try { localStorage.setItem('kc.light2', String(v)) } catch { /* ignore */ } }} /></Row>
                   <Row label="Ambiente"><Select value={view3d.env} options={ENVS} onChange={(env) => setView3d({ env })} /></Row>
                   <Row label="Fundo"><Select value={view3d.bg} options={[['', 'Escuro (da app)'], ['#2a2d36', 'Cinzento escuro'], ['#8a8d95', 'Cinzento'], ['#e9e9ec', 'Claro'], ['#ffffff', 'Branco'], ['#2f6b3a', 'Relva']]} onChange={(bg) => setView3d({ bg })} /></Row>
                     <div className="muted small">Só muda a pré-visualização; o jogo usa a sua própria luz.</div>

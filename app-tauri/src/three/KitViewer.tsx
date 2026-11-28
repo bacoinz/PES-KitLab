@@ -370,7 +370,7 @@ export interface ViewerProps {
   autoRotate?: boolean
   /** Kits Recentes: no zoom / pan, and the turn never stops; viewers that share `link` turn together (one drag turns all) */
   link?: { az: number; pol: number; stamp: number; drag: boolean }
-  light?: number // 0 (dim) … 100 (bright); 40 = default
+  light?: number // 0 (very dim) … 100 (bright); 72 = default (the old 0…100 scale was −50…75 on this one)
   lightPreset?: LightPreset
   env?: EnvKind
   background?: string | null // null = transparent (app background)
@@ -385,7 +385,17 @@ export interface ViewerProps {
   snapshot?: (take: () => Promise<Blob | null>) => void
 }
 
-export function KitViewer({ texture, version = 0, collar, longSleeves, shortsModel = 1, camera, armband = false, tucked = false, tight = true, kappa = false, height = '100%', shine = 0, shineMap = null, relief = null, autoRotate = false, link, snapshot, light = 40, lightPreset = 'hdri', env = 'room', background = null, hideShorts = false, hideSocks = false, sockKnit = true, sharedTexture, sockScale = 100, sockStrength = 100, sockMix = 50, sockCover = null }: ViewerProps): JSX.Element {
+/** Saved light (0…100). The old key 'kc.light' used a scale whose 0…100 is now −50…75: converted once. */
+export function readLight(): number {
+  try {
+    const n = localStorage.getItem('kc.light2')
+    if (n !== null) return Number(n)
+    const o = localStorage.getItem('kc.light')
+    return o === null ? 72 : Math.max(0, Math.min(100, Math.round((Number(o) + 50) / 1.25)))
+  } catch { return 72 }
+}
+
+export function KitViewer({ texture, version = 0, collar, longSleeves, shortsModel = 1, camera, armband = false, tucked = false, tight = true, kappa = false, height = '100%', shine = 0, shineMap = null, relief = null, autoRotate = false, link, snapshot, light = 72, lightPreset = 'hdri', env = 'room', background = null, hideShorts = false, hideSocks = false, sockKnit = true, sharedTexture, sockScale = 100, sockStrength = 100, sockMix = 50, sockCover = null }: ViewerProps): JSX.Element {
   const host = useRef<HTMLDivElement>(null)
   const sockKnitRef = useRef(sockKnit)
   const linkRef = useRef(link)
@@ -791,7 +801,7 @@ export function KitViewer({ texture, version = 0, collar, longSleeves, shortsMod
   useEffect(() => {
     const s = st.current
     if (!s) return
-    s.renderer.toneMappingExposure = (0.5 + Math.max(0, Math.min(100, light)) * 0.0085) * (LIGHTS[lightPreset] ?? LIGHTS.hdri).exp
+    s.renderer.toneMappingExposure = (0.075 + Math.max(0, Math.min(100, light)) * 0.010625) * (LIGHTS[lightPreset] ?? LIGHTS.hdri).exp
   }, [light, lightPreset])
 
   // lighting preset, environment and background

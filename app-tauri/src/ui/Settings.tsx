@@ -7,7 +7,7 @@ import { askConfirm } from './dialogs'
  */
 import { useState } from 'react'
 import { useApp } from '../state'
-import { LIGHT_PRESETS } from '../three/KitViewer'
+import { LIGHT_PRESETS, readLight } from '../three/KitViewer'
 import { ColorInput } from './common'
 import { Footer, KofiButton } from './Footer'
 import { ShortcutSettings } from './ShortcutSettings'
@@ -103,7 +103,7 @@ export function Settings(): JSX.Element {
         <div className="set-sub">Vista 3D</div>
         <div className="set-grid">
           <label>Luz</label>{sel(ls('kc.v3.preset', 'hdri'), LIGHT_PRESETS, (v) => { lsSet('kc.v3.preset', v); notify('ok', 'Luz predefinida guardada') })}
-          <label>Intensidade</label><input type="number" min={0} max={100} defaultValue={Number(ls('kc.light', '40'))} onChange={(e) => lsSet('kc.light', String(Math.max(0, Math.min(100, Number(e.target.value) || 0))))} />
+          <label>Intensidade</label><input type="number" min={0} max={100} defaultValue={readLight()} onChange={(e) => lsSet('kc.light2', String(Math.max(0, Math.min(100, Number(e.target.value) || 0))))} />
           <label>Camisola</label>{sel(ls('kc.tucked', '0'), [['0', 'Por fora dos calções'], ['1', 'Por dentro dos calções']], (v) => lsSet('kc.tucked', v))}
         </div>
         <label className="check" title="Mostra, no menu da câmara do editor, a ferramenta para guardar as vistas 3D predefinidas"><input type="checkbox" defaultChecked={ls('kc.dev', '0') === '1'} onChange={(e) => lsSet('kc.dev', e.target.checked ? '1' : '0')} /> Ferramentas de desenvolvedor (guardar vistas 3D)</label>
