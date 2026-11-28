@@ -11,6 +11,24 @@
         ],
         "createdAt": "2026-11-28T15:00:27.509Z",
         "reason": "Bundled UI font chosen on purpose (Inter Variable)"
+      },
+      {
+        "rule": "side-tab",
+        "value": "*",
+        "files": [
+          "src/styles.css"
+        ],
+        "createdAt": "2026-11-28T15:01:40.884Z",
+        "reason": "Active/nested markers in dense desktop UI; approved by user"
+      },
+      {
+        "rule": "border-accent-on-rounded",
+        "value": "*",
+        "files": [
+          "src/styles.css"
+        ],
+        "createdAt": "2026-11-28T15:01:41.348Z",
+        "reason": "Corner grip handle (.ref-grip), not a card; approved by user"
       }
     ]
   }
