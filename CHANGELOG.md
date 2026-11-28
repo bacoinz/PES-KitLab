@@ -2,6 +2,10 @@
 
 All notable changes to PES KitLab. Newest first. Format based on [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.5.67] - 2026-11-28
+### Changed
+- The flask in the logo is smaller, so it sits comfortably inside the shirt.
+
 ## [0.5.66] - 2026-11-28
 ### Changed
 - New logo: green rounded square with a dark shirt and a white lab flask inside it (app icon, window icon and header).
