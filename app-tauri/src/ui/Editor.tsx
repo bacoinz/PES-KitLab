@@ -1,21 +1,20 @@
 import { askConfirm, askPrompt } from './dialogs'
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useApp, assetFromFile, MAX_LOGO, rawAssetFromFile, previewAssetFromFile, PRESET_TEAM, USER_TPL_TEAM, LAYERSET_TEAM, stepTime } from '../state'
-import type { PanelStyle, TextPlacement, PanelKind, KitDesign, OverlayLayer, Asset, LogoPlacement, LogoTint, Fill, PatternSpec, FabricLayer, FabricZone, Zone, Logos, StitchKind, StitchSpec, TextureSpec } from '../model/design'
+import type { PanelStyle, TextPlacement, PanelKind, KitDesign, OverlayLayer, Asset, LogoPlacement, Fill, PatternSpec, FabricLayer, Logos } from '../model/design'
 import { describeStep } from './history'
-import { PANEL_STYLES, SLOT_LABEL, ALL_SLOTS, uid, defaultDesign, contrastOn, slotOrder, solid, fillMain, normalizeGroups, dropLayer, migrateKit, LOGO_SIZES, NUMBER_DEFAULTS, STITCH_KINDS, FABRIC_COLLAR, FABRIC_SLEEVE, COLLAR_FABRIC, CUFF_FABRIC, FABRIC_CUFF, SOCK_LAYER_FABRIC, MAIN_FABRIC, HEM_STITCH, SHORTS_HEM_STITCH, MID_STITCH, STITCH_DEFAULT, mergeLogos, copyNumbers, groupColors, swapGroupColor, resolveGroups, kitAssetIds, RAGLAN_DEFAULT } from '../model/design'
+import { PANEL_STYLES, SLOT_LABEL, ALL_SLOTS, uid, defaultDesign, contrastOn, slotOrder, solid, fillMain, normalizeGroups, dropLayer, migrateKit, LOGO_SIZES, NUMBER_DEFAULTS, FABRIC_COLLAR, FABRIC_SLEEVE, COLLAR_FABRIC, CUFF_FABRIC, FABRIC_CUFF, SOCK_LAYER_FABRIC, HEM_STITCH, SHORTS_HEM_STITCH, MID_STITCH, STITCH_DEFAULT, mergeLogos, copyNumbers, groupColors, swapGroupColor, resolveGroups, kitAssetIds, RAGLAN_DEFAULT } from '../model/design'
 import { TEMPLATES, applyTemplate, applyTpl } from '../model/templates'
 import { PatternGenPanel } from './PatternGenPanel'
 import { VariantsPanel } from './VariantsPanel'
-import { TORSO_PATTERNS, SLEEVE_PATTERNS, SHORTS_PATTERNS, SOCKS_PATTERNS, TEXTURES, STROKES } from '../compositor/patterns'
-import { composeKit, composeLive, composeShine, composeRelief, composeSockCover, onStaleRender, composeLiveShared, COLLAR_DESIGNS, collarParams, collarDefaults, frontThumb, raglanBend, maskable } from '../compositor/compose'
+import { TORSO_PATTERNS, SHORTS_PATTERNS, TEXTURES, STROKES } from '../compositor/patterns'
+import { composeKit, composeLive, composeShine, composeRelief, composeSockCover, onStaleRender, composeLiveShared, COLLAR_DESIGNS, collarParams, collarDefaults, raglanBend, maskable } from '../compositor/compose'
 import { decorationOverlay, type GlyphAtlas } from '../compositor/decorate'
 import { loadAtlases } from '../compositor/atlases'
-import { FABRICS, LAYER_FABRICS, EMBROIDERIES, TEXTURE_LOOK } from '../compositor/fabric'
-import { palette, loadAsset, rgbaToCanvas, canvasToDataUrl, canvas, ctx2d, imgW, imgH, type Img } from '../compositor/images'
-import { partAt, REGIONS, pathOf } from '../compositor/uv'
+import { FABRICS, LAYER_FABRICS, EMBROIDERIES } from '../compositor/fabric'
+import { palette, loadAsset, rgbaToCanvas, canvasToDataUrl, canvas, imgW, imgH } from '../compositor/images'
 import { registerFont, findBoxes } from '../compositor/numbers'
-import { useFontList, addUserFont } from '../fonts'
+import { addUserFont } from '../fonts'
 import { KitViewer, LIGHT_PRESETS, ENVS, CAMS, readLight, saveCam, resetCams, type CamView, type LightPreset, type EnvKind } from '../three/KitViewer'
 import { uvWireframe } from '../compositor/uvmesh'
 import { kitTemplate } from '../compositor/template'
@@ -35,348 +34,20 @@ import { ReferenceWindow } from './ReferenceWindow'
 import { useRef2, useReferenceInput } from './reference'
 import { nudgeLayer, resizeLayer, rotateLayer, reorderLayer, duplicateLayer } from './layerKeys'
 import { layerBox, handleAt, hitLayer, toFrame, dragTo, boxOutline, type Zone2D, type DragStart } from './select2d'
-import { Section, Row, ColorInput, Slider, Select, AssetPicker, CropModal, pickColorTarget, TeamColors, Pop, MenuList, Sub, type MenuItem } from './common'
+import { Section, Row, ColorInput, Slider, Select, AssetPicker, pickColorTarget, TeamColors, Pop, MenuList, Sub, type MenuItem } from './common'
 import { FillRow } from './FillInput'
 import { Flyout, PreviewGrid, ThumbButton, CatGrid, type PreviewItem, type CatItem } from './Picker'
-import { kitPreview3d, templatePreview, patternPreview, texturePreview, shapePreview, collarPreview, shortsPreview, shirtModelPreview, fabricPreview, numberSetPreview, type PatternPart } from '../previews'
+import { kitPreview3d, templatePreview, patternPreview, texturePreview, shapePreview, collarPreview, shortsPreview, shirtModelPreview, fabricPreview, numberSetPreview } from '../previews'
 import type { NumberSet } from '@shared/ipc'
 import type { PartNumSpec } from '../model/design'
+import { type Tab, TAB_ICONS, TAB_SHORT, TABS, CLEAN_AREAS, SHAPES, STRIPED, DESIGN_CAT, SHAPE_CAT, PANEL_LABEL, type FixedRow, PANELS, SHIRT_MODELS, CUFF_STYLES, ZONES, PATTERN_LISTS, RECOLOR_PARTS, type Fly, KC_DRAG, CAM_LABELS, COLLAR_SHAPES, TEXT_PLACEMENTS, FRONT_Y, ROT_SNAPS } from './editor/consts'
+import { catRank, graphicCat, layerLabel, readWidth, partPalettes, partSpec, newLogo, designCols, panelLabel } from './editor/helpers'
+import { LogoShineCtx, TextureRow, EMB_DEFAULTS, LogoBlock, FontSelect, FontPicker, Chip, Toggle, BlendSelect, ZonePicker, StitchEditor, ShineRow, patternMask } from './editor/parts'
 
-type Tab = 'origin' | 'shirt' | 'shorts' | 'socks' | 'armband' | 'logos' | 'numbers'
-const TAB_ICONS: Record<Tab, IconName> = { origin: 'gear', shirt: 'base', shorts: 'shorts', socks: 'sock', armband: 'armband', logos: 'logo', numbers: 'number' }
-const TAB_SHORT: Record<Tab, string> = { origin: 'Geral', shirt: 'Camisola', shorts: 'Calções', socks: 'Meias', armband: 'Capitão', logos: 'Logos', numbers: 'Números' }
-const TABS: [Tab, string, CamView][] = [['origin', 'Configurações', 'all'], ['shirt', 'Camisola', 'front'], ['shorts', 'Calções', 'shorts'], ['socks', 'Meias', 'socks'], ['armband', 'Braçadeira', 'sleeve'], ['logos', 'Logos', 'front'], ['numbers', 'Números', 'back']]
-const TINTS: [LogoTint, string][] = [['original', 'Cores originais'], ['bw', 'Preto e branco (monocromático)'], ['auto', 'Automático (contraste)'], ['mono', 'Uma cor'], ['white', 'Branco'], ['black', 'Preto']]
-const CLEAN_AREAS: [string, string][] = [['crest', 'Emblema'], ['brand', 'Marca'], ['sponsor', 'Patrocinador (peito)'], ['back', 'Patrocinador (costas)'], ['sleeves', 'Mangas'], ['shorts', 'Calções'], ['socks', 'Meias']]
-const SHAPES: [NonNullable<OverlayLayer['shape']>, string][] = [
-  ['band', 'Faixa horizontal'], ['stripeH', 'Risca horizontal'], ['stripeV', 'Risca vertical'], ['panelSides', 'Painéis laterais'],
-  ['shoulders', 'Ombros'], ['yoke', 'Peitilho em V'], ['hem', 'Bainha'], ['collarV', 'Decote em V']
-]
-const STRIPED = ['stripes', 'pinstripes', 'hoops', 'thinHoops', 'halfHoops']
-/** Categories of the built-in designs in the Designs panel. */
-const DESIGN_CAT: Record<string, string> = { vbands: 'Riscas', hbands: 'Faixas & Xadrez', checkers: 'Faixas & Xadrez', zigzag: 'Riscas', waves: 'Riscas', cross: 'Faixas & Xadrez', cross2: 'Faixas & Xadrez', cross2v2: 'Faixas & Xadrez', rect: 'Padrões & Formas', triangle: 'Padrões & Formas', circle: 'Padrões & Formas', shapes: 'Padrões & Formas' }
-const SHAPE_CAT: Record<string, string> = { band: 'Faixas & Xadrez', stripeH: 'Faixas & Xadrez', stripeV: 'Faixas & Xadrez', hem: 'Faixas & Xadrez', panelSides: 'Painéis Laterais', shoulders: 'Painéis de Ombro', yoke: 'Gola', collarV: 'Gola' }
-/** Order of the Designs panel's categories (the rest after them). */
-const CAT_ORDER = ['Riscas', 'Faixas & Xadrez', 'Gradientes', 'Gola', 'Painéis', 'Painéis Laterais', 'Painéis de Ombro', 'Punhos', 'Padrões & Formas']
-const catRank = (c: string): number => { const i = CAT_ORDER.indexOf(c); return i < 0 ? CAT_ORDER.length : i }
-/** Folders of the Graphics library (and the built-in groups) merged into the panel's categories. */
-function graphicCat(c: string): string {
-  const k = c.toLowerCase()
-  if (/^(riscas?|listas?|risca única|lista única|chevron|ondas?|zigue)/.test(k)) return 'Riscas'
-  if (/^(degrad|gradiente)/.test(k)) return 'Gradientes'
-  if (/^(faixas?|xadrez|cruz|quartos|metades)/.test(k)) return 'Faixas & Xadrez'
-  if (/^gola/.test(k)) return 'Gola'
-  if (/^(padr|formas?)/.test(k)) return 'Padrões & Formas'
-  return c
-}
-const PANEL_LABEL: Record<string, string> = { sides: 'Lateral', shoulders: 'Ombro', cuffs: 'Punho', shortsHem: 'Bainha', shortsSides: 'Faixa lateral', sockFold: 'Dobra', sockTrim: 'Remate', neck: 'Gola' }
-/** A fixed row at the bottom of the layer list (base, collar, sleeves…): opens its own settings. */
-interface FixedRow { id: string; label: string; icon: IconName; color?: string; setColor?: (c: string) => void; body: JSX.Element; cam?: CamView; movable?: boolean /* can be dragged among the layers, takes a mask */; mask?: string }
-const PANELS: [PanelKind, string, 'torso' | 'shorts' | 'socks', number][] = [
-  ['cuffs', 'Punhos', 'torso', 40], ['sides', 'Painéis laterais', 'torso', 90], ['shoulders', 'Painéis de ombro', 'torso', 70], ['neck', 'Painel da gola', 'torso', 50],
-  ['shortsHem', 'Bainha', 'shorts', 60], ['shortsSides', 'Faixa lateral', 'shorts', 50],
-  ['sockFold', 'Dobra', 'socks', 84], ['sockTrim', 'Remate', 'socks', 16]
-]
-function layerLabel(L: OverlayLayer): string {
-  if (L.name) return L.name
-  if (L.kind === 'panel') return PANELS.find((p) => p[0] === L.panel)?.[1] ?? 'Painel'
-  if (L.kind === 'group') return 'Grupo'
-  if (L.kind === 'design') return designDef(L.design).label
-  if (L.kind === 'vector') return 'Caneta'
-  if (L.kind === 'collar') return 'Gola · ' + (COLLAR_DESIGNS.find((c) => c[0] === L.collarStyle)?.[1] ?? '')
-  if (L.kind === 'freeform') return 'Pincel'
-  if (L.kind === 'image' && L.fit === 'tile') return 'Padrão personalizado'
-  return L.kind === 'pattern' ? `Design: ${(L.part === 'shorts' ? SHORTS_PATTERNS : TORSO_PATTERNS).find((t) => t[0] === L.pattern)?.[1] ?? L.pattern}`
-    : L.kind === 'texture' ? TEXTURES.find((t) => t[0] === L.pattern)?.[1] ?? 'Textura'
-      : L.kind === 'text' ? `“${L.text}”` : L.kind === 'image' ? (L.fit === 'part' ? 'Imagem (peça inteira)' : L.fit === 'uv' ? 'Textura' : 'Imagem/textura') : SHAPES.find((s) => s[0] === L.shape)?.[1] ?? 'Forma'
-}
-const BLEND_OPTIONS: [string, string][] = [
-  ['source-over', 'Normal'], ['darken', 'Escurecer'], ['multiply', 'Multiplicar'], ['color-burn', 'Queimar cor'],
-  ['lighten', 'Aclarar'], ['screen', 'Clarear (ecrã)'], ['color-dodge', 'Subexpor cor'],
-  ['overlay', 'Sobrepor'], ['soft-light', 'Luz suave'], ['hard-light', 'Luz forte'],
-  ['difference', 'Diferença'], ['exclusion', 'Exclusão'],
-  ['hue', 'Matiz'], ['saturation', 'Saturação'], ['color', 'Cor'], ['luminosity', 'Luminosidade']
-]
-const SHIRT_MODELS: [number, string][] = [[144, 'Normal'], [151, 'Manga semi-longa'], [160, 'Largo'], [176, 'Clássico']]
-const COLLAR_STYLES: [NonNullable<KitDesign['collar']>['style'], string][] = [['solid', 'Uma cor'], ['tipped', 'Rebordo'], ['twoTone', 'Duas cores'], ['stripes2', 'Duas riscas'], ['stripes3', 'Três riscas']]
-const CUFF_STYLES: [NonNullable<KitDesign['cuffs']>['style'], string][] = [['none', 'Sem punho'], ['solid', 'Punho liso'], ['tipped', 'Rebordo'], ['stripes2', 'Duas riscas'], ['stripes3', 'Três riscas']]
-const ZONES: [Zone, string][] = [['front', 'Peito'], ['back', 'Costas'], ['sleeves', 'Mangas']]
-const PATTERN_LISTS: Record<PatternPart, [string, string][]> = { torso: TORSO_PATTERNS, sleeves: SLEEVE_PATTERNS, shorts: SHORTS_PATTERNS, socks: SOCKS_PATTERNS }
-const RECOLOR_PARTS: Record<string, [string, string][]> = { shirt: [['shirt', 'Camisola'], ['sleeves', 'Mangas'], ['collar', 'Gola']], shorts: [['shorts', 'Calções']], socks: [['socks', 'Meias']] }
-
-type Fly =
-  | { kind: 'template' } | { kind: 'pattern'; part: 'sleeves' | 'shorts' | 'socks' } | { kind: 'layerPattern'; layer: string }
-  | { kind: 'texture'; layer: string } | { kind: 'shape'; layer: string } | { kind: 'collar' } | { kind: 'shirtModel' } | { kind: 'shortsModel' }
-  | { kind: 'fabric'; id: string } | { kind: 'numberSet'; target: 'both' | 'numbers' | 'name' | 'chest' | 'leg' }
-
-function readWidth(): number { try { return Number(localStorage.getItem('kc.sidebar')) || 480 } catch { return 480 } }
-
-function partPalettes(img: Img): Record<string, string[]> {
-  const k = (img as ImageBitmap).width / 2048
-  const out: Record<string, string[]> = {}
-  for (const part of ['shirt', 'sleeves', 'collar', 'shorts', 'socks']) out[part] = palette(img, 5, (x, y) => partAt(x / k, y / k) === part).filter((p) => p.share > 0.03).map((p) => p.color)
-  return out
-}
-
-const partSpec = (k: KitDesign, part: 'chest' | 'leg'): PartNumSpec => k.numbers[part] ?? { mode: 'same', fill: k.numbers.fill, outline: k.numbers.outline, outlineWidth: k.numbers.outlineWidth, font: k.numbers.font }
-const newLogo = (size: number, extra: Partial<LogoPlacement> = {}): LogoPlacement => ({ enabled: true, tint: 'auto', size, dx: 0, dy: 0, ...extra })
-
-/** Layers copied with the right-click menu (kept while the app is open, so they can be pasted into another kit). */
-/** Drag type of the layer list (rows, fixed rows, mask handles): other drops are ignored. */
-const KC_DRAG = 'application/x-kitlab-layer'
 let layerClipboard: { layers: OverlayLayer[]; assets: Record<string, Asset> } | null = null
 /** Right-click copy of a logo / sponsor (its image, colours, size and place), also between kits and teams. */
 let logoClipboard: { lp: LogoPlacement; asset?: Asset } | null = null
 
-/** Logos tab with each logo's own shininess: the overall value new rows start from (undefined = not in that mode). */
-const LogoShineCtx = createContext<{ all: boolean; value: number } | undefined>(undefined)
-
-/**
- * A texture over a layer / logo / cuff: type (list), size, angle and strength. Used for the fabric ("Tecido") of layers,
- * collars and cuffs and for the embroidery ("Bordado") of logos, images and text. `slots` adds "only on these colours".
- */
-function TextureRow({ label, list, value, onChange, angle = true, slots, defaults, mix }: {
-  label: string; list: [string, string][]; value?: TextureSpec; onChange: (v?: TextureSpec) => void; angle?: boolean; defaults?: Omit<TextureSpec, 'id'>; mix?: boolean
-  slots?: { names: string[]; value?: number[]; onChange: (v?: number[]) => void }
-}): JSX.Element {
-  const look = value ? TEXTURE_LOOK[value.id] : undefined
-  // switching it off and on again brings the previous values back
-  const last = useRef<TextureSpec | undefined>(undefined)
-  if (value) last.current = value
-  return (
-    <>
-      <Row label={label}><Select value={value?.id ?? ''} options={[['', 'Nenhum'], ...list]} onChange={(id) => onChange(id ? { ...defaults, ...last.current, ...value, id } : undefined)} /></Row>
-      {value && (
-        <div className="subsec">
-          <div className="subsec-title">{label} · {list.find((x) => x[0] === value.id)?.[1]}</div>
-          <Row label="Escala"><Slider value={value.scale ?? 100} min={20} max={500} onChange={(scale) => onChange({ ...value, scale })} /></Row>
-          {angle && <Row label="Ângulo"><Slider value={value.angle ?? 0} min={-180} max={180} snaps={ROT_SNAPS} onChange={(a) => onChange({ ...value, angle: a })} /></Row>}
-          <Row label="Intensidade"><Slider value={Math.round((value.opacity ?? look?.opacity ?? 0.5) * 100)} min={5} max={100} onChange={(o) => onChange({ ...value, opacity: o / 100 })} /></Row>
-          {mix && <Row label="Mistura"><Slider value={value.mix ?? 50} min={0} max={100} onChange={(m) => onChange({ ...value, mix: m })} /></Row>}
-          {slots && (
-            <Row label="Só nas cores">
-              <span className="sw-row">{slots.names.map((nm, i) => {
-                const on = !slots.value || slots.value.includes(i)
-                return <label key={i} className="check"><input type="checkbox" checked={on} onChange={(e) => {
-                  const cur = slots.value ?? slots.names.map((_, j) => j)
-                  const next = e.target.checked ? [...cur, i] : cur.filter((j) => j !== i)
-                  slots.onChange(next.length === slots.names.length ? undefined : next)
-                }} /> {nm}</label>
-              })}</span>
-            </Row>
-          )}
-        </div>
-      )}
-    </>
-  )
-}
-
-/** A new "Mangas com ombros": the user's preferred starting values. */
-
-/** Embroidery defaults (when a texture is picked). */
-const EMB_DEFAULTS = { scale: 70, angle: 45, opacity: 0.49 }
-
-function LogoBlock({ title, lp, assets, onChange, onAsset, folderHint, onRemove, extra }: {
-  title: string; lp: LogoPlacement; assets: Record<string, Asset>; onChange: (lp: LogoPlacement) => void; onAsset: (a: Asset) => void; folderHint?: string; onRemove?: () => void; extra?: JSX.Element
-}): JSX.Element {
-  const a = lp.assetId ? assets[lp.assetId] : undefined
-  const ownShine = useContext(LogoShineCtx)
-  const [crop, setCrop] = useState(false)
-  const [bgCut, setBgCut] = useState(false)
-  const [open, setOpen] = useState(false)
-  const stop = (e: React.SyntheticEvent): void => e.stopPropagation()
-  return (
-    <div className="lrow-wrap">
-      <div className={'lrow' + (open ? ' open' : '') + (lp.enabled && a ? '' : ' hidden')} onClick={() => setOpen(!open)}>
-        <button className="lr-eye" title={lp.enabled ? 'Esconder' : 'Mostrar'} onClick={(e) => { stop(e); onChange({ ...lp, enabled: !lp.enabled }) }}><Icon name={lp.enabled ? 'eye' : 'eyeOff'} /></button>
-        {a ? <img className="lr-thumb" src={a.dataUrl} alt="" /> : <span className="lr-sw-empty" />}
-        <span className="lr-name">{title}{a ? '' : ' — sem logo'}</span>
-        <span onClick={stop} className="lr-tools">
-          <AssetPicker label={a ? '↻' : '+ Logo'} max={MAX_LOGO} onPick={(x) => { onAsset(x); onChange({ ...lp, assetId: x.id, enabled: true }) }} folderHint={folderHint} />
-          {(a || onRemove) && (
-            <Pop iconOnly icon="dotsH" title="Mais ações" align="right">
-              {(close) => (
-                <MenuList close={close} items={[
-                  ...(a ? [{ label: 'Recortar…', icon: 'crop', title: 'Recortar este logo', onClick: () => setCrop(true) }, { label: 'Remover o fundo…', icon: 'wand', title: 'Remover o fundo: clica na cor a tirar', onClick: () => setBgCut(true) }, 'sep'] as MenuItem[] : []),
-                  { label: 'Remover', icon: 'trash', danger: true, onClick: onRemove ?? (() => onChange({ ...lp, assetId: undefined, enabled: false })) }
-                ]} />
-              )}
-            </Pop>
-          )}
-        </span>
-        {crop && a && <CropModal asset={a} onCancel={() => setCrop(false)} onDone={(x) => { setCrop(false); if (x.id !== a.id) { onAsset(x); onChange({ ...lp, assetId: x.id }) } }} />}
-        {bgCut && a && <CropModal asset={a} initialMode="bg" onCancel={() => setBgCut(false)} onDone={(x) => { setBgCut(false); if (x.id !== a.id) { onAsset(x); onChange({ ...lp, assetId: x.id }) } }} />}
-      </div>
-      {open && <div className="lrow-body" onClick={stop}>
-      {extra}
-      {lp.enabled && a && (
-        <>
-          <Row label="Cor"><Select value={lp.tint} options={TINTS} onChange={(tint) => onChange({ ...lp, tint })} /></Row>
-          {lp.tint === 'mono' && <Row label="Cor do logo"><ColorInput value={lp.color ?? '#ffffff'} onChange={(color) => onChange({ ...lp, color })} /></Row>}
-          <Row label="Contorno"><Slider value={lp.outlineWidth ?? 0} min={0} max={30} onChange={(outlineWidth) => onChange({ ...lp, outlineWidth })} /></Row>
-          {(lp.outlineWidth ?? 0) > 0 && <Row label="Cor do contorno"><ColorInput value={lp.outlineColor ?? '#ffffff'} onChange={(outlineColor) => onChange({ ...lp, outlineColor })} /></Row>}
-          {(lp.outlineWidth ?? 0) > 0 && <Row label="Relevo"><Slider value={lp.outlineRelief ?? 0} min={0} max={100} onChange={(outlineRelief) => onChange({ ...lp, outlineRelief: outlineRelief || undefined })} /></Row>}
-          <TextureRow label="Bordado" list={EMBROIDERIES} defaults={EMB_DEFAULTS} value={lp.embroidery} onChange={(embroidery) => onChange({ ...lp, embroidery })} />
-          <Row label="Tamanho"><Slider value={lp.size} min={30} max={700} onChange={(size) => onChange({ ...lp, size })} /></Row>
-          <Row label="Esquerda / direita"><Slider value={lp.dx} min={-600} max={600} snaps={[0]} onChange={(dx) => onChange({ ...lp, dx })} /></Row>
-          <Row label="Baixo / cima"><Slider invert value={lp.dy} min={-600} max={600} snaps={[0]} onChange={(dy) => onChange({ ...lp, dy })} /></Row>
-          <Row label="Rotação"><Slider value={lp.rot ?? 0} min={-180} max={180} snaps={ROT_SNAPS} onChange={(rot) => onChange({ ...lp, rot: rot || undefined })} /></Row>
-          {ownShine && (
-            <Row label="Brilho">
-              <label className="check" title="Só na pré-visualização 3D"><input type="checkbox" checked={lp.shine !== -1} onChange={(e) => onChange({ ...lp, shine: e.target.checked ? undefined : -1 })} /> {lp.shine === -1 ? 'Desligado' : lp.shine == null ? (ownShine.all ? 'Igual em todos' : 'Brilho geral') : ''}</label>
-              {lp.shine !== -1 && <Slider value={lp.shine ?? ownShine.value} min={0} max={100} onChange={(shine) => onChange({ ...lp, shine })} />}
-            </Row>
-          )}
-        </>
-      )}
-      </div>}
-    </div>
-  )
-}
-
-const CAM_LABELS: Record<CamView, string> = { all: 'Kit completo', front: 'Camisola (frente)', back: 'Camisola (costas)', sleeve: 'Mangas', collar: 'Gola', shorts: 'Calções', socks: 'Meias', threeL: '¾ esquerda', side: 'Lado esquerdo', threeBack: '¾ costas', sideR: 'Lado direito', threeR: '¾ direita' }
-
-/** Neckline shapes → the game's collar models that have them (picked by eye from the model previews). */
-const COLLAR_SHAPES: [string, string, number[]][] = [
-  ['square', 'Decote quadrado', [56, 57, 30, 61]],
-  ['u', 'Decote em U largo', [35, 38, 39, 44, 85, 91]],
-  ['deep', 'Decote quadrado fundo', [114, 124, 18]],
-  ['v', 'Decote em V', [6, 20, 116, 87, 62, 7]],
-  ['henley', 'Decote com fenda (Henley)', [14, 101, 105, 24, 54, 41]],
-  ['point', 'Redondo com tecido em bico', [76, 121, 9, 28, 36, 65]]
-]
-
-const TEXT_PLACEMENTS: [string, string][] = [
-  ['front', 'Frente'], ['back', 'Costas'], ['frontBack', 'Frente e costas'], ['sleeveL', 'Manga esquerda'], ['sleeveR', 'Manga direita'],
-  ['sleeves', 'Ambas as mangas'], ['sleevesMirror', 'Ambas as mangas (espelhadas)'], ['sleevesInv', 'Ambas as mangas (invertidas)'],
-  ['sideR', 'Lado direito'], ['sideL', 'Lado esquerdo'], ['sides', 'Lados'], ['sidesMirror', 'Lados (espelhados)'], ['sidesMirrorInv', 'Lados (espelhados invertidos)'],
-  ['armband', 'Braçadeira de capitão'], ['backCollar', 'Gola']
-]
-/** Every font installed on the PC (the list updates by itself when one is installed). */
-function FontSelect({ value, onChange }: { value: string; onChange: (f: string) => void }): JSX.Element {
-  const fonts = useFontList()
-  return <Select value={value} options={(fonts.includes(value) ? fonts : [value, ...fonts]).map((f) => [f, f] as [string, string])} onChange={onChange} />
-}
-/** Font list with each name written in its own font. */
-function FontPicker({ value, onChange }: { value: string; onChange: (f: string) => void }): JSX.Element {
-  const [open, setOpen] = useState(false)
-  const [q, setQ] = useState('')
-  const fonts = useFontList()
-  const shown = q ? fonts.filter((f) => f.toLowerCase().includes(q.toLowerCase())) : fonts
-  return (
-    <span className="font-picker">
-      <button type="button" className="fp-btn" style={{ fontFamily: `"${value}"` }} onClick={(e) => { e.preventDefault(); setOpen(!open); setQ('') }}><span className="fp-sample">ABC 0123</span> {value} ▾</button>
-      {open && (
-        <div className="fp-list" onMouseLeave={() => setOpen(false)}>
-          <input className="fp-search" autoFocus placeholder={`Pesquisar entre ${fonts.length} fontes…`} value={q} onChange={(e) => setQ(e.target.value)} />
-          {shown.map((f) => (
-            <button type="button" key={f} className={'fp-item' + (f === value ? ' on' : '')} style={{ fontFamily: `"${f}"` }} onClick={(e) => { e.preventDefault(); onChange(f); setOpen(false) }}>
-              <span className="fp-sample">ABCDEF 012345</span><span className="fp-name">{f}</span>
-            </button>
-          ))}
-        </div>
-      )}
-    </span>
-  )
-}
-/**
- * Library pattern → layer asset. Mostly grey images become a mask (dark or opaque drawing = pattern, light or
- * transparent = background) so the pattern takes the layer colour; coloured images are kept as they are.
- */
-async function patternMask(a: Asset): Promise<{ asset: Asset; mono: boolean }> {
-  const img = await loadAsset(a)
-  const w = img.width, h = img.height, c = canvas(w, h), g = ctx2d(c)
-  g.drawImage(img as CanvasImageSource, 0, 0)
-  const id = g.getImageData(0, 0, w, h), d = id.data
-  let sat = 0, opaque = 0, n = 0
-  for (let i = 0; i < d.length; i += 16) { const mx = Math.max(d[i], d[i + 1], d[i + 2]), mn = Math.min(d[i], d[i + 1], d[i + 2]); sat += mx ? (mx - mn) / mx : 0; if (d[i + 3] > 240) opaque++; n++ }
-  if (sat / n > 0.18) return { asset: a, mono: false }
-  const solid = opaque / n > 0.98
-  for (let i = 0; i < d.length; i += 4) {
-    const lum = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]
-    const alpha = solid ? 255 - lum : d[i + 3]
-    d[i] = d[i + 1] = d[i + 2] = 255; d[i + 3] = alpha
-  }
-  g.putImageData(id, 0, 0)
-  return { asset: { id: uid(), name: a.name + ' (padrão)', dataUrl: await canvasToDataUrl(c) }, mono: true }
-}
-const FRONT_Y = 1400 // vertical centre of the front frame (offsets are measured from here)
-const ROT_SNAPS = [-180, -135, -90, -45, 0, 45, 90, 135, 180]
-/** PES-style switch. */
-function Chip({ on, label, onChange }: { on: boolean; label: string; onChange: (v: boolean) => void }): JSX.Element {
-  return <button type="button" className={'chip' + (on ? ' on' : '')} aria-pressed={on} onClick={() => onChange(!on)}>{label}</button>
-}
-
-function Toggle({ on, label, onChange }: { on: boolean; label: string; onChange: (v: boolean) => void }): JSX.Element {
-  return <button type="button" className={'toggle' + (on ? ' on' : '')} onClick={() => onChange(!on)}><span className="knob" />{label}</button>
-}
-/** Blend modes grouped like image editors (separators between families). */
-function BlendSelect({ value, onChange }: { value: string; onChange: (v: string) => void }): JSX.Element {
-  const groups: [string, string][][] = [[['source-over', 'Normal']], [['darken', 'Escurecer'], ['multiply', 'Multiplicar'], ['color-burn', 'Queimar cor']],
-    [['lighten', 'Aclarar'], ['screen', 'Ecrã'], ['color-dodge', 'Subexpor cor']], [['overlay', 'Sobrepor'], ['soft-light', 'Luz suave'], ['hard-light', 'Luz forte']],
-    [['difference', 'Diferença'], ['exclusion', 'Exclusão']], [['hue', 'Matiz'], ['saturation', 'Saturação'], ['color', 'Cor'], ['luminosity', 'Luminosidade']]]
-  return (
-    <select value={value} onChange={(e) => onChange(e.target.value)}>
-      {groups.map((g, i) => [i > 0 && <option key={'s' + i} disabled>──────────</option>, ...g.map(([v, l]) => <option key={v} value={v}>{l}</option>)])}
-    </select>
-  )
-}
-const FABRIC_ZONES: [FabricZone, string][] = [...ZONES, ['shorts', 'Calções'], ['socks', 'Meias']]
-/** Colour slots a design layer uses (designs with "Número de cores" use that many). */
-function designCols(L: OverlayLayer): number {
-  const def = designDef(L.design)
-  return def.params.some((x) => x.key === 'n') ? Math.min(def.colors, Math.max(1, Math.round(Number(dp<number>(L, 'n'))))) : def.colors
-}
-/** "Ombro · Riscas (2 cores)": every panel is labelled the same way. */
-function panelLabel(L: OverlayLayer): string {
-  const st = PANEL_STYLES.find((x) => x[0] === (L.pstyle ?? 'solid'))?.[1] ?? 'Liso'
-  return (PANEL_LABEL[L.panel ?? 'sides'] ?? 'Painel') + ' · ' + st
-}
-function ZonePicker({ value, onChange }: { value: FabricZone[]; onChange: (z: FabricZone[]) => void }): JSX.Element {
-  return (
-    <Row label="Onde">
-      {FABRIC_ZONES.map(([z, label]) => (
-        <label key={z} className="check"><input type="checkbox" checked={value.includes(z)} onChange={(e) => onChange(e.target.checked ? [...value, z] : value.filter((x) => x !== z))} /> {label}</label>
-      ))}
-    </Row>
-  )
-}
-
-/** Stitching controls (layers, groups, cuffs). New stitching: topstitch, centred, intensity 32, scale 45. */
-function StitchEditor({ value: st, onChange, label = 'Costura', def }: { value: StitchSpec | undefined; onChange: (s: StitchSpec | undefined) => void; label?: string; def?: StitchSpec }): JSX.Element {
-  // switching it off and on again brings the previous values back
-  const last = useRef<StitchSpec | undefined>(undefined)
-  if (st) last.current = st
-  const setSt = (patch: Partial<StitchSpec>): void => onChange({ kind: 'dashed', side: 'center', opacity: 0.3, scale: 45, relief: 0, ...def, ...last.current, ...st, ...patch })
-  return (
-    <>
-      <Row label={label}><Select value={st?.kind ?? ''} options={[['', 'Nenhum'], ...STITCH_KINDS]} onChange={(k) => (k ? setSt({ kind: k as StitchKind }) : onChange(undefined))} /></Row>
-      {st && (
-        <div className="subsec">
-          <div className="subsec-title">{label} · {STITCH_KINDS.find((x) => x[0] === st.kind)?.[1]}</div>
-          <Row label="Lado"><Select value={st.side} options={[['center', 'Centrado'], ['in', 'Por dentro'], ['out', 'Por fora']]} onChange={(side) => setSt({ side: side as StitchSpec['side'] })} /></Row>
-          <Row label="Intensidade"><Slider value={Math.round(st.opacity * 100)} min={0} max={100} onChange={(o) => setSt({ opacity: o / 100 })} /></Row>
-          <Row label="Escala"><Slider value={st.scale} min={20} max={300} onChange={(scale) => setSt({ scale })} /></Row>
-          <Row label="Linha">
-            <Select value={st.color ? 'color' : 'auto'} options={[['auto', 'Relevo (sombra e luz)'], ['color', 'Cor própria']]} onChange={(m) => setSt({ color: m === 'color' ? st.color ?? '#ffffff' : undefined })} />
-            {st.color && <ColorInput value={st.color} onChange={(color) => setSt({ color })} />}
-          </Row>
-          <Row label="Relevo"><Slider value={st.relief ?? 0} min={0} max={100} onChange={(relief) => setSt({ relief: relief || undefined })} /></Row>
-        </div>
-      )}
-    </>
-  )
-}
-
-/** Shininess of one thing in the 3D preview: off = the fabric's. */
-function ShineRow({ value, fallback, onChange, label = 'Brilho' }: { value: number | undefined; fallback: number; onChange: (v: number | undefined) => void; label?: string }): JSX.Element {
-  return (
-    <Row label={label}>
-      <label className="check" title="Só na pré-visualização 3D"><input type="checkbox" checked={value != null} onChange={(e) => onChange(e.target.checked ? fallback : undefined)} /> {value == null ? 'Igual ao tecido da camisola' : ''}</label>
-      {value != null && <Slider value={value} min={0} max={100} onChange={onChange} />}
-    </Row>
-  )
-}
 
 export function Editor(): JSX.Element {
   const { project, savedProject, activeSlot, setActiveSlot, updateKit, setProject, undo, redo, past, future, notify, saveProject, discardAll, setView } = useApp()
