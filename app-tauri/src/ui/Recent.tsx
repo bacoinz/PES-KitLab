@@ -123,6 +123,7 @@ export function Recent(): JSX.Element {
           ))}
         </div>
         <div className="recent-stage">
+          {!proj && cur && <div className="recent-loading muted"><span className="spinner" /> A carregar o kit…</div>}
           {proj && <>
             <KitView proj={proj} at={at} slot={shown[0]} deco={deco} link={link} />
             <KitView proj={proj} at={at} slot={shown[1]} deco={deco} link={link} />
@@ -135,9 +136,9 @@ export function Recent(): JSX.Element {
                 </>
               )}
             </div>
-            <div className="recent-pick">
-              {[...proj.kits].sort((a, b) => slotRank(a.slot) - slotRank(b.slot)).map((k) => <button key={k.slot} className={'btn small' + (shown.includes(k.slot) ? ' primary' : '')} onClick={() => pick(k.slot)}>{SLOT_LABEL[k.slot] ?? k.slot}</button>)}
-            </div>
+            <div className="recent-pick"><div className="seg">
+              {[...proj.kits].sort((a, b) => slotRank(a.slot) - slotRank(b.slot)).map((k) => <button key={k.slot} className={shown.includes(k.slot) ? 'active' : ''} onClick={() => pick(k.slot)}>{SLOT_LABEL[k.slot] ?? k.slot}</button>)}
+            </div></div>
           </>}
         </div>
       </div>

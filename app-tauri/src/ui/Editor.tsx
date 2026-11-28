@@ -900,6 +900,23 @@ export function Editor(): JSX.Element {
       <Row label="Grupo"><Select value={L.group ?? ''} options={[['', 'Nenhum'], ...kit.layers.filter((g) => g.kind === 'group' && sameList(g)).map((g) => [g.id, layerLabel(g)] as [string, string])]}
         onChange={(g) => up((k) => ({ ...k, layers: normalizeGroups(k.layers.map((x) => (x.id === L.id ? { ...x, group: g || undefined } : x))) }))} /></Row>
     )
+    // shared by the pen (freeform) and panel layers
+    const maskRowOf = (mine: OverlayLayer[]): JSX.Element => (
+      <Row label="Máscara">
+        <Select value={L.maskLayer ?? ''} options={[['', 'Nenhuma'], ...(part === 'torso' ? [['__sleeves', 'Só nas mangas'] as [string, string]] : []), ...mine.map((x) => [x.id, 'Só onde está: ' + layerLabel(x)] as [string, string])]} onChange={(maskLayer) => ch({ maskLayer: maskLayer || undefined })} />
+        {L.maskLayer && <label className="check"><input type="checkbox" checked={!!L.maskInvert} onChange={(e) => ch({ maskInvert: e.target.checked })} /> Inverter</label>}
+      </Row>
+    )
+    const finishRows = (
+      <>
+        <Row label="Modo de mistura"><BlendSelect value={(L.blend ?? 'source-over') as string} onChange={(b) => ch({ blend: b as GlobalCompositeOperation })} /></Row>
+        <Row label="Opacidade"><Slider value={Math.round(L.opacity * 100)} min={0} max={100} onChange={(o) => ch({ opacity: o / 100 })} /></Row>
+        <Row label="Desfoque"><Slider value={L.blur ?? 0} min={0} max={100} onChange={(blur) => ch({ blur: blur || undefined })} /></Row>
+        {stitchRow}
+        {fabricRow}
+        {shineRow}
+      </>
+    )
     if (L.kind === 'group') {
       const members = kit.layers.filter((x) => x.group === L.id)
       const gcols = groupColors(kit.layers, L.id)
@@ -945,10 +962,7 @@ export function Editor(): JSX.Element {
         <div className="layer-body pm">
           <Row label="Nome"><input value={L.name ?? ''} placeholder="Caneta" onChange={(e) => ch({ name: e.target.value || undefined })} /></Row>
           {groupRow}
-          <Row label="Máscara">
-            <Select value={L.maskLayer ?? ''} options={[['', 'Nenhuma'], ...(part === 'torso' ? [['__sleeves', 'Só nas mangas'] as [string, string]] : []), ...mine.map((x) => [x.id, 'Só onde está: ' + layerLabel(x)] as [string, string])]} onChange={(maskLayer) => ch({ maskLayer: maskLayer || undefined })} />
-            {L.maskLayer && <label className="check"><input type="checkbox" checked={!!L.maskInvert} onChange={(e) => ch({ maskInvert: e.target.checked })} /> Inverter</label>}
-          </Row>
+          {maskRowOf(mine)}
           <div className="pm-sep" />
           <FillRow label="Cor" value={L.fill ?? solid(L.color)} onChange={(f) => ch({ fill: f.kind === 'solid' ? undefined : f, color: fillMain(f, L.color) })} />
           <Row label="Espessura"><Slider value={L.size ?? 24} min={2} max={300} onChange={(size) => ch({ size })} /></Row>
@@ -962,12 +976,7 @@ export function Editor(): JSX.Element {
           <div className="pm-sep" />
           <Row label="Rotação"><Slider value={L.rotation ?? 0} min={-180} max={180} snaps={ROT_SNAPS} onChange={(rotation) => ch({ rotation: rotation || undefined })} /></Row>
           <div className="pm-sep" />
-          <Row label="Modo de mistura"><BlendSelect value={(L.blend ?? 'source-over') as string} onChange={(b) => ch({ blend: b as GlobalCompositeOperation })} /></Row>
-          <Row label="Opacidade"><Slider value={Math.round(L.opacity * 100)} min={0} max={100} onChange={(o) => ch({ opacity: o / 100 })} /></Row>
-          <Row label="Desfoque"><Slider value={L.blur ?? 0} min={0} max={100} onChange={(blur) => ch({ blur: blur || undefined })} /></Row>
-          {stitchRow}
-          {fabricRow}
-          {shineRow}
+          {finishRows}
           <div className="pm-sep" />
           <button className="btn small" onClick={resetLayer}>Repor valores por defeito</button>
         </div>
@@ -1009,10 +1018,7 @@ export function Editor(): JSX.Element {
         <div className="layer-body pm">
           <Row label="Nome"><input value={L.name ?? ''} placeholder={layerLabel({ ...L, name: undefined })} onChange={(e) => ch({ name: e.target.value || undefined })} /></Row>
           {groupRow}
-          <Row label="Máscara">
-            <Select value={L.maskLayer ?? ''} options={[['', 'Nenhuma'], ...(part === 'torso' ? [['__sleeves', 'Só nas mangas'] as [string, string]] : []), ...mine.map((x) => [x.id, 'Só onde está: ' + layerLabel(x)] as [string, string])]} onChange={(maskLayer) => ch({ maskLayer: maskLayer || undefined })} />
-            {L.maskLayer && <label className="check"><input type="checkbox" checked={!!L.maskInvert} onChange={(e) => ch({ maskInvert: e.target.checked })} /> Inverter</label>}
-          </Row>
+          {maskRowOf(mine)}
           <div className="pm-sep" />
           {designCard(panelLabel(L))}
           <Row label={two ? 'Cores' : 'Cor'}>
@@ -1034,12 +1040,7 @@ export function Editor(): JSX.Element {
           {L.panel === 'shoulders' && <Row label="Deslocamento (ao longo)"><Slider value={L.dy ?? 0} min={-300} max={300} snaps={[0]} onChange={(dy) => ch({ dy: dy || undefined })} /></Row>}
           <Row label="Rotação"><Slider value={L.rotation ?? 0} min={-180} max={180} snaps={ROT_SNAPS} onChange={(rotation) => ch({ rotation: rotation || undefined })} /></Row>
           <div className="pm-sep" />
-          <Row label="Modo de mistura"><BlendSelect value={(L.blend ?? 'source-over') as string} onChange={(b) => ch({ blend: b as GlobalCompositeOperation })} /></Row>
-          <Row label="Opacidade"><Slider value={Math.round(L.opacity * 100)} min={0} max={100} onChange={(o) => ch({ opacity: o / 100 })} /></Row>
-          <Row label="Desfoque"><Slider value={L.blur ?? 0} min={0} max={100} onChange={(blur) => ch({ blur: blur || undefined })} /></Row>
-          {stitchRow}
-          {fabricRow}
-          {shineRow}
+          {finishRows}
           <div className="pm-sep" />
           <button className="btn small" onClick={resetLayer}>Repor valores por defeito</button>
         </div>
@@ -1841,12 +1842,14 @@ export function Editor(): JSX.Element {
           <>
             <Row label="Curva"><Slider value={raglanBend(rg)} min={-140} max={140} snaps={[0]} onChange={(bend) => setRg({ bend, curve: undefined })} /></Row>
             <Row label="Ângulo"><Slider value={rg.sharp ?? 0} min={0} max={100} onChange={(sharp) => setRg({ sharp: sharp || undefined })} /></Row>
+            <Sub id="raglan-adv" title="Avançado: braço e pescoço">
             <Row label="Braço X"><Slider value={rg.armX ?? 0} min={-100} max={100} snaps={[0]} onChange={(armX) => setRg({ armX: armX || undefined })} /></Row>
             <Row label="Braço Y"><Slider value={rg.arm ?? 0} min={-200} max={200} snaps={[0]} onChange={(arm) => setRg({ arm: arm || undefined })} /></Row>
             <Row label="Pescoço (Frente) X"><Slider value={rg.neck ?? 0} min={-150} max={400} snaps={[0]} onChange={(neck) => setRg({ neck: neck || undefined })} /></Row>
             <Row label="Pescoço (Frente) Y"><Slider value={rg.down ?? 0} min={0} max={800} onChange={(down) => setRg({ down: down || undefined })} /></Row>
             <Row label="Pescoço (Costas) X"><Slider value={rg.neckB ?? rg.neck ?? 0} min={-150} max={400} snaps={[0]} onChange={(neckB) => setRg({ neckB })} /></Row>
             <Row label="Pescoço (Costas) Y"><Slider value={rg.downB ?? rg.down ?? 0} min={0} max={800} onChange={(downB) => setRg({ downB })} /></Row>
+            </Sub>
           </>
         )}
         {kit.base.kind === 'template' && <StitchEditor value={kit.sleeveStitch} onChange={(sleeveStitch) => up((k) => ({ ...k, sleeveStitch }))} />}

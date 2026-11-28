@@ -2,6 +2,14 @@
 
 All notable changes to PES KitLab. Newest first. Format based on [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.5.63] - 2026-11-28
+UI/UX revamp, wrap-up.
+### Changed
+- Sleeves: the arm and neck sliders (eight of them) are grouped in a collapsible "Advanced: arm and neck" block, leaving Curve and Angle in view.
+- Recent Kits: the 3D stage shows "Loading the kit…" while the kit loads, and the kit picker at the bottom right is a segmented control instead of green buttons.
+- Pen and panel layers share the same Mask and Finish rows as the other layers (internal clean-up; no change in behaviour).
+- Internal: duplicated style rules for the side panel, stage, side drawers and bulk rows were merged, and the camera buttons and name/number box no longer rely on `!important`.
+
 ## [0.5.62] - 2026-11-28
 ### Fixed
 - Library: the "no PNG textures yet" message and the other empty-state messages use the full width instead of a narrow column, and the folder path is written with a single backslash.
