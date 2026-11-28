@@ -812,3 +812,5 @@ nav[data-ind]::after { content: ''; position: absolute; left: 0; bottom: 0; heig
 .sub-bar .sub-head { flex: 1; }
 .link-add { background: none; border: 0; color: var(--accent); font-size: 11px; cursor: pointer; padding: 4px 2px; white-space: nowrap; }
 .link-add:hover { text-decoration: underline; }
+
+input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1; }
