@@ -560,14 +560,14 @@ export function KitViewer({ texture, version = 0, collar, longSleeves, shortsMod
         const body = files.find((f) => /pants_(in|out)/i.test(f)), hem = files.find((f) => /^mesh_pants_/i.test(f))
         const fittedShorts = body && hem ? await shortsFitted(body, hem) : null
         const geos = await Promise.all(files.map((f) => (skip(f) ? Promise.resolve(null)
-          : fittedShorts && f === body ? Promise.resolve(fittedShorts[0])
-          : fittedShorts && f === hem ? Promise.resolve(fittedShorts[1])
+          : fittedShorts && f === body ? Promise.resolve(fittedShorts) // one mesh for body + leg piece
+          : fittedShorts && f === hem ? Promise.resolve(null)
           : /collar/i.test(f) ? (shirt ? collarFitted(f, shirt).then((g) => g ?? loadGlb(f)) : loadGlb(f))
           : loadGlb(f))))
         // tucked in: the game's own tucked shirt is an unposed cloth mesh, so the shirt goes into the shorts: below the
         // shorts' waistband it is pulled in to just inside the shorts' own cross-section (measured round the body for
         // every angle) and cut a little lower, so no shirt edge or step shows at the waist
-        const shortsGeo = fittedShorts?.[0] ?? (body ? geos[files.indexOf(body)] : null)
+        const shortsGeo = fittedShorts ?? (body ? geos[files.indexOf(body)] : null)
         const waist = tucked && shortsGeo ? waistProfile(shortsGeo) : null
         const cutShirt = (ms: typeof gameShirt): typeof gameShirt => !tucked ? ms : ms.map((m) => {
           const P = new Float32Array(m.positions)

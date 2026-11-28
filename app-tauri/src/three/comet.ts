@@ -153,13 +153,13 @@ export function collarFitted(collarFile: string, shirtFile: string): Promise<THR
   return p
 }
 
-const shortsFits = new Map<string, Promise<[THREE.BufferGeometry, THREE.BufferGeometry] | null>>()
+const shortsFits = new Map<string, Promise<THREE.BufferGeometry | null>>()
 /**
  * Shorts body + leg-end piece (MESH_pants_NNN) overlap in a ~3 cm band: both edges showed as a line on the thigh.
  * For the 3D view: the body loses the triangles hidden under the leg piece, and the leg piece's upper vertices are
- * placed on the body surface, so the two read as one garment. The texture is not touched.
+ * placed on the body surface, and the two are returned as ONE mesh with the crease at the seam rounded off. The texture is not touched.
  */
-export function shortsFitted(bodyFile: string, hemFile: string): Promise<[THREE.BufferGeometry, THREE.BufferGeometry] | null> {
+export function shortsFitted(bodyFile: string, hemFile: string): Promise<THREE.BufferGeometry | null> {
   const key = bodyFile + '|' + hemFile
   let p = shortsFits.get(key)
   if (!p) {
@@ -280,11 +280,79 @@ export function shortsFitted(bodyFile: string, hemFile: string): Promise<[THREE.
         hn[i * 3] = x / l; hn[i * 3 + 1] = y / l; hn[i * 3 + 2] = z / l
       }
       hem.getAttribute('normal').needsUpdate = true
-      return [body, hem] as [THREE.BufferGeometry, THREE.BufferGeometry]
+      return mergeShorts(body, hem, ringPos, axes)
     }).catch(() => null)
     shortsFits.set(key, p)
   }
   return p
+}
+
+/**
+ * Body + leg piece as a single mesh. Both are in one buffer and the seam zone (±3.5 cm) is reshaped as a function of
+ * position only (radius round each leg's axis eases from the leg piece's to the body's), so vertices that coincide on
+ * the two sides move together and no crack opens. UVs are never touched.
+ */
+function mergeShorts(a: THREE.BufferGeometry, b: THREE.BufferGeometry, ring: Map<string, number[]>, axes: [number, number][]): THREE.BufferGeometry {
+  const F = (g: THREE.BufferGeometry, n: string): Float32Array => g.getAttribute(n).array as Float32Array
+  const na = F(a, 'position').length / 3, nv = na + F(b, 'position').length / 3
+  const cat = (n: string, k: number): Float32Array => { const o = new Float32Array(nv * k); o.set(F(a, n)); o.set(F(b, n), na * k); return o }
+  const pos = cat('position', 3), nor = cat('normal', 3), uv = cat('uv', 2)
+  const ia = a.getIndex()!.array, ib = b.getIndex()!.array
+  const idx = new Uint32Array(ia.length + ib.length)
+  idx.set(ia); for (let i = 0; i < ib.length; i++) idx[ia.length + i] = ib[i] + na
+  const g = new THREE.BufferGeometry()
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2))
+  g.setIndex(new THREE.BufferAttribute(idx, 1))
+  const ys = [...ring.values()].map((q) => q[1])
+  if (!ys.length) return g
+  const seam = ys.reduce((s, y) => s + y, 0) / ys.length, Z = 0.035, NB = 48
+  const bin = (th: number): number => Math.min(NB - 1, Math.floor(((th + Math.PI) / (2 * Math.PI)) * NB))
+  const polar = (i: number): { side: number; r: number; th: number } => {
+    const side = pos[i * 3] > 0 ? 0 : 1, dx = pos[i * 3] - axes[side][0], dz = pos[i * 3 + 2] - axes[side][1]
+    return { side, r: Math.hypot(dx, dz), th: Math.atan2(dz, dx) }
+  }
+  // radius per angle just above (body) and just below (leg piece) the seam zone
+  const prof = [0, 1].map(() => [0, 1].map(() => ({ s: new Float64Array(NB), n: new Float64Array(NB) })))
+  for (let i = 0; i < nv; i++) {
+    const y = pos[i * 3 + 1], hi = y > seam + Z * 0.6 && y < seam + Z * 1.4, lo = y < seam - Z * 0.6 && y > seam - Z * 1.4
+    if (!hi && !lo) continue
+    const p = polar(i), t = prof[p.side][hi ? 0 : 1], k = bin(p.th)
+    t.s[k] += p.r; t.n[k]++
+  }
+  const mean = (t: { s: Float64Array; n: Float64Array }): Float64Array | null => {
+    const o = new Float64Array(NB).fill(NaN)
+    let any = false
+    for (let k = 0; k < NB; k++) if (t.n[k]) { o[k] = t.s[k] / t.n[k]; any = true }
+    if (!any) return null
+    for (let k = 0; k < NB; k++) {
+      if (!Number.isNaN(o[k])) continue
+      let p = 1, q = 1
+      while (Number.isNaN(o[(k - p + NB) % NB])) p++
+      while (Number.isNaN(o[(k + q) % NB])) q++
+      o[k] = (o[(k - p + NB) % NB] * q + o[(k + q) % NB] * p) / (p + q)
+    }
+    return o
+  }
+  const prb = [0, 1].map((s) => mean(prof[s][0])), prh = [0, 1].map((s) => mean(prof[s][1]))
+  const so = (x: number): number => x * x * (3 - 2 * x)
+  for (let i = 0; i < nv; i++) {
+    const y = pos[i * 3 + 1], s = (y - seam) / Z
+    if (Math.abs(s) >= 1) continue
+    const p = polar(i), rb = prb[p.side], rh = prh[p.side]
+    if (!rb || !rh || p.r < 0.02) continue
+    const k = bin(p.th), t = so((s + 1) / 2), w = 1 - s * s
+    const rt = rh[k] + (rb[k] - rh[k]) * t
+    const dr = (rb[k] - rh[k]) * 6 * t * (1 - t) / (2 * Z) // slope of the eased radius along y
+    const nr = p.r + (rt - p.r) * w
+    const ux = Math.cos(p.th), uz = Math.sin(p.th)
+    pos[i * 3] = axes[p.side][0] + ux * nr; pos[i * 3 + 2] = axes[p.side][1] + uz * nr
+    // normal of the eased tube, blended in with the same weight (it is 0 at the edges of the zone)
+    const m = Math.hypot(1, dr), tx = ux / m, ty = -dr / m, tz = uz / m
+    const bx = nor[i * 3] + (tx - nor[i * 3]) * w, by = nor[i * 3 + 1] + (ty - nor[i * 3 + 1]) * w, bz = nor[i * 3 + 2] + (tz - nor[i * 3 + 2]) * w
+    const l = Math.hypot(bx, by, bz) || 1
+    nor[i * 3] = bx / l; nor[i * 3 + 1] = by / l; nor[i * 3 + 2] = bz / l
+  }
+  return g
 }
 
 export interface CometOptions {
