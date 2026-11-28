@@ -76,3 +76,4 @@ export const TEXT_PLACEMENTS: [string, string][] = [
 export const FRONT_Y = 1400 // vertical centre of the front frame (offsets are measured from here)
 export const ROT_SNAPS = [-180, -135, -90, -45, 0, 45, 90, 135, 180]
 export const FABRIC_ZONES: [FabricZone, string][] = [...ZONES, ['shorts', 'Calções'], ['socks', 'Meias']]
+export type ListKey = 'sponsors' | 'backSponsors' | 'sleeveBadges' | 'shortsSponsors' | 'socksSponsors'
