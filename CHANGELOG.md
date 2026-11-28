@@ -2,6 +2,10 @@
 
 All notable changes to PES KitLab. Newest first. Format based on [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.5.62] - 2026-11-28
+### Fixed
+- Library: the "no PNG textures yet" message and the other empty-state messages use the full width instead of a narrow column, and the folder path is written with a single backslash.
+
 ## [0.5.61] - 2026-11-28
 UI/UX revamp, step 8: Bulk generator, Library, Versions and Analyzer.
 ### Changed

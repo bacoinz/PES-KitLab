@@ -802,3 +802,4 @@ nav[data-ind]::after { content: ''; position: absolute; left: 0; bottom: 0; heig
 .tpl-card .btn-row .pop-wrap { margin-left: auto; }
 .az-seg { flex-wrap: wrap; }
 .az-seg button { flex: 1; white-space: nowrap; }
+.tpl-grid > .pad { grid-column: 1 / -1; }
