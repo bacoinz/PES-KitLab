@@ -45,7 +45,7 @@ export const RECOLOR_PARTS: Record<string, [string, string][]> = { shirt: [['shi
 
 export type Fly =
   | { kind: 'template' } | { kind: 'pattern'; part: 'sleeves' | 'shorts' | 'socks' } | { kind: 'layerPattern'; layer: string }
-  | { kind: 'texture'; layer: string } | { kind: 'shape'; layer: string } | { kind: 'collar' } | { kind: 'shirtModel' } | { kind: 'shortsModel' }
+  | { kind: 'collar' } | { kind: 'shirtModel' }
   | { kind: 'fabric'; id: string } | { kind: 'numberSet'; target: 'both' | 'numbers' | 'name' | 'chest' | 'leg' }
 
 /** Layers copied with the right-click menu (kept while the app is open, so they can be pasted into another kit). */

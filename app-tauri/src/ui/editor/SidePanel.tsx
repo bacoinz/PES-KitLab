@@ -6,7 +6,7 @@ import { PANEL_STYLES, uid, contrastOn, solid, migrateKit, COLLAR_FABRIC, CUFF_F
 import { TEXTURES } from '../../compositor/patterns'
 import { composeKit, COLLAR_DESIGNS } from '../../compositor/compose'
 import { loadAsset } from '../../compositor/images'
-import { DESIGNS, designDef, dp } from '../../compositor/designs'
+import { DESIGNS, designDef } from '../../compositor/designs'
 import { Flyout, CatGrid, type CatItem } from '../Picker'
 import { kitPreview3d, collarPreview } from '../../previews'
 import { SHAPES, DESIGN_CAT, SHAPE_CAT, PANEL_LABEL, PANELS, CUFF_STYLES } from './consts'
@@ -15,8 +15,8 @@ import { patternMask } from './parts'
 import type { TabCtx } from './ctx'
 import type { TexPick, UserTpl } from './consts'
 
-export const SidePanel = memo(function SidePanel({ ctx, texPick, setTexPick, designPick, setDesignPick, userTpl, setUserTpl, tplImgs, texLib, setOpenLayer, loadUserTpls, pv3, pvKit, PV, PVB }: {
-  ctx: TabCtx; texPick: TexPick | null; setTexPick: (p: TexPick | null) => void; designPick: string | null; setDesignPick: (id: string | null) => void
+export const SidePanel = memo(function SidePanel({ ctx, texPick, setTexPick, userTpl, setUserTpl, tplImgs, texLib, setOpenLayer, loadUserTpls, pv3, pvKit, PV, PVB }: {
+  ctx: TabCtx; texPick: TexPick | null; setTexPick: (p: TexPick | null) => void;
   userTpl: UserTpl[] | null; setUserTpl: (t: UserTpl[] | null) => void; tplImgs: { path: string; name: string; category: string }[]
   texLib: { root: string; items: { path: string; name: string; category: string }[]; categories: string[] }
   setOpenLayer: (id: string | null) => void; loadUserTpls: () => void
@@ -187,19 +187,6 @@ export const SidePanel = memo(function SidePanel({ ctx, texPick, setTexPick, des
           empty={(c) => <>A categoria "{c || 'Todos'}" ainda não tem imagens. Põe-nas em <code>{texLib.root}\{c}</code>.</>} />
       </Flyout>
     )
-  } else if (designPick) {
-    const DL = kit.layers.find((x) => x.id === designPick)
-    if (DL) {
-      const P = (DL.part === 'shorts' || DL.part === 'socks' ? DL.part : 'torso') as 'torso' | 'shorts' | 'socks'
-      sidePanel = (
-        <Flyout key={'dp:' + DL.id} title="Design base" onClose={() => setDesignPick(null)}>
-          <CatGrid value={DL.design} items={DESIGNS.map((d) => ({
-            id: d.id, label: d.label, category: d.group,
-            load: () => pv3({ ...DL, id: 'pv', design: d.id, p: {}, opacity: 1, visible: true, group: undefined, maskLayer: undefined, stops: d.stops ? DL.stops ?? [{ c: kit.colors.shirt2, at: 0 }, { c: kit.colors.shirt, at: 100 }] : DL.stops }, P, 'ds:' + d.id + JSON.stringify([DL.colors, DL.zones]))
-          }))} onPick={(id) => { const nd = designDef(id); setLayer(DL.id, (x) => ({ ...x, design: nd.id, p: {}, stops: nd.stops && !x.stops ? [{ c: kit.colors.shirt2, at: 0 }, { c: kit.colors.shirt, at: 100 }] : x.stops })) }} />
-        </Flyout>
-      )
-    }
   }
   return sidePanel
 })

@@ -101,7 +101,6 @@ function EditorBody(): JSX.Element {
   const [vecEdit, setVecEdit] = useState<string | null>(null) // vector layer open in the editor
   const [texPick, setTexPick] = useState<{ kind: 'patterns' | 'graphics'; part: 'torso' | 'shorts' | 'socks'; category?: string; replace?: string } | null>(null)
   const [collarShape, setCollarShape] = useState('')
-  const [designPick, setDesignPick] = useState<string | null>(null) // design layer whose design is being chosen
   // right-click menu of the layer list (copy / paste layers, also from one kit to another)
   const [userTpl, setUserTpl] = useState<{ id: string; name: string; date: string; kit: KitDesign; assets: Record<string, Asset> }[] | null>(null) // open = side panel shown
   const [tplImgs, setTplImgs] = useState<{ path: string; name: string; category: string }[]>([])
@@ -139,9 +138,8 @@ function EditorBody(): JSX.Element {
   const [, setStrokeTick] = useState(0)
   const [fly, setFly] = useState<Fly | null>(null)
   // only one side panel at a time
-  useEffect(() => { if (fly) { setTexPick(null); setDesignPick(null) } }, [fly])
-  useEffect(() => { if (texPick) { setFly(null); setDesignPick(null) } }, [texPick])
-  useEffect(() => { if (designPick) { setFly(null); setTexPick(null) } }, [designPick])
+  useEffect(() => { if (fly) setTexPick(null) }, [fly])
+  useEffect(() => { if (texPick) setFly(null) }, [texPick])
   const [tab, setTab] = useState<Tab>('shirt')
   const [kitlabFile, setKitlabFile] = useState<ParsedKitlab | null>(null)
   const [setsOpen, setSetsOpen] = useState(false)
@@ -400,7 +398,6 @@ function EditorBody(): JSX.Element {
   }, [kit])
   const dirty = project !== savedProject
   const collarKey = JSON.stringify([kit.collar, kit.colors.shirt, F.shirt, kit.base.imageAssetId, kit.base.recolor, kit.layers.length])
-  const shortsKey = JSON.stringify([F.shorts, kit.colors.shorts, kit.shortsPattern, kit.base.imageAssetId, kit.base.recolor])
 
   const presetMode = project.teamId === PRESET_TEAM
   const tplMode = project.teamId === USER_TPL_TEAM
@@ -710,8 +707,8 @@ function EditorBody(): JSX.Element {
         <div className="resize-handle" onMouseDown={startDrag} title="Arrastar para redimensionar" />
       </aside>
 
-      <SidePanel ctx={tctx} texPick={texPick} setTexPick={setTexPick} designPick={designPick} setDesignPick={setDesignPick} userTpl={userTpl} setUserTpl={setUserTpl} tplImgs={tplImgs} texLib={texLib} setOpenLayer={setOpenLayer} loadUserTpls={sLoadUserTpls} pv3={sPv3} pvKit={pvKit} PV={PV} PVB={PVB} />
-      <FlyoutPanel ctx={tctx} fly={fly} collars={collars} collarShape={collarShape} setCollarShape={setCollarShape} smallTex={smallTex} collarKey={collarKey} shortsKey={shortsKey} numberSets={numberSets} nsQ={nsQ} setNsQ={setNsQ} favOnly={favOnly} setFavOnly={setFavOnly} favs={favs} toggleFav={sToggleFav} applyNumberSet={sApplyNumberSet} pvKit={pvKit} PV={PV} PVB={PVB} />
+      <SidePanel ctx={tctx} texPick={texPick} setTexPick={setTexPick} userTpl={userTpl} setUserTpl={setUserTpl} tplImgs={tplImgs} texLib={texLib} setOpenLayer={setOpenLayer} loadUserTpls={sLoadUserTpls} pv3={sPv3} pvKit={pvKit} PV={PV} PVB={PVB} />
+      <FlyoutPanel ctx={tctx} fly={fly} collars={collars} collarShape={collarShape} setCollarShape={setCollarShape} smallTex={smallTex} collarKey={collarKey} numberSets={numberSets} nsQ={nsQ} setNsQ={setNsQ} favOnly={favOnly} setFavOnly={setFavOnly} favs={favs} toggleFav={sToggleFav} applyNumberSet={sApplyNumberSet} pvKit={pvKit} PV={PV} PVB={PVB} />
 
       <section className="stage">
         <div className="stage-bar">

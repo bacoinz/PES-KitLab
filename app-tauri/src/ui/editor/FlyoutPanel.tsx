@@ -1,23 +1,22 @@
 import { memo } from 'react'
-import type { OverlayLayer } from '../../model/design'
 import { fillMain } from '../../model/design'
 import { TEMPLATES, applyTemplate } from '../../model/templates'
-import { TORSO_PATTERNS, TEXTURES } from '../../compositor/patterns'
+import { TORSO_PATTERNS } from '../../compositor/patterns'
 import { FABRICS } from '../../compositor/fabric'
 import { rgbaToCanvas } from '../../compositor/images'
 import { findBoxes } from '../../compositor/numbers'
 import { Flyout, PreviewGrid, type PreviewItem } from '../Picker'
-import { kitPreview3d, templatePreview, patternPreview, texturePreview, shapePreview, collarPreview, shortsPreview, shirtModelPreview, fabricPreview, numberSetPreview } from '../../previews'
-import { SHAPES, SHIRT_MODELS, PATTERN_LISTS, type Fly, COLLAR_SHAPES } from './consts'
+import { kitPreview3d, templatePreview, patternPreview, collarPreview, shirtModelPreview, fabricPreview, numberSetPreview } from '../../previews'
+import { SHIRT_MODELS, PATTERN_LISTS, type Fly, COLLAR_SHAPES } from './consts'
 import { stripLogos } from './helpers'
 import type { TabCtx } from './ctx'
 import type { NumberSet } from '@shared/ipc'
 import type { KitDesign } from '../../model/design'
 import { useApp } from '../../state'
 
-export const FlyoutPanel = memo(function FlyoutPanel({ ctx, fly, collars, collarShape, setCollarShape, smallTex, collarKey, shortsKey, numberSets, nsQ, setNsQ, favOnly, setFavOnly, favs, toggleFav, applyNumberSet, pvKit, PV, PVB }: {
+export const FlyoutPanel = memo(function FlyoutPanel({ ctx, fly, collars, collarShape, setCollarShape, smallTex, collarKey, numberSets, nsQ, setNsQ, favOnly, setFavOnly, favs, toggleFav, applyNumberSet, pvKit, PV, PVB }: {
   ctx: TabCtx; fly: Fly | null; collars: number[]; collarShape: string; setCollarShape: (s: string) => void
-  smallTex: OffscreenCanvas | null; collarKey: string; shortsKey: string; numberSets: NumberSet[]
+  smallTex: OffscreenCanvas | null; collarKey: string; numberSets: NumberSet[]
   nsQ: string; setNsQ: (s: string) => void; favOnly: boolean; setFavOnly: (v: boolean) => void; favs: string[]; toggleFav: (id: string) => void
   applyNumberSet: (id: string, target: 'both' | 'numbers' | 'name' | 'chest' | 'leg') => void
   pvKit: KitDesign; PV: string[]; PVB: string
@@ -48,16 +47,6 @@ export const FlyoutPanel = memo(function FlyoutPanel({ ctx, fly, collars, collar
     items = TORSO_PATTERNS.filter((t) => t[0] !== 'none').map(([id, label]) => ({ id, label, load: () => patternPreview({ ...kit, layers: [], torso: { id: 'none', color: flyLayer.color, count: flyLayer.count ?? 3, width: flyLayer.width ?? 40 } }, 'torso', id, assets) }))
     value = flyLayer.pattern
     pick = (id) => setLayer(flyLayer.id, (l) => ({ ...l, pattern: id }))
-  } else if (fly?.kind === 'texture' && flyLayer) {
-    flyTitle = 'Texturas gráficas'
-    items = TEXTURES.map(([id, label]) => ({ id, label, load: () => texturePreview(id, fillMain(flyLayer.fill, flyLayer.color), kit.colors.shirt, flyLayer.scale) }))
-    value = flyLayer.pattern
-    pick = (id) => setLayer(flyLayer.id, (l) => ({ ...l, pattern: id }))
-  } else if (fly?.kind === 'shape' && flyLayer) {
-    flyTitle = 'Formas'
-    items = SHAPES.map(([id, label]) => ({ id, label, load: () => shapePreview(kit, flyLayer, id, assets) }))
-    value = flyLayer.shape
-    pick = (id) => setLayer(flyLayer.id, (l) => ({ ...l, shape: id as OverlayLayer['shape'] }))
   } else if (fly?.kind === 'collar') {
     const every = collars.length ? collars : Array.from({ length: 130 }, (_, i) => i + 1)
     // categories by neckline (the rest under "Outras golas"); opening the screen shows one example of each
@@ -82,11 +71,6 @@ export const FlyoutPanel = memo(function FlyoutPanel({ ctx, fly, collars, collar
     items = SHIRT_MODELS.map(([n, label]) => ({ id: String(n), label, load: () => shirtModelPreview(n, fillMain(F.shirt, kit.colors.shirt)) }))
     value = String(kit.config.ShirtModel ?? 144)
     pick = (id) => setCfg('ShirtModel', Number(id))
-  } else if (fly?.kind === 'shortsModel') {
-    flyTitle = 'Modelo dos calções'
-    items = Array.from({ length: 15 }, (_, i) => i + 1).map((n) => ({ id: String(n), label: `Calções ${n}`, load: () => shortsPreview(n, smallTex, shortsKey) }))
-    value = String(kit.config.ShortsModel ?? 1)
-    pick = (id) => setCfg('ShortsModel', Number(id))
   } else if (fly?.kind === 'fabric') {
     const fid = fly.id
     const fab = kit.fabrics?.find((f) => f.id === fid)
