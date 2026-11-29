@@ -8,7 +8,7 @@ import { FontSelect } from './parts'
 import type { TabCtx } from './ctx'
 
 export function ArmbandTab({ ctx, ab, setAb }: { ctx: TabCtx; ab: NonNullable<KitDesign['armband']>; setAb: (patch: Partial<NonNullable<KitDesign['armband']>>) => void }): JSX.Element {
-  const { kit, assets, up, setProject, addAsset } = ctx
+  const { assets, setProject, addAsset } = ctx
   return (
     <>
       <label className="check" title="As alterações à braçadeira passam a valer para todos os equipamentos da equipa"><input type="checkbox" checked={!!ab.all} onChange={(e) => {

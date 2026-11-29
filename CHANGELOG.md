@@ -30,7 +30,7 @@ All notable changes to PES KitLab. Newest first. Format based on [Keep a Changel
 - **Shirt hem is symmetric in 3D**: the game's shirt hangs with a hem that is not level (the front 2 cm higher than the back and tilted) and a black notch at each side seam where the front and the back skirt are separate meshes. The preview now levels the hem and closes the side vents across both meshes. The hem stitching on the back also sits the same 18 px from the hem as the front (it was 34 px), so the dashes line up round the side seam.
 
 ### Changed
-- **Internal**: the editor's shared sub-components, constants and helpers moved out of `Editor.tsx` into `src/ui/editor/` (first step of splitting the editor into one component per tab). No visible change.
+- **Internal**: `Editor.tsx` (2800 lines) split into `src/ui/editor/`: shared sub-components, constants and helpers, one component per tab (General, Shirt, Shorts, Socks, Captain, Logos, Numbers), plus the layer list, the layer editor and the recolour rows. Only the open tab is rendered now, so the other tabs no longer cost anything while you drag a slider. Unused code removed. No visible change.
 
 ## [0.6.0] - 2026-11-28
 First release of the 0.6 line. It rolls up everything since 0.5.0:

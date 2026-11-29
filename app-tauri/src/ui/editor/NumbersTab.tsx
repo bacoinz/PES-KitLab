@@ -11,7 +11,7 @@ import { FontSelect, Toggle, ShineRow } from './parts'
 import type { TabCtx } from './ctx'
 
 export function NumbersTab({ ctx, importAtlas, sampleName, sampleNum }: { ctx: TabCtx; importAtlas: (part: 'backAsset' | 'legAsset' | 'nameAsset') => Promise<void>; sampleName: string; sampleNum: string }): JSX.Element {
-  const { kit, project, assets, atlases, up, setProject, notify, addAsset, go, setFly, cfg, setCfg, at } = ctx
+  const { kit, assets, atlases, up, notify, addAsset, setFly, cfg, setCfg, at } = ctx
   const partNumBlock = (part: 'chest' | 'leg'): JSX.Element => {
     const sp = partSpec(kit, part)
     const ch = (patch: Partial<PartNumSpec>): void => up((k) => ({ ...k, numbers: { ...k.numbers, [part]: { ...partSpec(k, part), ...patch } } }))

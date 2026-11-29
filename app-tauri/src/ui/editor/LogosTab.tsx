@@ -8,7 +8,7 @@ import { LogoShineCtx, LogoBlock, Toggle } from './parts'
 import type { TabCtx } from './ctx'
 
 export function LogosTab({ ctx, lsh, clean, logos, listOf, setList, toOthersBtn, logoMenu }: { ctx: TabCtx; lsh: KitDesign['logoShine']; clean: string[]; logos: Logos; listOf: (key: ListKey) => LogoPlacement[]; setList: (key: ListKey, list: LogoPlacement[]) => void; toOthersBtn: (key: ListKey, lp: LogoPlacement) => JSX.Element; logoMenu: (lp: LogoPlacement, set: (n: LogoPlacement) => void, key?: ListKey, i?: number) => object }): JSX.Element {
-  const { kit, project, assets, up, setProject, notify, addAsset, go, setFly, at } = ctx
+  const { kit, project, assets, up, setProject, addAsset, at } = ctx
   const setLogos = (fn: (l: Logos) => Logos): void => up((k) => ({ ...k, logos: fn(k.logos) }))
   return (
     <LogoShineCtx.Provider value={lsh}>

@@ -8,7 +8,7 @@ import { RecolorRows } from './RecolorRows'
 import type { TabCtx } from './ctx'
 
 export function SocksTab({ ctx, partPal, listProps }: { ctx: TabCtx; partPal: Record<string, string[]>; listProps: ListProps }): JSX.Element {
-  const { kit, up, setProject, setLayer, setFill, go, setFly, tab } = ctx
+  const { kit, up, setFill } = ctx
   const F = kit.fills ?? {}
   return (
     <div className="layers-panel"><LayerList ctx={ctx} part="socks" {...listProps} fixed={[

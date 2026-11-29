@@ -6,7 +6,7 @@ import { Toggle, StitchEditor } from './parts'
 import type { TabCtx } from './ctx'
 
 export function ShortsTab({ ctx, partPal, listProps }: { ctx: TabCtx; partPal: Record<string, string[]>; listProps: ListProps }): JSX.Element {
-  const { kit, up, setProject, setLayer, setFill, go, setFly, tab } = ctx
+  const { kit, up, setFill } = ctx
   const F = kit.fills ?? {}
   return (
     <>

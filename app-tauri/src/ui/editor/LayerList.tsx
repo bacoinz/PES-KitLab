@@ -22,7 +22,7 @@ export function LayerList({ ctx, part, fixed, openLayer, setOpenLayer, setCtx, s
   setVecEdit: (id: string | null) => void
   pv3: (L: OverlayLayer, P: 'torso' | 'shorts' | 'socks' | 'cuff' | 'side' | 'shoulder', key: string, base?: KitDesign) => Promise<string>
 }): JSX.Element {
-  const { kit, project, assets, atlases, up, setProject, notify, addAsset, go, setFly, cfg, setCfg, at, setLayer } = ctx
+  const { kit, assets, up, notify, at, setLayer } = ctx
   const dragId = useRef<string | null>(null)
     const inPart = (l: OverlayLayer): boolean => (part === 'torso' ? l.part === 'torso' || l.part === 'shirt' || l.part === 'sleeves' : l.part === part)
     // where the layer is drawn ("Mostrar em"): chest first, then back, then the sleeves (a single sleeve → that side)

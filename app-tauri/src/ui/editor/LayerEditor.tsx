@@ -18,7 +18,7 @@ import { TextureRow, EMB_DEFAULTS, FontPicker, Chip, Toggle, BlendSelect, Stitch
 import type { TabCtx } from './ctx'
 
 export function LayerEditor({ ctx, L, part, setTexPick, setVecEdit, pv3 }: { ctx: TabCtx; L: OverlayLayer; part: 'torso' | 'shorts' | 'socks'; setTexPick: (p: { kind: 'patterns' | 'graphics'; part: 'torso' | 'shorts' | 'socks'; category?: string; replace?: string } | null) => void; setVecEdit: (id: string | null) => void; pv3: (L: OverlayLayer, P: 'torso' | 'shorts' | 'socks' | 'cuff' | 'side' | 'shoulder', key: string, base?: KitDesign) => Promise<string> }): JSX.Element {
-  const { kit, project, assets, atlases, up, setProject, notify, addAsset, go, setFly, cfg, setCfg, at, setLayer } = ctx
+  const { kit, assets, up, notify, addAsset, go, setFly, at, setLayer } = ctx
     const ch = (patch: Partial<OverlayLayer>): void => setLayer(L.id, (x) => ({ ...x, ...patch }))
     const free = L.kind === 'text' || L.kind === 'image'
     // back to the defaults: everything about placement and look, keeping what the layer is (design, colours, zones…)

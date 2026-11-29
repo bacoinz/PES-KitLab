@@ -21,7 +21,7 @@ export function ShirtTab({ ctx, partPal, smallTex, collarKey, setTexPick, setCol
   setTexPick: (p: { kind: 'patterns' | 'graphics'; part: 'torso' | 'shorts' | 'socks'; category?: string; replace?: string } | null) => void
   setCollarShape: (s: string) => void; listProps: ListProps
 }): JSX.Element {
-  const { tab, kit, project, assets, atlases, up, setProject, notify, addAsset, go, setFly, cfg, setCfg, at, setLayer, setFill } = ctx
+  const { kit, assets, up, setFly, cfg, setCfg, setFill } = ctx
   const F = kit.fills ?? {}
   const baseBody = (<>
         <ThumbButton label={SHIRT_MODELS.find((m) => m[0] === cfg('ShirtModel', 144))?.[1] ?? 'Modelo'} onClick={() => setFly({ kind: 'shirtModel' })}
