@@ -492,6 +492,14 @@ const cards=Array.from(document.querySelectorAll('.team-card')); out.push('cards
 const t=window.__kc.getState().teams.find(x=>x.id===990001); await window.__kc.getState().openTeam(t,{fromGame:false}); await W(2000)
 out.push('tabs '+Array.from(document.querySelectorAll('.icon-tab')).map(x=>x.title).join(',')+' | +kit select '+!!document.querySelector('.slot-add')+' | slot tabs '+document.querySelectorAll('.slot-tab').length)
 return out.join(' | ')`, 500),
+    step(`const out=[]; const bar=document.querySelector('.stage-bar'); const labels=()=>Array.from(document.querySelectorAll('.pop-body label, [role=menuitem], .pop label')).map(x=>x.innerText.trim()).join(' / ')
+out.push('slot labels '+Array.from(document.querySelectorAll('.slot-tab')).map(x=>x.innerText.trim()).join(','))
+const vb=Array.from(bar.querySelectorAll('button')).find(b=>/Vista/.test(b.innerText)||/Vista/.test(b.title)); vb.click(); await W(500)
+const menu=labels(); out.push('view menu has Braçadeira '+/Braçadeira/.test(menu)+' | Nome e número '+/Nome e número/.test(menu)+' | Manga comprida '+/Manga comprida/.test(menu))
+document.body.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true})); await W(300)
+document.querySelectorAll('.icon-tab')[0].click(); await W(900)
+const row=Array.from(document.querySelectorAll('label.row')).find(r=>/Usar só em/.test(r.innerText)); out.push('competition picker '+!!row+(row?' options '+row.querySelector('select').options.length:''))
+return out.join(' | ')`, 500),
     step(`return 'errors '+JSON.stringify(window.__errs)`),
     { quit: true }
   ],

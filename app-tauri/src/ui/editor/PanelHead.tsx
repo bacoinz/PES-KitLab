@@ -1,5 +1,5 @@
 import { PRESET_TEAM, USER_TPL_TEAM, LAYERSET_TEAM } from '../../state'
-import { SLOT_LABEL, ALL_SLOTS, fillMain } from '../../model/design'
+import { SLOT_LABEL, ALL_SLOTS, fillMain, isRefereeId, slotLabel } from '../../model/design'
 import { Icon } from '../icons'
 import { TAB_ICONS, TAB_SHORT, TABS } from './consts'
 import type { TeamProject, KitDesign } from '../../model/design'
@@ -7,7 +7,7 @@ import type { CamView } from '../../three/KitViewer'
 import type { Tab } from './consts'
 
 export function PanelHead({ project, kit, dirty, tab, onTab, setActiveSlot, addSlot }: { project: TeamProject; kit: KitDesign; dirty: boolean; tab: Tab; onTab: (t: Tab, view: CamView) => void; setActiveSlot: (s: string) => void; addSlot: (slot: string) => void }): JSX.Element {
-  const isReferee = project.teamId >= 990000 // referee sets: no captain armband, no numbers, five kits (referee_1 to 5)
+  const isReferee = isRefereeId(project.teamId) // referee sets: no captain armband, no numbers, five kits (referee_1 to 5)
   const presetMode = project.teamId === PRESET_TEAM, tplMode = project.teamId === USER_TPL_TEAM, lsMode = project.teamId === LAYERSET_TEAM
   return (
         <div className="panel-head">
@@ -18,7 +18,7 @@ export function PanelHead({ project, kit, dirty, tab, onTab, setActiveSlot, addS
           <div className="slot-tabs">
             {project.kits.map((k) => (
               <button key={k.slot} className={'slot-tab' + (k.slot === kit.slot ? ' active' : '')} onClick={() => setActiveSlot(k.slot)}>
-                <span className="swatch" style={{ background: fillMain(k.fills?.shirt, k.colors.shirt) }} />{SLOT_LABEL[k.slot] ?? k.slot}
+                <span className="swatch" style={{ background: fillMain(k.fills?.shirt, k.colors.shirt) }} />{slotLabel(project.teamId, k.slot)}
               </button>
             ))}
             {!isReferee && <select className="slot-add" value="" onChange={(e) => e.target.value && addSlot(e.target.value)}>

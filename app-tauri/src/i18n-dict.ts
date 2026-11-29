@@ -1551,4 +1551,5 @@ export const DICT: Record<string, [string, string]> = {
   'América do Norte e Central': ['North and Central America', 'América del Norte y Central'],
   'América do Sul': ['South America', 'América del Sur'],
   'Ásia e Oceânia': ['Asia and Oceania', 'Asia y Oceanía'],
+  'O jogo escolhe o conjunto de árbitro pela competição e usa um dos 5 kits: a escolha vale para os 5 kits do conjunto. Vários conjuntos na mesma competição são sorteados.': ['The game picks the referee set by competition and uses one of its 5 kits: the choice applies to all 5 kits of the set. Several sets in the same competition are drawn at random.', 'El juego elige el conjunto de árbitro por competición y usa uno de sus 5 kits: la elección vale para los 5 kits del conjunto. Varios conjuntos en la misma competición se sortean.'],
 }

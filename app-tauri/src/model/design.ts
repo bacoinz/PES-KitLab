@@ -650,11 +650,18 @@ export function migrateProject(p: TeamProject): TeamProject {
 export const PLAYER_SLOTS = Array.from({ length: 12 }, (_, i) => 'p' + (i + 1))
 export const GK_SLOTS = Array.from({ length: 4 }, (_, i) => 'g' + (i + 1))
 export const ALL_SLOTS = [...PLAYER_SLOTS, ...GK_SLOTS]
+/** Referee kit sets (ids from 990001, see game/teams.rs) have five plain kits, referee_1 to referee_5. */
+export const REFEREE_BASE = 990000
+export const isRefereeId = (teamId: number): boolean => teamId > REFEREE_BASE
+
 export const SLOT_LABEL: Record<string, string> = {
   p1: 'Principal', p2: 'Alternativo', p3: 'Terceiro', p4: 'Quarto',
   ...Object.fromEntries(PLAYER_SLOTS.slice(4).map((s) => [s, 'Equipamento ' + s.slice(1)])),
   ...Object.fromEntries(GK_SLOTS.map((s) => [s, 'GR ' + s.slice(1)]))
 }
+/** Name of a kit slot: "Principal", "Alternativo"… for teams, "Kit 1", "Kit 2"… for referee sets. */
+export const slotLabel = (teamId: number, slot: string): string => (isRefereeId(teamId) ? 'Kit ' + slot.slice(1) : SLOT_LABEL[slot] ?? slot)
+
 
 export const uid = (): string => Math.random().toString(36).slice(2, 10)
 

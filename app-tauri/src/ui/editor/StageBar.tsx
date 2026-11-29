@@ -5,7 +5,7 @@ import { askConfirm } from '../dialogs'
 import { useState } from 'react'
 import { useApp, PRESET_TEAM, USER_TPL_TEAM, LAYERSET_TEAM, stepTime } from '../../state'
 import { describeStep } from '../history'
-import { SLOT_LABEL } from '../../model/design'
+import { SLOT_LABEL, isRefereeId, slotLabel } from '../../model/design'
 import { composeKit } from '../../compositor/compose'
 import { Icon } from '../icons'
 import { Row, Pop, MenuList } from '../common'
@@ -22,6 +22,7 @@ export function StageBar({ stage, prefs, project, kit, ab, setAb, busy, dirty, d
   const { mode, setMode, longSleeves, setLongSleeves, shot3d } = stage
   const { showNames, setShowNames, sampleName, setSampleName, sampleNum, setSampleNum, showFabric, setShowFabric, showStitch, setShowStitch, tucked, setTucked, showMesh, setShowMesh, view3d, setView3d } = prefs
   const { savedProject, past, future, undo, redo, jumpHistory, notify, setProject, setActiveSlot, discardAll, setView } = useApp()
+  const isReferee = isRefereeId(project.teamId) // no captain armband and no sample name / number on a referee
   const presetMode = project.teamId === PRESET_TEAM, tplMode = project.teamId === USER_TPL_TEAM, lsMode = project.teamId === LAYERSET_TEAM
   const [histOpen, setHistOpen] = useState(false)
   useDismiss(histOpen, () => setHistOpen(false), false)
@@ -45,11 +46,11 @@ export function StageBar({ stage, prefs, project, kit, ab, setAb, busy, dirty, d
                 <MenuList items={[
                   { label: 'Manga comprida', checked: longSleeves, keep: true, onClick: () => setLongSleeves(!longSleeves) },
                   { label: 'Camisola por dentro dos calções', checked: tucked, keep: true, title: 'Só na pré-visualização', onClick: () => setTucked(!tucked) },
-                  { label: 'Braçadeira', checked: !!ab.show, keep: true, title: 'Mostrar ou esconder a braçadeira de capitão no 3D', onClick: () => setAb({ show: !ab.show }) },
+                  ...(isReferee ? [] : [{ label: 'Braçadeira', checked: !!ab.show, keep: true, title: 'Mostrar ou esconder a braçadeira de capitão no 3D', onClick: () => setAb({ show: !ab.show }) }]),
                   { label: 'Esconder calções', checked: view3d.hideShorts, keep: true, onClick: () => setView3d({ hideShorts: !view3d.hideShorts }) },
                   { label: 'Esconder meias', checked: view3d.hideSocks, keep: true, onClick: () => setView3d({ hideSocks: !view3d.hideSocks }) }
                 ]} />
-                <div className="pop-sep" />
+                {!isReferee && <><div className="pop-sep" />
                 <div className="pop-body">
                   <label className="check"><input type="checkbox" checked={showNames} onChange={(e) => setShowNames(e.target.checked)} /> Nome e número</label>
                   {showNames && (
@@ -58,7 +59,7 @@ export function StageBar({ stage, prefs, project, kit, ab, setAb, busy, dirty, d
                       <Row label="Número"><input className="np-num" value={sampleNum} maxLength={2} onChange={(e) => setSampleNum(e.target.value.replace(/\D/g, ''))} title="Número de exemplo" /></Row>
                     </>
                   )}
-                </div>
+                </div></>}
               </>
             )}
           </Pop>
@@ -116,7 +117,7 @@ export function StageBar({ stage, prefs, project, kit, ab, setAb, busy, dirty, d
                 { label: 'Descartar alterações', icon: 'refresh', disabled: !dirty || !savedProject, title: 'Volta ao último estado guardado', onClick: async () => { if (await askConfirm('Descartar todas as alterações por guardar desta equipa?', { ok: 'Descartar', danger: true })) discardAll() } },
                 'sep',
                 { label: 'Eliminar este kit…', icon: 'trash', danger: true, disabled: project.kits.length < 2, title: 'Apaga este equipamento da equipa', onClick: async () => {
-                  if (!(await askConfirm(`Eliminar o equipamento ${SLOT_LABEL[kit.slot] ?? kit.slot}? (Só fica definitivo quando guardares.)`, { ok: 'Eliminar', danger: true }))) return
+                  if (!(await askConfirm(`Eliminar o equipamento ${slotLabel(project.teamId, kit.slot)}? (Só fica definitivo quando guardares.)`, { ok: 'Eliminar', danger: true }))) return
                   setProject((p) => ({ ...p, kits: p.kits.filter((k) => k.slot !== kit.slot) }))
                   setActiveSlot(project.kits.find((k) => k.slot !== kit.slot)!.slot)
                 } }

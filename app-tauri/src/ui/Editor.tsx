@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from 'react'
 import { useApp } from '../state'
-import { fillMain } from '../model/design'
+import { fillMain, isRefereeId } from '../model/design'
 import { type CamView } from '../three/KitViewer'
 import { VectorEditor } from './VectorEditor'
 import { ColorCtx } from './ColorPicker'
@@ -47,7 +47,8 @@ export function Editor(): JSX.Element {
 function EditorBody(): JSX.Element {
   const { project, savedProject, activeSlot, setActiveSlot, updateKit, setProject, notify, saveProject } = useApp()
   const stage = useStage()
-  const prefs = useViewPrefs()
+  const viewPrefs = useViewPrefs()
+  const prefs = useMemo(() => (project && isRefereeId(project.teamId) ? { ...viewPrefs, showNames: false } : viewPrefs), [viewPrefs, project])
   const pk = usePickers()
   const ov = useOverlays(!!project)
   const [tab, setTab] = useState<Tab>('shirt')

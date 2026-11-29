@@ -2,7 +2,7 @@ import { askConfirm } from '../dialogs'
 import { useMemo, useState } from 'react'
 import { useApp, PRESET_TEAM, USER_TPL_TEAM, LAYERSET_TEAM } from '../../state'
 import type { TeamProject, KitDesign, OverlayLayer, Asset, LogoPlacement, Fill, Logos } from '../../model/design'
-import { SLOT_LABEL, uid, contrastOn, slotOrder, solid, fillMain } from '../../model/design'
+import { SLOT_LABEL, isRefereeId, uid, contrastOn, slotOrder, solid, fillMain } from '../../model/design'
 import { rgbaToCanvas, canvasToDataUrl } from '../../compositor/images'
 import { exportKitlab } from '../../kitlab'
 import { CLEAN_AREAS, type ListKey } from './consts'
@@ -162,7 +162,7 @@ export function useKitActions({ kit, project, notify, setProject, updateKit, set
     }) }))
     setTimeout(() => notify('ok', n ? `Adicionado a ${n} kit(s)` : 'Os outros kits já o têm'), 0)
   }
-  const ab = useMemo(() => kit.armband ?? { show: true, fill: solid(kit.colors.armband), text: 'C', textColor: '#111111', font: 'Arial Black' }, [kit.armband, kit.colors.armband])
+  const ab = useMemo(() => ({ ...(kit.armband ?? { show: true, fill: solid(kit.colors.armband), text: 'C', textColor: '#111111', font: 'Arial Black' }), ...(isRefereeId(project.teamId) ? { show: false } : {}) }), [kit.armband, kit.colors.armband, project.teamId])
   // "Aplicar a todos os kits": the armband is the same in every kit of the team (changes go to all of them)
   const setAb = (patch: Partial<typeof ab>): void => {
     const next = { ...ab, ...patch }
