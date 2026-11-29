@@ -4,7 +4,7 @@ All notable changes to PES KitLab. Newest first. Format based on [Keep a Changel
 
 ## [Unreleased]
 ### Added
-- **Referee sets show the game's own kits**: a set whose competition has a folder in `content\referee` (`UCL`, `ARG`, `WC`…) lists the `referee_1` to `referee_5.ftex` already there as its existing kits, instead of five empty slots, with their thumbnails in the Teams list.
+- **Referee sets show the game's own kits**: a set whose competition has a folder in `content\referee` (`UCL`, `ARG`, `WC`…) lists the `referee_1` to `referee_5.ftex` already there as its existing kits, instead of five empty slots, with their thumbnails in the Teams list, and the collar the folder ships (`referee_collar_007.fmdl` = collar 7) is read into the kit's Collar and Winter collar, like the collar of a player kit.
 ### Changed
 - **Referee categories start collapsed**: the two international categories ("Competições internacionais") no longer open by default; searching still opens them.
 - **Flags in the Teams list**: every country in the sidebar has its flag before the name (Windows has no flag emoji, so they are images from the `flag-icons` package; 🌐 for Internacional and the international referee categories, nothing for Outras equipas), and when a country has several leagues the arrow is now after the name.

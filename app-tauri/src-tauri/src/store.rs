@@ -412,9 +412,13 @@ impl Store {
             let canon = |n: &str| crate::game::competitions::find(n).map(|c| c.code.to_string()).unwrap_or_else(|| n.to_string());
             let Some((_, dir)) = folders.iter().find(|(n, _)| canon(n).eq_ignore_ascii_case(&t.abbr)) else { continue };
             t.slots.clear();
+            // the collar the folder ships (`nocloth\#Win\referee_collar_007.fmdl` = collar 7), like the Collar of a player kit's config
+            let collar = fs::read_dir(dir.join("Asset").join("model").join("character").join("uniform").join("nocloth").join("#Win")).into_iter().flatten().flatten()
+                .find_map(|e| e.file_name().to_string_lossy().to_lowercase().strip_prefix("referee_collar_")?.strip_suffix(".fmdl")?.parse::<u32>().ok())
+                .map(|c| BTreeMap::from([("Collar".to_string(), c.to_string()), ("WinterCollar".to_string(), c.to_string())]));
             for k in 1..=5 {
                 let f = dir.join(REF_TEX).join(format!("referee_{k}.ftex"));
-                if f.is_file() { t.slots.push(crate::game::teams::KitSlotInfo { slot: format!("p{k}"), source: "kitserver".into(), file: Some(f.to_string_lossy().into_owned()), config: None }); }
+                if f.is_file() { t.slots.push(crate::game::teams::KitSlotInfo { slot: format!("p{k}"), source: "kitserver".into(), file: Some(f.to_string_lossy().into_owned()), config: collar.clone() }); }
             }
         }
         teams

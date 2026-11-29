@@ -413,6 +413,7 @@ return 'open ok'`, 1000),
     step(`window.__kc.getState().setView('teams'); await W(800); const side=await until(()=>document.querySelector('aside.leagues')); Array.from(side.querySelectorAll('button')).find(x=>/Kits de árbitro/.test(x.innerText)).click(); await W(800)
 const heads=Array.from(document.querySelectorAll('.ref-group-head')); const closed=heads.every(b=>b.getAttribute('aria-expanded')==='false'); heads.find(b=>/seleções/.test(b.innerText)).click(); await W(4000)
 return 'groups '+heads.length+' all closed '+closed+' | thumbs '+document.querySelectorAll('.team-card .kit-thumb').length+' with image '+document.querySelectorAll('.team-card .kit-thumb img').length`, 500),
+    step(`const t=window.__kc.getState().teams.find(x=>x.id===990001); await window.__kc.getState().openTeam(t,{fromGame:true}); await W(2500); const k=window.__kc.getState().project.kits[0]; return 'WC collar '+k.config.Collar+' / '+k.config.WinterCollar+' base '+k.base.kind`, 500),
     { quit: true }
   ],
   // referee kit sets (listed as teams 990001-990008): open one, pick a competition for its first kit, save, "Importar para o jogo" writes content\referee and
