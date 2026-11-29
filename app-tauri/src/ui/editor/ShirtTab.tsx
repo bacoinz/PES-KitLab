@@ -1,3 +1,4 @@
+import { memo } from 'react'
 import type { KitDesign, FabricLayer } from '../../model/design'
 import { solid, fillMain, FABRIC_CUFF, HEM_STITCH, RAGLAN_DEFAULT } from '../../model/design'
 import { raglanBend, maskable } from '../../compositor/compose'
@@ -16,7 +17,7 @@ import type { TabCtx } from './ctx'
 import { stripLogos } from './helpers'
 import { LayerList, type ListProps } from './LayerList'
 
-export function ShirtTab({ ctx, partPal, smallTex, collarKey, setTexPick, setCollarShape, listProps }: {
+export const ShirtTab = memo(function ShirtTab({ ctx, partPal, smallTex, collarKey, setTexPick, setCollarShape, listProps }: {
   ctx: TabCtx; partPal: Record<string, string[]>; smallTex: OffscreenCanvas | null; collarKey: string
   setTexPick: (p: { kind: 'patterns' | 'graphics'; part: 'torso' | 'shorts' | 'socks'; category?: string; replace?: string } | null) => void
   setCollarShape: (s: string) => void; listProps: ListProps
@@ -163,4 +164,4 @@ export function ShirtTab({ ctx, partPal, smallTex, collarKey, setTexPick, setCol
 
     </>
   )
-}
+})

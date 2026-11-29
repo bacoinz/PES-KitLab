@@ -37,6 +37,7 @@ import { NumbersTab } from './editor/NumbersTab'
 import { ArmbandTab } from './editor/ArmbandTab'
 import { FlyoutPanel } from './editor/FlyoutPanel'
 import { SidePanel } from './editor/SidePanel'
+import { useStable } from './editor/useStable'
 import { ShirtTab } from './editor/ShirtTab'
 import { ShortsTab } from './editor/ShortsTab'
 import { SocksTab } from './editor/SocksTab'
@@ -46,7 +47,13 @@ let layerClipboard: { layers: OverlayLayer[]; assets: Record<string, Asset> } | 
 let logoClipboard: { lp: LogoPlacement; asset?: Asset } | null = null
 
 
+/** Shows the editor only when a project is open (the body below always has a kit, so its hooks never change between renders). */
 export function Editor(): JSX.Element {
+  const hasKit = useApp((s) => !!s.project?.kits.length)
+  return hasKit ? <EditorBody /> : <div className="pad">Nenhum projeto aberto.</div>
+}
+
+function EditorBody(): JSX.Element {
   const { project, savedProject, activeSlot, setActiveSlot, updateKit, setProject, undo, redo, past, future, notify, saveProject, discardAll, setView } = useApp()
   const jumpHistory = useApp((s) => s.jumpHistory)
   const [licence, setLicence] = useState<string | null>(null)
@@ -329,7 +336,7 @@ export function Editor(): JSX.Element {
     window.addEventListener('mouseup', up)
   }, [width])
 
-  if (!project || !kit) return <div className="pad">Nenhum projeto aberto.</div>
+  if (!project || !kit) throw new Error('Editor without a project') // unreachable: Editor() checks first
 
   const up = (fn: (k: KitDesign) => KitDesign): void => updateKit(kit.slot, fn)
   const addAsset = (a: Asset): void => setProject((p) => ({ ...p, assets: { ...p.assets, [a.id]: a } }), false)
@@ -379,7 +386,7 @@ export function Editor(): JSX.Element {
     up((k) => swap(k) as KitDesign)
   }
   /** Every colour this kit uses, most used first. */
-  const kitPalette = (() => {
+  const kitPalette = useMemo(() => {
     const n = new Map<string, number>()
     const walk = (v: unknown, key = ''): void => {
       if (typeof v === 'string') { if (/^#[0-9a-f]{6}$/i.test(v)) n.set(v.toLowerCase(), (n.get(v.toLowerCase()) ?? 0) + 1) }
@@ -390,7 +397,7 @@ export function Editor(): JSX.Element {
     walk([kit.colors.shirt, kit.colors.sleeves, kit.colors.shorts, kit.colors.socks, kit.fills, kit.base.kind === 'template' ? [kit.collar, kit.cuffs?.style !== 'none' ? kit.cuffs : null] : null,
       [kit.sleevePattern, kit.shortsPattern, kit.socksPattern].filter((p) => p.id !== 'none'), kit.layers.filter((l) => l.kind !== 'group' && visible(l))])
     return [...n].sort((a, b) => b[1] - a[1]).map(([c]) => c)
-  })()
+  }, [kit])
   const dirty = project !== savedProject
   const collarKey = JSON.stringify([kit.collar, kit.colors.shirt, F.shirt, kit.base.imageAssetId, kit.base.recolor, kit.layers.length])
   const shortsKey = JSON.stringify([F.shorts, kit.colors.shorts, kit.shortsPattern, kit.base.imageAssetId, kit.base.recolor])
@@ -511,7 +518,7 @@ export function Editor(): JSX.Element {
   // ---------------------------------------------------------------- flyout content
 
   // ---------------------------------------------------------------- tabs
-  const clean = kit.base.clean ?? (kit.base.cleanLogos ? CLEAN_AREAS.map((c) => c[0]) : [])
+  const clean = useMemo(() => kit.base.clean ?? (kit.base.cleanLogos ? CLEAN_AREAS.map((c) => c[0]) : []), [kit.base.clean, kit.base.cleanLogos])
   const logos = kit.logos
   // "add to the other kits": a sponsor / badge goes into the same list of every other kit of the team (not twice)
   const toOtherKits = (key: ListKey, lp: LogoPlacement): void => {
@@ -534,18 +541,25 @@ export function Editor(): JSX.Element {
   const listOf = (key: ListKey): LogoPlacement[] => logos[key] ?? []
   const setList = (key: ListKey, list: LogoPlacement[]): void => setLogos((l) => ({ ...l, [key]: list }))
 
-  const listProps = { openLayer, setOpenLayer, setCtx, setSetsOpen, setTexPick, setVecEdit, pv3: (...a: Parameters<typeof pv3>) => pv3(...a) /* pv3 is defined further down: call it lazily */ }
-  const tctx: TabCtx = { tab, kit, project, assets, atlases, up, setProject, setActiveSlot, notify, addAsset, go, setFly, cfg, setCfg, at, setLayer, setFill }
-  const originTab = <OriginTab ctx={tctx} licence={licence} kitPalette={kitPalette} swapColor={swapColor} copyFrom={copyFrom} loadUserTpls={loadUserTpls} exportKitlabNow={exportKitlabNow} copyColors={copyColors} setCopyColors={setCopyColors} setKitlabFile={setKitlabFile} />
+  // stable versions of the callbacks the tabs get (memo'd tabs only re-render when their data changes)
+  const sUp = useStable(up), sAddAsset = useStable(addAsset), sCfg = useStable(cfg), sSetCfg = useStable(setCfg), sAt = useStable(at), sSetLayer = useStable(setLayer), sSetFill = useStable(setFill)
+  const sSwapColor = useStable(swapColor), sCopyFrom = useStable(copyFrom), sLoadUserTpls = useStable(loadUserTpls), sExportKitlab = useStable(exportKitlabNow), sImportAtlas = useStable(importAtlas)
+  const sToOthersBtn = useStable(toOthersBtn), sLogoMenu = useStable(logoMenu), sListOf = useStable(listOf), sSetList = useStable(setList)
+  const sToggleFav = useStable(toggleFav), sApplyNumberSet = useStable(useNumberSet)
+  const sPv3 = useStable((...a: Parameters<typeof pv3>) => pv3(...a)) // pv3 is defined further down: called lazily
+  const listProps = useMemo(() => ({ openLayer, setOpenLayer, setCtx, setSetsOpen, setTexPick, setVecEdit, pv3: sPv3 }), [openLayer, sPv3])
+  const tctx: TabCtx = useMemo(() => ({ tab, kit, project, assets, atlases, up: sUp, setProject, setActiveSlot, notify, addAsset: sAddAsset, go, setFly, cfg: sCfg, setCfg: sSetCfg, at: sAt, setLayer: sSetLayer, setFill: sSetFill }), [tab, kit, project, assets, atlases, sUp, setProject, setActiveSlot, notify, sAddAsset, go, sCfg, sSetCfg, sAt, sSetLayer, sSetFill])
+  const originTab = <OriginTab ctx={tctx} licence={licence} kitPalette={kitPalette} swapColor={sSwapColor} copyFrom={sCopyFrom} loadUserTpls={sLoadUserTpls} exportKitlabNow={sExportKitlab} copyColors={copyColors} setCopyColors={setCopyColors} setKitlabFile={setKitlabFile} />
 
-  const ab = kit.armband ?? { show: true, fill: solid(kit.colors.armband), text: 'C', textColor: '#111111', font: 'Arial Black' }
+  const ab = useMemo(() => kit.armband ?? { show: true, fill: solid(kit.colors.armband), text: 'C', textColor: '#111111', font: 'Arial Black' }, [kit.armband, kit.colors.armband])
   // "Aplicar a todos os kits": the armband is the same in every kit of the team (changes go to all of them)
   const setAb = (patch: Partial<typeof ab>): void => {
     const next = { ...ab, ...patch }
     if (next.all) setProject((p) => ({ ...p, kits: p.kits.map((k) => ({ ...k, armband: JSON.parse(JSON.stringify(next)) })) }))
     else up((k) => ({ ...k, armband: next }))
   }
-  const armbandBody = <ArmbandTab ctx={tctx} ab={ab} setAb={setAb} />
+  const sSetAb = useStable(setAb)
+  const armbandBody = <ArmbandTab ctx={tctx} ab={ab} setAb={sSetAb} />
   const armbandTab = <Section title="Braçadeira de capitão" open onActivate={() => go('sleeve')}>{armbandBody}</Section>
 
   const shirtTab = <ShirtTab ctx={tctx} partPal={partPal} smallTex={smallTex} collarKey={collarKey} setTexPick={setTexPick} setCollarShape={setCollarShape} listProps={listProps} />
@@ -553,8 +567,8 @@ export function Editor(): JSX.Element {
   const shortsTab = <ShortsTab ctx={tctx} partPal={partPal} listProps={listProps} />
 
   const lsh = kit.logoShine
-  const logosTab = <LogosTab ctx={tctx} lsh={lsh} clean={clean} logos={logos} listOf={listOf} setList={setList} toOthersBtn={toOthersBtn} logoMenu={logoMenu} />
-  const numbersTab = <NumbersTab ctx={tctx} importAtlas={importAtlas} sampleName={sampleName} sampleNum={sampleNum} />
+  const logosTab = <LogosTab ctx={tctx} lsh={lsh} clean={clean} logos={logos} listOf={sListOf} setList={sSetList} toOthersBtn={sToOthersBtn} logoMenu={sLogoMenu} />
+  const numbersTab = <NumbersTab ctx={tctx} importAtlas={sImportAtlas} sampleName={sampleName} sampleNum={sampleNum} />
 
   const socksTab = <SocksTab ctx={tctx} partPal={partPal} listProps={listProps} />
 
@@ -562,14 +576,14 @@ export function Editor(): JSX.Element {
 
 
   // ---------------------------------------------------------------- side panels: graphics / patterns / base designs (3D previews)
-  const PV = settings?.previewColors ?? ['#ff1493', '#39ff14', '#00e5ff']
+  const PV = useMemo(() => settings?.previewColors ?? ['#ff1493', '#39ff14', '#00e5ff'], [settings?.previewColors])
   const PVB = settings?.previewBase ?? '#eeeeee'
-  const pvKit: KitDesign = {
+  const pvKit: KitDesign = useMemo(() => ({
     ...kit, layers: [], fills: {}, fabrics: [], raglan: undefined, sleeveStitch: undefined,
     colors: { ...kit.colors, shirt: PVB, sleeves: PVB, shorts: PVB, socks: PVB, cuffs: PVB, collar: '#cfcfcf' },
     sleevePattern: { ...kit.sleevePattern, id: 'none' }, shortsPattern: { ...kit.shortsPattern, id: 'none' }, socksPattern: { ...kit.socksPattern, id: 'none' },
     cuffs: { ...(kit.cuffs ?? { c1: PVB, c2: PVB, width: 60 }), style: 'none' }, collar: { style: 'solid', c1: '#cfcfcf', c2: PV[1], c3: PV[2] }
-  }
+  }), [kit, PV, PVB])
   const pv3 = (L: OverlayLayer, P: 'torso' | 'shorts' | 'socks' | 'cuff' | 'side' | 'shoulder', key: string, base: KitDesign = kit): Promise<string> =>
     kitPreview3d({ ...stripLogos(base), layers: [L] }, assets, P, key + JSON.stringify([base.colors, base.config.Collar, base.config.ShortsModel, base === pvKit ? PV : 0]))
   // the grids show every design in the preview colours (Definições → Pré-visualizações) on a plain kit
@@ -696,8 +710,8 @@ export function Editor(): JSX.Element {
         <div className="resize-handle" onMouseDown={startDrag} title="Arrastar para redimensionar" />
       </aside>
 
-      <SidePanel ctx={tctx} texPick={texPick} setTexPick={setTexPick} designPick={designPick} setDesignPick={setDesignPick} userTpl={userTpl} setUserTpl={setUserTpl} tplImgs={tplImgs} texLib={texLib} setOpenLayer={setOpenLayer} loadUserTpls={loadUserTpls} pv3={(...a: Parameters<typeof pv3>) => pv3(...a)} pvKit={pvKit} PV={PV} PVB={PVB} />
-      <FlyoutPanel ctx={tctx} fly={fly} collars={collars} collarShape={collarShape} setCollarShape={setCollarShape} smallTex={smallTex} collarKey={collarKey} shortsKey={shortsKey} numberSets={numberSets} nsQ={nsQ} setNsQ={setNsQ} favOnly={favOnly} setFavOnly={setFavOnly} favs={favs} toggleFav={toggleFav} applyNumberSet={useNumberSet} pvKit={pvKit} PV={PV} PVB={PVB} />
+      <SidePanel ctx={tctx} texPick={texPick} setTexPick={setTexPick} designPick={designPick} setDesignPick={setDesignPick} userTpl={userTpl} setUserTpl={setUserTpl} tplImgs={tplImgs} texLib={texLib} setOpenLayer={setOpenLayer} loadUserTpls={sLoadUserTpls} pv3={sPv3} pvKit={pvKit} PV={PV} PVB={PVB} />
+      <FlyoutPanel ctx={tctx} fly={fly} collars={collars} collarShape={collarShape} setCollarShape={setCollarShape} smallTex={smallTex} collarKey={collarKey} shortsKey={shortsKey} numberSets={numberSets} nsQ={nsQ} setNsQ={setNsQ} favOnly={favOnly} setFavOnly={setFavOnly} favs={favs} toggleFav={sToggleFav} applyNumberSet={sApplyNumberSet} pvKit={pvKit} PV={PV} PVB={PVB} />
 
       <section className="stage">
         <div className="stage-bar">

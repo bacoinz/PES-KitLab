@@ -1,3 +1,4 @@
+import { memo } from 'react'
 import { solid, fillMain, SHORTS_HEM_STITCH, MID_STITCH } from '../../model/design'
 import { FillRow } from '../FillInput'
 import { LayerList, type ListProps } from './LayerList'
@@ -5,7 +6,7 @@ import { RecolorRows } from './RecolorRows'
 import { Toggle, StitchEditor } from './parts'
 import type { TabCtx } from './ctx'
 
-export function ShortsTab({ ctx, partPal, listProps }: { ctx: TabCtx; partPal: Record<string, string[]>; listProps: ListProps }): JSX.Element {
+export const ShortsTab = memo(function ShortsTab({ ctx, partPal, listProps }: { ctx: TabCtx; partPal: Record<string, string[]>; listProps: ListProps }): JSX.Element {
   const { kit, up, setFill } = ctx
   const F = kit.fills ?? {}
   return (
@@ -25,4 +26,4 @@ export function ShortsTab({ ctx, partPal, listProps }: { ctx: TabCtx; partPal: R
       ]} /></div>
     </>
   )
-}
+})

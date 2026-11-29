@@ -1,3 +1,4 @@
+import { memo } from 'react'
 import type { KitDesign, Asset } from '../../model/design'
 import { uid, NUMBER_DEFAULTS } from '../../model/design'
 import { rgbaToCanvas, canvasToDataUrl } from '../../compositor/images'
@@ -10,7 +11,7 @@ import { partSpec } from './helpers'
 import { FontSelect, Toggle, ShineRow } from './parts'
 import type { TabCtx } from './ctx'
 
-export function NumbersTab({ ctx, importAtlas, sampleName, sampleNum }: { ctx: TabCtx; importAtlas: (part: 'backAsset' | 'legAsset' | 'nameAsset') => Promise<void>; sampleName: string; sampleNum: string }): JSX.Element {
+export const NumbersTab = memo(function NumbersTab({ ctx, importAtlas, sampleName, sampleNum }: { ctx: TabCtx; importAtlas: (part: 'backAsset' | 'legAsset' | 'nameAsset') => Promise<void>; sampleName: string; sampleNum: string }): JSX.Element {
   const { kit, assets, atlases, up, notify, addAsset, setFly, cfg, setCfg, at } = ctx
   const partNumBlock = (part: 'chest' | 'leg'): JSX.Element => {
     const sp = partSpec(kit, part)
@@ -154,4 +155,4 @@ export function NumbersTab({ ctx, importAtlas, sampleName, sampleNum }: { ctx: T
       </div>
     </div>
   )
-}
+})

@@ -1,3 +1,4 @@
+import { memo } from 'react'
 import { MAX_LOGO } from '../../state'
 import type { KitDesign } from '../../model/design'
 import { loadAsset, imgW, imgH } from '../../compositor/images'
@@ -7,7 +8,7 @@ import { ROT_SNAPS } from './consts'
 import { FontSelect } from './parts'
 import type { TabCtx } from './ctx'
 
-export function ArmbandTab({ ctx, ab, setAb }: { ctx: TabCtx; ab: NonNullable<KitDesign['armband']>; setAb: (patch: Partial<NonNullable<KitDesign['armband']>>) => void }): JSX.Element {
+export const ArmbandTab = memo(function ArmbandTab({ ctx, ab, setAb }: { ctx: TabCtx; ab: NonNullable<KitDesign['armband']>; setAb: (patch: Partial<NonNullable<KitDesign['armband']>>) => void }): JSX.Element {
   const { assets, setProject, addAsset } = ctx
   return (
     <>
@@ -60,4 +61,4 @@ export function ArmbandTab({ ctx, ab, setAb }: { ctx: TabCtx; ab: NonNullable<Ki
       </Sub>
     </>
   )
-}
+})

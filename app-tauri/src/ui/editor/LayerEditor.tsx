@@ -1,3 +1,4 @@
+import { memo } from 'react'
 import { askConfirm } from '../dialogs'
 import type { TextPlacement, OverlayLayer, KitDesign } from '../../model/design'
 import { PANEL_STYLES, contrastOn, solid, fillMain, normalizeGroups, FABRIC_COLLAR, FABRIC_SLEEVE, groupColors, swapGroupColor, resolveGroups } from '../../model/design'
@@ -17,7 +18,7 @@ import { layerLabel, panelLabel } from './helpers'
 import { TextureRow, EMB_DEFAULTS, FontPicker, Chip, Toggle, BlendSelect, StitchEditor } from './parts'
 import type { TabCtx } from './ctx'
 
-export function LayerEditor({ ctx, L, part, setTexPick, setVecEdit, pv3 }: { ctx: TabCtx; L: OverlayLayer; part: 'torso' | 'shorts' | 'socks'; setTexPick: (p: { kind: 'patterns' | 'graphics'; part: 'torso' | 'shorts' | 'socks'; category?: string; replace?: string } | null) => void; setVecEdit: (id: string | null) => void; pv3: (L: OverlayLayer, P: 'torso' | 'shorts' | 'socks' | 'cuff' | 'side' | 'shoulder', key: string, base?: KitDesign) => Promise<string> }): JSX.Element {
+export const LayerEditor = memo(function LayerEditor({ ctx, L, part, setTexPick, setVecEdit, pv3 }: { ctx: TabCtx; L: OverlayLayer; part: 'torso' | 'shorts' | 'socks'; setTexPick: (p: { kind: 'patterns' | 'graphics'; part: 'torso' | 'shorts' | 'socks'; category?: string; replace?: string } | null) => void; setVecEdit: (id: string | null) => void; pv3: (L: OverlayLayer, P: 'torso' | 'shorts' | 'socks' | 'cuff' | 'side' | 'shoulder', key: string, base?: KitDesign) => Promise<string> }): JSX.Element {
   const { kit, assets, up, notify, addAsset, go, setFly, at, setLayer } = ctx
     const ch = (patch: Partial<OverlayLayer>): void => setLayer(L.id, (x) => ({ ...x, ...patch }))
     const free = L.kind === 'text' || L.kind === 'image'
@@ -458,4 +459,4 @@ export function LayerEditor({ ctx, L, part, setTexPick, setVecEdit, pv3 }: { ctx
         <button className="btn small" title="Tamanho, rotação, posição, espelhos, deformação, desfoque, opacidade, mistura, brilho e costura voltam aos valores iniciais (o design, as cores e as zonas ficam)" onClick={resetLayer}>Repor valores por defeito</button>
       </div>
     )
-}
+})

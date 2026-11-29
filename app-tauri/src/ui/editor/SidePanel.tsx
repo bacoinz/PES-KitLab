@@ -1,3 +1,4 @@
+import { memo } from 'react'
 import { askConfirm } from '../dialogs'
 import { assetFromFile, rawAssetFromFile, previewAssetFromFile } from '../../state'
 import type { PanelStyle, PanelKind, KitDesign, OverlayLayer } from '../../model/design'
@@ -14,7 +15,7 @@ import { patternMask } from './parts'
 import type { TabCtx } from './ctx'
 import type { TexPick, UserTpl } from './consts'
 
-export function SidePanel({ ctx, texPick, setTexPick, designPick, setDesignPick, userTpl, setUserTpl, tplImgs, texLib, setOpenLayer, loadUserTpls, pv3, pvKit, PV, PVB }: {
+export const SidePanel = memo(function SidePanel({ ctx, texPick, setTexPick, designPick, setDesignPick, userTpl, setUserTpl, tplImgs, texLib, setOpenLayer, loadUserTpls, pv3, pvKit, PV, PVB }: {
   ctx: TabCtx; texPick: TexPick | null; setTexPick: (p: TexPick | null) => void; designPick: string | null; setDesignPick: (id: string | null) => void
   userTpl: UserTpl[] | null; setUserTpl: (t: UserTpl[] | null) => void; tplImgs: { path: string; name: string; category: string }[]
   texLib: { root: string; items: { path: string; name: string; category: string }[]; categories: string[] }
@@ -201,4 +202,4 @@ export function SidePanel({ ctx, texPick, setTexPick, designPick, setDesignPick,
     }
   }
   return sidePanel
-}
+})

@@ -1,8 +1,9 @@
+import { memo } from 'react'
 import { Row, ColorInput } from '../common'
 import { RECOLOR_PARTS } from './consts'
 import type { TabCtx } from './ctx'
 
-export function RecolorRows({ ctx, group, partPal }: { ctx: TabCtx; group: string; partPal: Record<string, string[]> }): JSX.Element | null {
+export const RecolorRows = memo(function RecolorRows({ ctx, group, partPal }: { ctx: TabCtx; group: string; partPal: Record<string, string[]> }): JSX.Element | null {
   const { kit, up } = ctx
     if (kit.base.kind !== 'image') return null
     return (
@@ -30,4 +31,4 @@ export function RecolorRows({ ctx, group, partPal }: { ctx: TabCtx; group: strin
         ))}
       </>
     )
-}
+})

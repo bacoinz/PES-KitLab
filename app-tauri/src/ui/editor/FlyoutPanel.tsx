@@ -1,3 +1,4 @@
+import { memo } from 'react'
 import type { OverlayLayer } from '../../model/design'
 import { fillMain } from '../../model/design'
 import { TEMPLATES, applyTemplate } from '../../model/templates'
@@ -14,7 +15,7 @@ import type { NumberSet } from '@shared/ipc'
 import type { KitDesign } from '../../model/design'
 import { useApp } from '../../state'
 
-export function FlyoutPanel({ ctx, fly, collars, collarShape, setCollarShape, smallTex, collarKey, shortsKey, numberSets, nsQ, setNsQ, favOnly, setFavOnly, favs, toggleFav, applyNumberSet, pvKit, PV, PVB }: {
+export const FlyoutPanel = memo(function FlyoutPanel({ ctx, fly, collars, collarShape, setCollarShape, smallTex, collarKey, shortsKey, numberSets, nsQ, setNsQ, favOnly, setFavOnly, favs, toggleFav, applyNumberSet, pvKit, PV, PVB }: {
   ctx: TabCtx; fly: Fly | null; collars: number[]; collarShape: string; setCollarShape: (s: string) => void
   smallTex: OffscreenCanvas | null; collarKey: string; shortsKey: string; numberSets: NumberSet[]
   nsQ: string; setNsQ: (s: string) => void; favOnly: boolean; setFavOnly: (v: boolean) => void; favs: string[]; toggleFav: (id: string) => void
@@ -134,4 +135,4 @@ export function FlyoutPanel({ ctx, fly, collars, collarShape, setCollarShape, sm
       {fly.kind === 'numberSet' && !numberSets.length && <div className="muted pad">Não encontrei conjuntos de números nas pastas do kit-server.</div>}
     </Flyout>
   )
-}
+})

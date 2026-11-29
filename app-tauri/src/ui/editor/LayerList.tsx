@@ -1,4 +1,4 @@
-import { useRef } from 'react'
+import { memo, useRef } from 'react'
 import type { PanelKind, KitDesign, OverlayLayer } from '../../model/design'
 import { uid, contrastOn, fillMain, normalizeGroups, dropLayer } from '../../model/design'
 import { type CamView } from '../../three/KitViewer'
@@ -13,7 +13,7 @@ import type { TabCtx } from './ctx'
 
 export type ListProps = Omit<Parameters<typeof LayerList>[0], 'ctx' | 'part' | 'fixed'>
 
-export function LayerList({ ctx, part, fixed, openLayer, setOpenLayer, setCtx, setSetsOpen, setTexPick, setVecEdit, pv3 }: {
+export const LayerList = memo(function LayerList({ ctx, part, fixed, openLayer, setOpenLayer, setCtx, setSetsOpen, setTexPick, setVecEdit, pv3 }: {
   ctx: TabCtx; part: 'torso' | 'shorts' | 'socks'; fixed: FixedRow[]
   openLayer: string | null; setOpenLayer: (id: string | null) => void
   setCtx: (c: { x: number; y: number; layer?: string; part: 'torso' | 'shorts' | 'socks' } | null) => void
@@ -184,4 +184,4 @@ export function LayerList({ ctx, part, fixed, openLayer, setOpenLayer, setCtx, s
         </div>
       </>
     )
-}
+})
