@@ -234,22 +234,31 @@ pub fn order_groups(dir: &Path) -> Vec<String> {
 }
 
 /// Known competitions: name -> ids, from the Sider content folder (SleeveBadge\map.txt and referee\map_competitions.txt).
+/// The two files spell the same competition differently ("eng1" / "ENG1"): names that differ only in case are one entry (the first
+/// spelling, ids joined). Mod-pack folders (`_FL26MyWorld2`, our own `KitCreator_*`) are not competitions and are left out.
 pub fn comp_groups_known(content: &Path) -> BTreeMap<String, Vec<u32>> {
     static RE: Lazy<Regex> = Lazy::new(|| Regex::new(r#"^\s*(\d+)\s*,\s*"?([\w-]+)"#).unwrap());
     let mut out: BTreeMap<String, Vec<u32>> = BTreeMap::new();
+    let mut canon: std::collections::HashMap<String, String> = Default::default();
     for f in [content.join("SleeveBadge").join("map.txt"), content.join("referee").join("map_competitions.txt")] {
         for line in read_text(&f).unwrap_or_default().lines() {
             let l = line.trim_start_matches('\u{feff}').split('#').next().unwrap_or("");
             if let Some(m) = RE.captures(l) {
-                if m[2].starts_with("KitCreator_") { continue; }
+                if m[2].starts_with("KitCreator_") || m[2].starts_with('_') { continue; }
                 if let Ok(id) = m[1].parse::<u32>() {
-                    let v = out.entry(m[2].to_string()).or_default();
+                    let name = canon.entry(m[2].to_lowercase()).or_insert_with(|| m[2].to_string()).clone();
+                    let v = out.entry(name).or_default();
                     if !v.contains(&id) { v.push(id); }
                 }
             }
         }
     }
     out
+}
+
+/// Ids of a competition group, whatever the case of its name.
+pub fn comp_ids(known: &BTreeMap<String, Vec<u32>>, group: &str) -> Vec<u32> {
+    known.iter().find(|(k, _)| k.eq_ignore_ascii_case(group)).map(|(_, v)| v.clone()).unwrap_or_default()
 }
 
 // ---------------------------------------------------------------- checker (read only)
@@ -366,6 +375,25 @@ mod tests {
         for want in ["folder_missing:Nope", "file_missing:KitFile=u1p1", "out_of_range:NameY=99 (0–39)", "group_unmapped:UCL", "slot_missing:p2"] {
             assert!(codes.iter().any(|c| c == want), "missing {want} in {codes:?}");
         }
+        let _ = fs::remove_dir_all(&root);
+    }
+    #[test]
+    fn competitions_merge_case_and_skip_packs() {
+        let root = std::env::temp_dir().join(format!("kc_comp_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(root.join("SleeveBadge")).unwrap();
+        fs::create_dir_all(root.join("referee")).unwrap();
+        fs::write(root.join("SleeveBadge").join("map.txt"), "17, \"eng1\"
+99, \"_FL26MyWorld2\"
+").unwrap();
+        fs::write(root.join("referee").join("map_competitions.txt"), "# x
+17, ENG1
+18, ENG1
+5, KitCreator_X
+").unwrap();
+        let k = comp_groups_known(&root);
+        assert_eq!(k.keys().collect::<Vec<_>>(), vec!["eng1"]);
+        assert_eq!(comp_ids(&k, "ENG1"), vec![17, 18]);
         let _ = fs::remove_dir_all(&root);
     }
     #[test]

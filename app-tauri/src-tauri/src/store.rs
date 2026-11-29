@@ -7,7 +7,7 @@
 //! so "restore original" = remove KitCreator's files/entries for that team.
 //! Every export becomes a snapshot in KitCreatorData\teams\<id>\snapshots\<snapId>\ (files + project + thumbnail).
 use crate::game::index::GameIndex;
-use crate::game::kitserver::{write_our_lines, check_kits, comp_groups_known, default_kit_config, order_groups, parse_map, write_our_section_with, read_team_folder, read_text, write_our_section, KitConfig};
+use crate::game::kitserver::{write_our_lines, check_kits, comp_groups_known, comp_ids, default_kit_config, order_groups, parse_map, write_our_section_with, read_team_folder, read_text, write_our_section, KitConfig};
 use crate::game::tex::{downscale, encode_dds_dxt5, encode_ftex, TexFormat};
 use crate::game::teams::{kit_tex_name, KIT_TEX_DIR, REFEREE_BASE};
 use anyhow::{anyhow, Context, Result};
@@ -446,7 +446,7 @@ impl Store {
         for (_, s) in sets {
             let Some(folder) = s.folder.filter(|f| f.starts_with("KitCreator_")) else { continue };
             for g in s.groups {
-                let ids: Vec<u32> = if g == "default" { vec![65535] } else { known.get(&g).cloned().unwrap_or_default() };
+                let ids: Vec<u32> = if g == "default" { vec![65535] } else { comp_ids(&known, &g) };
                 for id in ids { lines.push(format!("{id}, {folder}")); }
             }
         }
@@ -471,7 +471,7 @@ impl Store {
             for e in rd.flatten() {
                 let Ok(b) = fs::read(e.path().join("state.json")) else { continue };
                 let Ok(st) = serde_json::from_slice::<TeamState>(&b) else { continue };
-                for g in st.groups { for id in known.get(&g).into_iter().flatten() { ours.insert(*id, g.clone()); } }
+                for g in st.groups { for id in comp_ids(&known, &g) { ours.insert(id, g.clone()); } }
             }
         }
         if ours.is_empty() && !mp.exists() { return Ok(()); }
