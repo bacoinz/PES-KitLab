@@ -362,6 +362,8 @@ export interface KitDesign {
   sleeveToShoulder?: boolean
   shine?: number // fabric shininess in the 3D preview, 0 (matte) … 100 (glossy)
   collar?: CollarSpec
+  /** v12: kit-server competition group (order.ini `[GROUP]`): the kit is only used in the competitions map_comp.txt maps to that group. */
+  competition?: string
   cuffs?: CuffSpec
   fabrics?: FabricLayer[]
   armband?: ArmbandSpec
@@ -387,7 +389,7 @@ export interface KitDesign {
   fabricShorts?: boolean // the kit's main fabric on the shorts too (default yes)
   shortsHem?: StitchSpec | null
   shortsMid?: StitchSpec | null
-  v?: 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11
+  v?: 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12
 }
 
 export interface Asset { id: string; name: string; dataUrl: string; w?: number; h?: number }
@@ -507,8 +509,13 @@ export function defaultFabrics(): FabricLayer[] {
 
 /** Bring any saved design up to the current model (v2): torso pattern → layer, single logos → lists, defaults. */
 export function migrateKit(k: KitDesign): KitDesign {
-  if (k.v === 11) return k
-  return toV11(k.v === 10 ? k : toV10(k.v === 9 ? k : toV9(k.v === 8 ? k : toV8(k.v === 7 ? k : toV7(k.v === 6 ? k : toV6(k.v === 5 ? k : toV5(k.v === 4 ? k : toV4(migrateV3(k)))))))))
+  if (k.v === 12) return k
+  return toV12(toV11(k.v === 10 ? k : toV10(k.v === 9 ? k : toV9(k.v === 8 ? k : toV8(k.v === 7 ? k : toV7(k.v === 6 ? k : toV6(k.v === 5 ? k : toV5(k.v === 4 ? k : toV4(migrateV3(k))))))))))
+}
+
+/** v12: optional `competition` (kit-server group); nothing to convert, old kits only get the new number. */
+function toV12(k: KitDesign): KitDesign {
+  return { ...k, v: 12 }
 }
 
 /** v11 (0.5.13): vector layers can live in texture space (`vspace: 'uv'`); nothing to convert, old kits only get the new number. */
@@ -694,7 +701,7 @@ export function copyNumbers(to: NumbersSpec, from: NumbersSpec, withColors: bool
 // ---------------------------------------------------------------- assets used by a kit (templates, .kitlab files)
 const ASSET_KEYS = ['assetId', 'imageAssetId', 'backAsset', 'legAsset', 'nameAsset', 'asset']
 /** The newest kit format (`KitDesign.v`); a file with a higher number was made by a newer app. */
-export const KIT_VERSION = 11
+export const KIT_VERSION = 12
 
 /** Every asset id the kit uses: image layers, logos, base texture, imported number sets, the armband image and fabric layers (`asset:<id>`). */
 export function kitAssetIds(kit: KitDesign): Set<string> {

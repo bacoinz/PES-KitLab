@@ -151,7 +151,11 @@ pub fn effective_map(entries: Vec<MapEntry>) -> std::collections::HashMap<u32, M
 }
 
 /// Replace KitCreator's own section with the given entries (others untouched).
-pub fn write_our_section(text: &str, ours: &BTreeMap<u32, String>) -> String {
+pub fn write_our_section(text: &str, ours: &BTreeMap<u32, String>) -> String { write_our_section_with(text, ours, true) }
+
+/// Same, for map files: `quote` writes `id, "folder"` (map.txt); without it `id, GROUP` (map_comp.txt and referee\map_competitions.txt,
+/// whose Lua patterns do not accept quotes).
+pub fn write_our_section_with(text: &str, ours: &BTreeMap<u32, String>, quote: bool) -> String {
     let mut kept: Vec<String> = vec![];
     let mut skip = false;
     for l in text.replace('\r', "").split('\n') {
@@ -163,7 +167,7 @@ pub fn write_our_section(text: &str, ours: &BTreeMap<u32, String>) -> String {
     if !ours.is_empty() {
         kept.push(String::new());
         kept.push(KC_BEGIN.into());
-        for (id, folder) in ours { kept.push(format!("{id}, \"{folder}\"")); }
+        for (id, folder) in ours { kept.push(if quote { format!("{id}, \"{folder}\"") } else { format!("{id}, {folder}") }); }
         kept.push(KC_END.into());
     }
     kept.join("\r\n") + "\r\n"
@@ -213,6 +217,109 @@ pub fn read_team_folder(team_dir: &Path) -> Vec<KitSlotFiles> {
     slots
 }
 
+// ---------------------------------------------------------------- competitions
+/// Competition groups used by an order.ini / gk_order.ini (`[GROUP]` sections), without "default".
+pub fn order_groups(dir: &Path) -> Vec<String> {
+    let mut out: Vec<String> = vec![];
+    for (g, _) in read_order(&dir.join("order.ini")).into_iter().chain(read_order(&dir.join("gk_order.ini"))) {
+        if g != "default" && !out.contains(&g) { out.push(g); }
+    }
+    out
+}
+
+/// Known competitions: name -> ids, from the Sider content folder (SleeveBadge\map.txt and referee\map_competitions.txt).
+pub fn comp_groups_known(content: &Path) -> BTreeMap<String, Vec<u32>> {
+    static RE: Lazy<Regex> = Lazy::new(|| Regex::new(r#"^\s*(\d+)\s*,\s*"?([\w-]+)"#).unwrap());
+    let mut out: BTreeMap<String, Vec<u32>> = BTreeMap::new();
+    for f in [content.join("SleeveBadge").join("map.txt"), content.join("referee").join("map_competitions.txt")] {
+        for line in read_text(&f).unwrap_or_default().lines() {
+            let l = line.trim_start_matches('\u{feff}').split('#').next().unwrap_or("");
+            if let Some(m) = RE.captures(l) {
+                if let Ok(id) = m[1].parse::<u32>() {
+                    let v = out.entry(m[2].to_string()).or_default();
+                    if !v.contains(&id) { v.push(id); }
+                }
+            }
+        }
+    }
+    out
+}
+
+// ---------------------------------------------------------------- checker (read only)
+/// One problem found by `check_kits`. `code` is a stable key the UI translates; `detail` is the raw key / file / value.
+#[derive(Clone, Debug, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct KitIssue { pub team_id: u32, pub folder: String, pub slot: String, pub severity: String, pub code: String, pub detail: String }
+
+/// `(group, slot)` pairs of an order.ini / gk_order.ini; `[GROUP]` lines start a competition group (kits.lua), the rest is "default".
+fn read_order(p: &Path) -> Vec<(String, String)> {
+    let mut out = vec![];
+    let mut group = "default".to_string();
+    for line in read_text(p).unwrap_or_default().lines() {
+        let l = line.trim_start_matches('\u{feff}').split(|c| c == ';' || c == '#').next().unwrap_or("").trim();
+        if l.is_empty() { continue; }
+        if l.starts_with('[') && l.ends_with(']') { group = l[1..l.len() - 1].to_string(); } else { out.push((group.clone(), l.to_string())); }
+    }
+    out
+}
+
+/// Groups named in map_comp.txt (`compId, GROUP[, matchInfo]`).
+fn comp_groups(kits_root: &Path) -> std::collections::HashSet<String> {
+    static RE: Lazy<Regex> = Lazy::new(|| Regex::new(r"^\s*\d+\s*,\s*([\w-]+)").unwrap());
+    read_text(&kits_root.join("map_comp.txt")).unwrap_or_default().lines()
+        .filter_map(|l| RE.captures(l.split('#').next().unwrap_or("")).map(|m| m[1].to_string())).collect()
+}
+
+/// Value ranges of config.txt keys, read from the `; 0 to 39` comments of the default config (single source).
+fn config_ranges() -> Vec<(String, i64, i64)> {
+    static RE: Lazy<Regex> = Lazy::new(|| Regex::new(r"(\d+)\s+to\s+(\d+)").unwrap());
+    default_kit_config("x", false).lines.iter().filter_map(|l| {
+        let m = RE.captures(l.comment.as_deref()?)?;
+        let (lo, hi): (i64, i64) = (m[1].parse().ok()?, m[2].parse().ok()?);
+        // a key whose own default is outside its comment range (ShortsNumberX=16 "0 to 14") has an unreliable comment: skip it
+        let d: i64 = l.value.as_deref()?.trim().parse().ok()?;
+        (d >= lo && d <= hi).then(|| (l.key.clone().unwrap_or_default(), lo, hi))
+    }).collect()
+}
+
+/// Checks the kit-server folders that map.txt points to: missing folder / slot / texture files, values outside the
+/// config.txt ranges, competition groups of order.ini that map_comp.txt never names. Writes nothing.
+pub fn check_kits(kits_root: &Path) -> Vec<KitIssue> {
+    let map = effective_map(parse_map(&read_text(&kits_root.join("map.txt")).unwrap_or_default()));
+    let comp = comp_groups(kits_root);
+    let ranges = config_ranges();
+    let mut entries: Vec<&MapEntry> = map.values().collect();
+    entries.sort_by_key(|e| e.id);
+    let mut out = vec![];
+    let mut seen = std::collections::HashSet::new();
+    for e in entries {
+        if e.folder.is_empty() || !seen.insert(e.folder.clone()) { continue; }
+        let mut add = |slot: &str, sev: &str, code: &str, detail: String| out.push(KitIssue {
+            team_id: e.id, folder: e.folder.clone(), slot: slot.into(), severity: sev.into(), code: code.into(), detail,
+        });
+        let dir = kits_root.join(&e.folder);
+        if !dir.is_dir() { add("", "error", "folder_missing", e.folder.clone()); continue; }
+        let mut groups_warned = std::collections::HashSet::new();
+        for (group, slot) in read_order(&dir.join("order.ini")).into_iter().chain(read_order(&dir.join("gk_order.ini"))) {
+            if group != "default" && !comp.contains(&group) && groups_warned.insert(group.clone()) { add(&slot, "warn", "group_unmapped", group.clone()); }
+            let sdir = dir.join(&slot);
+            let Some(txt) = read_text(&sdir.join("config.txt")) else { add(&slot, "error", "slot_missing", slot.clone()); continue };
+            let cfg = KitConfig::parse(&txt);
+            for key in ["KitFile", "BackNumbersFile", "LegNumbersFile", "NameFontFile", "ChestNumbersFile"] {
+                if let Some(v) = cfg.get(key).filter(|v| !v.is_empty()) {
+                    if !sdir.join(format!("{v}.ftex")).exists() { add(&slot, "error", "file_missing", format!("{key}={v}")); }
+                }
+            }
+            for (key, lo, hi) in &ranges {
+                if let Some(n) = cfg.get(key).and_then(|v| v.trim().parse::<i64>().ok()) {
+                    if n < *lo || n > *hi { add(&slot, "warn", "out_of_range", format!("{key}={n} ({lo}–{hi})")); }
+                }
+            }
+        }
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -236,5 +343,30 @@ mod tests {
         assert_eq!(c.get("Collar"), Some("12"));
         assert!(c.to_text().contains("Collar=12"));
         assert!(c.to_text().contains("; 1 to 130"));
+    }
+    #[test]
+    fn checker_finds_problems() {
+        let root = std::env::temp_dir().join(format!("kc_check_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        let t = root.join("T1");
+        fs::create_dir_all(t.join("p1")).unwrap();
+        fs::write(root.join("map.txt"), "1, \"T1\"\r\n2, \"Nope\"\r\n").unwrap();
+        fs::write(t.join("order.ini"), "p1\r\n[UCL]\r\np2\r\n").unwrap();
+        let mut c = default_kit_config("u1p1", false);
+        c.set("NameY", "99");
+        fs::write(t.join("p1").join("config.txt"), c.to_text()).unwrap();
+        let codes: Vec<String> = check_kits(&root).iter().map(|i| format!("{}:{}", i.code, i.detail)).collect();
+        for want in ["folder_missing:Nope", "file_missing:KitFile=u1p1", "out_of_range:NameY=99 (0–39)", "group_unmapped:UCL", "slot_missing:p2"] {
+            assert!(codes.iter().any(|c| c == want), "missing {want} in {codes:?}");
+        }
+        let _ = fs::remove_dir_all(&root);
+    }
+    #[test]
+    fn comp_section_without_quotes() {
+        let mut ours = BTreeMap::new();
+        ours.insert(2u32, "UCL".to_string());
+        let t = write_our_section_with("# comp\r\n", &ours, false);
+        assert!(t.contains("\r\n2, UCL\r\n") && !t.contains('"'));
+        assert_eq!(write_our_section_with(&t, &BTreeMap::new(), false), "# comp\r\n");
     }
 }

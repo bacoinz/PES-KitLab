@@ -141,6 +141,7 @@ export const NumbersTab = memo(function NumbersTab({ ctx, importAtlas, sampleNam
         <Row label="Altura"><Slider invert value={cfg('BackNumberY', NUMBER_DEFAULTS.BackNumberY)} min={0} max={29} onChange={(v) => setCfg('BackNumberY', v)} /></Row>
         <Row label="Tamanho"><Slider value={cfg('BackNumberSize', NUMBER_DEFAULTS.BackNumberSize)} min={0} max={28} onChange={(v) => setCfg('BackNumberSize', v)} /></Row>
         <Row label="Espaçamento"><Slider value={cfg('BackNumberSpacing', NUMBER_DEFAULTS.BackNumberSpacing)} min={0} max={14} onChange={(v) => setCfg('BackNumberSpacing', v)} /></Row>
+        <Row label="Dois dígitos"><Select value={String(cfg('BackNumberType', 0))} options={[['0', 'Normal'], ['1', 'Sempre dois dígitos']]} onChange={(v) => setCfg('BackNumberType', Number(v))} /></Row>
       
       <div className="sub-title">Número nos calções</div>
       <div onPointerDown={at('shorts')}>

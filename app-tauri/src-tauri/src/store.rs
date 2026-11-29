@@ -7,7 +7,7 @@
 //! so "restore original" = remove KitCreator's files/entries for that team.
 //! Every export becomes a snapshot in KitCreatorData\teams\<id>\snapshots\<snapId>\ (files + project + thumbnail).
 use crate::game::index::GameIndex;
-use crate::game::kitserver::{default_kit_config, parse_map, read_team_folder, read_text, write_our_section, KitConfig};
+use crate::game::kitserver::{check_kits, comp_groups_known, default_kit_config, order_groups, parse_map, write_our_section_with, read_team_folder, read_text, write_our_section, KitConfig};
 use crate::game::tex::{encode_ftex, TexFormat};
 use crate::game::teams::{kit_tex_name, KIT_TEX_DIR};
 use anyhow::{anyhow, Context, Result};
@@ -41,6 +41,8 @@ pub struct KitExport {
     pub chest: Option<ImgRef>,
     pub config: BTreeMap<String, serde_json::Value>,
     pub format: Option<String>,
+    /// order.ini `[GROUP]` (competition) this kit is listed under; None = the team's default kits.
+    pub competition: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -73,7 +75,7 @@ pub struct SnapshotInfo {
 }
 
 #[derive(Serialize, Deserialize, Default)]
-struct TeamState { active: Option<String>, folder: Option<String> }
+struct TeamState { active: Option<String>, folder: Option<String>, #[serde(default)] groups: Vec<String> }
 
 #[derive(Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -261,13 +263,23 @@ impl Store {
             }
             fs::write(kd.join("config.txt"), cfg.to_text())?;
         }
-        let mut players: Vec<&str> = t.kits.iter().filter(|k| k.slot.starts_with('p')).map(|k| k.slot.as_str()).collect();
-        let mut gks: Vec<&str> = t.kits.iter().filter(|k| k.slot.starts_with('g')).map(|k| k.slot.as_str()).collect();
-        let num = |s: &&str| s[1..].parse::<u32>().unwrap_or(0);
-        players.sort_by_key(num);
-        gks.sort_by_key(num);
-        fs::write(kits_dir.join("order.ini"), players.join("\r\n") + "\r\n")?;
-        if !gks.is_empty() { fs::write(kits_dir.join("gk_order.ini"), gks.join("\r\n") + "\r\n")?; }
+        // kits.lua: lines before any `[GROUP]` are the team's default kits, each `[GROUP]` lists the kits only used in that competition
+        let order = |prefix: char| -> String {
+            let mut ks: Vec<&KitExport> = t.kits.iter().filter(|k| k.slot.starts_with(prefix)).collect();
+            ks.sort_by_key(|k| k.slot[1..].parse::<u32>().unwrap_or(0));
+            fn comp(k: &KitExport) -> Option<&str> { k.competition.as_deref().map(str::trim).filter(|c| !c.is_empty() && c.chars().all(|ch| ch.is_alphanumeric() || ch == '_' || ch == '-')) }
+            let mut lines: Vec<String> = ks.iter().filter(|k| comp(k).is_none()).map(|k| k.slot.clone()).collect();
+            let mut groups: Vec<&str> = ks.iter().filter_map(|k| comp(k)).collect();
+            groups.sort();
+            groups.dedup();
+            for g in groups {
+                lines.push(format!("[{g}]"));
+                lines.extend(ks.iter().filter(|k| comp(k) == Some(g)).map(|k| k.slot.clone()));
+            }
+            lines.join("\r\n") + "\r\n"
+        };
+        fs::write(kits_dir.join("order.ini"), order('p'))?;
+        if t.kits.iter().any(|k| k.slot.starts_with('g')) { fs::write(kits_dir.join("gk_order.ini"), order('g'))?; }
         Ok(())
     }
 
@@ -321,13 +333,16 @@ impl Store {
             self.set_map_entry(team_id, Some(&rel))?;
         }
         if dir.join("emblem").join("emblem.png").exists() { self.write_emblem(team_id, &dir.join("emblem"))?; }
-        self.set_state(team_id, &TeamState { active: Some(snap_id.into()), folder: Some(rel) })?;
+        let groups = if dir.join("kits").exists() { order_groups(&dest) } else { vec![] };
+        self.set_state(team_id, &TeamState { active: Some(snap_id.into()), folder: Some(rel), groups })?;
+        self.rebuild_comp_section()?;
         Ok(ExportResult { ok: true, message: format!("Kits de {} ativos no jogo", meta.team_name), folder: Some(dest.to_string_lossy().into()), snapshot_id: None })
     }
 
     pub fn restore_original(&self, team_id: u32) -> Result<ExportResult> {
         self.remove_our_files(team_id)?;
         self.set_state(team_id, &TeamState::default())?;
+        self.rebuild_comp_section()?;
         Ok(ExportResult { ok: true, message: "Equipa reposta com os kits originais".into(), folder: None, snapshot_id: None })
     }
 
@@ -346,6 +361,35 @@ impl Store {
             }
         }
         Ok(())
+    }
+
+    /// Rewrites our section of content\kits\map_comp.txt (`compId, GROUP`) from the groups of every team's active export.
+    /// One id maps to one group (kits.lua: last line wins), so two groups that claim the same id keep the later one.
+    fn rebuild_comp_section(&self) -> Result<()> {
+        let kr = self.kits_root()?;
+        let mp = kr.join("map_comp.txt");
+        let content = kr.parent().map(Path::to_path_buf).unwrap_or_else(|| kr.clone());
+        let known = comp_groups_known(&content);
+        let mut ours = BTreeMap::new();
+        if let Ok(rd) = fs::read_dir(self.teams_dir()) {
+            for e in rd.flatten() {
+                let Ok(b) = fs::read(e.path().join("state.json")) else { continue };
+                let Ok(st) = serde_json::from_slice::<TeamState>(&b) else { continue };
+                for g in st.groups { for id in known.get(&g).into_iter().flatten() { ours.insert(*id, g.clone()); } }
+            }
+        }
+        if ours.is_empty() && !mp.exists() { return Ok(()); }
+        let text = read_text(&mp).unwrap_or_else(|| "# competitions map\r\n".into());
+        self.backup_once(&mp, "map_comp.txt")?;
+        let new = write_our_section_with(&text, &ours, false);
+        if new != text { fs::write(&mp, new)?; }
+        Ok(())
+    }
+
+    /// Competitions the game knows (name and ids), for the kit's competition picker.
+    pub fn comp_groups(&self) -> Vec<CompGroup> {
+        let Ok(kr) = self.kits_root() else { return vec![] };
+        comp_groups_known(kr.parent().unwrap_or(&kr)).into_iter().map(|(name, ids)| CompGroup { name, ids }).collect()
     }
 
     fn set_map_entry(&self, team_id: u32, folder: Option<&str>) -> Result<()> {
@@ -649,6 +693,10 @@ impl Store {
 /// A kit-server team folder (not ours): `<pack>\<league>\<team>` under content\kits with its kit slots.
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
+pub struct CompGroup { pub name: String, pub ids: Vec<u32> }
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct KitFolder { pub folder: String, pub leaf: String, pub slots: Vec<String> }
 
 /// One line of map.txt (`id, "folder"`), in file order (the last line of an id wins).
@@ -664,6 +712,11 @@ impl Store {
     pub fn map_lines(&self) -> Vec<MapLine> {
         let Ok(kr) = self.kits_root() else { return vec![] };
         read_text(&kr.join("map.txt")).map(|t| parse_map(&t)).unwrap_or_default().into_iter().map(|e| MapLine { id: e.id, folder: e.folder, ours: e.ours }).collect()
+    }
+
+    /// Read-only health check of the kit-server folders (see `kitserver::check_kits`).
+    pub fn check_kits(&self) -> Vec<crate::game::kitserver::KitIssue> {
+        self.kits_root().map(|kr| check_kits(&kr)).unwrap_or_default()
     }
 
     pub fn list_kit_folders(&self) -> Vec<KitFolder> {

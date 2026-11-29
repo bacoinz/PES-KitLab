@@ -38,7 +38,7 @@ function packTeam(t: TeamExport): { team: object; blobs: Uint8Array[] } {
   }
   const team = {
     teamId: t.teamId, teamName: t.teamName, league: t.league, emblem: ref(t.emblem),
-    kits: t.kits.map((k) => ({ slot: k.slot, kit: ref(k.kit), back: ref(k.back), leg: ref(k.leg), name: ref(k.name), chest: ref(k.chest), config: k.config, format: k.format }))
+    kits: t.kits.map((k) => ({ slot: k.slot, kit: ref(k.kit), back: ref(k.back), leg: ref(k.leg), name: ref(k.name), chest: ref(k.chest), config: k.config, format: k.format, competition: k.competition || undefined }))
   }
   return { team, blobs }
 }
@@ -112,6 +112,8 @@ export const kc: KcApi & { launchGame(): Promise<string> } = {
   remapTeams: (maps) => call('remap_teams', { maps }),
   listMapLines: () => call('list_map_lines'),
   listKitFolders: () => call('list_kit_folders'),
+  checkKits: () => call('check_kits'),
+  listCompGroups: () => call('list_comp_groups'),
   readFolderKit: async (folder, slot, mip) => rgba(await call<ArrayBuffer>('read_folder_kit', { folder, slot, mip })),
   mapFolders: (maps) => call('map_folders', { maps }),
   exportSnapshotZip: (teamId, id) => call('export_snapshot_zip', { teamId, id }),

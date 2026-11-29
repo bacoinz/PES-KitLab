@@ -492,7 +492,8 @@ async function buildTeamExport(p: TeamProject, onStep?: (m: string) => void): Pr
       leg: await numbersFor(p, k, 'leg'),
       name: await numbersFor(p, k, 'name'),
       chest: await numbersFor(p, k, 'chest'),
-      config: designConfig(k)
+      config: designConfig(k),
+      competition: k.competition
     })
   }
   return { t: { teamId: p.teamId, teamName: p.teamName, league: p.league, kits, emblem: await emblemImage(p) }, thumb }

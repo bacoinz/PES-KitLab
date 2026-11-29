@@ -702,6 +702,10 @@ async fn remap_teams(app: AppHandle, maps: Vec<Remap>) -> R<Vec<String>> {
 #[tauri::command]
 fn list_map_lines(st: State<AppState>) -> R<Vec<MapLine>> { Ok(st.store()?.map_lines()) }
 #[tauri::command]
+fn list_comp_groups(st: State<AppState>) -> R<Vec<crate::store::CompGroup>> { Ok(st.store()?.comp_groups()) }
+#[tauri::command]
+async fn check_kits(app: AppHandle) -> R<Vec<crate::game::kitserver::KitIssue>> { blocking(move || Ok(app.state::<AppState>().store()?.check_kits())).await }
+#[tauri::command]
 fn list_kit_folders(st: State<AppState>) -> R<Vec<KitFolder>> { Ok(st.store()?.list_kit_folders()) }
 #[tauri::command]
 async fn read_folder_kit(app: AppHandle, folder: String, slot: String, mip: u32) -> R<Response> {
@@ -954,7 +958,7 @@ pub fn run() {
             get_settings, get_version, check_update, install_update, save_settings, pick_folder, export_kitserver, pick_files, save_file, open_game, list_teams, read_kit_texture,
             read_emblem, read_model, list_collars, list_number_sets, read_file, list_fonts, user_font_files, decode_image_file, fetch_url, list_library, list_textures, export_team,
             restore_original, list_snapshots, save_snapshot, rename_snapshot, delete_snapshot, activate_snapshot, load_snapshot_project,
-            export_snapshot_zip, list_stored_teams, read_stored_kit, remap_teams, list_map_lines, list_kit_folders, read_folder_kit, map_folders, backup_original_zip, open_path, save_draft, load_draft, delete_draft, list_drafts, launch_game, save_user_template, export_kitlab, read_kitlab, analyze_texture, vectorize_mask, list_user_templates, delete_user_template, save_user_layers, list_user_layers, delete_user_layers, list_template_images, template_dir_path, screen_pixel, licence_hint,
+            export_snapshot_zip, list_stored_teams, read_stored_kit, remap_teams, list_map_lines, list_kit_folders, list_comp_groups, check_kits, read_folder_kit, map_folders, backup_original_zip, open_path, save_draft, load_draft, delete_draft, list_drafts, launch_game, save_user_template, export_kitlab, read_kitlab, analyze_texture, vectorize_mask, list_user_templates, delete_user_template, save_user_layers, list_user_layers, delete_user_layers, list_template_images, template_dir_path, screen_pixel, licence_hint,
             script_result
         ])
         .setup(|app| {

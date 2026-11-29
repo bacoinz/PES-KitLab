@@ -41,6 +41,7 @@ export interface KitExport {
   chest?: RgbaImage // own chest numbers (ChestNumbersFile)
   config: Record<string, string | number>
   format?: 'DXT5' | 'BC7'
+  competition?: string // order.ini [GROUP] this kit belongs to (see KitDesign.competition)
 }
 
 export interface TeamExport {

@@ -10,7 +10,7 @@ import type { TabCtx } from './ctx'
 import type { LogoMenu } from './useOverlays'
 
 export const LogosTab = memo(function LogosTab({ ctx, setLogoCtx, toOtherKits }: { ctx: TabCtx; setLogoCtx: (m: LogoMenu | null) => void; toOtherKits: (key: ListKey, lp: LogoPlacement) => void }): JSX.Element {
-  const { kit, project, assets, up, setProject, addAsset, at } = ctx
+  const { kit, project, assets, up, setProject, addAsset, at, cfg, setCfg } = ctx
   const lsh = kit.logoShine
   const logos = kit.logos
   const clean = useMemo(() => kit.base.clean ?? (kit.base.cleanLogos ? CLEAN_AREAS.map((c) => c[0]) : []), [kit.base.clean, kit.base.cleanLogos])
@@ -97,6 +97,18 @@ export const LogosTab = memo(function LogosTab({ ctx, setLogoCtx, toOtherKits }:
               extra={<><Row label="Manga"><Select value={b.side ?? 'both'} options={[['both', 'As duas'], ['left', 'Esquerda'], ['right', 'Direita']]} onChange={(side) => setList('sleeveBadges', listOf('sleeveBadges').map((x, j) => (j === i ? { ...x, side } : x)))} /></Row>{!b.brand && toOthersBtn('sleeveBadges', b)}</>} />
           </div>
         ))}
+        </Sub>
+        {/* shortcut: raw 0-31 Sider values, no 3D preview (the grid to UV mapping is not calibrated); add one when measured */}
+        <Sub id="logos-sider-badge" title="Posição do badge da competição (Sider)">
+          <div className="muted small">Onde o Sider desenha o badge da competição (0 a 31). Não aparece na pré-visualização.</div>
+          <Row label="Direita, curta · X"><Slider value={cfg('RightShortX', 14)} min={0} max={31} onChange={(v) => setCfg('RightShortX', v)} /></Row>
+          <Row label="Direita, curta · Y"><Slider value={cfg('RightShortY', 12)} min={0} max={31} onChange={(v) => setCfg('RightShortY', v)} /></Row>
+          <Row label="Direita, comprida · X"><Slider value={cfg('RightLongX', 14)} min={0} max={31} onChange={(v) => setCfg('RightLongX', v)} /></Row>
+          <Row label="Direita, comprida · Y"><Slider value={cfg('RightLongY', 12)} min={0} max={31} onChange={(v) => setCfg('RightLongY', v)} /></Row>
+          <Row label="Esquerda, curta · X"><Slider value={cfg('LeftShortX', 0)} min={0} max={31} onChange={(v) => setCfg('LeftShortX', v)} /></Row>
+          <Row label="Esquerda, curta · Y"><Slider value={cfg('LeftShortY', 31)} min={0} max={31} onChange={(v) => setCfg('LeftShortY', v)} /></Row>
+          <Row label="Esquerda, comprida · X"><Slider value={cfg('LeftLongX', 0)} min={0} max={31} onChange={(v) => setCfg('LeftLongX', v)} /></Row>
+          <Row label="Esquerda, comprida · Y"><Slider value={cfg('LeftLongY', 31)} min={0} max={31} onChange={(v) => setCfg('LeftLongY', v)} /></Row>
         </Sub>
         <Sub id="logos-6" title="Patrocinadores (costas)" action={(openIt) => <button className="link-add" onClick={() => { setList('backSponsors', [...listOf('backSponsors'), newLogo(LOGO_SIZES.backSponsor, { enabled: false, dy: listOf('backSponsors').length * 140 })]); openIt() }}>+ Patrocinador nas costas</button>}>
         {listOf('backSponsors').map((sp, i) => (

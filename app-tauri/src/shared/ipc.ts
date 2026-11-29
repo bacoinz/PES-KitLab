@@ -54,6 +54,8 @@ export interface ExportResult { ok: boolean; message: string; folder?: string; s
 export interface StoredTeam { id: number; name: string; league: string; snapshot: string; active: boolean; slots: string[]; draftOnly: boolean; thumbs: Record<string, string> }
 export interface RemapReq { from: number; to: number; name: string; league: string }
 export interface KitFolder { folder: string; leaf: string; slots: string[] }
+export interface KitIssue { teamId: number; folder: string; slot: string; severity: 'error' | 'warn'; code: string; detail: string }
+export interface CompGroup { name: string; ids: number[] }
 export interface MapLine { id: number; folder: string; ours: boolean }
 
 export interface KcApi {
@@ -101,6 +103,8 @@ export interface KcApi {
   /** kit-server side: map.txt lines, team folders in content\kits (not ours), one kit texture of a folder, and "id → folder" entries (our map.txt section) */
   listMapLines(): Promise<MapLine[]>
   listKitFolders(): Promise<KitFolder[]>
+  checkKits(): Promise<KitIssue[]>
+  listCompGroups(): Promise<CompGroup[]>
   readFolderKit(folder: string, slot: string, mip: number): Promise<RgbaImage | null>
   mapFolders(maps: { to: number; folder: string }[]): Promise<string[]>
   exportSnapshotZip(teamId: number, id: string): Promise<string | null>

@@ -1,7 +1,7 @@
 //! Integration tests against the real game install (skipped when it isn't present). The export test works in a
 //! scratch copy of the Sider folders and never touches the real install.
 use kitcreator_lib::game::index::GameIndex;
-use kitcreator_lib::game::kitserver::{effective_map, parse_map, read_text, KitConfig};
+use kitcreator_lib::game::kitserver::{check_kits, effective_map, parse_map, read_text, KitConfig};
 use kitcreator_lib::game::teams::load_teams;
 use kitcreator_lib::game::tex::{decode_ftex, encode_ftex, ftex_info, TexFormat};
 use kitcreator_lib::store::{Store, TeamExport};
@@ -156,5 +156,67 @@ fn game_kit_collars_from_uniform_parameter() {
         let t = teams.iter().find(|t| t.id == id).unwrap();
         let p1 = t.slots.iter().find(|s| s.slot == "p1").unwrap();
         assert_eq!(p1.config.as_ref().and_then(|c| c.get("Collar")).map(String::as_str), Some(collar), "team {id}");
+    }
+}
+
+#[test]
+fn kit_checker_runs_on_real_game() {
+    if !has_game() { return; }
+    let kits = Path::new(GAME).join("SiderAddons").join("content").join("kits");
+    if !kits.join("map.txt").exists() { return; }
+    let issues = check_kits(&kits);
+    println!("{} kit issues", issues.len());
+    for i in issues.iter().take(10) { println!("{} {} {} {} {}", i.team_id, i.folder, i.slot, i.code, i.detail); }
+}
+
+#[test]
+fn export_competition_kit() {
+    if !has_game() { return; }
+    let scr = out().join("fakegame_comp");
+    let _ = fs::remove_dir_all(&scr);
+    let sider = scr.join("SiderAddons");
+    copy("SiderAddons/sider.ini", &sider.join("sider.ini"));
+    copy("SiderAddons/content/kits/map.txt", &sider.join("content/kits/map.txt"));
+    copy("SiderAddons/content/kits/map_comp.txt", &sider.join("content/kits/map_comp.txt"));
+    copy("SiderAddons/content/SleeveBadge/map.txt", &sider.join("content/SleeveBadge/map.txt"));
+    let mut gi = GameIndex::build(Path::new(GAME), &out().join("index.json"), &|_| {}).unwrap();
+    gi.paths.sider_dir = Some(sider.clone());
+    gi.paths.kits_root = Some(sider.join("content/kits"));
+    let store = Store { data_dir: scr.join("data"), gi: Arc::new(RwLock::new(gi)) };
+    assert!(store.comp_groups().iter().any(|g| g.name == "UCL" && g.ids.contains(&2)));
+
+    let w = 2048u32;
+    let kit: Vec<u8> = (0..w * w).flat_map(|_| [10u8, 80, 200, 255]).collect();
+    let t: TeamExport = serde_json::from_value(serde_json::json!({
+        "teamId": 191, "teamName": "SL Benfica", "league": "Liga Portugal",
+        "kits": [
+            { "slot": "p1", "kit": { "width": w, "height": w, "blob": 0 }, "config": {} },
+            { "slot": "p2", "kit": { "width": w, "height": w, "blob": 0 }, "config": {}, "competition": "UCL" }
+        ]
+    })).unwrap();
+    store.export_team(&t, &[&kit], "{}", None, "DXT5", &|_| {}).unwrap();
+    let dest = sider.join("content/kits/KitCreator/Liga Portugal/SL Benfica");
+    assert_eq!(read_text(&dest.join("order.ini")).unwrap(), "p1\r\n[UCL]\r\np2\r\n");
+    let mc = read_text(&sider.join("content/kits/map_comp.txt")).unwrap();
+    assert!(mc.contains("\r\n2, UCL\r\n") && !mc.contains("2, \"UCL\""));
+    assert!(kitcreator_lib::game::kitserver::check_kits(&sider.join("content/kits")).iter().all(|i| i.code != "group_unmapped"));
+
+    store.restore_original(191).unwrap();
+    let orig = read_text(&Path::new(GAME).join("SiderAddons/content/kits/map_comp.txt")).unwrap();
+    let now = read_text(&sider.join("content/kits/map_comp.txt")).unwrap();
+    assert_eq!(now.replace("\r\n", "\n").trim_end(), orig.replace("\r\n", "\n").trim_end());
+}
+
+#[test]
+fn referee_texture_layout() {
+    if !has_game() { return; }
+    let dir = Path::new(GAME).join("SiderAddons/content/referee/ENG1/Asset/model/character/uniform/texture/#windx11");
+    for n in 1..=5 {
+        let b = fs::read(dir.join(format!("referee_{n}.ftex"))).unwrap();
+        let info = ftex_info(&b).unwrap();
+        println!("referee_{n}: {}x{} mips {}", info.width, info.height, info.mips);
+        let img = decode_ftex(&b, 0).unwrap();
+        println!("  {}x{}", img.width, img.height);
+        fs::write(out().join(format!("referee_{n}.png")), kitcreator_lib::store::encode_png(&img.data, img.width, img.height).unwrap()).unwrap();
     }
 }

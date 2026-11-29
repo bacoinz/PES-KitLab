@@ -20,6 +20,8 @@ export const OriginTab = memo(function OriginTab({ ctx, kitPalette, swapColor, c
   const [licence, setLicence] = useState<string | null>(null)
   useEffect(() => { setLicence(null); if (ctx.project.teamId >= 0) window.kc.licenceHint(ctx.project.teamId).then(setLicence).catch(() => undefined) }, [ctx.project.teamId])
   const [copyColors, setCopyColors] = useState(false)
+  const [comps, setComps] = useState<string[]>([])
+  useEffect(() => { window.kc.listCompGroups().then((g) => setComps(g.map((x) => x.name))).catch(() => undefined) }, [])
   const { tab, kit, project, assets, atlases, up, setProject, setActiveSlot, notify, addAsset, go, setFly } = ctx
   return (
     <>
@@ -30,6 +32,14 @@ export const OriginTab = memo(function OriginTab({ ctx, kitPalette, swapColor, c
           {kitPalette.map((c) => <Swatch key={c} value={c} title={c} className="swatch-btn kp-sw" onChange={(v) => { if (v.toLowerCase() !== c) swapColor(c, v) }} />)}
         </div>
       </Section>
+      {project.teamId >= 0 && (
+        <Section group={tab} title="Competição" onActivate={() => go('all')}>
+          <Row label="Usar só em">
+            <Select value={kit.competition ?? ''} options={[['', 'Todas as competições'], ...[...new Set([...comps, ...(kit.competition ? [kit.competition] : [])])].map((c) => [c, c] as [string, string])]} onChange={(competition) => up((k) => ({ ...k, competition: competition || undefined }))} />
+          </Row>
+          <div className="muted small">Num kit de competição o jogo só o usa nos jogos dessa competição (ex.: UCL). A lista vem dos badges de manga do Sider.</div>
+        </Section>
+      )}
       <Section group={tab} title="Ponto de partida" onActivate={() => go('all')}>
         <Row label="Origem">
           <Select value={kit.base.kind} options={[['template', 'Criado aqui (camadas)'], ['image', 'Imagem / kit do jogo']]} onChange={(kind) => up((k) => ({ ...k, base: { ...k.base, kind } }))} />

@@ -13,6 +13,7 @@ import { Footer, KofiButton } from './Footer'
 import { ShortcutSettings } from './ShortcutSettings'
 import { checkForUpdates } from './UpdateModal'
 import { checkWorldMismatch } from './WorldMismatch'
+import { KitCheck } from './KitCheck'
 import type { KitDefaults, PresetType, Settings as S } from '@shared/ipc'
 
 const ls = (k: string, d: string): string => { try { return localStorage.getItem(k) ?? d } catch { return d } }
@@ -89,6 +90,9 @@ export function Settings(): JSX.Element {
         </div>
         <label className="check"><input type="checkbox" checked={settings?.kitExportAsk ?? true} onChange={(e) => save({ kitExportAsk: e.target.checked })} /> Perguntar sempre</label>
         <div className="muted small">Cada clube é exportado para uma pasta com o seu nome dentro desta pasta.</div>
+
+        <div className="set-sub">Verificar kits</div>
+        <KitCheck />
 
         <div className="set-sub">Formato da textura</div>
         <div className="set-grid">

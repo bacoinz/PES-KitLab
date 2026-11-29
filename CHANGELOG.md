@@ -4,6 +4,9 @@ All notable changes to PES KitLab. Newest first. Format based on [Keep a Changel
 
 ## [Unreleased]
 ### Added
+- **Competition kits**: a kit can be set to "Use only in" a competition (General tab → Competition, e.g. UCL). It is listed under a `[GROUP]` section of the team's `order.ini`, and KitCreator writes `compId, GROUP` lines in its own section at the end of `content\kits\map_comp.txt` (ids come from the Sider `SleeveBadge\map.txt` and `referee\map_competitions.txt`). Restoring the original team removes them; the first change backs the file up. Kit format v12 (`competition`).
+- **Check kits** (Settings → Export): read-only check of the kit-server folders that `map.txt` points to: missing folders, slots without `config.txt`, missing texture files, values outside the `config.txt` ranges and `[GROUP]`s that `map_comp.txt` never names. Click a team to open it.
+- **More `config.txt` keys in the editor**: short sleeves model (Normal / Kappa) on the Shirt tab, "Two digits" for the back number on the Numbers tab, and the competition badge position (0 to 31, right/left, short/long sleeves) on the Logos tab. The badge position has no 3D preview yet.
 - **Collar categories**: the collar picker opens on one example per neckline (Square, Wide U, Deep square, V, Henley slit, Round with pointed fabric, Other collars); click a category to see its collars, "← Categories" goes back. The categories are a first pass sorted by eye.
 - **Images as masks**: a picture layer can now be the mask of another layer (white where it is opaque; for an image without transparency, where it is light), like patterns and textures already could.
 - **Reference image from the web**: the reference menu takes an image URL as well as a file. Its button moved to the bottom left of the viewer, next to a new **Light** menu (light, intensity, environment, background, moved out of the View menu).

@@ -29,6 +29,7 @@ export const ShirtTab = memo(function ShirtTab({ ctx, partPal, smallTex, collarK
           load={() => shirtModelPreview(cfg('ShirtModel', 144), fillMain(F.shirt, kit.colors.shirt))} deps={[kit.config.ShirtModel, F.shirt, kit.colors.shirt]} />
         <Row label="Justa ao corpo"><Select value={String(cfg('TightKit', 1))} options={[['1', 'Sim'], ['0', 'Não']]} onChange={(v) => setCfg('TightKit', Number(v))} /></Row>
         <Row label="Mangas compridas"><Select value={String(cfg('LongSleevesType', 62))} options={[['62', 'Normal + segunda pele'], ['187', 'Só segunda pele']]} onChange={(v) => setCfg('LongSleevesType', Number(v))} /></Row>
+        <Row label="Mangas curtas"><Select value={String(cfg('ShortSleevesModel', 1))} options={[['1', 'Normal'], ['2', 'Kappa']]} onChange={(v) => setCfg('ShortSleevesModel', Number(v))} /></Row>
         {kit.base.kind === 'template' ? <FillRow label="Cor base" value={F.shirt ?? solid(kit.colors.shirt)} onChange={(f) => setFill('shirt', f)} /> : <RecolorRows ctx={ctx} group="shirt" partPal={partPal} />}
         <Row label="Cor secundária"><ColorInput value={kit.colors.shirt2} onChange={(v) => up((k) => ({ ...k, colors: { ...k.colors, shirt2: v } }))} /></Row>
       </>)
