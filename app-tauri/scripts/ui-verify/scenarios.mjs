@@ -195,6 +195,30 @@ return out.join(' | ')`, 3000),
     step(`return 'errors '+JSON.stringify(window.__errs)`),
     { quit: true }
   ],
+  // side panel width (drag the handle) and the 3D light menu (light, intensity, environment, background): saved, and back after a reload
+  prefs3d: () => [
+    step(`${OPEN}\nfor(const k of ['kc.v3.preset','kc.v3.env','kc.v3.bg','kc.light2','kc.sidebar']) localStorage.removeItem(k); return 'reset'`, 1500),
+    step(`const out=[]; const css=()=>parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sidebar-w'))
+const w0=css(); const h=document.querySelector('.resize-handle'); out.push('handle '+!!h+' width '+w0)
+h.dispatchEvent(new MouseEvent('mousedown',{bubbles:true,cancelable:true,clientX:500,clientY:300})); window.dispatchEvent(new MouseEvent('mousemove',{clientX:580,clientY:300})); await W(200); window.dispatchEvent(new MouseEvent('mouseup',{clientX:580,clientY:300})); await W(400)
+out.push('dragged +80 -> '+css()+' stored '+localStorage.getItem('kc.sidebar'))
+const sun=Array.from(document.querySelectorAll('button')).find(b=>/Luz, ambiente/.test(b.title)); out.push('light button '+!!sun); sun.click(); await W(600)
+const selects=Array.from(document.querySelectorAll('.pop-body select, .pop select, select')).filter(s=>s.offsetParent); out.push('selects '+selects.length+' ranges '+document.querySelectorAll('input[type=range]').length)
+const setSel=async(s,i)=>{const o=Array.from(s.options)[i]; Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(s,o.value); s.dispatchEvent(new Event('change',{bubbles:true})); await W(300); return o.value}
+const vals=[]; for(const s of selects){ vals.push(await setSel(s, Math.min(2,s.options.length-1))) } out.push('set '+vals.join(','))
+const rg=Array.from(document.querySelectorAll('input[type=range]')).find(r=>r.offsetParent); if(rg){Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(rg,'33'); rg.dispatchEvent(new Event('input',{bubbles:true})); await W(300)}
+out.push('stored preset='+localStorage.getItem('kc.v3.preset')+' env='+localStorage.getItem('kc.v3.env')+' bg='+localStorage.getItem('kc.v3.bg')+' light='+localStorage.getItem('kc.light2'))
+return out.join(' | ')`),
+    { wait: 500, js: `(async()=>{setTimeout(()=>location.reload(),200); return 'reloading'})()` },
+    step(`${OPEN}\nconst out=[]; out.push('width after reload '+parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sidebar-w')))
+const sun=Array.from(document.querySelectorAll('button')).find(b=>/Luz, ambiente/.test(b.title)); sun.click(); await W(600)
+const selects=Array.from(document.querySelectorAll('select')).filter(s=>s.offsetParent); out.push("selects "+selects.map(s=>s.value).join(","))
+const rg=Array.from(document.querySelectorAll('input[type=range]')).find(r=>r.offsetParent); out.push('intensity '+(rg&&rg.value))
+for(const k of ['kc.v3.preset','kc.v3.env','kc.v3.bg','kc.light2','kc.sidebar']) localStorage.removeItem(k)
+return out.join(' | ')`, 3000),
+    step(`return 'errors '+JSON.stringify(window.__errs)`),
+    { quit: true }
+  ],
   // flyouts and side panels: template, pattern/design pickers, collar, shirt model, add-layer menu, saved templates, number sets (search + favourites), fabric
   flyouts: () => [
     step(`${OPEN}\n${LAYERS}\nreturn 'layers '+L().length`, 1500),
