@@ -5,7 +5,7 @@ export const scenarios = {
   // the 7 tabs: length of the page text (a hash would change with the version shown in the header)
   tabs: () => [
     step(`${OPEN}\nreturn window.__kc.getState().teams.length+' teams'`, 1500),
-    ...[0, 1, 2, 3, 4, 5, 6].map((i) => step(`const b=document.querySelectorAll('.icon-tab'); b[${i}]&&b[${i}].click(); await W(2500); return 'tab ${i} '+document.body.innerText.replace(/v\\d+\\.\\d+\\.\\d+/,'').length`, 500)),
+    ...[0, 1, 2, 3, 4, 5, 6].map((i) => step(`const b=document.querySelectorAll('.icon-tab'); b[${i}]&&b[${i}].click(); await W(2500); const w=document.querySelector('.warn-box'); return 'tab ${i} '+(document.querySelector('.panel-scroll').innerText.length-(w?w.innerText.length:0))`, 500)),
     { quit: true }
   ],
   // opens the layer rows of the shirt, shorts and socks tabs (fixed rows + the panel layers of the template with most layers)
@@ -255,6 +255,122 @@ return out.join(' | ')`),
     step(`const out=[]; const bar=document.querySelector('.stage-bar'); const close=Array.from(bar.querySelectorAll('button')).find(b=>/Fechar|Voltar/.test(b.getAttribute('aria-label')||'')||/Voltar/.test(b.title)); out.push('close button '+!!close)
 close.click(); await W(1200); out.push('view '+window.__kc.getState().view)
 return out.join(' | ')`),
+    step(`return 'errors '+JSON.stringify(window.__errs)`),
+    { quit: true }
+  ],
+  // saving and the file menus on a copy of the data (the runner sets KC_SAVE_DIR / KC_PICK_FILE, so no dialogs): Guardar, PNG of the texture and of the 3D view,
+  // a real .kitlab ZIP written by the app core and read back by the Importar .kitlab… button (parseKitlab -> import dialog -> kit added)
+  files: () => [
+    step(`${OPEN}\n${LAYERS}\nlocalStorage.setItem('kc.kitlabWarned','1'); return 'layers '+L().length`, 1500),
+    step(`const out=[]; const st=window.__kc.getState(); const btn=document.querySelector('.save-btn'); out.push('save enabled '+!btn.disabled)
+btn.click(); let toast=null; for(let i=0;i<40&&!toast;i++){ await W(250); toast=window.__kc.getState().toast }
+out.push('toast '+(toast&&toast.kind+': '+toast.text)); await W(500)
+const s2=window.__kc.getState(); out.push('saved==project '+(s2.savedProject===s2.project)+' | save disabled '+document.querySelector('.save-btn').disabled)
+const drafts=await window.kc.listDrafts(); out.push('drafts of teams '+drafts.map(d=>d.teamId).join(','))
+return out.join(' | ')`, 500),
+    step(`const out=[]; const bar=document.querySelector('.stage-bar'); const exp=()=>Array.from(bar.querySelectorAll('button')).find(b=>/Exportar/.test(b.innerText))
+const item=(re)=>Array.from(document.querySelectorAll('[role=menuitem]')).find(x=>re.test(x.innerText))
+const toastOf=async()=>{let t=null; for(let i=0;i<60&&!t;i++){await W(250); t=window.__kc.getState().toast} return t?t.kind+': '+t.text.replace(/.*[\\\\/]/,'…/'):'none'}
+Array.from(document.querySelectorAll('.seg button')).find(b=>/3D/.test(b.innerText)).click(); await W(2500)
+const pick=async(re)=>{for(let i=0;i<8;i++){ if(!document.querySelector('[role=menuitem]')){exp().click(); await W(600)} const it=item(re); if(it&&!it.disabled){it.click(); return true} document.body.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true})); await W(600)} return false}
+out.push('texture item '+await pick(/PNG da textura/)); out.push('texture png -> '+await toastOf()); await W(4500)
+out.push('3d item '+await pick(/PNG da vista 3D/)); out.push('3d png -> '+await toastOf()); await W(4500)
+out.push('kitlab item '+await pick(/\\.kitlab/)); out.push('kitlab -> '+await toastOf())
+return out.join(' | ')`, 500),
+    step(`const out=[]; const K=window.__kcKitlab; const st=window.__kc.getState()
+document.querySelectorAll('.icon-tab')[0].click(); await W(1000)
+const sec=Array.from(document.querySelectorAll('*')).find(x=>x.children.length===0&&/^Partilhar/.test(x.textContent)); out.push('section '+!!sec); if(sec){sec.click(); await W(600)}
+const findImp=()=>Array.from(document.querySelectorAll('button')).find(b=>/Importar \\.kitlab/.test(b.innerText))
+let imp=findImp(); for(let i=0;i<6&&!imp;i++){ await W(500); imp=findImp(); if(!imp&&i===2&&sec){sec.click()} }
+out.push('import button '+!!imp)
+const before=st.project.kits.map(k=>k.slot+':'+k.layers.length).join(',')
+if(imp){imp.click(); await W(2500)}
+const modal=document.querySelector('.modal.kitlab-import'); out.push('modal '+!!modal+' '+(modal?modal.innerText.slice(0,40).replace(/\\n/g,' '):''))
+const ok=modal&&Array.from(modal.querySelectorAll('button')).find(x=>x.classList.contains('primary')); if(ok){ok.click(); await W(1500)}
+out.push('kits '+before+' -> '+window.__kc.getState().project.kits.map(k=>k.slot+':'+k.layers.length).join(','))
+return out.join(' | ')`, 500),
+    step(`return 'errors '+JSON.stringify(window.__errs)`),
+    { quit: true }
+  ],
+  // 2D view handles of a selected layer (resize by the corner, rotate by the round handle) and the eyedropper, with real pointer events on the canvas
+  handles2d: () => [
+    step(`${OPEN}\n${LAYERS}\nreturn 'layers '+L().length`, 1500),
+    step(`const out=[]; const btnT=(re)=>Array.from(document.querySelectorAll('button')).find(x=>re.test(x.title)||re.test(x.innerText))
+Array.from(document.querySelectorAll('.seg button')).find(b=>/Textura/.test(b.innerText)).click(); await W(1500)
+const tv=document.querySelector('.texview'); const cv=tv.querySelector('canvas'); const r=()=>cv.getBoundingClientRect()
+const fit=Math.min(r().width,r().height)/2048*0.96, ox=(r().width-2048*fit)/2, oy=(r().height-2048*fit)/2
+const cl=(x,y)=>({clientX:r().left+ox+x*fit,clientY:r().top+oy+y*fit})
+const ptr=(t,x,y)=>cv.dispatchEvent(new PointerEvent(t,{bubbles:true,cancelable:true,pointerId:1,button:0,...cl(x,y)}))
+const get=(id)=>L().find(l=>l.id===id); const S=window.__kcSelect
+// only the text layer stays visible and on top of the others, so the click picks it
+const st=window.__kc.getState(); st.updateKit(st.activeSlot,(k)=>({...k,layers:k.layers.filter(l=>l.id==='ttext')})); await W(800)
+btnT(/Selecionar/).click(); await W(300)
+ptr('pointerdown',1024,1350); ptr('pointerup',1024,1350); await W(500)
+out.push('picked '+(document.querySelector('.lrow.open')?document.querySelector('.lrow.open').innerText.slice(0,14):'none'))
+const T0=get('ttext'); const b=S.layerBox(T0,()=>undefined); out.push('box '+(b?'ok':'none'))
+const o=S.boxOutline(b,'front',T0); out.push('corners '+o.pts.length+' rot '+Math.round(o.rot[0])+','+Math.round(o.rot[1]))
+// resize: drag the bottom-right corner outwards
+const c=o.pts[2]; const before=JSON.stringify({s:T0.size,sx:T0.sx,sy:T0.sy,w:T0.width})
+ptr('pointerdown',c[0],c[1]); cv.dispatchEvent(new PointerEvent('pointermove',{bubbles:true,pointerId:1,clientX:r().left+ox+c[0]*fit+70,clientY:r().top+oy+c[1]*fit+50})); await W(200)
+cv.dispatchEvent(new PointerEvent('pointerup',{bubbles:true,pointerId:1,clientX:r().left+ox+c[0]*fit+70,clientY:r().top+oy+c[1]*fit+50})); await W(600)
+const T1=get('ttext'); out.push('resize '+before+' -> '+JSON.stringify({s:T1.size,sx:T1.sx,sy:T1.sy,w:T1.width}))
+// rotate: drag the round handle sideways
+const b1=S.layerBox(T1,()=>undefined); const o1=S.boxOutline(b1,'front',T1); const rot=o1.rot; const rot0=T1.rotation||0
+ptr('pointerdown',rot[0],rot[1]); cv.dispatchEvent(new PointerEvent('pointermove',{bubbles:true,pointerId:1,clientX:r().left+ox+rot[0]*fit+120,clientY:r().top+oy+rot[1]*fit+10})); await W(200)
+cv.dispatchEvent(new PointerEvent('pointerup',{bubbles:true,pointerId:1,clientX:r().left+ox+rot[0]*fit+120,clientY:r().top+oy+rot[1]*fit+10})); await W(600)
+out.push('rotate '+rot0+' -> '+(get('ttext').rotation||0))
+return out.join(' | ')`, 500),
+    step(`const out=[]; const btnT=(re)=>Array.from(document.querySelectorAll('button')).find(x=>re.test(x.title))
+const tv=document.querySelector('.texview'); const cv=tv.querySelector('canvas'); const r=cv.getBoundingClientRect()
+const fit=Math.min(r.width,r.height)/2048*0.96, ox=(r.width-2048*fit)/2, oy=(r.height-2048*fit)/2
+btnT(/Conta-gotas/).click(); await W(300)
+for(const [x,y] of [[1024,900],[1024,1500]]){ cv.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,cancelable:true,pointerId:1,button:0,clientX:r.left+ox+x*fit,clientY:r.top+oy+y*fit})); cv.dispatchEvent(new PointerEvent('pointerup',{bubbles:true,pointerId:1,clientX:r.left+ox+x*fit,clientY:r.top+oy+y*fit}));
+ let t=null; for(let i=0;i<30&&!t;i++){await W(200); t=window.__kc.getState().toast} out.push('picker '+x+','+y+' -> '+(t?t.text.replace(/#[0-9a-f]{6}/i,'#RRGGBB'):'no toast')); await W(4500) }
+return out.join(' | ')`, 500),
+    step(`return 'errors '+JSON.stringify(window.__errs)`),
+    { quit: true }
+  ],
+  // the other screens (Equipas, Gerador em massa, Analisador, Biblioteca, Definições): open each, look for its main controls, a few harmless interactions (nothing is generated or exported)
+  screens: () => [
+    step(`${OPEN}\nwindow.__kc.getState().setView('teams'); await W(1500); return 'start '+window.__kc.getState().view`, 1500),
+    step(`const out=[]; const nav=(re)=>Array.from(document.querySelectorAll('nav button')).find(b=>re.test(b.innerText))
+const all=Array.from(document.querySelectorAll('button')).find(x=>/^Todas/.test(x.innerText.trim())); out.push('Todas button '+!!all); all&&all.click(); await W(1500)
+const cards=()=>document.querySelectorAll('.team-card').length; out.push('teams cards '+cards())
+const q=document.querySelector('input.search')||document.querySelector('.search input'); const setV=(el,v)=>{Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(el,v); el.dispatchEvent(new Event('input',{bubbles:true}))}
+setV(q,'benfica'); await W(800); out.push('search benfica -> '+cards()); setV(q,'zzzzqqq'); await W(600); out.push('no match -> '+cards()); setV(q,''); await W(600); out.push('cleared -> '+cards())
+const sels=document.querySelectorAll('.filters select, select'); out.push('filter selects '+sels.length)
+return out.join(' | ')`),
+    step(`const out=[]; const nav=(re)=>Array.from(document.querySelectorAll('nav button')).find(b=>re.test(b.innerText))
+for(const [re,name] of [[/Gerador/,'bulk'],[/Analisador/,'analyzer'],[/Biblioteca/,'library'],[/Definições/,'settings'],[/Equipas/,'teams']]){ nav(re).click(); await W(1500)
+ const main=document.querySelector('main, .content, #root'); const txt=(main||document.body).innerText
+ out.push(name+' view='+window.__kc.getState().view+' text '+txt.length+' buttons '+document.querySelectorAll('main button, .content button').length+' inputs '+document.querySelectorAll('main input, main select, .content input, .content select').length) }
+return out.join(' | ')`),
+    step(`const out=[]; const nav=(re)=>Array.from(document.querySelectorAll('nav button')).find(b=>re.test(b.innerText))
+nav(/Gerador/).click(); await W(1200); const bulk=document.body.innerText; out.push('bulk has generate '+/Gerar/.test(bulk)+' selection note '+/selecion/i.test(bulk))
+window.__kc.getState().setBulk([191,192]); await W(800); out.push('after selecting 2 teams: '+(document.body.innerText.match(/\\d+ equipas?[^\\n]*/i)||['-'])[0].slice(0,60))
+window.__kc.getState().setBulk([])
+nav(/Biblioteca/).click(); await W(1200); const lib=Array.from(document.querySelectorAll('button')).map(b=>b.innerText.trim()).filter(Boolean).slice(0,14); out.push('library buttons '+lib.join(' / '))
+nav(/Definições/).click(); await W(1200); const sets=Array.from(document.querySelectorAll('h2, h3, .set-title, .set-head')).map(b=>b.innerText.trim()).filter(Boolean).slice(0,14); out.push('settings sections '+sets.join(' / '))
+return out.join(' | ')`),
+    step(`const out=[]; const nav=(re)=>Array.from(document.querySelectorAll('nav button')).find(b=>re.test(b.innerText))
+nav(/Definições/).click(); await W(1200); const lang=Array.from(document.querySelectorAll('select')).find(s=>Array.from(s.options).some(o=>/English|EN/.test(o.text)))
+out.push('language select '+!!lang)
+if(lang){const set=(v)=>{Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(lang,v); lang.dispatchEvent(new Event('change',{bubbles:true}))}
+ const en=Array.from(lang.options).find(o=>/English/.test(o.text)); set(en.value); await W(1500); out.push('nav in EN: '+Array.from(document.querySelectorAll('nav button')).map(b=>b.innerText).join('/'))
+ const pt=Array.from(lang.options).find(o=>/Portugu/.test(o.text)); set(pt.value); await W(1500); out.push('nav back: '+Array.from(document.querySelectorAll('nav button')).map(b=>b.innerText).join('/')) }
+return out.join(' | ')`),
+    step(`return 'errors '+JSON.stringify(window.__errs)`),
+    { quit: true }
+  ],
+  // the sock settings of the 3D view have no control in the editor (they are read from localStorage): set them, reload, check the 3D view still loads and draws without errors
+  socks3d: () => [
+    step(`${OPEN}\nlocalStorage.setItem('kc.v3.sk','0'); localStorage.setItem('kc.v3.ss','50'); localStorage.setItem('kc.v3.sg','40'); localStorage.setItem('kc.v3.sm','20'); return 'set'`, 1500),
+    { wait: 500, js: `(async()=>{setTimeout(()=>location.reload(),200); return 'reloading'})()` },
+    step(`${OPEN}\nconst out=[]; document.querySelectorAll('.icon-tab')[3].click(); await W(800)
+const c=document.querySelector('.viewport canvas'); out.push('3d canvas '+!!c+' '+(c?c.width+'x'+c.height:''))
+const bigger=Array.from(document.querySelectorAll('.cam-buttons .icon-cam')).find(b=>/Meias/.test(b.title)); if(bigger){bigger.click(); await W(1500)} out.push('socks camera '+!!bigger)
+for(const k of ['kc.v3.sk','kc.v3.ss','kc.v3.sg','kc.v3.sm']) localStorage.removeItem(k)
+return out.join(' | ')`, 3000),
     step(`return 'errors '+JSON.stringify(window.__errs)`),
     { quit: true }
   ],

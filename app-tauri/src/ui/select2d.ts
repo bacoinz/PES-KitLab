@@ -138,3 +138,6 @@ export function dragTo(s: DragStart, x: number, y: number, shift: boolean): Part
   const sx = (L.sx ?? 1) * kx, sy = (L.sy ?? 1) * ky
   return { sx: Math.round(sx * 100) / 100, sy: Math.round(sy * 100) / 100 }
 }
+
+// hook for the automated UI scenarios (scripts/ui-verify): where the handles of a selected layer are
+;(window as unknown as { __kcSelect: object }).__kcSelect = { layerBox, boxOutline }

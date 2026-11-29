@@ -2,6 +2,7 @@
 node_modules/
 app-tauri/dist/
 app-tauri/src-tauri/target/
+app-tauri/src-tauri/target-test/
 app-tauri/src-tauri/gen/
 *.exe
 

@@ -1,13 +1,14 @@
 {
   "name": "pes-kit-creator",
   "private": true,
-  "version": "0.6.28",
+  "version": "0.6.29",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "tauri": "tauri",
     "typecheck": "tsc --noEmit",
+    "test:rust": "cargo test --release --manifest-path src-tauri/Cargo.toml --target-dir src-tauri/target-test",
     "test": "vitest run",
     "dist": "node scripts/bump.mjs && tauri build --no-bundle && node scripts/portable.mjs",
     "dist:same": "tauri build --no-bundle && node scripts/portable.mjs"

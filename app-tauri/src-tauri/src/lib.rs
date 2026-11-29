@@ -184,6 +184,7 @@ struct Filter { name: String, extensions: Vec<String> }
 #[tauri::command]
 async fn pick_files(app: AppHandle, filters: Vec<Filter>, multi: Option<bool>) -> R<Vec<String>> {
     blocking(move || {
+        if let Some(p) = std::env::var_os("KC_PICK_FILE") { return Ok(vec![p.to_string_lossy().into_owned()]); }
         let mut d = app.dialog().file();
         for f in &filters { let ex: Vec<&str> = f.extensions.iter().map(String::as_str).collect(); d = d.add_filter(&f.name, &ex); }
         let paths = if multi.unwrap_or(false) { d.blocking_pick_files().unwrap_or_default() } else { d.blocking_pick_file().into_iter().collect() };
@@ -191,7 +192,10 @@ async fn pick_files(app: AppHandle, filters: Vec<Filter>, multi: Option<bool>) -
     }).await
 }
 
+/// Automated UI runs (see scripts/ui-verify): KC_SAVE_DIR makes every "save as" write into that folder without the dialog,
+/// KC_PICK_FILE makes every "open file" pick that one file.
 fn save_dialog(app: &AppHandle, name: &str) -> Option<PathBuf> {
+    if let Some(d) = std::env::var_os("KC_SAVE_DIR") { return Some(PathBuf::from(d).join(name)); }
     app.dialog().file().set_file_name(name).blocking_save_file().and_then(|p| p.into_path().ok())
 }
 
@@ -240,7 +244,7 @@ async fn vectorize_mask(data_url: String, opts: Option<game::vectorize::VOpts>) 
 async fn export_kitlab(app: AppHandle, name: String, manifest: String, assets: Vec<kitlab::AssetIn>) -> R<Option<String>> {
     blocking(move || {
         let zip = kitlab::build(&manifest, &assets)?;
-        let Some(mut p) = app.dialog().file().set_file_name(&name).add_filter("PES KitLab", &["kitlab"]).blocking_save_file().and_then(|p| p.into_path().ok()) else { return Ok(None) };
+        let Some(mut p) = (match std::env::var_os("KC_SAVE_DIR") { Some(d) => Some(PathBuf::from(d).join(&name)), None => app.dialog().file().set_file_name(&name).add_filter("PES KitLab", &["kitlab"]).blocking_save_file().and_then(|p| p.into_path().ok()) }) else { return Ok(None) };
         if p.extension().is_none() { p.set_extension("kitlab"); }
         fs::write(&p, zip).map_err(e2s)?;
         Ok(Some(p.to_string_lossy().into_owned()))
