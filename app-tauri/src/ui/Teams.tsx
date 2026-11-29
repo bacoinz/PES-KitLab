@@ -243,7 +243,7 @@ export function Teams(): JSX.Element {
     const rank = (g: string): number => (g.startsWith('Competições internacionais (seleções)') ? 0 : g.startsWith('Competições internacionais') ? 1 : 2)
     order.sort((a, b) => rank(a) - rank(b) || a.localeCompare(b, 'pt'))
     return order.map((g) => {
-      const open = q ? true : refOpen[g] ?? g.startsWith('Competições internacionais')
+      const open = q ? true : refOpen[g] ?? false
       return (
         <div key={g} className="ref-group" style={{ gridColumn: '1 / -1' }}>
           <button className="ref-group-head" aria-expanded={open} onClick={() => setRefOpen({ ...refOpen, [g]: !open })}><Flag name={g} /><b>{g}</b><span className="chev">{open ? '▾' : '▸'}</span><span className="muted">{by.get(g)!.length}</span></button>

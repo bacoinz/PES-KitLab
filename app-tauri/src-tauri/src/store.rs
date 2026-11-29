@@ -400,7 +400,25 @@ impl Store {
     }
 
     /// The referee sets as teams, for the Teams list.
-    pub fn referee_teams(&self) -> Vec<crate::game::teams::TeamInfo> { crate::game::teams::referee_teams(&self.comp_entries()) }
+    /// The game's own kits of a set (`content\referee\<FOLDER>\…\referee_N.ftex`, folder matched by competition code or alias) show up
+    /// as the existing kits, like the kitserver kits of a team.
+    pub fn referee_teams(&self) -> Vec<crate::game::teams::TeamInfo> {
+        let mut teams = crate::game::teams::referee_teams(&self.comp_entries());
+        let Ok(root) = self.referee_root() else { return teams };
+        let folders: Vec<(String, PathBuf)> = fs::read_dir(&root).into_iter().flatten().flatten()
+            .filter_map(|e| { let n = e.file_name().to_string_lossy().into_owned(); (e.path().is_dir() && !n.starts_with("KitCreator_") && !n.starts_with('_')).then(|| (n, e.path())) })
+            .collect();
+        for t in &mut teams {
+            let canon = |n: &str| crate::game::competitions::find(n).map(|c| c.code.to_string()).unwrap_or_else(|| n.to_string());
+            let Some((_, dir)) = folders.iter().find(|(n, _)| canon(n).eq_ignore_ascii_case(&t.abbr)) else { continue };
+            t.slots.clear();
+            for k in 1..=5 {
+                let f = dir.join(REF_TEX).join(format!("referee_{k}.ftex"));
+                if f.is_file() { t.slots.push(crate::game::teams::KitSlotInfo { slot: format!("p{k}"), source: "kitserver".into(), file: Some(f.to_string_lossy().into_owned()), config: None }); }
+            }
+        }
+        teams
+    }
 
     /// Competition ids of a group code or alias: the Sider maps' ids plus the ones the world files add.
     fn entry_ids(known: &BTreeMap<String, Vec<u32>>, entries: &[crate::game::competitions::Entry], group: &str) -> Vec<u32> {
