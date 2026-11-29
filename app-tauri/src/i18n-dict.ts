@@ -1534,4 +1534,8 @@ export const DICT: Record<string, [string, string]> = {
   'Árbitros 6': ['Referees 6', 'Árbitros 6'],
   'Árbitros 7': ['Referees 7', 'Árbitros 7'],
   'Árbitros 8': ['Referees 8', 'Árbitros 8'],
+  'Gola de inverno': ['Winter collar', 'Cuello de invierno'],
+  'A gola de inverno é a das mangas compridas; segue a gola normal até a mudares aqui.': ['The winter collar is the one of the long-sleeve version; it follows the normal collar until you change it here.', 'El cuello de invierno es el de la versión de manga larga; sigue al cuello normal hasta que lo cambies aquí.'],
+  'Padrão da camisola': ['Shirt pattern', 'Patrón de la camiseta'],
+  'Valor ShirtPattern do Sider (0 a 6). Não aparece na pré-visualização: vê o efeito no jogo.': ['Sider ShirtPattern value (0 to 6). It does not show in the preview: check the effect in the game.', 'Valor ShirtPattern de Sider (0 a 6). No aparece en la vista previa: comprueba el efecto en el juego.'],
 }

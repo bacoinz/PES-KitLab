@@ -29,6 +29,8 @@ export const ShirtTab = memo(function ShirtTab({ ctx, partPal, smallTex, collarK
           load={() => shirtModelPreview(cfg('ShirtModel', 144), fillMain(F.shirt, kit.colors.shirt))} deps={[kit.config.ShirtModel, F.shirt, kit.colors.shirt]} />
         <Row label="Justa ao corpo"><Select value={String(cfg('TightKit', 1))} options={[['1', 'Sim'], ['0', 'Não']]} onChange={(v) => setCfg('TightKit', Number(v))} /></Row>
         <Row label="Mangas compridas"><Select value={String(cfg('LongSleevesType', 62))} options={[['62', 'Normal + segunda pele'], ['187', 'Só segunda pele']]} onChange={(v) => setCfg('LongSleevesType', Number(v))} /></Row>
+        <Row label="Padrão da camisola"><Select value={String(cfg('ShirtPattern', 1))} options={[0, 1, 2, 3, 4, 5, 6].map((n) => [String(n), String(n)] as [string, string])} onChange={(v) => setCfg('ShirtPattern', Number(v))} /></Row>
+        <div className="muted small">Valor ShirtPattern do Sider (0 a 6). Não aparece na pré-visualização: vê o efeito no jogo.</div>
         <Row label="Mangas curtas"><Select value={String(cfg('ShortSleevesModel', 1))} options={[['1', 'Normal'], ['2', 'Kappa']]} onChange={(v) => setCfg('ShortSleevesModel', Number(v))} /></Row>
         {kit.base.kind === 'template' ? <FillRow label="Cor base" value={F.shirt ?? solid(kit.colors.shirt)} onChange={(f) => setFill('shirt', f)} /> : <RecolorRows ctx={ctx} group="shirt" partPal={partPal} />}
         <Row label="Cor secundária"><ColorInput value={kit.colors.shirt2} onChange={(v) => up((k) => ({ ...k, colors: { ...k.colors, shirt2: v } }))} /></Row>
@@ -37,6 +39,9 @@ export const ShirtTab = memo(function ShirtTab({ ctx, partPal, smallTex, collarK
   const collarBody = (<>
         <ThumbButton label={`Gola ${kit.config.Collar ?? 66}`} onClick={() => { setCollarShape(''); setFly({ kind: 'collar' }) }}
           load={() => collarPreview(cfg('Collar', 66), smallTex, collarKey)} deps={[kit.config.Collar, collarKey, !!smallTex]} />
+        <ThumbButton label={`Gola de inverno ${kit.config.WinterCollar ?? kit.config.Collar ?? 66}`} onClick={() => { setCollarShape(''); setFly({ kind: 'collar', winter: true }) }}
+          load={() => collarPreview(cfg('WinterCollar', cfg('Collar', 66)), smallTex, collarKey)} deps={[kit.config.WinterCollar, kit.config.Collar, collarKey, !!smallTex]} />
+        <div className="muted small">A gola de inverno é a das mangas compridas; segue a gola normal até a mudares aqui.</div>
         {kit.base.kind === 'template' ? (() => {
           const cs = kit.collar ?? { style: 'solid' as const, c1: kit.colors.collar, c2: '#ffffff', c3: '#000000' }
           const setC = (patch: Partial<typeof cs>): void => up((k) => ({ ...k, collar: { ...cs, ...k.collar, ...patch } }))

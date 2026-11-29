@@ -53,9 +53,11 @@ export const FlyoutPanel = memo(function FlyoutPanel({ ctx, fly, collars, collar
     const cats: [string, string, number[]][] = COLLAR_SHAPES.map(([k, n, ids]) => [k, n, ids.filter((x) => every.includes(x))] as [string, string, number[]])
     cats.push(['other', 'Outras golas', every.filter((n) => !COLLAR_SHAPES.some((c) => c[2].includes(n)))])
     const cat = cats.find((c) => c[0] === collarShape)
-    const shown = Number(kit.config.Collar ?? 66)
-    value = String(kit.config.Collar ?? 66)
-    pick = (id) => up((k) => ({ ...k, config: { ...k.config, Collar: Number(id), WinterCollar: Number(id) } }))
+    const key = fly.winter ? 'WinterCollar' : 'Collar'
+    const shown = Number(kit.config[key] ?? kit.config.Collar ?? 66)
+    value = String(shown)
+    // the normal collar drags the winter one along until they are set apart (WinterCollar is the collar of the long-sleeve version)
+    pick = (id) => up((k) => ({ ...k, config: fly.winter ? { ...k.config, WinterCollar: Number(id) } : { ...k.config, Collar: Number(id), ...((k.config.WinterCollar ?? k.config.Collar) === k.config.Collar ? { WinterCollar: Number(id) } : {}) } }))
     if (cat) {
       flyTitle = `${cat[1]} (${cat[2].length})`
       items = cat[2].map((n) => ({ id: String(n), label: `Gola ${n}`, load: () => collarPreview(n, smallTex, collarKey) }))
