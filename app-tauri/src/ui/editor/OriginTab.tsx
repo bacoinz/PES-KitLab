@@ -32,6 +32,26 @@ export const OriginTab = memo(function OriginTab({ ctx, kitPalette, swapColor, c
           {kitPalette.map((c) => <Swatch key={c} value={c} title={c} className="swatch-btn kp-sw" onChange={(v) => { if (v.toLowerCase() !== c) swapColor(c, v) }} />)}
         </div>
       </Section>
+      {project.teamId >= 990000 && (
+        <Section group={tab} title="Importar kit de árbitro" onActivate={() => go('all')}>
+          <div className="muted small">Escolhe uma pasta de kits de árbitro (por exemplo uma do pack RefKitServer, com Asset\model\…\referee_1.ftex) e os cinco kits ficam como imagem base, para editares por cima.</div>
+          <button className="btn small" onClick={async () => {
+            const dir = await window.kc.pickFolder('Pasta de kits de árbitro')
+            if (!dir) return
+            const found: Record<string, string> = {}
+            for (let n = 1; n <= 5; n++) {
+              const img = await window.kc.readRefereeFolder(dir, n, 0)
+              if (!img) continue
+              const a: Asset = { id: uid(), name: 'árbitro ' + n, dataUrl: await canvasToDataUrl(rgbaToCanvas(img)) }
+              addAsset(a)
+              found['p' + n] = a.id
+            }
+            if (!Object.keys(found).length) return notify('err', 'Não encontrei referee_1.ftex a referee_5.ftex nessa pasta')
+            setProject((p) => ({ ...p, kits: p.kits.map((k) => (found[k.slot] ? { ...k, base: { ...k.base, kind: 'image', imageAssetId: found[k.slot], recolor: [] } } : k)) }))
+            notify('ok', Object.keys(found).length + ' kit(s) de árbitro importados')
+          }}>Importar pasta…</button>
+        </Section>
+      )}
       {project.teamId >= 0 && (
         <Section group={tab} title="Competição" onActivate={() => go('all')}>
           <Row label="Usar só em">

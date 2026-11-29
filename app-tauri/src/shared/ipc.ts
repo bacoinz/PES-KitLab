@@ -104,6 +104,7 @@ export interface KcApi {
   listMapLines(): Promise<MapLine[]>
   listKitFolders(): Promise<KitFolder[]>
   checkKits(): Promise<KitIssue[]>
+  readRefereeFolder(folder: string, n: number, mip: number): Promise<RgbaImage | null>
   listCompGroups(): Promise<CompGroup[]>
   readFolderKit(folder: string, slot: string, mip: number): Promise<RgbaImage | null>
   mapFolders(maps: { to: number; folder: string }[]): Promise<string[]>

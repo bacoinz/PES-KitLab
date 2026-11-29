@@ -8,7 +8,7 @@
 //! Every export becomes a snapshot in KitCreatorData\teams\<id>\snapshots\<snapId>\ (files + project + thumbnail).
 use crate::game::index::GameIndex;
 use crate::game::kitserver::{write_our_lines, check_kits, comp_groups_known, default_kit_config, order_groups, parse_map, write_our_section_with, read_team_folder, read_text, write_our_section, KitConfig};
-use crate::game::tex::{encode_ftex, TexFormat};
+use crate::game::tex::{downscale, encode_dds_dxt5, encode_ftex, TexFormat};
 use crate::game::teams::{kit_tex_name, KIT_TEX_DIR, REFEREE_BASE};
 use anyhow::{anyhow, Context, Result};
 use rayon::prelude::*;
@@ -20,7 +20,7 @@ use std::path::{Path, PathBuf};
 use std::sync::RwLock;
 
 const OUR_ROOT_NAME: &str = "KitCreator";
-const REF_TEX: &str = "Asset\\model\\character\\uniform\\texture\\#windx11";
+pub const REF_TEX: &str = "Asset\\model\\character\\uniform\\texture\\#windx11";
 const EMBLEM_VARIANTS: [(&str, u32); 9] = [("", 128), ("_l", 256), ("_ll", 512), ("_b", 128), ("_b_l", 256), ("_b_ll", 512), ("_w", 128), ("_w_l", 256), ("_w_ll", 512)];
 
 pub fn safe_name(s: &str) -> String {
@@ -392,11 +392,18 @@ impl Store {
         fs::create_dir_all(dir)?;
         progress("A codificar as texturas do árbitro…");
         let mut groups: Vec<String> = vec![];
+        let mut wrote_preview = false;
         for k in &t.kits {
             let Some(n) = k.slot.strip_prefix('p').and_then(|s| s.parse::<u32>().ok()).filter(|n| (1..=5).contains(n)) else { continue };
             let data = blobs.get(k.kit.blob).ok_or_else(|| anyhow!("textura em falta ({})", k.slot))?;
             let fmt = match k.format.as_deref().unwrap_or(default_format) { "BC7" => TexFormat::Bc7, _ => TexFormat::Dxt5 };
             fs::write(dir.join(format!("referee_{n}.ftex")), encode_ftex(data, k.kit.width, k.kit.height, fmt))?;
+            if !wrote_preview {
+                // referee.lua shows preview.dds when a kit is picked by hand: the first kit at 512 px
+                let (mut d, mut pw, mut ph) = (data.to_vec(), k.kit.width as usize, k.kit.height as usize);
+                while pw > 512 && ph > 512 { let r = downscale(&d, pw, ph); d = r.0; pw = r.1; ph = r.2; }
+                if pw % 4 == 0 && ph % 4 == 0 { fs::write(dir.join("preview.dds"), encode_dds_dxt5(&d, pw, ph))?; wrote_preview = true; }
+            }
             if let Some(b) = self.referee_srm(n) { fs::write(dir.join(format!("referee_{n}_srm.ftex")), b)?; }
             let g = k.competition.as_deref().map(str::trim).filter(|c| !c.is_empty() && c.chars().all(|ch| ch.is_alphanumeric() || ch == '_' || ch == '-')).unwrap_or("default").to_string();
             if !groups.contains(&g) { groups.push(g); }
@@ -414,6 +421,7 @@ impl Store {
             let p = e.path();
             if p.extension().map(|x| x == "ftex").unwrap_or(false) { fs::copy(&p, dest.join(e.file_name()))?; }
         }
+        if let Ok(b) = fs::read(dir.join("kits").join("preview.dds")) { fs::write(self.referee_root()?.join(&name).join("preview.dds"), b)?; }
         let groups = read_text(&dir.join("kits").join("competitions.txt")).unwrap_or_default().lines().map(|l| l.trim().to_string()).filter(|l| !l.is_empty()).collect();
         self.set_state(team_id, &TeamState { active: Some(meta.id.clone()), folder: Some(name), groups })?;
         self.rebuild_referee_section()?;

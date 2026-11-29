@@ -1538,4 +1538,9 @@ export const DICT: Record<string, [string, string]> = {
   'A gola de inverno é a das mangas compridas; segue a gola normal até a mudares aqui.': ['The winter collar is the one of the long-sleeve version; it follows the normal collar until you change it here.', 'El cuello de invierno es el de la versión de manga larga; sigue al cuello normal hasta que lo cambies aquí.'],
   'Padrão da camisola': ['Shirt pattern', 'Patrón de la camiseta'],
   'Valor ShirtPattern do Sider (0 a 6). Não aparece na pré-visualização: vê o efeito no jogo.': ['Sider ShirtPattern value (0 to 6). It does not show in the preview: check the effect in the game.', 'Valor ShirtPattern de Sider (0 a 6). No aparece en la vista previa: comprueba el efecto en el juego.'],
+  'Importar kit de árbitro': ['Import referee kit', 'Importar equipación de árbitro'],
+  'Escolhe uma pasta de kits de árbitro (por exemplo uma do pack RefKitServer, com Asset\\model\\…\\referee_1.ftex) e os cinco kits ficam como imagem base, para editares por cima.': ['Pick a referee kit folder (for example one from the RefKitServer pack, with Asset\\model\\…\\referee_1.ftex) and its five kits become the base image, to edit on top.', 'Elige una carpeta de equipaciones de árbitro (por ejemplo una del pack RefKitServer, con Asset\\model\\…\\referee_1.ftex) y sus cinco kits pasan a ser la imagen base, para editar encima.'],
+  'Importar pasta…': ['Import folder…', 'Importar carpeta…'],
+  'Pasta de kits de árbitro': ['Referee kits folder', 'Carpeta de equipaciones de árbitro'],
+  'Não encontrei referee_1.ftex a referee_5.ftex nessa pasta': ['Could not find referee_1.ftex to referee_5.ftex in that folder', 'No encontré referee_1.ftex a referee_5.ftex en esa carpeta'],
 }

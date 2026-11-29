@@ -254,6 +254,9 @@ fn export_referee_set() {
     let dest = if dest.exists() { dest } else { sider.join(format!("content/referee/KitCreator_Árbitros 1/{tex}")) };
     assert!(dest.join("referee_1.ftex").exists() && dest.join("referee_2.ftex").exists());
     assert!(dest.join("referee_1_srm.ftex").exists(), "srm copied from another referee kit");
+    let prev = fs::read(dest.parent().unwrap().parent().unwrap().parent().unwrap().parent().unwrap().parent().unwrap().parent().unwrap().join("preview.dds")).expect("preview.dds");
+    assert_eq!(&prev[..4], b"DDS ");
+    assert!(kitcreator_lib::game::tex::decode_dds(&prev).unwrap().width == 512);
     let img = decode_ftex(&fs::read(dest.join("referee_1.ftex")).unwrap(), 0).unwrap();
     assert!(img.data[0] > 200 && img.data[2] < 40);
     let mp = read_text(&sider.join("content/referee/map_competitions.txt")).unwrap();

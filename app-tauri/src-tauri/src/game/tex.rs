@@ -257,6 +257,20 @@ pub fn encode_texture(f: TexFormat, rgba: &[u8], w: usize, h: usize, opaque: boo
 }
 
 /// RGBA8 → FTEX with every mip level down to 4×4.
+/// DXT5 DDS file (no mips), the container of the referee packs' preview.dds. `w` and `h` must be multiples of 4.
+pub fn encode_dds_dxt5(rgba: &[u8], w: usize, h: usize) -> Vec<u8> {
+    let blocks = encode_texture(TexFormat::Dxt5, rgba, w, h, false);
+    // DDS_HEADER: size, flags (caps|height|width|pixelformat|linearsize), height, width, linear size, depth, mips, 11 reserved,
+    // DDS_PIXELFORMAT (size 32, FOURCC, "DXT5", 5 unused), caps (texture), 4 unused
+    let mut hdr: Vec<u32> = vec![124, 0x1 | 0x2 | 0x4 | 0x1000 | 0x80000, h as u32, w as u32, blocks.len() as u32, 0, 1];
+    hdr.extend([0u32; 11]);
+    hdr.extend([32, 4, u32::from_le_bytes(*b"DXT5"), 0, 0, 0, 0, 0, 0x1000, 0, 0, 0, 0]);
+    let mut out = b"DDS ".to_vec();
+    for v in hdr { out.extend(v.to_le_bytes()); }
+    out.extend(blocks);
+    out
+}
+
 pub fn encode_ftex(rgba: &[u8], width: u32, height: u32, format: TexFormat) -> Vec<u8> {
     let opaque = rgba.chunks_exact(4).all(|p| p[3] == 255);
     let max_mips = ((width.min(height) as f32).log2().floor() as i32 - 1).max(1) as usize;

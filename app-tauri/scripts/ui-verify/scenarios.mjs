@@ -416,6 +416,8 @@ const p=window.__kc.getState().project; out.push('kits '+p.kits.map(k=>k.slot).j
 const groups=await window.kc.listCompGroups(); out.push('groups '+groups.length+' UCL '+JSON.stringify((groups.find(g=>g.name==='UCL')||{}).ids))
 window.__kc.getState().setProject(pp=>({...pp,kits:pp.kits.map((k,i)=>i===0?{...k,competition:'UCL'}:k)})); await W(500)
 return out.join(' | ')`, 500),
+    step(`document.querySelectorAll('.icon-tab')[0].click(); await W(800); let b=await until(()=>Array.from(document.querySelectorAll('button')).find(x=>/Importar pasta/.test(x.innerText)),8000); if(!b) return 'NO BUTTON on view '+window.__kc.getState().view+': '+['Competição','Ponto de partida','Importar kit de árbitro','Cores do kit'].map(k=>k+':'+document.body.innerText.includes(k)).join(',')+' tabs '+Array.from(document.querySelectorAll('.icon-tab')).map(t=>t.title+(t.classList.contains('active')?'*':'')).join(','); window.__kc.setState({toast:null}); b.click(); return 'clicked'`, 30000),
+    step(`const s=window.__kc.getState(); const p=s.project; return 'toast '+(s.toast&&s.toast.text)+' | bases '+p.kits.map(k=>k.slot+':'+k.base.kind).join(',')`, 20000),
     step(`const out=[]; localStorage.setItem('kc.kitlabWarned','1'); document.querySelector('.save-btn').click(); const t=await until(()=>window.__kc.getState().toast,30000); out.push('saved '+(t&&t.text)); await W(1500)
 window.__kc.setState({toast:null}); window.__kc.getState().exportTeams([990001]); const e=await until(()=>{const s=window.__kc.getState(); return !s.progress&&s.toast?s.toast:null},120000); out.push('export '+(e&&e.kind+': '+e.text))
 const snaps=await window.kc.listSnapshots(990001); out.push('versions '+snaps.map(s=>s.name+(s.active?'*':'')).join(' / '))

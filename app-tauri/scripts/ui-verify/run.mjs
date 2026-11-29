@@ -80,7 +80,7 @@ for (const n of names) {
   fs.mkdirSync(path.join(out, 'shots'), { recursive: true })
   const check = n === 'export' || n === 'referee' ? gameGuard(out) : null
   fs.writeFileSync(file, JSON.stringify(scenarios[n]({ out, saved, root })))
-  const env = { ...process.env, KC_SCRIPT: file, KC_DATA: data, KC_SAVE_DIR: saved, KC_PICK_FILE: path.join(saved, 'SL Benfica-p1.kitlab'), KC_PICK_FOLDER: path.join(saved, 'kitserver'), ...(n === 'analyzer' ? { KC_PICK_FILE: path.join(root, 'public', 'kit-template.png') } : {}) }
+  const env = { ...process.env, KC_SCRIPT: file, KC_DATA: data, KC_SAVE_DIR: saved, KC_PICK_FILE: path.join(saved, 'SL Benfica-p1.kitlab'), KC_PICK_FOLDER: path.join(saved, 'kitserver'), ...(n === 'referee' ? { KC_PICK_FOLDER: path.join(root, '..', 'RefKitServer Vol-10', 'content', 'referee_kit-server', 'EPL') } : {}), ...(n === 'analyzer' ? { KC_PICK_FILE: path.join(root, 'public', 'kit-template.png') } : {}) }
   spawnSync(exe, [], { cwd: path.dirname(exe), timeout: 900000, stdio: 'ignore', env })
   cleanup()
   if (check && !check()) bad++

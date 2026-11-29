@@ -113,6 +113,7 @@ export const kc: KcApi & { launchGame(): Promise<string> } = {
   listMapLines: () => call('list_map_lines'),
   listKitFolders: () => call('list_kit_folders'),
   checkKits: () => call('check_kits'),
+  readRefereeFolder: async (folder, n, mip) => rgba(await call<ArrayBuffer>('read_referee_folder', { folder, n, mip })),
   listCompGroups: () => call('list_comp_groups'),
   readFolderKit: async (folder, slot, mip) => rgba(await call<ArrayBuffer>('read_folder_kit', { folder, slot, mip })),
   mapFolders: (maps) => call('map_folders', { maps }),
