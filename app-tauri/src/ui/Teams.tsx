@@ -77,6 +77,12 @@ export function Emblem({ id, size = 40 }: { id: number; size?: number }): JSX.El
   return <div ref={ref} className="emblem" style={{ width: size, height: size }}>{src && <img src={src} alt="" />}</div>
 }
 
+/** Referee kit sets (ids from 990001) are listed apart, at the end of the sidebar. */
+const REFEREES = 'Árbitros'
+const isPlayable = (t: TeamInfo): boolean => t.country !== REFEREES
+const CONTINENTS = ['Europa', 'África', 'América do Norte e Central', 'América do Sul', 'Ásia e Oceânia', 'Outros']
+const contRank = (l: string): number => { const i = CONTINENTS.indexOf(l); return i < 0 ? 99 : i }
+
 export function Teams(): JSX.Element {
   const { teams, openTeam, openDraft, drafts, exportTeams, refreshDrafts, bulkSelection, toggleBulk, setBulk, setView, notify, refreshTeams, progress } = useApp()
   const draftOf = new Map(drafts.map((d) => [d.teamId, d]))
@@ -96,30 +102,31 @@ export function Teams(): JSX.Element {
   const [gridW, setGridW] = useState(() => { try { return Number(localStorage.getItem('kc.teamGrid')) || 330 } catch { return 330 } })
   const [snapTeam, setSnapTeam] = useState<TeamInfo | null>(null)
   const [kitPick, setKitPick] = useState<TeamProject | null>(null) // which kit of a team to export as .kitlab
-  /** countries (A→Z, "Seleções"/"Outros" last) → leagues ordered by division (1ª first) */
+  /** countries (A→Z, "Internacional" and "Outras equipas" last; the referee sets have their own section) → leagues ordered by division (1ª first), the continents of the last two in a fixed order */
   const countries = useMemo(() => {
     const m = new Map<string, Map<string, { n: number; tier: number }>>()
-    for (const t of teams) {
+    for (const t of teams.filter(isPlayable)) {
       const c = m.get(t.country) ?? new Map<string, { n: number; tier: number }>()
       const l = c.get(t.league) ?? { n: 0, tier: t.tier ?? 99 }
       l.n++
       c.set(t.league, l)
       m.set(t.country, c)
     }
-    const last = (c: string): number => (c === 'Seleções' ? 1 : c === 'Outros' ? 2 : 0)
+    const last = (c: string): number => (c === 'Internacional' ? 1 : c === 'Outras equipas' ? 2 : 0)
     return [...m]
       .sort((a, b) => last(a[0]) - last(b[0]) || a[0].localeCompare(b[0], 'pt'))
       .map(([c, ls]) => ({
         country: c,
         total: [...ls.values()].reduce((s, x) => s + x.n, 0),
-        leagues: [...ls].sort((a, b) => a[1].tier - b[1].tier || a[0].localeCompare(b[0], 'pt')).map(([l, x]) => ({ league: l, n: x.n, tier: x.tier }))
+        leagues: [...ls].sort((a, b) => a[1].tier - b[1].tier || contRank(a[0]) - contRank(b[0]) || a[0].localeCompare(b[0], 'pt')).map(([l, x]) => ({ league: l, n: x.n, tier: x.tier }))
       }))
   }, [teams])
   const filtered = useMemo(() => teams.filter((t) =>
-    (!country || t.country === country) && (!league || t.league === league) && (kitsF === 'all' || (kitsF === 'with' ? t.slots.length > 0 : t.slots.length === 0)) &&
+    (t.country === REFEREES) === (country === REFEREES) && (!country || t.country === country) && (!league || t.league === league) && (kitsF === 'all' || (kitsF === 'with' ? t.slots.length > 0 : t.slots.length === 0)) &&
     (!q || t.name.toLowerCase().includes(q.toLowerCase()) || String(t.id) === q)
   ).sort((a, b) => (a.tier ?? 99) - (b.tier ?? 99) || a.league.localeCompare(b.league, 'pt') || a.name.localeCompare(b.name, 'pt')), [teams, country, league, q, kitsF])
   const list = useMemo(() => filtered.slice(0, 400), [filtered])
+  const refCount = teams.filter((t) => !isPlayable(t)).length
   const sel = new Set(bulkSelection)
 
   const leaveOk = async (): Promise<boolean> => {
@@ -174,7 +181,7 @@ export function Teams(): JSX.Element {
           <button className={'league' + (showRecent ? ' active' : '')} onClick={() => setF({ recent: true })}><b className="grow">Kits recentes</b></button>
         </div>
         <div className="leagues-head">Países e ligas</div>
-        <button className={'league' + (!showRecent && !league && !country ? ' active' : '')} onClick={() => { setF({ league: '', country: '', recent: false }) }}>Todas <span>{teams.length}</span></button>
+        <button className={'league' + (!showRecent && !league && !country ? ' active' : '')} onClick={() => { setF({ league: '', country: '', recent: false }) }}>Todas <span>{teams.filter(isPlayable).length}</span></button>
         {countries.map((c) => {
           const isOpen = open_[c.country] ?? c.country === country
           const single = c.leagues.length === 1
@@ -195,6 +202,12 @@ export function Teams(): JSX.Element {
             </div>
           )
         })}
+        {refCount > 0 && (
+          <>
+            <div className="leagues-head" style={{ marginTop: 10, paddingTop: 12, borderTop: '1px solid var(--line2)' }}>Árbitros</div>
+            <button className={'league' + (!showRecent && country === REFEREES ? ' active' : '')} onClick={() => { setCountry(REFEREES); setLeague('') }}><b className="grow">Kits de árbitro</b><span>{refCount}</span></button>
+          </>
+        )}
       </aside>
       {showRecent ? <section className="team-list"><Recent /></section> : <section className="team-list">
         <div className="toolbar">

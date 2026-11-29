@@ -477,6 +477,24 @@ return out.join(' | ')`, 500),
     step(`return 'errors '+JSON.stringify(window.__errs)`),
     { quit: true }
   ],
+  // Teams sidebar: Internacional / Outras equipas split by continent, the Árbitros section at the end, and the referee editor without the armband and numbers tabs
+  sidebar: () => [
+    step(`${OPEN}\nwindow.__kc.getState().setView('teams'); await W(1500); return 'view '+window.__kc.getState().view`, 1000),
+    step(`const out=[]; const side=()=>document.querySelector('aside.leagues'); const heads=()=>Array.from(side().querySelectorAll('.country-head b')).map(b=>b.innerText)
+const all=await until(()=>Array.from(side().querySelectorAll('button')).find(x=>/^Todas/.test(x.innerText.trim()))); all.click(); await W(800)
+out.push('countries '+heads().join(' / ')); out.push('todas '+all.innerText.split(String.fromCharCode(10)).join(' '))
+out.push('section header '+Array.from(side().querySelectorAll('.leagues-head')).map(x=>x.innerText).join(' | ')+' | last button '+Array.from(side().querySelectorAll('button')).pop().innerText.split(String.fromCharCode(10)).join(' '))
+const open=async(name)=>{const b=Array.from(side().querySelectorAll('.country-head')).find(x=>x.querySelector('b').innerText===name); if(!b) return 'none'; b.click(); await W(500); return Array.from(side().querySelectorAll('.league.sub')).map(x=>x.innerText.split(String.fromCharCode(10)).join(' ')).join(' ; ')}
+out.push('Internacional: '+await open('Internacional')); out.push('Outras equipas: '+await open('Outras equipas'))
+return out.join(' | ')`, 500),
+    step(`const out=[]; const side=document.querySelector('aside.leagues'); const rb=Array.from(side.querySelectorAll('button')).find(x=>/Kits de árbitro/.test(x.innerText)); out.push('referee entry '+!!rb); rb.click(); await W(900)
+const cards=Array.from(document.querySelectorAll('.team-card')); out.push('cards '+cards.length+' first '+(cards[0]&&cards[0].querySelector('.team-name b').innerText))
+const t=window.__kc.getState().teams.find(x=>x.id===990001); await window.__kc.getState().openTeam(t,{fromGame:false}); await W(2000)
+out.push('tabs '+Array.from(document.querySelectorAll('.icon-tab')).map(x=>x.title).join(',')+' | +kit select '+!!document.querySelector('.slot-add')+' | slot tabs '+document.querySelectorAll('.slot-tab').length)
+return out.join(' | ')`, 500),
+    step(`return 'errors '+JSON.stringify(window.__errs)`),
+    { quit: true }
+  ],
   // the texture analyser: a PNG file (KC_PICK_FILE), then a kit read from the game; analyse, merge rows, switch a row off, undo, apply to the kit
   analyzer: () => [
     step(`${OPEN}\nwindow.__kc.getState().setView('analyzer'); await W(1500); return 'analyzer view '+window.__kc.getState().view`, 1500),

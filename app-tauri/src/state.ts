@@ -169,7 +169,7 @@ export const useApp = create<State>((set, get) => ({
       kits = kits.map((k) => { const pre = presetFor(def, k.slot); return pre ? applyPreset(k, pre, true) : k })
       for (const k of kits) {
         // chest number: off for clubs, on for national teams (unless the settings say otherwise)
-        k.config.ChestNumberSize = def.chestNumber === 'always' ? 14 : def.chestNumber === 'never' ? 0 : team.country === 'Seleções' ? 14 : 0
+        k.config.ChestNumberSize = def.chestNumber === 'always' ? 14 : def.chestNumber === 'never' ? 0 : team.country === 'Internacional' ? 14 : 0
         if (def.collar) { k.config.Collar = def.collar; k.config.WinterCollar = def.collar }
         if (def.shortsModel) k.config.ShortsModel = def.shortsModel
         if (def.tight !== undefined) k.config.TightKit = def.tight ? 1 : 0

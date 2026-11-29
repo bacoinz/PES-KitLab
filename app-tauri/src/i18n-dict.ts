@@ -1543,4 +1543,12 @@ export const DICT: Record<string, [string, string]> = {
   'Importar pasta…': ['Import folder…', 'Importar carpeta…'],
   'Pasta de kits de árbitro': ['Referee kits folder', 'Carpeta de equipaciones de árbitro'],
   'Não encontrei referee_1.ftex a referee_5.ftex nessa pasta': ['Could not find referee_1.ftex to referee_5.ftex in that folder', 'No encontré referee_1.ftex a referee_5.ftex en esa carpeta'],
+  'Internacional': ['International', 'Internacional'],
+  'Outras equipas': ['Other teams', 'Otros equipos'],
+  'Árbitros': ['Referees', 'Árbitros'],
+  'Europa': ['Europe', 'Europa'],
+  'África': ['Africa', 'África'],
+  'América do Norte e Central': ['North and Central America', 'América del Norte y Central'],
+  'América do Sul': ['South America', 'América del Sur'],
+  'Ásia e Oceânia': ['Asia and Oceania', 'Asia y Oceanía'],
 }

@@ -7,6 +7,7 @@ import type { CamView } from '../../three/KitViewer'
 import type { Tab } from './consts'
 
 export function PanelHead({ project, kit, dirty, tab, onTab, setActiveSlot, addSlot }: { project: TeamProject; kit: KitDesign; dirty: boolean; tab: Tab; onTab: (t: Tab, view: CamView) => void; setActiveSlot: (s: string) => void; addSlot: (slot: string) => void }): JSX.Element {
+  const isReferee = project.teamId >= 990000 // referee sets: no captain armband, no numbers, five kits (referee_1 to 5)
   const presetMode = project.teamId === PRESET_TEAM, tplMode = project.teamId === USER_TPL_TEAM, lsMode = project.teamId === LAYERSET_TEAM
   return (
         <div className="panel-head">
@@ -20,13 +21,13 @@ export function PanelHead({ project, kit, dirty, tab, onTab, setActiveSlot, addS
                 <span className="swatch" style={{ background: fillMain(k.fills?.shirt, k.colors.shirt) }} />{SLOT_LABEL[k.slot] ?? k.slot}
               </button>
             ))}
-            <select className="slot-add" value="" onChange={(e) => e.target.value && addSlot(e.target.value)}>
+            {!isReferee && <select className="slot-add" value="" onChange={(e) => e.target.value && addSlot(e.target.value)}>
               <option value="">+ kit</option>
               {ALL_SLOTS.filter((s) => !project.kits.some((k) => k.slot === s)).map((s) => <option key={s} value={s}>{SLOT_LABEL[s]}</option>)}
-            </select>
+            </select>}
           </div>
           <div className="cat-tabs">
-            {TABS.map(([t, label, view]) => <button key={t} className={'icon-tab' + (tab === t ? ' active' : '')} title={label} aria-label={label} onClick={() => onTab(t, view)}><Icon name={TAB_ICONS[t]} size={18} /><span className="tab-l">{TAB_SHORT[t]}</span></button>)}
+            {TABS.filter(([t]) => !isReferee || (t !== 'armband' && t !== 'numbers')).map(([t, label, view]) => <button key={t} className={'icon-tab' + (tab === t ? ' active' : '')} title={label} aria-label={label} onClick={() => onTab(t, view)}><Icon name={TAB_ICONS[t]} size={18} /><span className="tab-l">{TAB_SHORT[t]}</span></button>)}
           </div>
         </div>
   )

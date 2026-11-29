@@ -268,3 +268,31 @@ fn export_referee_set() {
     let now = read_text(&sider.join("content/referee/map_competitions.txt")).unwrap();
     assert_eq!(now.replace("\r\n", "\n").trim_end(), orig.replace("\r\n", "\n").trim_end());
 }
+
+#[test]
+fn country_names_have_continents() {
+    if !has_game() { return; }
+    use kitcreator_lib::game::continents::continent_of_name;
+    let gi = GameIndex::build(Path::new(GAME), &out().join("index.json"), &|_| {}).unwrap();
+    let c = kitcreator_lib::game::teams::parse_countries(&gi.read("common/etc/pesdb/Country.bin").unwrap());
+    let missing: Vec<&String> = c.values().filter(|n| continent_of_name(n).is_none()).collect();
+    println!("{} of {} Country.bin names without a continent: {:?}", missing.len(), c.len(), missing);
+    assert!(missing.len() * 20 < c.len(), "more than 5% of the countries have no continent: {missing:?}");
+}
+
+#[test]
+fn team_categories_by_continent() {
+    if !has_game() { return; }
+    let gi = GameIndex::build(Path::new(GAME), &out().join("index.json"), &|_| {}).unwrap();
+    let teams = load_teams(&gi).unwrap();
+    let cont = ["Europa", "África", "América do Norte e Central", "América do Sul", "Ásia e Oceânia", "Outros"];
+    let mut by: std::collections::BTreeMap<(String, String), Vec<String>> = Default::default();
+    for t in &teams { by.entry((t.country.clone(), t.league.clone())).or_default().push(t.name.clone()); }
+    for ((c, l), v) in &by {
+        if c == "Internacional" || c == "Outras equipas" { println!("CAT {c} | {l} | {} | {}", v.len(), if l == "Outros" { v.join(", ") } else { String::new() }); }
+    }
+    assert!(teams.iter().all(|t| t.country != "Outros" && t.country != "Seleções"));
+    assert!(by.keys().filter(|(c, _)| c == "Internacional").all(|(_, l)| cont.contains(&l.as_str())));
+    assert!(by.get(&("Outras equipas".into(), "Outros".into())).map(|v| v.iter().any(|n| n.contains("Classics"))).unwrap_or(false), "the generic Classics teams stay in Outros");
+    assert!(by.get(&("Internacional".into(), "África".into())).map(|v| v.iter().any(|n| n == "Angola")).unwrap_or(false), "national teams that were in Outros are now in Internacional");
+}

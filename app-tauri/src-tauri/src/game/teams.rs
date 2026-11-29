@@ -40,7 +40,7 @@ pub const REFEREE_SETS: u32 = 8;
 
 pub fn referee_teams() -> Vec<TeamInfo> {
     (1..=REFEREE_SETS).map(|n| TeamInfo {
-        id: REFEREE_BASE + n, name: format!("Árbitros {n}"), abbr: format!("ARB{n}"), league: "Kits de árbitro".into(), country: "Outros".into(), tier: Some(98),
+        id: REFEREE_BASE + n, name: format!("Árbitros {n}"), abbr: format!("ARB{n}"), league: "Kits de árbitro".into(), country: "Árbitros".into(), tier: Some(98),
         kit_folder: None, managed_by_us: false, has_emblem: false,
         slots: (1..=5).map(|k| KitSlotInfo { slot: format!("p{k}"), source: "referee".into(), file: None, config: None }).collect(),
     }).collect()
@@ -55,14 +55,16 @@ fn cstr(b: &[u8]) -> String {
     String::from_utf8_lossy(&b[..z]).into_owned()
 }
 
-pub fn parse_team_bin(d: &[u8]) -> Vec<(u32, String, String)> {
+/// (id, name, abbreviation, country id of the Country.bin: `(u32 @64 >> 9) & 0x1ff`, checked on 21 countries)
+pub fn parse_team_bin(d: &[u8]) -> Vec<(u32, String, String, u32)> {
     let mut out = vec![];
     let mut o = 0;
     while o + REC <= d.len() {
         let id = u32::from_le_bytes(d[o + 8..o + 12].try_into().unwrap());
         let name = cstr(&d[o + NAME_OFF..o + NAME_OFF + 70]);
         let abbr = cstr(&d[o + ABBR_OFF..o + ABBR_OFF + 4]);
-        if !name.is_empty() { out.push((id, name, abbr)); }
+        let cid = (u32::from_le_bytes(d[o + 64..o + 68].try_into().unwrap()) >> 9) & 0x1ff;
+        if !name.is_empty() { out.push((id, name, abbr, cid)); }
         o += REC;
     }
     out
@@ -137,12 +139,13 @@ fn world_leagues(gi: &GameIndex, countries: &HashMap<u32, String>) -> HashMap<u3
     out
 }
 
-fn leagues_from_competitions(gi: &GameIndex, countries: &HashMap<u32, String>) -> (HashMap<u32, LeagueInfo>, HashMap<String, LeagueInfo>) {
+fn leagues_from_competitions(gi: &GameIndex, countries: &HashMap<u32, String>) -> (HashMap<u32, LeagueInfo>, HashMap<String, LeagueInfo>, HashMap<u32, &'static str>) {
     let mut by_team: HashMap<u32, LeagueInfo> = HashMap::new();
     let mut by_name: HashMap<String, LeagueInfo> = HashMap::new();
+    let mut continent: HashMap<u32, &'static str> = HashMap::new();
     let world = world_leagues(gi, countries);
     for w in world.values() { by_name.insert(w.league.clone(), w.clone()); }
-    let (Some(comp), Some(ent)) = (gi.read("common/etc/pesdb/Competition.bin"), gi.read("common/etc/pesdb/CompetitionEntry.bin")) else { return (by_team, by_name) };
+    let (Some(comp), Some(ent)) = (gi.read("common/etc/pesdb/Competition.bin"), gi.read("common/etc/pesdb/CompetitionEntry.bin")) else { return (by_team, by_name, continent) };
     let mut names: HashMap<u8, String> = HashMap::new();
     let mut o = 0;
     while o + 36 <= comp.len() {
@@ -161,6 +164,7 @@ fn leagues_from_competitions(gi: &GameIndex, countries: &HashMap<u32, String>) -
         o += 12;
         let Some(n) = names.get(&cid) else { continue };
         if national_re.is_match(n) { national.insert(team); }
+        if let Some(c) = crate::game::continents::continent_of_competition(n) { continent.entry(team).or_insert(c); }
         let in_game = world.get(&(cid as u32)).cloned();
         let is_world = in_game.is_some();
         let Some(info) = in_game.or_else(|| standard_league(n)) else { continue };
@@ -175,7 +179,7 @@ fn leagues_from_competitions(gi: &GameIndex, countries: &HashMap<u32, String>) -
     for t in national {
         by_team.entry(t).or_insert(LeagueInfo { league: "Seleções".into(), country: Some("Seleções".into()), tier: None });
     }
-    (by_team, by_name)
+    (by_team, by_name, continent)
 }
 
 /// Collar of every game kit from UniformParameter.bin (records of 120 / 96 bytes listed in a table of (offset, size, id)
@@ -203,6 +207,25 @@ fn game_collars(gi: &GameIndex) -> HashMap<String, u8> {
     out
 }
 
+/// Sidebar category of a team. National teams (the game's "Seleções" and any team named after a country) go to "Internacional" and
+/// the rest without a country to "Outras equipas"; both are split by continent, whatever is left goes to "Outros".
+fn categorize(name: &str, country: Option<String>, league: String, tier: Option<u32>, hint: Option<&'static str>, team_country: Option<&str>) -> (String, String, Option<u32>) {
+    use crate::game::continents::{continent_of_keyword, continent_of_name};
+    let by_name = continent_of_name(name);
+    // the game's generic fictional teams ("Titans Classics"…) are filed under England in Team.bin: keep them apart
+    let generic = name.trim().ends_with("Classics");
+    match country.as_deref() {
+        Some("Seleções") => ("Internacional".into(), by_name.or(hint).unwrap_or("Outros").into(), None),
+        None if league == "Outras equipas" && by_name.is_some() => ("Internacional".into(), by_name.unwrap().into(), None),
+        None if league == "Outras equipas" => {
+            let c = if generic { None } else { team_country.and_then(continent_of_name).or(hint).or_else(|| continent_of_keyword(name)) };
+            ("Outras equipas".into(), c.unwrap_or("Outros").into(), None)
+        }
+        None => ("Outras equipas".into(), league, tier),
+        Some(c) => (c.to_string(), league, tier),
+    }
+}
+
 pub fn load_teams(gi: &GameIndex) -> Result<Vec<TeamInfo>> {
     let collars = game_collars(gi);
     let tb = gi.read("common/etc/pesdb/Team.bin").ok_or_else(|| anyhow!("Team.bin não encontrado no jogo"))?;
@@ -210,11 +233,11 @@ pub fn load_teams(gi: &GameIndex) -> Result<Vec<TeamInfo>> {
     let kits_root = gi.paths.kits_root.clone();
     let map = kits_root.as_ref().and_then(|k| read_text(&k.join("map.txt"))).map(|t| effective_map(parse_map(&t))).unwrap_or_default();
     let countries = gi.read("common/etc/pesdb/Country.bin").map(|b| parse_countries(&b)).unwrap_or_default();
-    let (by_team, by_name) = leagues_from_competitions(gi, &countries);
+    let (by_team, by_name, continent_hint) = leagues_from_competitions(gi, &countries);
     let kit_re = Regex::new(r"(?i)uniform/texture/#windx11/u\d+[pg]\d+\.ftex$").unwrap();
     let cpk_kits: HashSet<String> = gi.list_cpk(&kit_re).iter().map(|p| p[KIT_TEX_DIR.len()..p.len() - 5].to_lowercase()).collect();
     let mut out = vec![];
-    for (id, name, abbr) in teams {
+    for (id, name, abbr, cid) in teams {
         let m = map.get(&id);
         let parts: Vec<&str> = m.map(|m| m.folder.split(['\\', '/']).filter(|s| !s.is_empty()).collect()).unwrap_or_default();
         let folder_league = if parts.len() >= 3 { parts[parts.len() - 2].to_string() } else if parts.len() == 2 { parts[0].to_string() } else { String::new() };
@@ -237,10 +260,12 @@ pub fn load_teams(gi: &GameIndex) -> Result<Vec<TeamInfo>> {
         let from_comp = by_team.get(&id);
         let league = if !folder_league.is_empty() { folder_league } else { from_comp.map(|c| c.league.clone()).unwrap_or_else(|| "Outras equipas".into()) };
         let info = by_name.get(&league).or(if Some(&league) == from_comp.map(|c| &c.league) { from_comp } else { None });
+        let country = info.and_then(|i| i.country.clone()).or_else(|| from_comp.and_then(|c| c.country.clone()));
+        let (country, league, tier) = categorize(&name, country, league, info.and_then(|i| i.tier), continent_hint.get(&id).copied(), countries.get(&cid).map(String::as_str));
         out.push(TeamInfo {
             id, name, abbr,
-            country: info.and_then(|i| i.country.clone()).or_else(|| from_comp.and_then(|c| c.country.clone())).unwrap_or_else(|| "Outros".into()),
-            tier: info.and_then(|i| i.tier),
+            country,
+            tier,
             league,
             kit_folder: m.map(|m| m.folder.clone()),
             managed_by_us: m.map(|m| m.ours).unwrap_or(false),

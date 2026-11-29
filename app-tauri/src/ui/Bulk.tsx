@@ -79,7 +79,7 @@ export function Bulk(): JSX.Element {
     else logos.sponsor.enabled = false
     if (badge) { assets.badge = { ...badge, id: 'badge' }; logos.sleeveBadges = [{ enabled: true, tint: 'original', size: 110, dx: 0, dy: 0, side: 'right', assetId: 'badge' }] }
     const kits = generateSet({ c1: r.c1, c2: r.c2, c3: r.c3, slots, templates: tpl, logos, perSlot: r.tpls })
-    const national = teams.find((t) => t.id === r.teamId)?.country === 'Seleções'
+    const national = teams.find((t) => t.id === r.teamId)?.country === 'Internacional'
     for (const k of kits) k.config.ChestNumberSize = national ? 14 : 0
     const project: TeamProject = { version: 1, teamId: r.teamId, teamName: r.name, league: r.league, crestAssetId: crest ? 'crest' : undefined, updateGameEmblem: emblemInGame && !!r.crest, kits, assets }
     const thumbs: Record<string, string> = {}
