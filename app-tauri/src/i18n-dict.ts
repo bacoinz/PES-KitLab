@@ -1569,4 +1569,10 @@ export const DICT: Record<string, [string, string]> = {
   'Taça de Portugal': ['Portuguese Cup', 'Copa de Portugal'],
   'Supertaça de Portugal': ['Portuguese Super Cup', 'Supercopa de Portugal'],
   'Num kit de competição o jogo só o usa nos jogos dessa competição. A lista vem dos mapas do Sider (badges de manga e árbitros).': ['A competition kit is only used by the game in matches of that competition. The list comes from the Sider maps (sleeve badges and referees).', 'Una equipación de competición solo se usa en los partidos de esa competición. La lista viene de los mapas de Sider (parches de manga y árbitros).'],
+  'Faça a sua seleção onde quer remover. Pode fazer quantas seleções quiser: cada seleção é uma parte removida.': ['Make your selection where you want to remove. You can make as many selections as you like: each selection is one removed part.', 'Haga su selección donde quiera quitar. Puede hacer cuantas selecciones quiera: cada selección es una parte quitada.'],
+  'Concluir': ['Done', 'Terminar'],
+  'Concluir seleções': ['Finish selections', 'Terminar selecciones'],
+  'Selecionar na textura': ['Select on the texture', 'Seleccionar en la textura'],
+  'Marca na textura 2D as partes do kit importado a apagar (logos, patrocínios…). Cada seleção é uma camada que podes ligar, desligar ou apagar.': ['Mark on the 2D texture the parts of the imported kit to erase (logos, sponsors…). Each selection is a layer you can switch on, off or delete.', 'Marca en la textura 2D las partes de la equipación importada que quieres borrar (logos, patrocinios…). Cada selección es una capa que puedes activar, desactivar o eliminar.'],
+  'Apagar esta seleção': ['Delete this selection', 'Eliminar esta selección'],
 }

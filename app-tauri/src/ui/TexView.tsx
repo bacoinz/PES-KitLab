@@ -9,7 +9,7 @@ import { rgbToHex } from '../model/design'
 import type { RefOverlay } from './reference'
 import { debugPaint } from '../compositor/debugPaint'
 
-export type Tool2D = 'hand' | 'select' | 'picker' | 'dbgBrush' | 'dbgErase'
+export type Tool2D = 'hand' | 'select' | 'clean' | 'picker' | 'dbgBrush' | 'dbgErase'
 
 export interface TexViewProps {
   tex: HTMLCanvasElement | OffscreenCanvas | null
@@ -173,7 +173,7 @@ export function TexView({ tex, version, bg, showBg, islands, outline, tool, setT
           const p = toTex(e)
           // the exact texture colour; the screen pixel when the texture can't be read
           if (tool === 'picker') { const c = sample(p.x, p.y); if (c) onPick(c); else window.kc.screenPixel().then(onPick).catch(() => undefined) }
-          else if (tool === 'select') onSelect?.({ type: 'down', ...p, shift: e.shiftKey, tol: 10 / scale })
+          else if (tool === 'select' || tool === 'clean') onSelect?.({ type: 'down', ...p, shift: e.shiftKey, tol: 10 / scale })
           else if (tool === 'dbgBrush' || tool === 'dbgErase') { dStroke.current = p; debugPaint.stroke(p.x, p.y, p.x, p.y, dbg.color, dbg.size, tool === 'dbgErase'); setDTick((t) => t + 1) }
         }}
         onPointerMove={(e) => {
@@ -182,13 +182,13 @@ export function TexView({ tex, version, bg, showBg, islands, outline, tool, setT
           const d = drag.current
           if (!d) return
           if (d.pan) setView({ z: scale, x: d.vx + e.clientX - d.x, y: d.vy + e.clientY - d.y })
-          else if (tool === 'select') onSelect?.({ type: 'move', ...p, shift: e.shiftKey, tol: 10 / scale })
+          else if (tool === 'select' || tool === 'clean') onSelect?.({ type: 'move', ...p, shift: e.shiftKey, tol: 10 / scale })
           else if ((tool === 'dbgBrush' || tool === 'dbgErase') && dStroke.current) { debugPaint.stroke(dStroke.current.x, dStroke.current.y, p.x, p.y, dbg.color, dbg.size, tool === 'dbgErase'); dStroke.current = p; setDTick((t) => t + 1) }
         }}
         onPointerUp={(e) => {
           const d = drag.current
           drag.current = null
-          if (d && !d.pan && tool === 'select') onSelect?.({ type: 'up', ...toTex(e), shift: e.shiftKey, tol: 10 / scale })
+          if (d && !d.pan && (tool === 'select' || tool === 'clean')) onSelect?.({ type: 'up', ...toTex(e), shift: e.shiftKey, tol: 10 / scale })
           if (dStroke.current) { dStroke.current = null; debugPaint.commit(); onDebug?.() }
         }} />
       <div className="tex-tools">

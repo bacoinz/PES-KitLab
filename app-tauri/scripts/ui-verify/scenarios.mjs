@@ -414,6 +414,16 @@ return 'open ok'`, 1000),
 const heads=Array.from(document.querySelectorAll('.ref-group-head')); const closed=heads.every(b=>b.getAttribute('aria-expanded')==='false'); heads.find(b=>/seleções/.test(b.innerText)).click(); await W(4000)
 return 'groups '+heads.length+' all closed '+closed+' | thumbs '+document.querySelectorAll('.team-card .kit-thumb').length+' with image '+document.querySelectorAll('.team-card .kit-thumb img').length`, 500),
     step(`const t=window.__kc.getState().teams.find(x=>x.id===990001); await window.__kc.getState().openTeam(t,{fromGame:true}); await W(2500); const k=window.__kc.getState().project.kits[0]; return 'WC collar '+k.config.Collar+' / '+k.config.WinterCollar+' base '+k.base.kind`, 500),
+    step(`const tabs=Array.from(document.querySelectorAll('.icon-tab')); tabs.find(x=>/Logos/.test(x.title)).click(); await W(600)
+const out=[]; const btn=Array.from(document.querySelectorAll('button')).find(b=>/Selecionar na textura/.test(b.innerText)); out.push('button '+!!btn); btn.click(); await W(1200)
+out.push('banner '+!!document.querySelector('.clean-banner')+' texview '+!!document.querySelector('.texview'))
+const cv=document.querySelector('.texview canvas'); const r=cv.getBoundingClientRect(); const ev=(t,x,y)=>cv.dispatchEvent(new PointerEvent(t,{bubbles:true,clientX:r.left+x,clientY:r.top+y,pointerId:1,button:0}))
+const x0=r.width*0.40, y0=r.height*0.45; ev('pointerdown',x0,y0); ev('pointermove',x0+60,y0+40); ev('pointermove',x0+120,y0+80); ev('pointerup',x0+120,y0+80); await W(500)
+ev('pointerdown',x0-100,y0); ev('pointermove',x0-60,y0+50); ev('pointerup',x0-60,y0+50); await W(500)
+out.push('rows '+document.querySelectorAll('.clean-row').length+' kit '+JSON.stringify((window.__kc.getState().project.kits[0].base.cleanRects||[]).map(q=>q.name+':'+q.x0+','+q.y0+','+q.x1+','+q.y1)))
+document.querySelector('.clean-row input').click(); await W(300); out.push('first on '+window.__kc.getState().project.kits[0].base.cleanRects[0].on)
+Array.from(document.querySelectorAll('.clean-banner button')).find(b=>/Concluir/.test(b.innerText)).click(); await W(300); out.push('banner after '+!!document.querySelector('.clean-banner'))
+return out.join(' | ')`, 500),
     { quit: true }
   ],
   // referee kit sets (listed as teams 990001-990008): open one, pick a competition for its first kit, save, "Importar para o jogo" writes content\referee and

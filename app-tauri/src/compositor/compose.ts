@@ -5,7 +5,7 @@
  */
 import type { CollarStyle, CollarSpec, KitDesign, Asset, LogoPlacement, OverlayLayer, Fill, PatternSpec, TextureSpec, StitchSpec } from '../model/design'
 import { hexToRgb, contrastOn, migrateKit, solid, fillMain, luminance, resolveGroups, LOGO_BASE, shortsBase, NUMBER_DEFAULTS, RAGLAN_DEFAULT } from '../model/design'
-import { S, REGIONS, SPOTS, CLEAN_RECTS, pathOf, TORSO, SEAM, SHORTS_FRAME, SOCK_FRAME, LEGS, sleeveSeam, SLEEVE_SEAMS, PANEL, NECK_HOLE, BACK_AXIS, backY, mirrorX, type Pt } from './uv'
+import { S, REGIONS, SPOTS, pathOf, TORSO, SEAM, SHORTS_FRAME, SOCK_FRAME, LEGS, sleeveSeam, SLEEVE_SEAMS, PANEL, NECK_HOLE, BACK_AXIS, backY, mirrorX, type Pt } from './uv'
 import { drawTorsoPattern, drawSleevePattern, drawShortsPattern, drawSocksPattern, drawTexture } from './patterns'
 import { loadAsset, recolor, cleanRects, imgW, imgH, canvas, ctx2d, type Img } from './images'
 import { drawSeams, fabricTile, texturePaint, texturePaintShared, fabricPaint, TEXTURE_LOOK } from './fabric'
@@ -1882,14 +1882,14 @@ export async function buildPasses(design: KitDesign, assets: Record<string, Asse
   if (d.base.kind === 'image' && d.base.imageAssetId && assets[d.base.imageAssetId]) {
     const a = assets[d.base.imageAssetId]
     const img = await loadAsset(a)
-    const keys = d.base.clean ?? (d.base.cleanLogos ? Object.keys(CLEAN_RECTS) : [])
+    const keys = (d.base.cleanRects ?? []).filter((r) => r.on).map((r) => [r.x0, r.y0, r.x1, r.y1] as [number, number, number, number])
     const rec = d.base.recolor ?? []
     out.push({
       t: 'rgba', clip: 'all', key: 'base:' + JSON.stringify([a.id, a.dataUrl.length, keys, rec]), img: () => {
         if (!keys.length && !rec.length) return img
         const cv = canvas(S, S), g = ctx2d(cv)
         g.drawImage(img, 0, 0, S, S)
-        if (keys.length) cleanRects(g, keys.flatMap((k) => CLEAN_RECTS[k] ?? []), 1)
+        if (keys.length) cleanRects(g, keys, 1)
         if (rec.length) recolor(g, S, S, rec)
         return cv
       }

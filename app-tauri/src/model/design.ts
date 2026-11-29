@@ -1,3 +1,4 @@
+import { CLEAN_RECTS } from '../compositor/uv'
 /** Kit design model – everything the compositor needs to paint a 2048² PES 2021 kit texture. */
 
 export type Part = 'shirt' | 'sleeves' | 'shorts' | 'socks'
@@ -336,11 +337,15 @@ export interface NumbersSpec {
   outlineWidth: number
 }
 
+/** A part of an imported texture to erase (v13): a rectangle in texture px (0..2048) that can be switched off. */
+export interface CleanRect { id: string; name: string; x0: number; y0: number; x1: number; y1: number; on: boolean }
+
 export interface KitBase {
   kind: 'template' | 'image'
   imageAssetId?: string // full 2048 texture (game kit or imported)
   cleanLogos?: boolean // legacy: all areas
-  clean?: string[] // CLEAN_RECTS keys to erase
+  clean?: string[] // legacy (before v13): CLEAN_RECTS keys to erase; migrated to `cleanRects`
+  cleanRects?: CleanRect[] // v13: the parts of the imported texture to erase, drawn on the 2D view
   recolor?: { from: string; to: string; part?: string }[]
 }
 
@@ -389,7 +394,7 @@ export interface KitDesign {
   fabricShorts?: boolean // the kit's main fabric on the shorts too (default yes)
   shortsHem?: StitchSpec | null
   shortsMid?: StitchSpec | null
-  v?: 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12
+  v?: 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13
 }
 
 export interface Asset { id: string; name: string; dataUrl: string; w?: number; h?: number }
@@ -509,8 +514,31 @@ export function defaultFabrics(): FabricLayer[] {
 
 /** Bring any saved design up to the current model (v2): torso pattern → layer, single logos → lists, defaults. */
 export function migrateKit(k: KitDesign): KitDesign {
-  if (k.v === 12) return k
-  return toV12(toV11(k.v === 10 ? k : toV10(k.v === 9 ? k : toV9(k.v === 8 ? k : toV8(k.v === 7 ? k : toV7(k.v === 6 ? k : toV6(k.v === 5 ? k : toV5(k.v === 4 ? k : toV4(migrateV3(k))))))))))
+  if (k.v === 13) return k
+  return toV13(toV12(toV11(k.v === 10 ? k : toV10(k.v === 9 ? k : toV9(k.v === 8 ? k : toV8(k.v === 7 ? k : toV7(k.v === 6 ? k : toV6(k.v === 5 ? k : toV5(k.v === 4 ? k : toV4(migrateV3(k)))))))))))
+}
+
+/** Names of the fixed areas the old "Remover do kit importado" boxes erased (CLEAN_RECTS keys). */
+const CLEAN_NAMES: Record<string, string> = { crest: 'Emblema', brand: 'Marca', sponsor: 'Patrocinador (peito)', back: 'Patrocinador (costas)', sleeves: 'Mangas', shorts: 'Calções', socks: 'Meias' }
+
+/** The rectangles of one fixed area as selections; the ids are fixed so a copy never adds the same one twice. */
+export function areaCleanRects(key: string): CleanRect[] {
+  return (CLEAN_RECTS[key] ?? []).map(([x0, y0, x1, y1], i) => ({ id: `area:${key}:${i}`, name: `${CLEAN_NAMES[key] ?? key} ${i + 1}`, x0, y0, x1, y1, on: true }))
+}
+
+/** Fixed areas whose selections are all there and on (what the old `clean` list said was erased). */
+export function cleanedAreas(b: KitBase): string[] {
+  const on = new Set((b.cleanRects ?? []).filter((r) => r.on).map((r) => r.id))
+  return Object.keys(CLEAN_RECTS).filter((k) => areaCleanRects(k).every((r) => on.has(r.id)))
+}
+
+/** v13: the erased areas of an imported texture are selections drawn on the 2D view (`base.cleanRects`); the old fixed areas become selections. */
+function toV13(k: KitDesign): KitDesign {
+  const keys = k.base.clean ?? (k.base.cleanLogos ? Object.keys(CLEAN_RECTS) : [])
+  const { clean: _c, cleanLogos: _l, ...base } = k.base
+  void _c; void _l
+  const rects = [...keys.flatMap(areaCleanRects), ...(k.base.cleanRects ?? [])]
+  return { ...k, v: 13, base: rects.length ? { ...base, cleanRects: rects } : base }
 }
 
 /** v12: optional `competition` (kit-server group); nothing to convert, old kits only get the new number. */
@@ -710,7 +738,7 @@ export function copyNumbers(to: NumbersSpec, from: NumbersSpec, withColors: bool
 // ---------------------------------------------------------------- assets used by a kit (templates, .kitlab files)
 const ASSET_KEYS = ['assetId', 'imageAssetId', 'backAsset', 'legAsset', 'nameAsset', 'asset']
 /** The newest kit format (`KitDesign.v`); a file with a higher number was made by a newer app. */
-export const KIT_VERSION = 12
+export const KIT_VERSION = 13
 
 /** Every asset id the kit uses: image layers, logos, base texture, imported number sets, the armband image and fabric layers (`asset:<id>`). */
 export function kitAssetIds(kit: KitDesign): Set<string> {

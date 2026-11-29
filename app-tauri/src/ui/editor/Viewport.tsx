@@ -16,6 +16,8 @@ import { useRef2, useReferenceInput } from '../reference'
 import { layerBox, handleAt, hitLayer, toFrame, dragTo, boxOutline, type DragStart } from '../select2d'
 import { Row, Slider, Select, TeamColors, Pop } from '../common'
 import { CAM_LABELS } from './consts'
+import { useCleanTool } from './cleanTool'
+import { uid } from '../../model/design'
 
 export interface ViewportProps {
   stage: StageState; prefs: ViewPrefs; kit: KitDesign; ab: NonNullable<KitDesign['armband']>
@@ -34,6 +36,13 @@ export function Viewport({ stage, prefs, kit, ab, render, cfg, openLayer, setOpe
   const notify = useApp((s) => s.notify)
   const setProject = useApp((s) => s.setProject)
   const [tool, setTool] = useState<Tool2D>('hand')
+  // "Remover do kit importado": rectangles drawn on the 2D texture (the Logos tab turns the tool on)
+  const cleanOn = useCleanTool((s) => s.active)
+  const [draft, setDraft] = useState<[number, number, number, number] | null>(null)
+  const draftFrom = useRef<{ x: number; y: number } | null>(null)
+  useEffect(() => { if (cleanOn) { setTool('clean'); stage.setMode('2d') } else setTool((t) => (t === 'clean' ? 'hand' : t)) }, [cleanOn]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (cleanOn && kit.base.kind !== 'image') useCleanTool.getState().set(false) }, [cleanOn, kit.base.kind])
+  const pickTool = (t: Tool2D): void => { setTool(t); if (t !== 'clean') useCleanTool.getState().set(false) }
   const dragRef = useRef<{ d: DragStart; recorded: boolean } | null>(null)
   // the kit template (KIT Template.png): its parts are where the texture is used, the same for every kit; the 2D view paints the background everywhere else
   const [islands, setIslands] = useState<OffscreenCanvas | null>(null)
@@ -47,7 +56,7 @@ export function Viewport({ stage, prefs, kit, ab, render, cfg, openLayer, setOpe
   const reference = useMemo(() => (refImg ? { img: refImg, o: refOv } : null), [refImg, refOv])
   useReferenceInput(useCallback((m: string) => useApp.getState().notify('err', m), []))
   useEffect(() => {
-    const h = (e: KeyboardEvent): void => { if (e.key === 'Escape') setSel(null) }
+    const h = (e: KeyboardEvent): void => { if (e.key === 'Escape') { setSel(null); useCleanTool.getState().set(false) } }
     window.addEventListener('keydown', h)
     return () => window.removeEventListener('keydown', h)
   }, [setSel])
@@ -55,9 +64,21 @@ export function Viewport({ stage, prefs, kit, ab, render, cfg, openLayer, setOpe
         <div className="viewport">
           {mode === '3d'
             ? <KitViewer texture={tex} version={texV} sharedTexture={() => sharedTexRef.current} collar={cfg('Collar', 66)} longSleeves={longSleeves} shortsModel={cfg('ShortsModel', 1)} camera={cam} armband={!!ab.show} tucked={tucked} tight={cfg('TightKit', 1) === 1} kappa={cfg('ShortSleevesModel', 1) === 2} shine={kit.shine ?? 0} shineMap={shineMap} relief={reliefMap} autoRotate={spin} snapshot={setShot3d} light={light} lightPreset={view3d.preset} env={view3d.env} background={view3d.bg || null} hideShorts={view3d.hideShorts} hideSocks={view3d.hideSocks} sockKnit={!!kit.socksFabric && showFabric} sockScale={kit.socksFabric?.scale ?? 100} sockStrength={Math.round(((kit.socksFabric?.opacity ?? 0.1) / 0.1) * 100)} sockMix={kit.socksFabric?.mix ?? 50} sockCover={sockCover} />
-            : <TexView reference={reference} tex={tex} version={texV} bg={texBg} showBg={showTexBg} islands={islands} outline={showMesh ? meshImg : showOutline ? tplOutline : null} tool={tool} setTool={setTool} onPick={onPickColor} onDebug={() => setDbgTick((t) => t + 1)}
+            : <TexView reference={reference} tex={tex} version={texV} bg={texBg} showBg={showTexBg} islands={islands} outline={showMesh ? meshImg : showOutline ? tplOutline : null} tool={tool} setTool={pickTool} onPick={onPickColor} onDebug={() => setDbgTick((t) => t + 1)}
               onSelect={(e) => {
                 const dimOf = (id: string): { w: number; h: number } | undefined => dims[id]
+                if (tool === 'clean') {
+                  const cl = (v: number): number => Math.max(0, Math.min(2048, Math.round(v)))
+                  if (e.type === 'down') { draftFrom.current = { x: e.x, y: e.y }; setDraft([e.x, e.y, e.x, e.y]); return }
+                  const f = draftFrom.current
+                  if (!f) return
+                  if (e.type === 'move') { setDraft([f.x, f.y, e.x, e.y]); return }
+                  draftFrom.current = null; setDraft(null)
+                  const [x0, x1] = [cl(Math.min(f.x, e.x)), cl(Math.max(f.x, e.x))], [y0, y1] = [cl(Math.min(f.y, e.y)), cl(Math.max(f.y, e.y))]
+                  if (x1 - x0 < 6 || y1 - y0 < 6) return
+                  setProject((p) => ({ ...p, kits: p.kits.map((k) => (k.slot === kit.slot ? { ...k, base: { ...k.base, cleanRects: [...(k.base.cleanRects ?? []), { id: uid(), name: 'Seleção ' + ((k.base.cleanRects ?? []).length + 1), x0, y0, x1, y1, on: true }] } } : k)) }))
+                  return
+                }
                 if (e.type === 'down') {
                   const cur = sel && kit.layers.find((l) => l.id === sel.id)
                   if (cur && sel) {
@@ -82,6 +103,16 @@ export function Viewport({ stage, prefs, kit, ab, render, cfg, openLayer, setOpe
                 } else dragRef.current = null
               }}
               overlay={(g, sc) => {
+                if (tool === 'clean') {
+                  g.save(); g.lineWidth = 1.5 / sc; g.setLineDash([6 / sc, 4 / sc])
+                  for (const r of kit.base.cleanRects ?? []) {
+                    g.fillStyle = r.on ? 'rgba(255,60,60,0.28)' : 'rgba(150,150,150,0.12)'; g.strokeStyle = r.on ? '#ff4d4d' : '#999'
+                    g.fillRect(r.x0, r.y0, r.x1 - r.x0, r.y1 - r.y0); g.strokeRect(r.x0, r.y0, r.x1 - r.x0, r.y1 - r.y0)
+                  }
+                  if (draft) { g.fillStyle = 'rgba(47,191,113,0.25)'; g.strokeStyle = '#2fbf71'; g.fillRect(draft[0], draft[1], draft[2] - draft[0], draft[3] - draft[1]); g.strokeRect(draft[0], draft[1], draft[2] - draft[0], draft[3] - draft[1]) }
+                  g.restore()
+                  return
+                }
                 const L = sel && kit.layers.find((l) => l.id === sel.id)
                 if (!L || !sel || tool !== 'select') return
                 const b = layerBox(L, (id) => dims[id])
@@ -101,6 +132,12 @@ export function Viewport({ stage, prefs, kit, ab, render, cfg, openLayer, setOpe
                 g.beginPath(); g.arc(o.rot[0], o.rot[1], hs * 0.6, 0, Math.PI * 2); g.fill(); g.stroke()
                 g.restore()
               }} />}
+          {cleanOn && mode === '2d' && (
+            <div className="clean-banner">
+              <span>Faça a sua seleção onde quer remover. Pode fazer quantas seleções quiser: cada seleção é uma parte removida.</span>
+              <button className="btn small primary" onClick={() => useCleanTool.getState().set(false)}>Concluir</button>
+            </div>
+          )}
           <TeamColors colors={teamColors} />
           <ReferenceWindow picking={mode === '2d' && tool === 'picker'} onPick={onPickColor} />
           <div className="view-tools">

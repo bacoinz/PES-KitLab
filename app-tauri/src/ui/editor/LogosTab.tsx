@@ -1,9 +1,10 @@
-import { memo, useMemo } from 'react'
+import { memo } from 'react'
 import { MAX_LOGO } from '../../state'
 import type { LogoPlacement, Logos } from '../../model/design'
 import { LOGO_SIZES } from '../../model/design'
 import { Row, Slider, Select, AssetPicker, Sub } from '../common'
-import { CLEAN_AREAS, type ListKey } from './consts'
+import type { ListKey } from './consts'
+import { useCleanTool } from './cleanTool'
 import { newLogo } from './helpers'
 import { LogoShineCtx, LogoBlock, Toggle } from './parts'
 import type { TabCtx } from './ctx'
@@ -13,7 +14,9 @@ export const LogosTab = memo(function LogosTab({ ctx, setLogoCtx, toOtherKits }:
   const { kit, project, assets, up, setProject, addAsset, at, cfg, setCfg } = ctx
   const lsh = kit.logoShine
   const logos = kit.logos
-  const clean = useMemo(() => kit.base.clean ?? (kit.base.cleanLogos ? CLEAN_AREAS.map((c) => c[0]) : []), [kit.base.clean, kit.base.cleanLogos])
+  const cleanOn = useCleanTool((s) => s.active)
+  const rects = kit.base.cleanRects ?? []
+  const setRects = (fn: (r: typeof rects) => typeof rects): void => up((k) => ({ ...k, base: { ...k.base, cleanRects: fn(k.base.cleanRects ?? []) } }))
   const toOthersBtn = (key: ListKey, lp: LogoPlacement): JSX.Element => <button className="btn tiny" title="Põe este logo também nos outros equipamentos da equipa (os que já o têm ficam como estão)" onClick={() => toOtherKits(key, lp)}>Adicionar aos outros kits</button>
   // right-click on a logo row: copy its look, paste over another logo, duplicate (lists), add to the other kits
   const logoMenu = (lp: LogoPlacement, set: (n: LogoPlacement) => void, key?: ListKey, i?: number) => ({
@@ -37,13 +40,15 @@ export const LogosTab = memo(function LogosTab({ ctx, setLogoCtx, toOtherKits }:
         </Sub>
         {kit.base.kind === 'image' && (
         <Sub id="logos-1" title="Remover do kit importado">
-            <div className="check-grid">
-              {CLEAN_AREAS.map(([key, label]) => (
-                <label key={key} className="check">
-                  <input type="checkbox" checked={clean.includes(key)} onChange={(e) => up((k) => ({ ...k, base: { ...k.base, cleanLogos: undefined, clean: e.target.checked ? [...clean, key] : clean.filter((x) => x !== key) } }))} /> {label}
-                </label>
-              ))}
-            </div>
+            <div className="muted small">Marca na textura 2D as partes do kit importado a apagar (logos, patrocínios…). Cada seleção é uma camada que podes ligar, desligar ou apagar.</div>
+            <button className={'btn small' + (cleanOn ? ' primary' : '')} onClick={() => useCleanTool.getState().set(!cleanOn)}>{cleanOn ? 'Concluir seleções' : 'Selecionar na textura'}</button>
+            {rects.map((r) => (
+              <div key={r.id} className="clean-row">
+                <label className="check"><input type="checkbox" checked={r.on} onChange={(e) => setRects((l) => l.map((x) => (x.id === r.id ? { ...x, on: e.target.checked } : x)))} /> {r.name}</label>
+                <span className="muted small">{r.x1 - r.x0} × {r.y1 - r.y0}</span>
+                <button className="btn tiny ghost" title="Apagar esta seleção" onClick={() => setRects((l) => l.filter((x) => x.id !== r.id))}>✕</button>
+              </div>
+            ))}
         </Sub>
         )}
         <Sub id="logos-2" title="Emblema do clube" open>

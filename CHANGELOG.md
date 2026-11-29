@@ -4,6 +4,7 @@ All notable changes to PES KitLab. Newest first. Format based on [Keep a Changel
 
 ## [Unreleased]
 ### Added
+- **Manual selections to remove from an imported kit** (Logos tab → Remove from the imported kit): the fixed boxes are gone. "Select on the texture" switches to the 2D view with a message; drag as many rectangles as you want, each one is a part erased from the imported texture and is listed as a layer you can switch on, off or delete. Old kits keep what they erased (the fixed areas become selections). Kit format v13 (`base.cleanRects`).
 - **Referee sets show the game's own kits**: a set whose competition has a folder in `content\referee` (`UCL`, `ARG`, `WC`…) lists the `referee_1` to `referee_5.ftex` already there as its existing kits, instead of five empty slots, with their thumbnails in the Teams list, and the collar the folder ships (`referee_collar_007.fmdl` = collar 7) is read into the kit's Collar and Winter collar, like the collar of a player kit.
 ### Changed
 - **Referee categories start collapsed**: the two international categories ("Competições internacionais") no longer open by default; searching still opens them.

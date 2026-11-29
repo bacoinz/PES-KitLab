@@ -2,7 +2,7 @@ import { askConfirm } from '../dialogs'
 import { useMemo, useState } from 'react'
 import { useApp, PRESET_TEAM, USER_TPL_TEAM, LAYERSET_TEAM } from '../../state'
 import type { TeamProject, KitDesign, OverlayLayer, Asset, LogoPlacement, Fill, Logos } from '../../model/design'
-import { SLOT_LABEL, isRefereeId, uid, contrastOn, slotOrder, solid, fillMain } from '../../model/design'
+import { SLOT_LABEL, isRefereeId, uid, contrastOn, slotOrder, solid, fillMain, cleanedAreas, areaCleanRects } from '../../model/design'
 import { rgbaToCanvas, canvasToDataUrl } from '../../compositor/images'
 import { exportKitlab } from '../../kitlab'
 import { CLEAN_AREAS, type ListKey } from './consts'
@@ -96,10 +96,11 @@ export function useKitActions({ kit, project, notify, setProject, updateKit, set
       // along (and hiding the logo layers would not remove them). Erase the printed ones; the crests that were
       // printed come back as layers so they can still be hidden or moved.
       if (d.base.kind === 'image' && d.base.imageAssetId?.startsWith('game_')) {
-        const printed = d.base.clean ?? (d.base.cleanLogos ? CLEAN_AREAS.map((c) => c[0]) : [])
+        const printed = cleanedAreas(d.base)
         const all = CLEAN_AREAS.map((c) => c[0])
         if (all.some((a) => !printed.includes(a))) {
-          d.base = { ...d.base, cleanLogos: undefined, clean: all }
+          const have = new Set((d.base.cleanRects ?? []).map((r) => r.id))
+          d.base = { ...d.base, cleanRects: [...(d.base.cleanRects ?? []).map((r) => (r.id.startsWith('area:') ? { ...r, on: true } : r)), ...all.flatMap(areaCleanRects).filter((r) => !have.has(r.id))] }
           if (!printed.includes('crest') && !d.logos.crest.enabled && d.logos.crest.assetId) d.logos.crest.enabled = true
           if (!printed.includes('shorts') && !d.logos.shortsCrest.enabled && d.logos.shortsCrest.assetId) d.logos.shortsCrest.enabled = true
         }
