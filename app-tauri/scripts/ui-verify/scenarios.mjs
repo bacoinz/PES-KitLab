@@ -406,6 +406,18 @@ return out.join(' | ')`, 500),
     step(`return 'errors '+JSON.stringify(window.__errs)`),
     { quit: true }
   ],
+  // content-aware fill of "remover do kit importado": a striped game kit with the chest and crest areas erased; time and a shot of the 2D texture
+  cleanFill: (ctx) => [
+    step(`${OPEN}
+return 'open ok'`, 1000),
+    step(`const st=window.__kc.getState(); st.setView('teams'); await W(600); const t=st.teams.find(x=>/Juventus/.test(x.name)&&x.slots.length)||st.teams.find(x=>x.slots.length&&x.id<990000); await st.openTeam(t,{fromGame:true}); await W(2500)
+const rs=[[832,1196,1216,1480],[1066,1036,1236,1216],[810,1046,980,1216]].map((r,i)=>({id:'t'+i,name:'S'+i,x0:r[0],y0:r[1],x1:r[2],y1:r[3],on:true}))
+const t0=performance.now(); window.__kc.getState().setProject(p=>({...p,kits:p.kits.map((k,i)=>i===0?{...k,base:{...k.base,cleanRects:rs}}:k)})); await W(100)
+return t.name+' set'`, 500),
+    step(`Array.from(document.querySelectorAll('.icon-tab')).find(x=>/Logos/.test(x.title)).click(); await W(500); Array.from(document.querySelectorAll('button')).find(b=>/Selecionar na textura/.test(b.innerText)).click(); await W(800); Array.from(document.querySelectorAll('.clean-banner button')).find(b=>/Concluir/.test(b.innerText)).click(); await W(4000); Array.from(document.querySelectorAll('button')).find(b=>b.innerText.trim()==='Textura').click(); await W(1500); return 'in 2d'`, 500),
+    { wait: 300, shot: `${ctx.out}/shots/cleanfill.png` },
+    { quit: true }
+  ],
   // referee sets list the game's own kits: the cards of an international category show kit thumbnails
   refThumbs: () => [
     step(`${OPEN}

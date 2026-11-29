@@ -1889,7 +1889,7 @@ export async function buildPasses(design: KitDesign, assets: Record<string, Asse
         if (!keys.length && !rec.length) return img
         const cv = canvas(S, S), g = ctx2d(cv)
         g.drawImage(img, 0, 0, S, S)
-        if (keys.length) cleanRects(g, keys, 1)
+        if (keys.length) cleanRects(g, keys, 1, a.id + ':' + a.dataUrl.length + ':' + [...Array(24)].reduce<number>((h, _, n) => (h * 31 + a.dataUrl.charCodeAt(Math.floor((n * a.dataUrl.length) / 24))) | 0, 7) + ':')
         if (rec.length) recolor(g, S, S, rec)
         return cv
       }

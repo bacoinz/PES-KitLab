@@ -2,6 +2,7 @@
 import type { Asset, LogoTint } from '../model/design'
 import { hexToRgb, rgbToHex, luminance } from '../model/design'
 import { partAt } from './uv'
+import { inpaintRect } from './inpaint'
 
 export type Img = ImageBitmap | HTMLCanvasElement | OffscreenCanvas
 const cache = new Map<string, Promise<ImageBitmap>>()
@@ -171,30 +172,22 @@ export function recolor(g: OffscreenCanvasRenderingContext2D, w: number, h: numb
   g.putImageData(id, 0, 0)
 }
 
+/** Filled rectangles kept between renders (the fill takes a moment): the key says which picture and which rectangles came before. */
+const filled = new Map<string, { x: number; y: number; img: ImageData }>()
+
 /**
- * Erase logos inside rectangles by rebuilding the fabric from the edges: if the top and bottom edges match
- * (vertical stripes / plain) the area is filled column by column, otherwise row by row (horizontal hoops).
+ * Erase logos inside rectangles with a content-aware fill (compositor/inpaint.ts): the area is rebuilt from patches of the pixels around it.
+ * `key` names the picture; with it a rectangle already filled (with the same ones before it) is reused instead of calculated again.
  */
-export function cleanRects(g: OffscreenCanvasRenderingContext2D, rects: [number, number, number, number][], scale = 1): void {
-  for (const r of rects) {
-    const [x0, y0, x1, y1] = r.map((v) => Math.round(v * scale))
-    const w = x1 - x0, h = y1 - y0
-    if (w <= 2 || h <= 2) continue
-    const id = g.getImageData(x0 - 1, y0 - 1, w + 2, h + 2), d = id.data, W = w + 2
-    const at = (x: number, y: number): number => (y * W + x) * 4
-    let diffV = 0, diffH = 0
-    for (let x = 1; x <= w; x++) for (let c = 0; c < 3; c++) diffV += Math.abs(d[at(x, 0) + c] - d[at(x, h + 1) + c])
-    for (let y = 1; y <= h; y++) for (let c = 0; c < 3; c++) diffH += Math.abs(d[at(0, y) + c] - d[at(w + 1, y) + c])
-    const vertical = diffV / w <= diffH / h
-    for (let y = 1; y <= h; y++) for (let x = 1; x <= w; x++) {
-      const o = at(x, y)
-      for (let c = 0; c < 4; c++) {
-        if (vertical) { const t = y / (h + 1); d[o + c] = d[at(x, 0) + c] * (1 - t) + d[at(x, h + 1) + c] * t }
-        else { const t = x / (w + 1); d[o + c] = d[at(0, y) + c] * (1 - t) + d[at(w + 1, y) + c] * t }
-      }
-    }
-    g.putImageData(id, x0 - 1, y0 - 1)
-  }
+export function cleanRects(g: OffscreenCanvasRenderingContext2D, rects: [number, number, number, number][], scale = 1, key?: string): void {
+  const sized = rects.map((r) => r.map((v) => Math.round(v * scale)) as [number, number, number, number])
+  sized.forEach((r, i) => {
+    const k = key ? key + JSON.stringify(sized.slice(0, i + 1)) : ''
+    const hit = k ? filled.get(k) : undefined
+    if (hit) { g.putImageData(hit.img, hit.x, hit.y); return }
+    const out = inpaintRect(g, r, g.canvas.width, g.canvas.height)
+    if (out && k) { filled.set(k, out); if (filled.size > 80) filled.delete(filled.keys().next().value as string) }
+  })
 }
 
 export async function dataUrlFromBytes(bytes: Uint8Array, mime: string): Promise<string> {
