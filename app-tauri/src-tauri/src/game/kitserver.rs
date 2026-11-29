@@ -233,9 +233,10 @@ pub fn order_groups(dir: &Path) -> Vec<String> {
     out
 }
 
-/// Known competitions: name -> ids, from the Sider content folder (SleeveBadge\map.txt and referee\map_competitions.txt).
-/// The two files spell the same competition differently ("eng1" / "ENG1"): names that differ only in case are one entry (the first
-/// spelling, ids joined). Mod-pack folders (`_FL26MyWorld2`, our own `KitCreator_*`) are not competitions and are left out.
+/// Known competitions: code -> ids, from the Sider content folder (SleeveBadge\map.txt and referee\map_competitions.txt).
+/// The two files spell the same competition differently ("eng1" / "ENG1", "lib" / "Libertadores"): game/competitions.rs joins them
+/// under one code and the ids are added up. A name that is not in that table stays as it is (names that differ only in case are
+/// one). Mod-pack folders (`_FL26MyWorld2`, our own `KitCreator_*`) are not competitions and are left out.
 pub fn comp_groups_known(content: &Path) -> BTreeMap<String, Vec<u32>> {
     static RE: Lazy<Regex> = Lazy::new(|| Regex::new(r#"^\s*(\d+)\s*,\s*"?([\w-]+)"#).unwrap());
     let mut out: BTreeMap<String, Vec<u32>> = BTreeMap::new();
@@ -246,7 +247,10 @@ pub fn comp_groups_known(content: &Path) -> BTreeMap<String, Vec<u32>> {
             if let Some(m) = RE.captures(l) {
                 if m[2].starts_with("KitCreator_") || m[2].starts_with('_') { continue; }
                 if let Ok(id) = m[1].parse::<u32>() {
-                    let name = canon.entry(m[2].to_lowercase()).or_insert_with(|| m[2].to_string()).clone();
+                    let name = match crate::game::competitions::find(&m[2]) {
+                        Some(c) => c.code.to_string(),
+                        None => canon.entry(m[2].to_lowercase()).or_insert_with(|| m[2].to_string()).clone(),
+                    };
                     let v = out.entry(name).or_default();
                     if !v.contains(&id) { v.push(id); }
                 }
@@ -256,9 +260,10 @@ pub fn comp_groups_known(content: &Path) -> BTreeMap<String, Vec<u32>> {
     out
 }
 
-/// Ids of a competition group, whatever the case of its name.
+/// Ids of a competition group, whatever the spelling of its name.
 pub fn comp_ids(known: &BTreeMap<String, Vec<u32>>, group: &str) -> Vec<u32> {
-    known.iter().find(|(k, _)| k.eq_ignore_ascii_case(group)).map(|(_, v)| v.clone()).unwrap_or_default()
+    let key = crate::game::competitions::find(group).map(|c| c.code).unwrap_or(group);
+    known.iter().find(|(k, _)| k.eq_ignore_ascii_case(key)).map(|(_, v)| v.clone()).unwrap_or_default()
 }
 
 // ---------------------------------------------------------------- checker (read only)
@@ -383,17 +388,12 @@ mod tests {
         let _ = fs::remove_dir_all(&root);
         fs::create_dir_all(root.join("SleeveBadge")).unwrap();
         fs::create_dir_all(root.join("referee")).unwrap();
-        fs::write(root.join("SleeveBadge").join("map.txt"), "17, \"eng1\"
-99, \"_FL26MyWorld2\"
-").unwrap();
-        fs::write(root.join("referee").join("map_competitions.txt"), "# x
-17, ENG1
-18, ENG1
-5, KitCreator_X
-").unwrap();
+        fs::write(root.join("SleeveBadge").join("map.txt"), "17, \"eng1\"\r\n99, \"_FL26MyWorld2\"\r\n40, \"lib\"\r\n").unwrap();
+        fs::write(root.join("referee").join("map_competitions.txt"), "# x\r\n17, ENG1\r\n18, ENG1\r\n5, KitCreator_X\r\n41, Libertadores\r\n").unwrap();
         let k = comp_groups_known(&root);
-        assert_eq!(k.keys().collect::<Vec<_>>(), vec!["eng1"]);
+        assert_eq!(k.keys().collect::<Vec<_>>(), vec!["eng1", "lib"]);
         assert_eq!(comp_ids(&k, "ENG1"), vec![17, 18]);
+        assert_eq!(comp_ids(&k, "Libertadores"), vec![40, 41]);
         let _ = fs::remove_dir_all(&root);
     }
     #[test]

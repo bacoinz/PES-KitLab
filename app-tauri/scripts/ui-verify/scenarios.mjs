@@ -500,6 +500,21 @@ document.body.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true})); awa
 document.querySelectorAll('.icon-tab')[0].click(); await W(900)
 const row=Array.from(document.querySelectorAll('label.row')).find(r=>/Usar só em/.test(r.innerText)); out.push('competition picker '+!!row+(row?' options '+row.querySelector('select').options.length:''))
 return out.join(' | ')`, 500),
+    step(`const out=[]; window.__kc.getState().setView('teams'); await W(1500)
+const side=document.querySelector('aside.leagues'); const rb=await until(()=>Array.from(side.querySelectorAll('button')).find(x=>/Kits de árbitro/.test(x.innerText))); rb.click(); await W(900)
+const heads=()=>Array.from(document.querySelectorAll('.ref-group-head')).map(x=>x.innerText.split(String.fromCharCode(10)).join(' '))
+out.push('groups '+heads().length+': '+heads().slice(0,4).join(' ; ')+' ... '+heads().slice(-2).join(' ; '))
+const cards=()=>document.querySelectorAll('.team-card').length
+out.push('cards open at start '+cards()+' (the two international groups)')
+const por=Array.from(document.querySelectorAll('.ref-group-head')).find(x=>/Portugal/.test(x.innerText)); por.click(); await W(600)
+out.push('after opening Portugal '+cards()+' cards: '+Array.from(document.querySelectorAll('.team-card .team-name b')).map(x=>x.innerText).slice(-3).join(', '))
+await W(2500); out.push('badges shown '+document.querySelectorAll('.team-card .emblem img').length+' of '+cards())
+const euro=window.__kc.getState().teams.find(x=>x.name==='Campeonato da Europa'); const wc=window.__kc.getState().teams.find(x=>x.name==='Campeonato do Mundo')
+out.push('euro '+(euro&&euro.id+' '+euro.abbr)+' wc '+(wc&&wc.id+' '+wc.abbr)+' total sets '+window.__kc.getState().teams.filter(x=>x.country==='Árbitros').length)
+await window.__kc.getState().openTeam(wc,{fromGame:false}); await W(1800); out.push('World Cup set: +kit select '+!!document.querySelector('.slot-add')+' | slots '+document.querySelectorAll('.slot-tab').length+' | competition section '+document.body.innerText.includes('Usar só em'))
+await window.__kc.getState().openTeam(euro,{fromGame:false}); await W(1800); const sel=document.querySelector('.slot-add'); out.push('Euro set: +kit select '+!!sel+' options '+(sel?Array.from(sel.options).map(o=>o.text).join('/'):''))
+if(sel){Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(sel,'p6'); sel.dispatchEvent(new Event('change',{bubbles:true})); await W(900); out.push('after adding p6: slots '+Array.from(document.querySelectorAll('.slot-tab')).map(x=>x.innerText.trim()).join(','))}
+return out.join(' | ')`, 500),
     step(`return 'errors '+JSON.stringify(window.__errs)`),
     { quit: true }
   ],

@@ -814,3 +814,10 @@ nav[data-ind]::after { content: ''; position: absolute; left: 0; bottom: 0; heig
 .link-add:hover { text-decoration: underline; }
 
 input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1; }
+
+/* referee sets: one accordion per category */
+.ref-group { margin-bottom: 6px; }
+.ref-group-head { display: flex; align-items: center; gap: 8px; width: 100%; background: var(--bg2); border: 1px solid var(--line); border-radius: var(--r-md); padding: 8px 12px; color: var(--text); cursor: pointer; text-align: left; margin-bottom: 8px; }
+.ref-group-head:hover { background: var(--bg3); }
+.ref-group-head .muted { margin-left: auto; font-size: 11px; }
+.ref-group .team-grid { margin-bottom: 14px; }

@@ -55,7 +55,7 @@ export interface StoredTeam { id: number; name: string; league: string; snapshot
 export interface RemapReq { from: number; to: number; name: string; league: string }
 export interface KitFolder { folder: string; leaf: string; slots: string[] }
 export interface KitIssue { teamId: number; folder: string; slot: string; severity: 'error' | 'warn'; code: string; detail: string }
-export interface CompGroup { name: string; ids: number[] }
+export interface CompGroup { name: string; label: string; ids: number[] }
 export interface MapLine { id: number; folder: string; ours: boolean }
 
 export interface KcApi {
@@ -106,6 +106,7 @@ export interface KcApi {
   checkKits(): Promise<KitIssue[]>
   readRefereeFolder(folder: string, n: number, mip: number): Promise<RgbaImage | null>
   listCompGroups(): Promise<CompGroup[]>
+  readCompBadge(code: string): Promise<RgbaImage | null>
   readFolderKit(folder: string, slot: string, mip: number): Promise<RgbaImage | null>
   mapFolders(maps: { to: number; folder: string }[]): Promise<string[]>
   exportSnapshotZip(teamId: number, id: string): Promise<string | null>

@@ -4,7 +4,7 @@ import { askConfirm } from './dialogs'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { TeamInfo } from '@shared/types'
 import { useApp } from '../state'
-import { rgbaToCanvas } from '../compositor/images'
+import { rgbaToCanvas, canvasToDataUrl } from '../compositor/images'
 import { frontThumb } from '../compositor/compose'
 import { Snapshots } from './Snapshots'
 import { exportKitserverTeams } from '../state'
@@ -13,7 +13,7 @@ import { Recent } from './Recent'
 import { exportKitlab, parseKitlab, usePendingKitlab } from '../kitlab'
 
 const thumbCache = new Map<string, string>()
-const emblemCache = new Map<number, string | null>()
+const emblemCache = new Map<number | string, string | null>()
 
 function useVisible(ref: React.RefObject<HTMLElement>): boolean {
   const [v, setV] = useState(false)
@@ -62,18 +62,20 @@ function KitThumb({ team, slot }: { team: TeamInfo; slot: string }): JSX.Element
   return <div ref={ref} className="kit-thumb" title={slot}>{src ? <img src={src} alt={slot} /> : <span className="muted">{slot}</span>}</div>
 }
 
-export function Emblem({ id, size = 40 }: { id: number; size?: number }): JSX.Element {
-  const [src, setSrc] = useState(emblemCache.get(id) ?? '')
+/** Crest of a team; a referee set shows the badge of its competition instead (`badge` = competition code), or nothing when the game has none. */
+export function Emblem({ id, size = 40, badge }: { id: number; size?: number; badge?: string }): JSX.Element | null {
+  const key = badge ? 'b:' + badge : id
+  const [src, setSrc] = useState(emblemCache.get(key) ?? '')
   const ref = useRef<HTMLDivElement>(null)
   const vis = useVisible(ref)
   useEffect(() => {
-    if (!vis || emblemCache.has(id)) return
-    window.kc.readEmblem(id).then((b) => {
-      const u = b ? URL.createObjectURL(new Blob([b], { type: 'image/png' })) : null
-      emblemCache.set(id, u)
-      setSrc(u ?? '')
-    })
-  }, [vis, id])
+    if (!vis || emblemCache.has(key)) return
+    const load = badge
+      ? window.kc.readCompBadge(badge).then(async (img) => (img ? await canvasToDataUrl(rgbaToCanvas(img)) : null))
+      : window.kc.readEmblem(id).then((b) => (b ? URL.createObjectURL(new Blob([b], { type: 'image/png' })) : null))
+    load.then((u) => { emblemCache.set(key, u); setSrc(u ?? '') }).catch(() => undefined)
+  }, [vis, key])
+  if (badge && emblemCache.get(key) === null) return null
   return <div ref={ref} className="emblem" style={{ width: size, height: size }}>{src && <img src={src} alt="" />}</div>
 }
 
@@ -124,7 +126,7 @@ export function Teams(): JSX.Element {
   const filtered = useMemo(() => teams.filter((t) =>
     (t.country === REFEREES) === (country === REFEREES) && (!country || t.country === country) && (!league || t.league === league) && (kitsF === 'all' || (kitsF === 'with' ? t.slots.length > 0 : t.slots.length === 0)) &&
     (!q || t.name.toLowerCase().includes(q.toLowerCase()) || String(t.id) === q)
-  ).sort((a, b) => (a.tier ?? 99) - (b.tier ?? 99) || a.league.localeCompare(b.league, 'pt') || a.name.localeCompare(b.name, 'pt')), [teams, country, league, q, kitsF])
+  ).sort((a, b) => (a.country === REFEREES && b.country === REFEREES ? a.id - b.id : 0) || (a.tier ?? 99) - (b.tier ?? 99) || a.league.localeCompare(b.league, 'pt') || a.name.localeCompare(b.name, 'pt')), [teams, country, league, q, kitsF])
   const list = useMemo(() => filtered.slice(0, 400), [filtered])
   const refCount = teams.filter((t) => !isPlayable(t)).length
   const sel = new Set(bulkSelection)
@@ -174,56 +176,11 @@ export function Teams(): JSX.Element {
     try { await openTeam(t, { fromGame }) } catch (e) { notify('err', String((e as Error).message ?? e)) }
   }
 
-  return (
-    <div className="teams">
-      <aside className="leagues">
-        <div className="leagues-fixed">
-          <button className={'league' + (showRecent ? ' active' : '')} onClick={() => setF({ recent: true })}><b className="grow">Kits recentes</b></button>
-        </div>
-        <div className="leagues-head">Países e ligas</div>
-        <button className={'league' + (!showRecent && !league && !country ? ' active' : '')} onClick={() => { setF({ league: '', country: '', recent: false }) }}>Todas <span>{teams.filter(isPlayable).length}</span></button>
-        {countries.map((c) => {
-          const isOpen = open_[c.country] ?? c.country === country
-          const single = c.leagues.length === 1
-          return (
-            <div key={c.country} className="country">
-              <button
-                className={'league country-head' + (!showRecent && country === c.country && !league ? ' active' : '')}
-                onClick={() => { setCountry(c.country); setLeague(''); if (!single) setOpen({ ...open_, [c.country]: !isOpen }) }}
-              >
-                {!single && <span className="chev">{isOpen ? '▾' : '▸'}</span>}
-                <b className="grow">{c.country}</b><span>{c.total}</span>
-              </button>
-              {!single && isOpen && c.leagues.map((l) => (
-                <button key={l.league} className={'league sub' + (league === l.league ? ' active' : '')} onClick={() => { setCountry(c.country); setLeague(l.league) }}>
-                  {l.tier < 99 && <span className="tier">{l.tier}ª</span>}<span className="grow">{l.league}</span><span>{l.n}</span>
-                </button>
-              ))}
-            </div>
-          )
-        })}
-        {refCount > 0 && (
-          <>
-            <div className="leagues-head" style={{ marginTop: 10, paddingTop: 12, borderTop: '1px solid var(--line2)' }}>Árbitros</div>
-            <button className={'league' + (!showRecent && country === REFEREES ? ' active' : '')} onClick={() => { setCountry(REFEREES); setLeague('') }}><b className="grow">Kits de árbitro</b><span>{refCount}</span></button>
-          </>
-        )}
-      </aside>
-      {showRecent ? <section className="team-list"><Recent /></section> : <section className="team-list">
-        <div className="toolbar">
-          <input className="search" placeholder="Pesquisar equipa ou ID…" value={q} onChange={(e) => setQ(e.target.value)} />
-          <select value={kitsF} onChange={(e) => setF({ kits: e.target.value as 'all' | 'with' | 'without' })}><option value="all">Todas as equipas</option><option value="with">Só com kits</option><option value="without">Sem kits</option></select>
-          <label className="fh-size" title="Tamanho dos cartões"><Icon name="image" size={14} /><input type="range" aria-label="Tamanho dos cartões" min={240} max={640} value={gridW} onChange={(e) => { const v = Number(e.target.value); setGridW(v); try { localStorage.setItem('kc.teamGrid', String(v)) } catch { /* ignore */ } }} /></label>
-          <div className="grow" />
-          {list.length > 0 && <button className="btn ghost" onClick={() => setBulk([...new Set([...bulkSelection, ...list.map((t) => t.id)])])}>Selecionar todas ({list.length})</button>}
-          <button className="btn ghost" title="Recarregar equipas e rascunhos" aria-label="Atualizar" onClick={() => { refreshTeams(); refreshDrafts() }}><Icon name="refresh" size={15} /></button>
-        </div>
-        <div className="team-grid" style={{ gridTemplateColumns: `repeat(auto-fill, minmax(${gridW}px, 1fr))`, ['--thumb' as string]: `${Math.round(64 * gridW / 330)}px` }}>
-          {list.map((t, i) => (
+  const renderCard = (t: TeamInfo, i: number): JSX.Element => (
             <div key={t.id} className={'team-card' + (sel.has(t.id) ? ' selected' : '') + (i < 12 ? ' pv-in' : '')} style={i < 12 ? { animationDelay: i * 30 + 'ms' } : undefined}>
               <div className="team-top">
                 <input type="checkbox" checked={sel.has(t.id)} onChange={() => toggleBulk(t.id)} />
-                <Emblem id={t.id} />
+                <Emblem id={t.id} badge={t.country === REFEREES ? t.abbr : undefined} />
                 <div className="team-name">
                   <b>{t.name}</b>
                   <span className="muted">#{t.id} · {t.league}{t.managedByUs ? ' · ✓ no jogo (KitCreator)' : ''}</span>
@@ -275,7 +232,70 @@ export function Teams(): JSX.Element {
                 </Pop>
               </div>
             </div>
-          ))}
+  )
+  // referee sets: an accordion per category (the two international ones first, then one per country), in the order of the catalogue
+  const [refOpen, setRefOpen] = useState<Record<string, boolean>>({})
+  const refGroups = (() => {
+    const order: string[] = []
+    const by = new Map<string, TeamInfo[]>()
+    for (const t of list) { if (!by.has(t.league)) { by.set(t.league, []); order.push(t.league) } by.get(t.league)!.push(t) }
+    return order.map((g) => {
+      const open = q ? true : refOpen[g] ?? g.startsWith('Competições internacionais')
+      return (
+        <div key={g} className="ref-group" style={{ gridColumn: '1 / -1' }}>
+          <button className="ref-group-head" aria-expanded={open} onClick={() => setRefOpen({ ...refOpen, [g]: !open })}><span className="chev">{open ? '▾' : '▸'}</span><b>{g}</b><span className="muted">{by.get(g)!.length}</span></button>
+          {open && <div className="team-grid" style={{ gridTemplateColumns: `repeat(auto-fill, minmax(${gridW}px, 1fr))`, ['--thumb' as string]: `${Math.round(64 * gridW / 330)}px` }}>{by.get(g)!.map(renderCard)}</div>}
+        </div>
+      )
+    })
+  })()
+
+  return (
+    <div className="teams">
+      <aside className="leagues">
+        <div className="leagues-fixed">
+          <button className={'league' + (showRecent ? ' active' : '')} onClick={() => setF({ recent: true })}><b className="grow">Kits recentes</b></button>
+        </div>
+        <div className="leagues-head">Países e ligas</div>
+        <button className={'league' + (!showRecent && !league && !country ? ' active' : '')} onClick={() => { setF({ league: '', country: '', recent: false }) }}>Todas <span>{teams.filter(isPlayable).length}</span></button>
+        {countries.map((c) => {
+          const isOpen = open_[c.country] ?? c.country === country
+          const single = c.leagues.length === 1
+          return (
+            <div key={c.country} className="country">
+              <button
+                className={'league country-head' + (!showRecent && country === c.country && !league ? ' active' : '')}
+                onClick={() => { setCountry(c.country); setLeague(''); if (!single) setOpen({ ...open_, [c.country]: !isOpen }) }}
+              >
+                {!single && <span className="chev">{isOpen ? '▾' : '▸'}</span>}
+                <b className="grow">{c.country}</b><span>{c.total}</span>
+              </button>
+              {!single && isOpen && c.leagues.map((l) => (
+                <button key={l.league} className={'league sub' + (league === l.league ? ' active' : '')} onClick={() => { setCountry(c.country); setLeague(l.league) }}>
+                  {l.tier < 99 && <span className="tier">{l.tier}ª</span>}<span className="grow">{l.league}</span><span>{l.n}</span>
+                </button>
+              ))}
+            </div>
+          )
+        })}
+        {refCount > 0 && (
+          <>
+            <div className="leagues-head" style={{ marginTop: 10, paddingTop: 12, borderTop: '1px solid var(--line2)' }}>Árbitros</div>
+            <button className={'league' + (!showRecent && country === REFEREES ? ' active' : '')} onClick={() => { setCountry(REFEREES); setLeague('') }}><b className="grow">Kits de árbitro</b><span>{refCount}</span></button>
+          </>
+        )}
+      </aside>
+      {showRecent ? <section className="team-list"><Recent /></section> : <section className="team-list">
+        <div className="toolbar">
+          <input className="search" placeholder="Pesquisar equipa ou ID…" value={q} onChange={(e) => setQ(e.target.value)} />
+          <select value={kitsF} onChange={(e) => setF({ kits: e.target.value as 'all' | 'with' | 'without' })}><option value="all">Todas as equipas</option><option value="with">Só com kits</option><option value="without">Sem kits</option></select>
+          <label className="fh-size" title="Tamanho dos cartões"><Icon name="image" size={14} /><input type="range" aria-label="Tamanho dos cartões" min={240} max={640} value={gridW} onChange={(e) => { const v = Number(e.target.value); setGridW(v); try { localStorage.setItem('kc.teamGrid', String(v)) } catch { /* ignore */ } }} /></label>
+          <div className="grow" />
+          {list.length > 0 && <button className="btn ghost" onClick={() => setBulk([...new Set([...bulkSelection, ...list.map((t) => t.id)])])}>Selecionar todas ({list.length})</button>}
+          <button className="btn ghost" title="Recarregar equipas e rascunhos" aria-label="Atualizar" onClick={() => { refreshTeams(); refreshDrafts() }}><Icon name="refresh" size={15} /></button>
+        </div>
+        <div className="team-grid" style={{ gridTemplateColumns: `repeat(auto-fill, minmax(${gridW}px, 1fr))`, ['--thumb' as string]: `${Math.round(64 * gridW / 330)}px` }}>
+          {country === REFEREES ? refGroups : list.map(renderCard)}
           {!list.length && (
             <div className="pv-empty team-empty">
               <div className="muted">Nenhuma equipa corresponde aos filtros.</div>

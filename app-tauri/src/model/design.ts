@@ -653,6 +653,8 @@ export const ALL_SLOTS = [...PLAYER_SLOTS, ...GK_SLOTS]
 /** Referee kit sets (ids from 990001, see game/teams.rs) have five plain kits, referee_1 to referee_5. */
 export const REFEREE_BASE = 990000
 export const isRefereeId = (teamId: number): boolean => teamId > REFEREE_BASE
+/** Competition codes whose referee set can have kits 6 to 9 (the game's variant textures, see game/competitions.rs). */
+export const REFEREE_VARIANT_CODES = ['Euro', 'ACL']
 
 export const SLOT_LABEL: Record<string, string> = {
   p1: 'Principal', p2: 'Alternativo', p3: 'Terceiro', p4: 'Quarto',

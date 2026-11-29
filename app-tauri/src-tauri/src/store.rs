@@ -380,35 +380,42 @@ impl Store {
         Ok(kr.parent().unwrap_or(&kr).join("referee"))
     }
 
-    /// referee_N_srm.ftex of any referee kit that is not ours (the game falls back to its own material when it is missing, but a real one is safer).
-    fn referee_srm(&self, n: u32) -> Option<Vec<u8>> {
+    /// A file of any referee kit that is not ours (referee_N_srm.ftex, referee_ACL_1.bin…): the game falls back to its own when it is
+    /// missing, but a real one is safer.
+    fn referee_donor(&self, file: &str) -> Option<Vec<u8>> {
         let rd = fs::read_dir(self.referee_root().ok()?).ok()?;
         rd.flatten().filter(|e| e.path().is_dir() && !e.file_name().to_string_lossy().starts_with("KitCreator_"))
-            .find_map(|e| fs::read(e.path().join(REF_TEX).join(format!("referee_{n}_srm.ftex"))).ok())
+            .find_map(|e| fs::read(e.path().join(REF_TEX).join(file)).ok())
     }
 
-    /// Snapshot layout of a referee set: referee_N.ftex (+ srm) and competitions.txt (one group per line, "default" = any competition).
+    /// Snapshot layout of a referee set: the textures (referee_N.ftex, + srm / bin) and competitions.txt (the competition code).
+    /// `p1`..`p5` are referee_1..5; `p6`..`p9` are the game's variant textures of the competition (referee_EU_1..4, referee_ACL_1..4) and
+    /// are skipped where it has none.
     fn write_referee_kits(&self, t: &TeamExport, blobs: &[&[u8]], default_format: &str, progress: &(dyn Fn(&str) + Sync), dir: &Path) -> Result<()> {
         fs::create_dir_all(dir)?;
         progress("A codificar as texturas do árbitro…");
-        let mut groups: Vec<String> = vec![];
+        let comp = crate::game::competitions::of_referee_set(t.team_id);
         let mut wrote_preview = false;
         for k in &t.kits {
-            let Some(n) = k.slot.strip_prefix('p').and_then(|s| s.parse::<u32>().ok()).filter(|n| (1..=5).contains(n)) else { continue };
+            let Some(n) = k.slot.strip_prefix('p').and_then(|s| s.parse::<u32>().ok()).filter(|n| (1..=9).contains(n)) else { continue };
+            let stem = if n <= 5 { format!("referee_{n}") } else {
+                let Some(v) = comp.and_then(|c| c.variant) else { continue };
+                format!("referee_{v}_{}", n - 5)
+            };
             let data = blobs.get(k.kit.blob).ok_or_else(|| anyhow!("textura em falta ({})", k.slot))?;
             let fmt = match k.format.as_deref().unwrap_or(default_format) { "BC7" => TexFormat::Bc7, _ => TexFormat::Dxt5 };
-            fs::write(dir.join(format!("referee_{n}.ftex")), encode_ftex(data, k.kit.width, k.kit.height, fmt))?;
-            if !wrote_preview {
+            fs::write(dir.join(format!("{stem}.ftex")), encode_ftex(data, k.kit.width, k.kit.height, fmt))?;
+            for extra in [format!("{stem}_srm.ftex"), format!("{stem}.bin")] {
+                if let Some(b) = self.referee_donor(&extra) { fs::write(dir.join(&extra), b)?; }
+            }
+            if !wrote_preview && n == 1 {
                 // referee.lua shows preview.dds when a kit is picked by hand: the first kit at 512 px
                 let (mut d, mut pw, mut ph) = (data.to_vec(), k.kit.width as usize, k.kit.height as usize);
                 while pw > 512 && ph > 512 { let r = downscale(&d, pw, ph); d = r.0; pw = r.1; ph = r.2; }
                 if pw % 4 == 0 && ph % 4 == 0 { fs::write(dir.join("preview.dds"), encode_dds_dxt5(&d, pw, ph))?; wrote_preview = true; }
             }
-            if let Some(b) = self.referee_srm(n) { fs::write(dir.join(format!("referee_{n}_srm.ftex")), b)?; }
-            let g = k.competition.as_deref().map(str::trim).filter(|c| !c.is_empty() && c.chars().all(|ch| ch.is_alphanumeric() || ch == '_' || ch == '-')).unwrap_or("default").to_string();
-            if !groups.contains(&g) { groups.push(g); }
         }
-        fs::write(dir.join("competitions.txt"), groups.join("\r\n") + "\r\n")?;
+        fs::write(dir.join("competitions.txt"), comp.map(|c| c.code).unwrap_or("").to_string() + "\r\n")?;
         Ok(())
     }
 
@@ -419,7 +426,7 @@ impl Store {
         fs::create_dir_all(&dest)?;
         for e in fs::read_dir(dir.join("kits"))?.flatten() {
             let p = e.path();
-            if p.extension().map(|x| x == "ftex").unwrap_or(false) { fs::copy(&p, dest.join(e.file_name()))?; }
+            if p.extension().map(|x| x == "ftex" || x == "bin").unwrap_or(false) { fs::copy(&p, dest.join(e.file_name()))?; }
         }
         if let Ok(b) = fs::read(dir.join("kits").join("preview.dds")) { fs::write(self.referee_root()?.join(&name).join("preview.dds"), b)?; }
         let groups = read_text(&dir.join("kits").join("competitions.txt")).unwrap_or_default().lines().map(|l| l.trim().to_string()).filter(|l| !l.is_empty()).collect();
@@ -446,7 +453,7 @@ impl Store {
         for (_, s) in sets {
             let Some(folder) = s.folder.filter(|f| f.starts_with("KitCreator_")) else { continue };
             for g in s.groups {
-                let ids: Vec<u32> = if g == "default" { vec![65535] } else { comp_ids(&known, &g) };
+                let ids: Vec<u32> = comp_ids(&known, &g);
                 for id in ids { lines.push(format!("{id}, {folder}")); }
             }
         }
@@ -486,7 +493,9 @@ impl Store {
     /// Competitions the game knows (name and ids), for the kit's competition picker.
     pub fn comp_groups(&self) -> Vec<CompGroup> {
         let Ok(kr) = self.kits_root() else { return vec![] };
-        comp_groups_known(kr.parent().unwrap_or(&kr)).into_iter().map(|(name, ids)| CompGroup { name, ids }).collect()
+        let mut v: Vec<CompGroup> = comp_groups_known(kr.parent().unwrap_or(&kr)).into_iter().map(|(name, ids)| CompGroup { label: crate::game::competitions::label(&name), name, ids }).collect();
+        v.sort_by(|a, b| crate::game::competitions::rank(&a.name).cmp(&crate::game::competitions::rank(&b.name)).then(a.label.cmp(&b.label)));
+        v
     }
 
     fn set_map_entry(&self, team_id: u32, folder: Option<&str>) -> Result<()> {
@@ -790,7 +799,7 @@ impl Store {
 /// A kit-server team folder (not ours): `<pack>\<league>\<team>` under content\kits with its kit slots.
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-pub struct CompGroup { pub name: String, pub ids: Vec<u32> }
+pub struct CompGroup { pub name: String, pub label: String, pub ids: Vec<u32> }
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]

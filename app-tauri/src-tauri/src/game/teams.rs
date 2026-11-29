@@ -34,13 +34,14 @@ pub struct TeamInfo {
     pub has_emblem: bool,
 }
 
-/// Referee kit sets are listed as teams with ids from here up (not game teams): `p1`..`p5` are referee_1..5.ftex.
-pub const REFEREE_BASE: u32 = 990000;
-pub const REFEREE_SETS: u32 = 8;
+pub use crate::game::competitions::REFEREE_BASE;
 
+/// Referee kit sets are listed as teams, one per competition (see game/competitions.rs): `p1`..`p5` are referee_1..5.ftex, and
+/// `p6`..`p9` the game's own variant textures (referee_EU_1..4, referee_ACL_1..4) where the competition has them.
+/// `abbr` is the competition code, `league` the category of the list.
 pub fn referee_teams() -> Vec<TeamInfo> {
-    (1..=REFEREE_SETS).map(|n| TeamInfo {
-        id: REFEREE_BASE + n, name: format!("Árbitros {n}"), abbr: format!("ARB{n}"), league: "Kits de árbitro".into(), country: "Árbitros".into(), tier: Some(98),
+    crate::game::competitions::COMPS.iter().enumerate().map(|(i, c)| TeamInfo {
+        id: REFEREE_BASE + 1 + i as u32, name: c.name.into(), abbr: c.code.into(), league: c.group.into(), country: "Árbitros".into(), tier: Some(98),
         kit_folder: None, managed_by_us: false, has_emblem: false,
         slots: (1..=5).map(|k| KitSlotInfo { slot: format!("p{k}"), source: "referee".into(), file: None, config: None }).collect(),
     }).collect()

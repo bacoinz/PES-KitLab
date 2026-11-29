@@ -226,6 +226,8 @@ fn referee_texture_layout() {
 #[test]
 fn export_referee_set() {
     if !has_game() { return; }
+    use kitcreator_lib::game::competitions::{COMPS, REFEREE_BASE};
+    let id_of = |code: &str| REFEREE_BASE + 1 + COMPS.iter().position(|c| c.code == code).unwrap() as u32;
     let scr = out().join("fakegame_ref");
     let _ = fs::remove_dir_all(&scr);
     let sider = scr.join("SiderAddons");
@@ -242,28 +244,48 @@ fn export_referee_set() {
 
     let w = 2048u32;
     let kit: Vec<u8> = (0..w * w).flat_map(|_| [250u8, 220, 0, 255]).collect();
+    let ucl = id_of("UCL");
     let t: TeamExport = serde_json::from_value(serde_json::json!({
-        "teamId": 990001, "teamName": "Árbitros 1", "league": "Kits de árbitro",
+        "teamId": ucl, "teamName": "Liga dos Campeões", "league": "Competições internacionais (clubes)",
         "kits": [
-            { "slot": "p1", "kit": { "width": w, "height": w, "blob": 0 }, "config": {}, "competition": "UCL" },
-            { "slot": "p2", "kit": { "width": w, "height": w, "blob": 0 }, "config": {} }
+            { "slot": "p1", "kit": { "width": w, "height": w, "blob": 0 }, "config": {} },
+            { "slot": "p2", "kit": { "width": w, "height": w, "blob": 0 }, "config": {} },
+            { "slot": "p6", "kit": { "width": w, "height": w, "blob": 0 }, "config": {} }
         ]
     })).unwrap();
     store.export_team(&t, &[&kit], "{}", None, "DXT5", &|_| {}).unwrap();
-    let dest = sider.join(format!("content/referee/KitCreator_Árbitros_1/{tex}"));
-    let dest = if dest.exists() { dest } else { sider.join(format!("content/referee/KitCreator_Árbitros 1/{tex}")) };
+    let base = sider.join("content/referee");
+    let folder = fs::read_dir(&base).unwrap().flatten().map(|e| e.path()).find(|p| p.file_name().unwrap().to_string_lossy().starts_with("KitCreator_")).expect("our referee folder");
+    println!("referee folder {:?}", folder.file_name());
+    let dest = folder.join(tex);
     assert!(dest.join("referee_1.ftex").exists() && dest.join("referee_2.ftex").exists());
+    assert!(!dest.join("referee_6.ftex").exists() && !dest.join("referee_EU_1.ftex").exists(), "UCL has no variant textures: p6 is skipped");
     assert!(dest.join("referee_1_srm.ftex").exists(), "srm copied from another referee kit");
-    let prev = fs::read(dest.parent().unwrap().parent().unwrap().parent().unwrap().parent().unwrap().parent().unwrap().parent().unwrap().join("preview.dds")).expect("preview.dds");
-    assert_eq!(&prev[..4], b"DDS ");
-    assert!(kitcreator_lib::game::tex::decode_dds(&prev).unwrap().width == 512);
     let img = decode_ftex(&fs::read(dest.join("referee_1.ftex")).unwrap(), 0).unwrap();
     assert!(img.data[0] > 200 && img.data[2] < 40);
+    let prev = fs::read(folder.join("preview.dds")).expect("preview.dds");
+    assert_eq!(&prev[..4], b"DDS ");
+    assert!(kitcreator_lib::game::tex::decode_dds(&prev).unwrap().width == 512);
     let mp = read_text(&sider.join("content/referee/map_competitions.txt")).unwrap();
-    assert!(mp.contains("\r\n2, KitCreator_") && mp.contains("\r\n65535, KitCreator_"), "{mp}");
+    assert!(mp.contains("\r\n2, KitCreator_") && !mp.contains("65535, KitCreator_"), "{mp}");
 
-    store.restore_original(990001).unwrap();
-    assert!(!dest.exists());
+    // Euro: the game's own variant textures referee_EU_1..4 come after the five standard kits
+    let euro = id_of("Euro");
+    let t2: TeamExport = serde_json::from_value(serde_json::json!({
+        "teamId": euro, "teamName": "Campeonato da Europa", "league": "Competições internacionais (seleções)",
+        "kits": [
+            { "slot": "p1", "kit": { "width": w, "height": w, "blob": 0 }, "config": {} },
+            { "slot": "p6", "kit": { "width": w, "height": w, "blob": 0 }, "config": {} },
+            { "slot": "p9", "kit": { "width": w, "height": w, "blob": 0 }, "config": {} }
+        ]
+    })).unwrap();
+    store.export_team(&t2, &[&kit], "{}", None, "DXT5", &|_| {}).unwrap();
+    let euro_dir = fs::read_dir(&base).unwrap().flatten().map(|e| e.path()).find(|p| p.file_name().unwrap().to_string_lossy().contains("Europa")).expect("euro folder").join(tex);
+    assert!(euro_dir.join("referee_EU_1.ftex").exists() && euro_dir.join("referee_EU_4.ftex").exists() && !euro_dir.join("referee_6.ftex").exists());
+
+    store.restore_original(ucl).unwrap();
+    store.restore_original(euro).unwrap();
+    assert!(!folder.exists());
     let orig = read_text(&Path::new(GAME).join("SiderAddons/content/referee/map_competitions.txt")).unwrap();
     let now = read_text(&sider.join("content/referee/map_competitions.txt")).unwrap();
     assert_eq!(now.replace("\r\n", "\n").trim_end(), orig.replace("\r\n", "\n").trim_end());

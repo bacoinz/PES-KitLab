@@ -20,8 +20,8 @@ export const OriginTab = memo(function OriginTab({ ctx, kitPalette, swapColor, c
   const [licence, setLicence] = useState<string | null>(null)
   useEffect(() => { setLicence(null); if (ctx.project.teamId >= 0) window.kc.licenceHint(ctx.project.teamId).then(setLicence).catch(() => undefined) }, [ctx.project.teamId])
   const [copyColors, setCopyColors] = useState(false)
-  const [comps, setComps] = useState<string[]>([])
-  useEffect(() => { window.kc.listCompGroups().then((g) => setComps(g.map((x) => x.name))).catch(() => undefined) }, [])
+  const [comps, setComps] = useState<{ name: string; label: string }[]>([])
+  useEffect(() => { window.kc.listCompGroups().then((g) => setComps(g.map((x) => ({ name: x.name, label: x.label })))).catch(() => undefined) }, [])
   const { tab, kit, project, assets, atlases, up, setProject, setActiveSlot, notify, addAsset, go, setFly } = ctx
   return (
     <>
@@ -52,12 +52,12 @@ export const OriginTab = memo(function OriginTab({ ctx, kitPalette, swapColor, c
           }}>Importar pasta…</button>
         </Section>
       )}
-      {project.teamId >= 0 && (
+      {project.teamId >= 0 && !isRefereeId(project.teamId) && (
         <Section group={tab} title="Competição" onActivate={() => go('all')}>
           <Row label="Usar só em">
-            <Select value={kit.competition ?? ''} options={[['', 'Todas as competições'], ...[...new Set([...comps, ...(kit.competition ? [kit.competition] : [])])].map((c) => [c, c] as [string, string])]} onChange={(competition) => (isRefereeId(project.teamId) ? setProject((p) => ({ ...p, kits: p.kits.map((k) => ({ ...k, competition: competition || undefined })) })) : up((k) => ({ ...k, competition: competition || undefined })))} />
+            <Select value={kit.competition ?? ''} options={[['', 'Todas as competições'], ...comps.map((c) => [c.name, c.label] as [string, string]), ...(kit.competition && !comps.some((c) => c.name.toLowerCase() === kit.competition!.toLowerCase()) ? [[kit.competition, kit.competition] as [string, string]] : [])]} onChange={(competition) => up((k) => ({ ...k, competition: competition || undefined }))} />
           </Row>
-          <div className="muted small">{isRefereeId(project.teamId) ? 'O jogo escolhe o conjunto de árbitro pela competição e usa um dos 5 kits: a escolha vale para os 5 kits do conjunto. Vários conjuntos na mesma competição são sorteados.' : 'Num kit de competição o jogo só o usa nos jogos dessa competição (ex.: UCL). A lista vem dos badges de manga do Sider.'}</div>
+          <div className="muted small">Num kit de competição o jogo só o usa nos jogos dessa competição. A lista vem dos mapas do Sider (badges de manga e árbitros).</div>
         </Section>
       )}
       <Section group={tab} title="Ponto de partida" onActivate={() => go('all')}>

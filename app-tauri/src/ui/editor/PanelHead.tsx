@@ -1,5 +1,6 @@
 import { PRESET_TEAM, USER_TPL_TEAM, LAYERSET_TEAM } from '../../state'
-import { SLOT_LABEL, ALL_SLOTS, fillMain, isRefereeId, slotLabel } from '../../model/design'
+import { SLOT_LABEL, ALL_SLOTS, fillMain, isRefereeId, slotLabel, REFEREE_VARIANT_CODES } from '../../model/design'
+import { useApp } from '../../state'
 import { Icon } from '../icons'
 import { TAB_ICONS, TAB_SHORT, TABS } from './consts'
 import type { TeamProject, KitDesign } from '../../model/design'
@@ -7,7 +8,9 @@ import type { CamView } from '../../three/KitViewer'
 import type { Tab } from './consts'
 
 export function PanelHead({ project, kit, dirty, tab, onTab, setActiveSlot, addSlot }: { project: TeamProject; kit: KitDesign; dirty: boolean; tab: Tab; onTab: (t: Tab, view: CamView) => void; setActiveSlot: (s: string) => void; addSlot: (slot: string) => void }): JSX.Element {
-  const isReferee = isRefereeId(project.teamId) // referee sets: no captain armband, no numbers, five kits (referee_1 to 5)
+  const isReferee = isRefereeId(project.teamId)
+  const code = useApp((st) => (isReferee ? st.teams.find((t) => t.id === project.teamId)?.abbr : undefined))
+  const extra = isReferee && !!code && REFEREE_VARIANT_CODES.includes(code) ? ['p6', 'p7', 'p8', 'p9'].filter((s) => !project.kits.some((k) => k.slot === s)) : [] // referee sets: no captain armband, no numbers, five kits (referee_1 to 5)
   const presetMode = project.teamId === PRESET_TEAM, tplMode = project.teamId === USER_TPL_TEAM, lsMode = project.teamId === LAYERSET_TEAM
   return (
         <div className="panel-head">
@@ -21,9 +24,9 @@ export function PanelHead({ project, kit, dirty, tab, onTab, setActiveSlot, addS
                 <span className="swatch" style={{ background: fillMain(k.fills?.shirt, k.colors.shirt) }} />{slotLabel(project.teamId, k.slot)}
               </button>
             ))}
-            {!isReferee && <select className="slot-add" value="" onChange={(e) => e.target.value && addSlot(e.target.value)}>
+            {(!isReferee || extra.length > 0) && <select className="slot-add" value="" onChange={(e) => e.target.value && addSlot(e.target.value)}>
               <option value="">+ kit</option>
-              {ALL_SLOTS.filter((s) => !project.kits.some((k) => k.slot === s)).map((s) => <option key={s} value={s}>{SLOT_LABEL[s]}</option>)}
+              {(isReferee ? extra : ALL_SLOTS.filter((s) => !project.kits.some((k) => k.slot === s))).map((s) => <option key={s} value={s}>{isReferee ? slotLabel(project.teamId, s) : SLOT_LABEL[s]}</option>)}
             </select>}
           </div>
           <div className="cat-tabs">
