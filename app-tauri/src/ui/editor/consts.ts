@@ -1,4 +1,4 @@
-import type { PanelKind, KitDesign, OverlayLayer, LogoTint, FabricZone, Zone, Logos } from '../../model/design'
+import type { PanelKind, KitDesign, OverlayLayer, LogoTint, FabricZone, Zone, Logos, Asset } from '../../model/design'
 import { solid } from '../../model/design'
 import { TORSO_PATTERNS, SLEEVE_PATTERNS, SHORTS_PATTERNS, SOCKS_PATTERNS } from '../../compositor/patterns'
 import { type CamView } from '../../three/KitViewer'
@@ -77,3 +77,7 @@ export const FRONT_Y = 1400 // vertical centre of the front frame (offsets are m
 export const ROT_SNAPS = [-180, -135, -90, -45, 0, 45, 90, 135, 180]
 export const FABRIC_ZONES: [FabricZone, string][] = [...ZONES, ['shorts', 'Calções'], ['socks', 'Meias']]
 export type ListKey = 'sponsors' | 'backSponsors' | 'sleeveBadges' | 'shortsSponsors' | 'socksSponsors'
+/** The graphics / patterns picker being shown: which kind, for which part, and the layer it replaces (if any). */
+export type TexPick = { kind: 'patterns' | 'graphics'; part: 'torso' | 'shorts' | 'socks'; category?: string; replace?: string }
+/** A template saved in the app (KitCreatorData). */
+export type UserTpl = { id: string; name: string; date: string; kit: KitDesign; assets: Record<string, Asset> }

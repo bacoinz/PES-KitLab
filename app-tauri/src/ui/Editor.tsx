@@ -1,24 +1,19 @@
 import { askConfirm } from './dialogs'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useApp, assetFromFile, rawAssetFromFile, previewAssetFromFile, PRESET_TEAM, USER_TPL_TEAM, LAYERSET_TEAM, stepTime } from '../state'
-import type { PanelStyle, PanelKind, KitDesign, OverlayLayer, Asset, LogoPlacement, Fill, Logos } from '../model/design'
+import { useApp, PRESET_TEAM, USER_TPL_TEAM, LAYERSET_TEAM, stepTime } from '../state'
+import type { KitDesign, OverlayLayer, Asset, LogoPlacement, Fill, Logos } from '../model/design'
 import { describeStep } from './history'
-import { PANEL_STYLES, SLOT_LABEL, ALL_SLOTS, uid, contrastOn, slotOrder, solid, fillMain, normalizeGroups, migrateKit, COLLAR_FABRIC, CUFF_FABRIC, SOCK_LAYER_FABRIC, STITCH_DEFAULT } from '../model/design'
-import { TEMPLATES, applyTemplate } from '../model/templates'
-import { TORSO_PATTERNS, TEXTURES } from '../compositor/patterns'
-import { composeKit, composeLive, composeShine, composeRelief, composeSockCover, onStaleRender, composeLiveShared, COLLAR_DESIGNS } from '../compositor/compose'
+import { SLOT_LABEL, ALL_SLOTS, uid, contrastOn, slotOrder, solid, fillMain, normalizeGroups } from '../model/design'
+import { composeKit, composeLive, composeShine, composeRelief, composeSockCover, onStaleRender, composeLiveShared } from '../compositor/compose'
 import { decorationOverlay, type GlyphAtlas } from '../compositor/decorate'
 import { loadAtlases } from '../compositor/atlases'
-import { FABRICS } from '../compositor/fabric'
 import { loadAsset, rgbaToCanvas, canvasToDataUrl, canvas } from '../compositor/images'
-import { findBoxes } from '../compositor/numbers'
 import { KitViewer, LIGHT_PRESETS, ENVS, CAMS, readLight, saveCam, resetCams, type CamView, type LightPreset, type EnvKind } from '../three/KitViewer'
 import { uvWireframe } from '../compositor/uvmesh'
 import { kitTemplate } from '../compositor/template'
 import { TexView, type Tool2D } from './TexView'
 import { Icon, type IconName } from './icons'
 import { VectorEditor } from './VectorEditor'
-import { DESIGNS, designDef, dp } from '../compositor/designs'
 import { ColorCtx, type NamedColor } from './ColorPicker'
 import { registerHandlers } from './shortcuts'
 import { exportKitlab, usePendingKitlab, type ParsedKitlab } from '../kitlab'
@@ -31,20 +26,20 @@ import { useRef2, useReferenceInput } from './reference'
 import { nudgeLayer, resizeLayer, rotateLayer, reorderLayer, duplicateLayer } from './layerKeys'
 import { layerBox, handleAt, hitLayer, toFrame, dragTo, boxOutline, type Zone2D, type DragStart } from './select2d'
 import { Section, Row, Slider, Select, pickColorTarget, TeamColors, Pop, MenuList } from './common'
-import { Flyout, PreviewGrid, CatGrid, type PreviewItem, type CatItem } from './Picker'
-import { kitPreview3d, templatePreview, patternPreview, texturePreview, shapePreview, collarPreview, shortsPreview, shirtModelPreview, fabricPreview, numberSetPreview } from '../previews'
+import { kitPreview3d } from '../previews'
 import type { NumberSet } from '@shared/ipc'
-import { type Tab, TAB_ICONS, TAB_SHORT, TABS, CLEAN_AREAS, SHAPES, DESIGN_CAT, SHAPE_CAT, PANEL_LABEL, PANELS, SHIRT_MODELS, CUFF_STYLES, PATTERN_LISTS, type Fly, CAM_LABELS, COLLAR_SHAPES, type ListKey } from './editor/consts'
-import { stripLogos, catRank, graphicCat, readWidth, partPalettes, partSpec } from './editor/helpers'
+import { type Tab, TAB_ICONS, TAB_SHORT, TABS, CLEAN_AREAS, type Fly, CAM_LABELS, type ListKey } from './editor/consts'
+import { stripLogos, readWidth, partPalettes, partSpec } from './editor/helpers'
 import type { TabCtx } from './editor/ctx'
 import { OriginTab } from './editor/OriginTab'
 import { LogosTab } from './editor/LogosTab'
 import { NumbersTab } from './editor/NumbersTab'
 import { ArmbandTab } from './editor/ArmbandTab'
+import { FlyoutPanel } from './editor/FlyoutPanel'
+import { SidePanel } from './editor/SidePanel'
 import { ShirtTab } from './editor/ShirtTab'
 import { ShortsTab } from './editor/ShortsTab'
 import { SocksTab } from './editor/SocksTab'
-import { patternMask } from './editor/parts'
 
 let layerClipboard: { layers: OverlayLayer[]; assets: Record<string, Asset> } | null = null
 /** Right-click copy of a logo / sponsor (its image, colours, size and place), also between kits and teams. */
@@ -514,109 +509,6 @@ export function Editor(): JSX.Element {
 
 
   // ---------------------------------------------------------------- flyout content
-  let flyTitle = ''
-  let flyExtra: JSX.Element | undefined
-  let items: PreviewItem[] = []
-  let value: string | undefined
-  let pick: (id: string) => void = () => undefined
-  const flyLayer = fly && 'layer' in fly ? kit.layers.find((l) => l.id === fly.layer) : undefined
-  if (fly?.kind === 'template') {
-    flyTitle = 'Templates completos'
-    items = TEMPLATES.map((t) => ({ id: t.id, label: t.name, load: () => templatePreview(kit, t.id, assets) }))
-    value = kit.templateId
-    pick = (id) => up((k) => ({ ...applyTemplate(k, id, k.colors.shirt, k.colors.shirt2, k.colors.shirt3), logos: k.logos, numbers: k.numbers, fabrics: k.fabrics, armband: k.armband }))
-  } else if (fly?.kind === 'pattern') {
-    const part = fly.part
-    const field = part === 'sleeves' ? 'sleevePattern' : part === 'shorts' ? 'shortsPattern' : 'socksPattern'
-    flyTitle = { sleeves: 'Design das mangas', shorts: 'Design dos calções', socks: 'Design das meias' }[part]
-    items = PATTERN_LISTS[part].map(([id, label]) => ({ id, label, load: () => kitPreview3d({ ...stripLogos(pvKit), [field]: { ...kit[field], id, color: PV[0], fill: undefined } }, assets, part === 'sleeves' ? 'torso' : part, 'pl:' + field + id + JSON.stringify([kit[field], PV, PVB])) }))
-    value = kit[field].id
-    pick = (id) => up((k) => ({ ...k, [field]: { ...k[field], id } }))
-  } else if (fly?.kind === 'layerPattern' && flyLayer) {
-    flyTitle = 'Designs'
-    items = TORSO_PATTERNS.filter((t) => t[0] !== 'none').map(([id, label]) => ({ id, label, load: () => patternPreview({ ...kit, layers: [], torso: { id: 'none', color: flyLayer.color, count: flyLayer.count ?? 3, width: flyLayer.width ?? 40 } }, 'torso', id, assets) }))
-    value = flyLayer.pattern
-    pick = (id) => setLayer(flyLayer.id, (l) => ({ ...l, pattern: id }))
-  } else if (fly?.kind === 'texture' && flyLayer) {
-    flyTitle = 'Texturas gráficas'
-    items = TEXTURES.map(([id, label]) => ({ id, label, load: () => texturePreview(id, fillMain(flyLayer.fill, flyLayer.color), kit.colors.shirt, flyLayer.scale) }))
-    value = flyLayer.pattern
-    pick = (id) => setLayer(flyLayer.id, (l) => ({ ...l, pattern: id }))
-  } else if (fly?.kind === 'shape' && flyLayer) {
-    flyTitle = 'Formas'
-    items = SHAPES.map(([id, label]) => ({ id, label, load: () => shapePreview(kit, flyLayer, id, assets) }))
-    value = flyLayer.shape
-    pick = (id) => setLayer(flyLayer.id, (l) => ({ ...l, shape: id as OverlayLayer['shape'] }))
-  } else if (fly?.kind === 'collar') {
-    const every = collars.length ? collars : Array.from({ length: 130 }, (_, i) => i + 1)
-    // categories by neckline (the rest under "Outras golas"); opening the screen shows one example of each
-    const cats: [string, string, number[]][] = COLLAR_SHAPES.map(([k, n, ids]) => [k, n, ids.filter((x) => every.includes(x))] as [string, string, number[]])
-    cats.push(['other', 'Outras golas', every.filter((n) => !COLLAR_SHAPES.some((c) => c[2].includes(n)))])
-    const cat = cats.find((c) => c[0] === collarShape)
-    const shown = Number(kit.config.Collar ?? 66)
-    value = String(kit.config.Collar ?? 66)
-    pick = (id) => up((k) => ({ ...k, config: { ...k.config, Collar: Number(id), WinterCollar: Number(id) } }))
-    if (cat) {
-      flyTitle = `${cat[1]} (${cat[2].length})`
-      items = cat[2].map((n) => ({ id: String(n), label: `Gola ${n}`, load: () => collarPreview(n, smallTex, collarKey) }))
-      flyExtra = <button className="btn small" onClick={() => setCollarShape('')}>← Categorias</button>
-    } else {
-      flyTitle = `Golas — ${cats.length} categorias`
-      items = cats.filter((c) => c[2].length).map((c) => ({ id: 'cat:' + c[0], label: `${c[1]} (${c[2].length})`, load: () => collarPreview(c[2].includes(shown) ? shown : c[2][0], smallTex, collarKey) }))
-      value = 'cat:' + (cats.find((c) => c[2].includes(shown))?.[0] ?? '')
-      pick = (id) => setCollarShape(id.slice(4))
-    }
-  } else if (fly?.kind === 'shirtModel') {
-    flyTitle = 'Modelo da camisola'
-    items = SHIRT_MODELS.map(([n, label]) => ({ id: String(n), label, load: () => shirtModelPreview(n, fillMain(F.shirt, kit.colors.shirt)) }))
-    value = String(kit.config.ShirtModel ?? 144)
-    pick = (id) => setCfg('ShirtModel', Number(id))
-  } else if (fly?.kind === 'shortsModel') {
-    flyTitle = 'Modelo dos calções'
-    items = Array.from({ length: 15 }, (_, i) => i + 1).map((n) => ({ id: String(n), label: `Calções ${n}`, load: () => shortsPreview(n, smallTex, shortsKey) }))
-    value = String(kit.config.ShortsModel ?? 1)
-    pick = (id) => setCfg('ShortsModel', Number(id))
-  } else if (fly?.kind === 'fabric') {
-    const fid = fly.id
-    const fab = kit.fabrics?.find((f) => f.id === fid)
-    flyTitle = 'Texturas de tecido'
-    items = FABRICS.map(([id, label]) => ({ id, label, load: () => fabricPreview(id, fillMain(F.shirt, kit.colors.shirt), fab?.opacity ?? 0.3, id === 'seams' ? 'multiply' : fab?.blend ?? 'soft-light', fab?.scale ?? 100) }))
-    value = fab?.source
-    pick = (id) => up((k) => ({ ...k, fabrics: (k.fabrics ?? []).map((f) => (f.id === fid ? { ...f, source: id, blend: id === 'seams' ? 'multiply' : f.blend === 'multiply' ? 'soft-light' : f.blend } : f)) }))
-  } else if (fly?.kind === 'numberSet') {
-    const target = fly.target
-    const withKits = teams.filter((t) => t.slots.some((sl) => sl.slot === 'p1'))
-    flyTitle = { both: 'Números e letras', numbers: 'Números', name: 'Letras do nome', chest: 'Número do peito', leg: 'Número dos calções' }[target] + ` — de qualquer equipa do jogo (${numberSets.length + withKits.length})`
-    items = [
-      ...numberSets.map((s) => ({
-        id: s.id, label: s.label, load: async () => {
-          const b = s.back ? await window.kc.decodeImageFile(s.back) : null
-          const n = s.name ? await window.kc.decodeImageFile(s.name) : null
-          return numberSetPreview(s.id, b ? rgbaToCanvas(b) : null, n ? rgbaToCanvas(n) : null, findBoxes('back', b), findBoxes('name', n))
-        }
-      })),
-      ...withKits.map((t) => ({
-        id: 'team:' + t.id, label: t.name, load: async () => {
-          const b = await window.kc.readKitTexture(t.id, 'p1', 'back', 0).catch(() => null)
-          const n = await window.kc.readKitTexture(t.id, 'p1', 'name', 0).catch(() => null)
-          return numberSetPreview('team:' + t.id, b ? rgbaToCanvas(b) : null, n ? rgbaToCanvas(n) : null, findBoxes('back', b), findBoxes('name', n))
-        }
-      }))
-    ]
-    // search + favourites (★, kept in KitCreatorData/settings.json)
-    const q = nsQ.trim().toLowerCase()
-    items = items
-      .filter((it) => (!q || it.label.toLowerCase().includes(q) || it.id.toLowerCase().includes(q)) && (!favOnly || favs.includes(it.id)))
-      .map((it) => ({ ...it, starred: favs.includes(it.id), onStar: () => toggleFav(it.id) }))
-      .sort((a, b) => Number(b.starred) - Number(a.starred))
-    flyExtra = (
-      <>
-        <input className="fly-search" placeholder="Pesquisar…" value={nsQ} onChange={(e) => setNsQ(e.target.value)} />
-        <button className={'btn small' + (favOnly ? ' primary' : '')} title="Mostrar só os favoritos" onClick={() => setFavOnly(!favOnly)}>★</button>
-      </>
-    )
-    pick = (id) => { useNumberSet(id, target) }
-  }
 
   // ---------------------------------------------------------------- tabs
   const clean = kit.base.clean ?? (kit.base.cleanLogos ? CLEAN_AREAS.map((c) => c[0]) : [])
@@ -681,183 +573,6 @@ export function Editor(): JSX.Element {
   const pv3 = (L: OverlayLayer, P: 'torso' | 'shorts' | 'socks' | 'cuff' | 'side' | 'shoulder', key: string, base: KitDesign = kit): Promise<string> =>
     kitPreview3d({ ...stripLogos(base), layers: [L] }, assets, P, key + JSON.stringify([base.colors, base.config.Collar, base.config.ShortsModel, base === pvKit ? PV : 0]))
   // the grids show every design in the preview colours (Definições → Pré-visualizações) on a plain kit
-  let sidePanel: JSX.Element | null = null
-  if (userTpl) {
-    sidePanel = (
-      <Flyout key="usertpl" title="Templates guardados" onClose={() => setUserTpl(null)}>
-        <CatGrid items={[
-          ...userTpl.map((t) => ({
-            id: t.id, label: t.name, category: 'Guardados na app',
-            load: () => kitPreview3d(stripLogos({ ...t.kit, slot: kit.slot }), { ...assets, ...t.assets }, 'torso', 'utpl:' + t.id),
-            onDelete: async () => { if (await askConfirm(`Apagar o template "${t.name}"?`, { ok: 'Apagar', danger: true })) window.kc.deleteUserTemplate(t.id).then(loadUserTpls) }
-          })),
-          // PNG textures in KitCreatorData/templates: they become the kit's base image
-          ...tplImgs.map((f) => ({
-            id: 'img:' + f.path, label: f.name, category: f.category ? 'Texturas PNG · ' + f.category : 'Texturas PNG',
-            load: async () => { const a = await previewAssetFromFile(f.path, 1024); return kitPreview3d(stripLogos({ ...kit, layers: [], base: { kind: 'image', imageAssetId: a.id, recolor: [] } }), { ...assets, [a.id]: a }, 'torso', 'timg:' + f.path) }
-          }))
-        ]} initialCategory="Guardados na app"
-          tools={<button className="btn small" title="Põe aqui texturas PNG de 2048×2048 no layout do kit" onClick={async () => window.kc.openPath(await window.kc.templateDirPath())}>Abrir pasta</button>}
-          empty={(c) => <>{c.startsWith('Texturas') ? 'Põe texturas PNG (2048×2048, layout do kit) na pasta KitCreatorData\\templates.' : 'Ainda não guardaste nenhum template (Origem → Guardar como template…).'}</>}
-          onPick={async (id) => {
-          if (id.startsWith('img:')) {
-            // a full kit texture: the kit's base becomes this image (logos, numbers and layers stay on top)
-            const path = id.slice(4)
-            const a = await rawAssetFromFile(path)
-            addAsset(a)
-            up((k) => ({ ...k, base: { kind: 'image', imageAssetId: a.id, recolor: [] } }))
-            notify('ok', 'Template carregado: ' + (tplImgs.find((x) => x.path === path)?.name ?? ''))
-            setUserTpl(null)
-            return
-          }
-          const t = userTpl.find((x) => x.id === id)
-          if (!t) return
-          // the template's design and brand; this kit keeps its crest, sponsors, numbers and slot
-          setProject((p) => ({ ...p, assets: { ...p.assets, ...t.assets } }), false)
-          up((k) => {
-            const d = migrateKit(JSON.parse(JSON.stringify(t.kit)) as KitDesign)
-            return { ...d, slot: k.slot, numbers: k.numbers, logos: { ...k.logos, brand: d.logos.brand, shortsBrand: d.logos.shortsBrand, socksBrand: d.logos.socksBrand, sleeveBadges: [...(k.logos.sleeveBadges ?? []).filter((b) => !b.brand), ...(d.logos.sleeveBadges ?? []).filter((b) => b.brand)] }, layers: d.layers.map((l) => ({ ...l })) }
-          })
-          notify('ok', 'Template carregado: ' + t.name)
-          setUserTpl(null)
-        }} />
-      </Flyout>
-    )
-  }
-  if (texPick) {
-    const P = texPick.part
-    const close = (): void => setTexPick(null)
-    const mk = (more: Partial<OverlayLayer>): OverlayLayer => ({ id: uid(), part: P, visible: true, opacity: 1, color: kit.colors.shirt2, dx: 0, dy: 0, rotation: 0, zones: P === 'torso' ? ['front', 'back'] : undefined, kind: 'shape', ...more })
-    // replace mode (the card of a layer): the new design takes the old layer's place, colours, zones, mask, group…
-    const target = texPick.replace ? kit.layers.find((l) => l.id === texPick.replace) : undefined
-    const add = (L: OverlayLayer): void => {
-      if (target) {
-        const keep = { id: target.id, visible: target.visible, opacity: target.opacity, color: target.color, colors: target.colors ?? L.colors, fill: target.fill, group: target.group, zones: target.zones, maskLayer: target.maskLayer, maskInvert: target.maskInvert, stitch: target.stitch, fabric: target.fabric, fabricSlots: target.fabricSlots, embroidery: target.embroidery, outlineRelief: target.outlineRelief, shine: target.shine, blend: target.blend, locked: target.locked }
-        setLayer(target.id, () => ({ ...L, ...keep }))
-        setOpenLayer(target.id); close(); return
-      }
-      const withFab = L.part === 'socks' && !L.fabric && ['design', 'panel', 'shape', 'pattern', 'texture'].includes(L.kind) ? { ...L, fabric: SOCK_LAYER_FABRIC } : L.kind === 'panel' && L.panel === 'cuffs' && !L.fabric ? { ...L, fabric: CUFF_FABRIC } : L
-      up((k) => ({ ...k, layers: [...k.layers, withFab] })); setOpenLayer(L.id); close()
-    }
-    const fileItems: CatItem[] = texLib.items.map((f) => ({
-      id: 'file:' + f.path, label: f.name, category: f.category,
-      load: async () => {
-        // previews from a small copy of the file (the library has hundreds of big images: out of memory)
-        const a = await previewAssetFromFile(f.path)
-        if (texPick.kind === 'patterns') {
-          const m = await patternMask(a)
-          m.asset.id = 'pvm:' + f.path
-          return kitPreview3d({ ...stripLogos(pvKit), layers: [mk({ id: 'pv', kind: 'image', fit: 'tile', assetId: m.asset.id, tileTint: m.mono ? 'color' : 'original', color: PV[0], size: 200, gap: 0 })] }, { ...assets, [m.asset.id]: m.asset }, P, 'file2:' + f.path + PV[0] + PVB)
-        }
-        const img = await loadAsset(a)
-        const fit = Math.abs(img.width - img.height) < 4 ? 'uv' : 'part'
-        return kitPreview3d({ ...stripLogos(pvKit), layers: [mk({ id: 'pv', kind: 'image', fit, assetId: a.id, color: PV[0] })] }, { ...assets, [a.id]: a }, P, 'gfile:' + f.path + PVB)
-      }
-    }))
-    const empty = texLib.categories.map((c) => ({ c }))
-    void empty
-    const pickFile = async (path: string, name: string): Promise<void> => {
-      if (texPick.kind === 'patterns') {
-        const a = await assetFromFile(path)
-        const m = await patternMask(a)
-        addAsset(m.asset)
-        add(mk({ kind: 'image', fit: 'tile', assetId: m.asset.id, tileTint: m.mono ? 'color' : 'original', size: 160, gap: 0, name }))
-      } else {
-        const a = await rawAssetFromFile(path)
-        addAsset(a)
-        const img = await loadAsset(a)
-        add(mk({ kind: 'image', fit: Math.abs(img.width - img.height) < 4 ? 'uv' : 'part', assetId: a.id, name }))
-      }
-    }
-    let builtin: CatItem[]
-    if (texPick.kind === 'patterns') {
-      builtin = TEXTURES.map(([id, label]) => ({ id, label, category: 'Incluídos', load: () => pv3(mk({ id: 'pv', kind: 'texture', pattern: id, color: PV[0], opacity: 1, scale: 200 }), P, 'tx2:' + id, pvKit) }))
-    } else {
-      // everything in one list: base designs, bands and shapes, panels (sides, shoulders, cuffs, hems, sock trims), collar
-      const dcol = [kit.colors.shirt2, kit.colors.shirt3, '#ffffff', '#111111', kit.colors.collar]
-      builtin = [
-        ...DESIGNS.map((d) => ({ id: 'design:' + d.id, label: d.label, category: DESIGN_CAT[d.id] ?? graphicCat(d.group === 'Degradês' ? 'Gradientes' : d.group), load: () => pv3(mk({ id: 'pv', kind: 'design', design: d.id, color: PV[0], colors: PV, stops: d.stops ? [{ c: PV[0], at: 0 }, { c: PV[1], at: 50 }, { c: PV[2], at: 100 }] : undefined }), P, 'ds:' + d.id, pvKit) })),
-        ...(P === 'torso' ? SHAPES.filter(([id]) => id !== 'band').map(([id, label]) => ({ id, label, category: SHAPE_CAT[id] ?? 'Faixas & Xadrez', load: () => pv3(mk({ id: 'pv', kind: 'shape', shape: id, size: 60, color: PV[0] }), id === 'panelSides' ? 'side' : id === 'shoulders' ? 'shoulder' : P, 'sh:' + id, pvKit) })) : []),
-        ...PANELS.filter((pp) => pp[2] === P && pp[0] !== 'neck').flatMap(([kind, , , size]) => [...PANEL_STYLES.map(([st, stLabel]) => [st, stLabel, undefined] as [string, string, number | undefined]), ...(kind === 'cuffs' ? [['stripes', 'Duas riscas', 2], ['stripes', 'Três riscas', 3]] as [string, string, number][] : [])].map(([st, stLabel, n]) => ({
-          id: `panel:${kind}:${st}${n ? ':' + n : ''}`, label: (PANEL_LABEL[kind] ?? '') + ' · ' + stLabel, category: kind === 'cuffs' ? 'Punhos' : kind === 'sides' ? 'Painéis Laterais' : kind === 'shoulders' ? 'Painéis de Ombro' : 'Painéis',
-          load: () => pv3({ id: 'pv', kind: 'panel', panel: kind, pstyle: st as PanelStyle, pcount: n, part: P, visible: true, opacity: 1, color: PV[0], colors: [PV[0], PV[1]], size: size * 1.3, panelSleeve: kind === 'shoulders' || undefined }, kind === 'cuffs' ? 'cuff' : kind === 'sides' ? 'side' : kind === 'shoulders' ? 'shoulder' : P, `pn:${kind}:${st}:${n}`, pvKit)
-        }))),
-        // the cuffs of the kit itself (one colour band at the end of every sleeve)
-        ...(P === 'torso' ? CUFF_STYLES.filter(([id]) => id !== 'none').map(([id, label]) => ({ id: 'cuffs:' + id, label: 'Punho do kit · ' + label, category: 'Punhos', load: () => kitPreview3d({ ...stripLogos(pvKit), cuffs: { c1: PV[0], c2: PV[1], width: kit.cuffs?.width ?? 60, style: id as 'solid' } }, assets, 'cuff', 'cs:' + id + JSON.stringify([kit.cuffs?.width, PV, PVB])) })) : []),
-        ...(P === 'torso' ? COLLAR_DESIGNS.filter((c) => !c[3]).map(([id, label]) => ({ id: 'collar:' + id, label, category: 'Gola', load: async () => {
-          const cs = { style: id, c1: PV[0], c2: PV[1], c3: PV[2] }
-          const t = await composeKit({ ...stripLogos(pvKit), collar: cs }, assets, { scale: 0.25 })
-          return collarPreview(cfg('Collar', 66), t, 'cd:' + id + JSON.stringify([cs, PVB]))
-        } })) : [])
-      ]
-    }
-    const onPick = (id: string): void => {
-      if (id.startsWith('file:')) { const f = texLib.items.find((x) => 'file:' + x.path === id); if (f) void pickFile(f.path, f.name); return }
-      if (texPick.kind === 'patterns') { add(mk({ kind: 'texture', pattern: id, color: contrastOn(kit.colors.shirt), opacity: 0.35 })); return }
-      if (id.startsWith('design:')) {
-        const d = designDef(id.slice(7))
-        add({ id: uid(), kind: 'design', design: d.id, part: P, visible: true, opacity: 1, color: kit.colors.shirt2, colors: [kit.colors.shirt2, kit.colors.shirt3, '#ffffff'], zones: P === 'torso' ? ['front', 'back'] : undefined, stops: d.stops ? [{ c: kit.colors.shirt2, at: 0 }, { c: kit.colors.shirt, at: 100 }] : undefined })
-        return
-      }
-      if (id.startsWith('panel:')) {
-        const [, kind, st, n] = id.split(':')
-        const size = PANELS.find((pp) => pp[0] === kind)?.[3] ?? 60
-        add({ id: uid(), kind: 'panel', panel: kind as PanelKind, pstyle: st as PanelStyle, pcount: n ? Number(n) : undefined, part: P, visible: true, opacity: 1, color: kit.colors.shirt2, colors: [kit.colors.shirt2, contrastOn(kit.colors.shirt2)], size, panelSleeve: kind === 'shoulders' ? true : undefined })
-        return
-      }
-      if (id.startsWith('cuffs:')) {
-        const style = id.slice(6) as NonNullable<KitDesign['cuffs']>['style']
-        up((k) => ({ ...k, cuffs: { ...(k.cuffs ?? { c1: k.colors.cuffs, c2: '#ffffff', width: 60 }), style, c2: k.cuffs?.c2 ?? contrastOn(k.colors.cuffs), fabric: k.cuffs?.fabric ?? CUFF_FABRIC, stitch: k.cuffs?.stitch ?? STITCH_DEFAULT } }))
-        setOpenLayer('fixed:cuffs'); close(); return
-      }
-      if (id.startsWith('collar:')) {
-        // a collar design is its own layer (the collar row keeps the model and the base colour)
-        const style = id.slice(7) as NonNullable<OverlayLayer['collarStyle']>
-        const c1 = kit.collar?.c1 ?? kit.colors.collar
-        add({ id: uid(), kind: 'collar', collarStyle: style, part: 'torso', visible: true, opacity: 1, color: c1, colors: [c1, contrastOn(c1), kit.colors.shirt2], fabric: COLLAR_FABRIC, stitch: STITCH_DEFAULT })
-        return
-      }
-      add(mk({ kind: 'shape', shape: id as OverlayLayer['shape'], size: 60 }))
-    }
-    // every library folder shows as a category, even while empty
-    const cats = texLib.categories.map((c) => ({ id: 'cat:' + c, label: '', category: c, load: async () => '' }))
-    void cats
-    const all = [...builtin, ...fileItems.map((f) => ({ ...f, category: texPick.kind === 'graphics' ? graphicCat(f.category) : f.category }))]
-      .map((x, i) => [x, i] as const).sort((a, b) => catRank(a[0].category) - catRank(b[0].category) || a[1] - b[1]).map(([x]) => x)
-    const withEmpty = [...all, ...texLib.categories.filter((c) => !all.some((x) => x.category === c)).map((c) => ({ id: 'none:' + c, label: '', category: c, load: async () => '' }))]
-    // swapping a layer's design: open on that design's category (collar → Gola, stripes → Riscas, cuffs → Punhos…)
-    const curId = !target ? undefined
-      : target.kind === 'design' ? 'design:' + target.design
-      : target.kind === 'collar' ? 'collar:' + target.collarStyle
-      : target.kind === 'panel' ? all.find((x) => x.id.startsWith(`panel:${target.panel}:${target.pstyle ?? 'solid'}`))?.id
-      : target.kind === 'shape' ? target.shape
-      : target.kind === 'texture' ? target.pattern : undefined
-    const curCat = curId ? all.find((x) => x.id === curId)?.category : undefined
-    sidePanel = (
-      <Flyout key={'tp:' + texPick.kind + texPick.part + (texPick.category ?? '') + (texPick.replace ?? '')} title={texPick.kind === 'patterns' ? (target ? 'Padrões — trocar' : 'Padrões') : target ? 'Designs — trocar' : 'Designs'} onClose={close}>
-        <CatGrid items={withEmpty.filter((x) => !x.id.startsWith('none:'))} initialCategory={texPick.category ?? curCat} onPick={onPick}
-          value={!target ? undefined : target.kind === 'design' ? 'design:' + target.design : target.kind === 'panel' ? `panel:${target.panel}:${target.pstyle ?? 'solid'}${target.pcount && target.pstyle === 'stripes' && target.panel === 'cuffs' && (target.pcount === 2 || target.pcount === 3) ? ':' + target.pcount : ''}` : target.kind === 'shape' ? target.shape : target.kind === 'collar' ? 'collar:' + target.collarStyle : undefined}
-          tools={<>
-            <button className="btn small" title="Abrir a pasta para pores aqui as tuas imagens" onClick={() => texLib.root && window.kc.openPath(texLib.root)}>Abrir pasta</button>
-            <button className="btn small" title="Voltar a ler as pastas" onClick={() => window.dispatchEvent(new Event('kc:library'))}>Atualizar</button>
-          </>}
-          empty={(c) => <>A categoria "{c || 'Todos'}" ainda não tem imagens. Põe-nas em <code>{texLib.root}\{c}</code>.</>} />
-      </Flyout>
-    )
-  } else if (designPick) {
-    const DL = kit.layers.find((x) => x.id === designPick)
-    if (DL) {
-      const P = (DL.part === 'shorts' || DL.part === 'socks' ? DL.part : 'torso') as 'torso' | 'shorts' | 'socks'
-      sidePanel = (
-        <Flyout key={'dp:' + DL.id} title="Design base" onClose={() => setDesignPick(null)}>
-          <CatGrid value={DL.design} items={DESIGNS.map((d) => ({
-            id: d.id, label: d.label, category: d.group,
-            load: () => pv3({ ...DL, id: 'pv', design: d.id, p: {}, opacity: 1, visible: true, group: undefined, maskLayer: undefined, stops: d.stops ? DL.stops ?? [{ c: kit.colors.shirt2, at: 0 }, { c: kit.colors.shirt, at: 100 }] : DL.stops }, P, 'ds:' + d.id + JSON.stringify([DL.colors, DL.zones]))
-          }))} onPick={(id) => { const nd = designDef(id); setLayer(DL.id, (x) => ({ ...x, design: nd.id, p: {}, stops: nd.stops && !x.stops ? [{ c: kit.colors.shirt2, at: 0 }, { c: kit.colors.shirt, at: 100 }] : x.stops })) }} />
-        </Flyout>
-      )
-    }
-  }
   // colour picker: "apply to all" swaps one colour everywhere in this kit; presets = kit + team colours
   const colorCtx = {
     applyAll: (from: string, to: string): void => {
@@ -981,13 +696,8 @@ export function Editor(): JSX.Element {
         <div className="resize-handle" onMouseDown={startDrag} title="Arrastar para redimensionar" />
       </aside>
 
-      {sidePanel}
-      {fly && (
-        <Flyout title={flyTitle} onClose={() => setFly(null)} extra={flyExtra}>
-          <PreviewGrid items={items} value={value} onPick={pick} />
-          {fly.kind === 'numberSet' && !numberSets.length && <div className="muted pad">Não encontrei conjuntos de números nas pastas do kit-server.</div>}
-        </Flyout>
-      )}
+      <SidePanel ctx={tctx} texPick={texPick} setTexPick={setTexPick} designPick={designPick} setDesignPick={setDesignPick} userTpl={userTpl} setUserTpl={setUserTpl} tplImgs={tplImgs} texLib={texLib} setOpenLayer={setOpenLayer} loadUserTpls={loadUserTpls} pv3={(...a: Parameters<typeof pv3>) => pv3(...a)} pvKit={pvKit} PV={PV} PVB={PVB} />
+      <FlyoutPanel ctx={tctx} fly={fly} collars={collars} collarShape={collarShape} setCollarShape={setCollarShape} smallTex={smallTex} collarKey={collarKey} shortsKey={shortsKey} numberSets={numberSets} nsQ={nsQ} setNsQ={setNsQ} favOnly={favOnly} setFavOnly={setFavOnly} favs={favs} toggleFav={toggleFav} applyNumberSet={useNumberSet} pvKit={pvKit} PV={PV} PVB={PVB} />
 
       <section className="stage">
         <div className="stage-bar">
