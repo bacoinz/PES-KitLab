@@ -172,6 +172,7 @@ fn save_settings(st: State<AppState>, s: Value) -> R<Value> {
 #[tauri::command]
 async fn pick_folder(app: AppHandle, title: Option<String>) -> R<Option<String>> {
     blocking(move || {
+        if let Some(p) = std::env::var_os("KC_PICK_FOLDER") { let _ = fs::create_dir_all(&p); return Ok(Some(p.to_string_lossy().into_owned())); }
         let mut d = app.dialog().file();
         if let Some(t) = title { d = d.set_title(t); }
         Ok(d.blocking_pick_folder().and_then(|p| p.into_path().ok()).map(|p| p.to_string_lossy().into_owned()))
@@ -193,7 +194,7 @@ async fn pick_files(app: AppHandle, filters: Vec<Filter>, multi: Option<bool>) -
 }
 
 /// Automated UI runs (see scripts/ui-verify): KC_SAVE_DIR makes every "save as" write into that folder without the dialog,
-/// KC_PICK_FILE makes every "open file" pick that one file.
+/// KC_PICK_FILE makes every "open file" pick that one file, KC_PICK_FOLDER every "pick a folder".
 fn save_dialog(app: &AppHandle, name: &str) -> Option<PathBuf> {
     if let Some(d) = std::env::var_os("KC_SAVE_DIR") { return Some(PathBuf::from(d).join(name)); }
     app.dialog().file().set_file_name(name).blocking_save_file().and_then(|p| p.into_path().ok())

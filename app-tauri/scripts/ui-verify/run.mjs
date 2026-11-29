@@ -9,6 +9,7 @@ import { spawnSync } from 'child_process'
 import fs from 'fs'
 import os from 'os'
 import path from 'path'
+import { createHash } from 'crypto'
 import { fileURLToPath } from 'url'
 import { scenarios } from './scenarios.mjs'
 
@@ -41,6 +42,32 @@ process.on('SIGINT', () => { cleanup(); process.exit(130) })
 process.on('SIGTERM', () => { cleanup(); process.exit(143) })
 
 let bad = 0
+const sha = (f) => createHash('sha1').update(fs.readFileSync(f)).digest('hex')
+const walk = (d) => (fs.existsSync(d) ? fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)])) : [])
+
+/** Scenarios that write into the real game folder: back up what they may touch first, and put it back if anything differs afterwards. */
+function gameGuard(out) {
+  const gameRoot = JSON.parse(fs.readFileSync(path.join(root, 'KitCreatorData', 'settings.json'), 'utf8')).gameRoot
+  const sider = path.join(gameRoot, 'SiderAddons')
+  const files = [path.join(sider, 'content', 'kits', 'map.txt'), path.join(sider, 'sider.ini')]
+  const dirs = [path.join(sider, 'content', 'kits', 'KitCreator'), path.join(sider, 'livecpk', 'KitCreator')]
+  const bak = path.join(out, 'game-backup'); fs.rmSync(bak, { recursive: true, force: true }); fs.mkdirSync(bak, { recursive: true })
+  const rel = (f) => path.relative(sider, f)
+  const snap = () => { const m = new Map(); for (const f of files) if (fs.existsSync(f)) m.set(rel(f), sha(f)); for (const d of dirs) for (const f of walk(d)) m.set(rel(f), sha(f)); return m }
+  const before = snap()
+  for (const [r] of before) { const dst = path.join(bak, r); fs.mkdirSync(path.dirname(dst), { recursive: true }); fs.copyFileSync(path.join(sider, r), dst) }
+  return () => {
+    const after = snap(); const diffs = []
+    for (const [r, h] of after) if (before.get(r) !== h) diffs.push((before.has(r) ? 'changed ' : 'new ') + r)
+    for (const [r] of before) if (!after.has(r)) diffs.push('missing ' + r)
+    if (!diffs.length) { console.log('-- game files: identical to before (' + before.size + ' checked)'); return true }
+    console.log('!! game files differ after the run, putting them back: ' + diffs.join('; '))
+    for (const r of after.keys()) if (!before.has(r)) fs.rmSync(path.join(sider, r), { force: true })
+    for (const [r] of before) if (!after.has(r) || after.get(r) !== before.get(r)) { fs.mkdirSync(path.dirname(path.join(sider, r)), { recursive: true }); fs.copyFileSync(path.join(bak, r), path.join(sider, r)) }
+    const again = snap(); const left = [...before].filter(([r, h]) => again.get(r) !== h).length + [...again.keys()].filter((r) => !before.has(r)).length
+    console.log(left ? '!! ' + left + ' file(s) still differ' : '-- game files restored from the backup'); return false
+  }
+}
 for (const n of names) {
   if (!scenarios[n]) throw new Error('unknown scenario ' + n + ' (have: ' + Object.keys(scenarios).join(', ') + ')')
   cleanup()
@@ -49,15 +76,19 @@ for (const n of names) {
   fs.rmSync(data, { recursive: true, force: true }); fs.rmSync(saved, { recursive: true, force: true })
   fs.cpSync(path.join(root, 'KitCreatorData'), data, { recursive: true }); fs.mkdirSync(saved, { recursive: true })
   fs.rmSync(file + '.log', { force: true })
-  fs.writeFileSync(file, JSON.stringify(scenarios[n]()))
-  const env = { ...process.env, KC_SCRIPT: file, KC_DATA: data, KC_SAVE_DIR: saved, KC_PICK_FILE: path.join(saved, 'SL Benfica-p1.kitlab') }
+  fs.mkdirSync(path.join(out, 'shots'), { recursive: true })
+  const check = n === 'export' ? gameGuard(out) : null
+  fs.writeFileSync(file, JSON.stringify(scenarios[n]({ out, saved, root })))
+  const env = { ...process.env, KC_SCRIPT: file, KC_DATA: data, KC_SAVE_DIR: saved, KC_PICK_FILE: path.join(saved, 'SL Benfica-p1.kitlab'), KC_PICK_FOLDER: path.join(saved, 'kitserver'), ...(n === 'analyzer' ? { KC_PICK_FILE: path.join(root, 'public', 'kit-template.png') } : {}) }
   spawnSync(exe, [], { cwd: path.dirname(exe), timeout: 900000, stdio: 'ignore', env })
   cleanup()
+  if (check && !check()) bad++
   const log = fs.existsSync(file + '.log') ? fs.readFileSync(file + '.log', 'utf8') : 'NO LOG'
   console.log(`== ${n}\n${log.split('|').join('\n')}`)
-  const files = fs.readdirSync(saved).map((f) => { const b = fs.readFileSync(path.join(saved, f)); return `${f} (${b.length} bytes, ${b.subarray(0, 4).toString('latin1').replace(/[^ -~]/g, '.')})` })
+  const files = walk(saved).map((p) => { const b = fs.readFileSync(p); return `${path.relative(saved, p)} (${b.length} bytes, ${b.subarray(0, 4).toString('latin1').replace(/[^ -~]/g, '.')})` })
   if (files.length) console.log('-- saved: ' + files.join('; '))
-  if (/ERR |TIMEOUT|NO LOG|errors \["/.test(log)) { bad++; console.log(`!! ${n}: errors or timeout`) }
+  const shots = fs.readdirSync(path.join(out, 'shots')).filter((f) => /.png$/.test(f)); if (n === 'socksVisual' && shots.length) console.log('-- shots: ' + shots.map((f) => f + ' ' + sha(path.join(out, 'shots', f)).slice(0, 8)).join('; '))
+  if (/ERR |TIMEOUT|NO LOG|missing: |errors \["/.test(log)) { bad++; console.log(`!! ${n}: errors or timeout`) }
   if (cmp) {
     const old = path.join(path.resolve(cmp), n + '.json.log')
     const same = fs.existsSync(old) && fs.readFileSync(old, 'utf8') === log

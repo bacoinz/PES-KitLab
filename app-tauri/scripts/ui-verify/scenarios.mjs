@@ -374,6 +374,166 @@ return out.join(' | ')`, 3000),
     step(`return 'errors '+JSON.stringify(window.__errs)`),
     { quit: true }
   ],
+  // game export on the real game folder, undone at once: Guardar (draft), "Importar para o jogo" writes the team into the game, the map and the versions list show it,
+  // "Versões…" > Original (jogo) puts the original back; then "Exportar para o Sider" into a folder (KC_PICK_FOLDER). The runner backs the game files up before and puts them back if anything differs after.
+  export: () => [
+    step(`${OPEN}\nlocalStorage.setItem('kc.kitlabWarned','1'); const b=document.querySelector('.save-btn'); b.click(); const t=await until(()=>window.__kc.getState().toast,30000); await W(1500); return 'saved: '+(t&&t.text)`, 1500),
+    step(`const out=[]; window.__kc.getState().setView('teams'); await W(1500)
+const all=await until(()=>Array.from(document.querySelectorAll('button')).find(x=>/^Todas/.test(x.innerText.trim()))); all.click(); await W(1500)
+const q=document.querySelector('input.search'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(q,'SL Benfica'); q.dispatchEvent(new Event('input',{bubbles:true})); await W(1200)
+const card=Array.from(document.querySelectorAll('.team-card')).find(c=>/SL Benfica/.test(c.innerText)&&!/CB|B$/.test(c.querySelector('b,.team-name')?c.querySelector('b,.team-name').innerText:'')); out.push('card '+!!card)
+const imp=await until(()=>Array.from(card.querySelectorAll('button')).find(b=>/Importar para o jogo/.test(b.innerText))); out.push('import button '+!!imp)
+const before=(await window.kc.listMapLines()).filter(m=>m.id===191); out.push('map before '+JSON.stringify(before.map(m=>m.ours)))
+imp.click(); const t=await until(()=>{const s=window.__kc.getState(); return !s.progress&&s.toast&&/exportada|rro/.test(s.toast.text)?s.toast:null},120000); out.push('export toast '+(t&&t.kind+': '+t.text))
+const after=(await window.kc.listMapLines()).filter(m=>m.id===191); out.push('map after '+JSON.stringify(after.map(m=>m.ours)))
+const snaps=await window.kc.listSnapshots(191); out.push('versions '+snaps.map(s=>s.name+(s.active?'*':'')).join(' / '))
+return out.join(' | ')`, 500),
+    step(`const out=[]; const card=Array.from(document.querySelectorAll('.team-card')).find(c=>/SL Benfica/.test(c.innerText))
+const more=Array.from(card.querySelectorAll('button')).find(b=>/Mais ações/.test(b.title||'')); more.click(); await W(500)
+const ver=Array.from(document.querySelectorAll('[role=menuitem]')).find(x=>/Versões/.test(x.innerText)); out.push('versions item '+!!ver); ver.click(); await W(1200)
+const rows=Array.from(document.querySelectorAll('.modal *')).filter(x=>x.children.length===0&&/Original \\(jogo\\)/.test(x.textContent)); out.push('original row '+rows.length)
+const row=rows[0]&&rows[0].closest('.snap-row, .set-row, li, div[class*=snap], div'); let act=null; let n=rows[0]; for(let i=0;i<6&&n&&!act;i++){n=n.parentElement; act=n&&Array.from(n.querySelectorAll('button')).find(b=>/Ativar|Usar|Repor/.test(b.innerText))} out.push('activate button '+(act?act.innerText:'none'))
+if(act){act.click(); await until(()=>false,3000)}
+const snaps=await window.kc.listSnapshots(191); out.push('versions after '+snaps.map(s=>s.name+(s.active?'*':'')).join(' / '))
+const map=(await window.kc.listMapLines()).filter(m=>m.id===191); out.push('map after restore '+JSON.stringify(map.map(m=>m.ours)))
+const close=document.querySelector('.modal [aria-label=Fechar]'); close&&close.click()
+return out.join(' | ')`, 500),
+    step(`const out=[]; const card=Array.from(document.querySelectorAll('.team-card')).find(c=>/SL Benfica/.test(c.innerText))
+const more=Array.from(card.querySelectorAll('button')).find(b=>/Mais ações/.test(b.title||'')); more.click(); await W(500)
+const it=Array.from(document.querySelectorAll('[role=menuitem]')).find(x=>/Exportar para o Sider/.test(x.innerText)); out.push('sider item '+!!it); it.click()
+const t=await until(()=>{const s=window.__kc.getState(); return !s.progress&&s.toast?s.toast:null},60000); out.push('sider toast '+(t&&t.kind+': '+t.text.replace(/[A-Z]:[^ ]*/g,'<path>')))
+return out.join(' | ')`, 500),
+    step(`return 'errors '+JSON.stringify(window.__errs)`),
+    { quit: true }
+  ],
+  // the texture analyser: a PNG file (KC_PICK_FILE), then a kit read from the game; analyse, merge rows, switch a row off, undo, apply to the kit
+  analyzer: () => [
+    step(`${OPEN}\nwindow.__kc.getState().setView('analyzer'); await W(1500); return 'analyzer view '+window.__kc.getState().view`, 1500),
+    step(`const out=[]; const side=document.querySelector('.az-side'); const btn=(re,root=side)=>Array.from(root.querySelectorAll('button')).find(b=>re.test(b.innerText))
+btn(/Ficheiro \\(PNG/).click(); await W(2500); out.push('label '+side.querySelector('.muted.small:last-of-type, .muted.small').innerText.slice(0,50))
+const run=await until(()=>btn(/^Analisar/)); out.push('analyse button '+!!run); run.click()
+const rows=await until(()=>document.querySelectorAll('.az-row').length?document.querySelectorAll('.az-row').length:0,90000); out.push('rows '+rows)
+return out.join(' | ')`, 500),
+    step(`const out=[]; const rowsEl=()=>Array.from(document.querySelectorAll('.az-row')); const n0=rowsEl().length
+rowsEl()[0].dispatchEvent(new MouseEvent('click',{bubbles:true})); rowsEl()[1].dispatchEvent(new MouseEvent('click',{bubbles:true,ctrlKey:true})); await W(500)
+const join=Array.from(document.querySelectorAll('button')).find(b=>/^Juntar/.test(b.innerText)); out.push('merge button '+(join?join.innerText+(join.disabled?' (off)':''):'none'))
+if(join&&!join.disabled){join.click(); await W(800)} out.push('rows '+n0+' -> '+rowsEl().length)
+const undo=Array.from(document.querySelectorAll('button')).find(b=>/Desfazer \\(Ctrl\\+Z\\)/.test(b.title)&&!b.disabled); if(undo){undo.click(); await W(800)} out.push('after undo '+rowsEl().length)
+const cb=rowsEl()[0].querySelector('input[type=checkbox]'); cb.click(); await W(500); out.push('row off '+rowsEl()[0].classList.contains('off'))
+cb.click(); await W(300)
+return out.join(' | ')`, 500),
+    step(`const out=[]; const side=document.querySelector('.az-side'); const sels=side.querySelectorAll('select')
+const set=(el,v)=>{Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(el,String(v)); el.dispatchEvent(new Event('change',{bubbles:true}))}
+const team=sels[0]; set(team,191); await W(400)
+const rd=Array.from(side.querySelectorAll('button')).find(b=>/Ler do jogo/.test(b.innerText)); out.push('read button '+(rd&&!rd.disabled)); rd.click(); await W(3000)
+out.push('label '+Array.from(side.querySelectorAll('.muted.small')).map(x=>x.innerText).filter(x=>/Benfica/.test(x)).join('').slice(0,50))
+const run=await until(()=>Array.from(side.querySelectorAll('button')).find(b=>/Analisar/.test(b.innerText)&&!b.disabled)); run.click()
+const rows=await until(()=>document.querySelectorAll('.az-row').length||0,90000); out.push('rows '+rows)
+return out.join(' | ')`, 500),
+    step(`const out=[]; const ap=await until(()=>Array.from(document.querySelectorAll('button')).find(b=>/^Aplicar \\(/.test(b.innerText)&&!b.disabled)); out.push('apply button '+(ap?ap.innerText.slice(0,30):'none'))
+const st=()=>window.__kc.getState().project.kits.map(k=>k.slot+':'+k.layers.length).join(',')
+const before=st(); if(ap){ap.click(); await W(2000)} out.push('kits '+before+' -> '+st()+' view '+window.__kc.getState().view)
+return out.join(' | ')`, 500),
+    step(`return 'errors '+JSON.stringify(window.__errs)`),
+    { quit: true }
+  ],
+  // the bulk generator: two teams, generate, edit one, save both as drafts (nothing goes to the game)
+  bulk: () => [
+    step(`${OPEN}\nconst s=window.__kc.getState(); window.__ids=[191, s.teams.find(t=>t.id!==191).id]; s.setView('bulk'); await W(1000); s.setBulk(window.__ids); await W(1000); return 'selected '+JSON.stringify(window.__ids)`, 1500),
+    step(`const out=[]; const gen=await until(()=>Array.from(document.querySelectorAll('button')).find(b=>/^Gerar/.test(b.innerText.trim())&&!b.disabled)); out.push('generate button '+(gen?gen.innerText:'none'))
+gen.click(); const done=await until(()=>Array.from(document.querySelectorAll('button')).filter(b=>/Regenerar/.test(b.innerText)).length>=2,180000); out.push('rows generated '+done)
+const save=await until(()=>Array.from(document.querySelectorAll('button')).find(b=>/^Guardar \\d+ equipa/.test(b.innerText.trim()))); out.push('save button '+(save?save.innerText:'none'))
+if(save){save.click(); const t=await until(()=>window.__kc.getState().toast,60000); out.push('toast '+(t&&t.text)); await W(1500)}
+const drafts=await window.kc.listDrafts(); out.push('drafts '+drafts.map(d=>d.teamId).sort().join(','))
+const edit=Array.from(document.querySelectorAll('button')).find(b=>/^Editar$/.test(b.innerText.trim())); out.push('edit button '+!!edit); if(edit){edit.click(); await W(2000)}
+out.push('view '+window.__kc.getState().view+' team '+(window.__kc.getState().project&&window.__kc.getState().project.teamId))
+return out.join(' | ')`, 500),
+    step(`return 'errors '+JSON.stringify(window.__errs)`),
+    { quit: true }
+  ],
+  // 2D handles beyond the simple case: an image layer, a rotated text, a member of a group, and a locked group (cannot be picked)
+  handles2d2: () => [
+    step(`${OPEN}\nconst st=window.__kc.getState(); const hasCrest=!!st.project.assets.crest
+st.updateKit(st.activeSlot,(k)=>({...k,layers:[
+ {id:'trot',kind:'text',part:'torso',visible:true,opacity:1,color:'#ffd400',text:'GIRO',size:80,x:820,y:1550,rotation:40,dx:0,dy:0,zones:['front','back']},
+ {id:'timg2',kind:'image',part:'torso',visible:true,opacity:1,color:'#ffffff',assetId:'crest',size:300,x:1250,y:1100,rotation:0,dx:0,dy:0,zones:['front','back']},
+ {id:'g1',kind:'group',part:'torso',visible:true,opacity:1,color:'#888888',name:'Grupo'},
+ {id:'tmem',kind:'text',part:'torso',visible:true,opacity:1,color:'#00ccff',text:'MEMBRO',size:80,x:1024,y:1700,rotation:0,dx:0,dy:0,zones:['front','back'],group:'g1'}]})); await W(1500)
+return 'crest asset '+hasCrest+' layers '+L().length`, 1500),
+    step(`const out=[]; Array.from(document.querySelectorAll('.seg button')).find(b=>/Textura/.test(b.innerText)).click(); await W(1500)
+Array.from(document.querySelectorAll('button')).find(x=>/Selecionar/.test(x.title)).click(); await W(300)
+const cv=document.querySelector('.texview canvas'); const r=()=>cv.getBoundingClientRect(); const fit=Math.min(r().width,r().height)/2048*0.96, ox=(r().width-2048*fit)/2, oy=(r().height-2048*fit)/2
+const cl=(x,y,dx=0,dy=0)=>({clientX:r().left+ox+x*fit+dx,clientY:r().top+oy+y*fit+dy})
+const ev=(t,x,y,dx,dy)=>cv.dispatchEvent(new PointerEvent(t,{bubbles:true,cancelable:true,pointerId:1,button:0,...cl(x,y,dx,dy)}))
+const get=(id)=>L().find(l=>l.id===id); const S=window.__kcSelect; const dimsOf=async(id)=>{const a=window.__kc.getState().project.assets[id]; return new Promise(res=>{const im=new Image(); im.onload=()=>res({w:im.naturalWidth,h:im.naturalHeight}); im.src=a.dataUrl})}
+const crest=await dimsOf('crest'); const dm=(id)=>id==='crest'?crest:undefined
+const drag=async(id,hx,hy,dx,dy)=>{ev('pointerdown',hx,hy); ev('pointermove',hx,hy,dx,dy); await W(150); ev('pointerup',hx,hy,dx,dy); await W(500)}
+const center=(id)=>{const L0=get(id); const o0=S.boxOutline(S.layerBox(L0,dm),'front',L0); return [o0.pts.reduce((a,p)=>a+p[0],0)/4, o0.pts.reduce((a,p)=>a+p[1],0)/4]}
+const pick=async(id)=>{const [x,y]=center(id); out.push('center '+id+' '+Math.round(x)+','+Math.round(y)); ev('pointerdown',x,y); ev('pointerup',x,y); await W(400)}
+// image layer: corner resize + rotate
+await pick('timg2'); out.push('image picked '+(document.querySelector('.lrow.open')||{innerText:'none'}).innerText.slice(0,16))
+let I=get('timg2'); let box=S.layerBox(I,dm); let o=S.boxOutline(box,'front',I); const i0=JSON.stringify({s:I.size,sx:I.sx,sy:I.sy,w:I.width})
+await drag('timg2',o.pts[2][0],o.pts[2][1],60,60); I=get('timg2'); out.push('image resize '+i0+' -> '+JSON.stringify({s:I.size,sx:I.sx,sy:I.sy,w:I.width}))
+box=S.layerBox(I,dm); o=S.boxOutline(box,'front',I); await drag('timg2',o.rot[0],o.rot[1],110,0); out.push('image rotate 0 -> '+(get('timg2').rotation||0))
+// rotated text: the corner handle follows the rotation
+await pick('trot'); out.push('rotated picked '+(document.querySelector('.lrow.open')||{innerText:'none'}).innerText.slice(0,16))
+let T=get('trot'); box=S.layerBox(T,dm); o=S.boxOutline(box,'front',T); const t0=JSON.stringify({sx:T.sx,sy:T.sy,r:T.rotation})
+await drag('trot',o.pts[2][0],o.pts[2][1],50,40); T=get('trot'); out.push('rotated resize '+t0+' -> '+JSON.stringify({sx:T.sx,sy:T.sy,r:T.rotation}))
+T=get('trot'); const x0=T.x; const [cx,cy]=center('trot'); await drag('trot',cx,cy,70,0); out.push('rotated move x '+x0+' -> '+get('trot').x)
+return out.join(' | ')`, 500),
+    step(`const out=[]; const cv=document.querySelector('.texview canvas'); const r=()=>cv.getBoundingClientRect(); const fit=Math.min(r().width,r().height)/2048*0.96, ox=(r().width-2048*fit)/2, oy=(r().height-2048*fit)/2
+const ev=(t,x,y,dx=0,dy=0)=>cv.dispatchEvent(new PointerEvent(t,{bubbles:true,cancelable:true,pointerId:1,button:0,clientX:r().left+ox+x*fit+dx,clientY:r().top+oy+y*fit+dy}))
+const get=(id)=>L().find(l=>l.id===id)
+const m0=get('tmem'); ev('pointerdown',1024,1700); ev('pointermove',1024,1700,60,0); await W(150); ev('pointerup',1024,1700,60,0); await W(500)
+out.push('group member moved '+m0.x+' -> '+get('tmem').x+' | group layer intact '+(JSON.stringify(get('g1'))===JSON.stringify({id:'g1',kind:'group',part:'torso',visible:true,opacity:1,color:'#888888',name:'Grupo'})))
+const st=window.__kc.getState(); st.updateKit(st.activeSlot,(k)=>({...k,layers:k.layers.map(l=>l.id==='g1'?{...l,locked:true}:l)})); await W(600)
+const m1=get('tmem').x; ev('pointerdown',1024,1700); ev('pointermove',1024,1700,90,0); await W(150); ev('pointerup',1024,1700,90,0); await W(500)
+out.push('locked group: member x '+m1+' -> '+get('tmem').x)
+return out.join(' | ')`, 500),
+    step(`return 'errors '+JSON.stringify(window.__errs)`),
+    { quit: true }
+  ],
+  // the 3D socks: screenshots of the socks camera with the default settings, with the knit relief off, and with a coarse strong knit (the sock settings have no control, they come from localStorage)
+  socksVisual: (ctx) => [
+    step(`${OPEN}\nfor(const k of ['kc.v3.sk','kc.v3.ss','kc.v3.sg','kc.v3.sm']) localStorage.removeItem(k); return 'defaults'`, 1500),
+    { wait: 300, js: `(async()=>{setTimeout(()=>location.reload(),200); return 'reloading'})()` },
+    step(`${OPEN}\nconst c=await until(()=>Array.from(document.querySelectorAll('.cam-buttons .icon-cam')).find(b=>/Meias/.test(b.title))); c.click(); await W(4000); return 'default view ready'`, 3000),
+    { wait: 300, shot: `${ctx.out}/shots/socks-default.png` },
+    step(`localStorage.setItem('kc.v3.sk','0'); return 'knit off'`),
+    { wait: 300, js: `(async()=>{setTimeout(()=>location.reload(),200); return 'reloading'})()` },
+    step(`${OPEN}\nconst c=await until(()=>Array.from(document.querySelectorAll('.cam-buttons .icon-cam')).find(b=>/Meias/.test(b.title))); c.click(); await W(4000); return 'knit off view ready'`, 3000),
+    { wait: 300, shot: `${ctx.out}/shots/socks-knit-off.png` },
+    step(`localStorage.setItem('kc.v3.sk','1'); localStorage.setItem('kc.v3.ss','300'); localStorage.setItem('kc.v3.sg','250'); localStorage.setItem('kc.v3.sm','0'); return 'coarse strong knit'`),
+    { wait: 300, js: `(async()=>{setTimeout(()=>location.reload(),200); return 'reloading'})()` },
+    step(`${OPEN}\nconst c=await until(()=>Array.from(document.querySelectorAll('.cam-buttons .icon-cam')).find(b=>/Meias/.test(b.title))); c.click(); await W(4000); return 'coarse view ready'`, 3000),
+    { wait: 300, shot: `${ctx.out}/shots/socks-coarse.png` },
+    step(`for(const k of ['kc.v3.sk','kc.v3.ss','kc.v3.sg','kc.v3.sm']) localStorage.removeItem(k); return 'errors '+JSON.stringify(window.__errs)`),
+    { quit: true }
+  ],
+  // every class, label and menu item the other scenarios click on: when the UI changes, this says what moved (the other scenarios would only time out)
+  selectors: () => [
+    step(`${OPEN}\n${LAYERS}\nreturn 'ready'`, 1500),
+    step(`const miss=[]; const has=(sel,n=1,what=sel)=>{ if(document.querySelectorAll(sel).length<n) miss.push(what) }
+const text=(re,what,sel='button, [role=menuitem], label')=>{ if(!Array.from(document.querySelectorAll(sel)).some(x=>re.test(x.innerText||'')||re.test(x.title||''))) miss.push(what) }
+for(const n of ['Equipas','Editor','Gerador em massa','Analisador','Biblioteca','Definições']) text(new RegExp('^'+n+'$'),'nav '+n,'nav button')
+has('.icon-tab',7,'.icon-tab x7'); has('.save-btn',1); has('.stage-bar .seg button',2,'.seg button x2'); has('.resize-handle'); has('.slot-tab'); has('.slot-add'); has('.panel-scroll'); has('.cam-buttons .icon-cam',3); has('.view-tools button',2); has('.viewport')
+const bar=()=>Array.from(document.querySelectorAll('.stage-bar button')); const pop=(re)=>bar().find(b=>re.test(b.innerText)||re.test(b.title))
+const closeAll=async()=>{document.body.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true})); await W(300)}
+for(const [re,name] of [[/Desfazer/,'undo'],[/Refazer/,'redo'],[/Hist/,'history'],[/Exportar/,'Exportar'],[/Mais ações/,'Mais ações'],[/Vista/,'Vista']]) if(!pop(re)) miss.push('stage-bar '+name)
+pop(/Vista/).click(); await W(400); for(const n of ['Manga comprida','Camisola por dentro','Braçadeira','Esconder calções','Esconder meias']) text(new RegExp(n),'Vista(3D): '+n,'[role=menuitem]'); has('.np-name',1,'.np-name'); await closeAll()
+pop(/Exportar/).click(); await W(400); for(const n of ['PNG da textura','PNG da vista 3D','\\\\.kitlab']) text(new RegExp(n),'Exportar: '+n,'[role=menuitem]'); await closeAll()
+pop(/Mais ações/).click(); await W(400); for(const n of ['Descartar alterações','Eliminar este kit']) text(new RegExp(n),'Mais ações: '+n,'[role=menuitem]'); await closeAll()
+Array.from(document.querySelectorAll('.seg button')).find(b=>/Textura/.test(b.innerText)).click(); await W(1500); has('.texview canvas',1,'.texview canvas')
+for(const t of [/Mão/,/Selecionar/,/Conta-gotas/,/Ajustar à janela/]) text(t,'2D tool '+t,'button')
+pop(/Vista/).click(); await W(400); for(const n of ['Malha 3D','Mostrar tecidos','Mostrar costuras']) text(new RegExp(n),'Vista(2D): '+n,'[role=menuitem]'); await closeAll()
+Array.from(document.querySelectorAll('.seg button')).find(b=>/3D/.test(b.innerText)).click(); await W(1500)
+document.querySelectorAll('.icon-tab')[1].click(); await W(800); text(/Adicionar camada/,'Adicionar camada'); has('.lrow',4,'.lrow x4'); has('.mask-handle',1,'.mask-handle')
+const add=Array.from(document.querySelectorAll('button')).find(b=>/Adicionar camada/.test(b.innerText)); add.click(); await W(400); for(const n of ['Padrão','Designs','Caneta','Texto','Grupo']) text(new RegExp('^'+n),'Adicionar camada: '+n,'[role=menuitem]'); await closeAll()
+document.querySelectorAll('.icon-tab')[0].click(); await W(800); text(/Partilhar/,'Origin: Partilhar','*'); text(/Cores do kit/,'Origin: Cores do kit','*')
+return miss.length?'missing: '+miss.join(' | '):'selectors ok'`, 500),
+    step(`return 'errors '+JSON.stringify(window.__errs)`),
+    { quit: true }
+  ],
   // flyouts and side panels: template, pattern/design pickers, collar, shirt model, add-layer menu, saved templates, number sets (search + favourites), fabric
   flyouts: () => [
     step(`${OPEN}\n${LAYERS}\nreturn 'layers '+L().length`, 1500),
