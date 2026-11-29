@@ -69,6 +69,66 @@ return out.join(' | ')`),
     step(`return 'errors '+JSON.stringify(window.__errs)`),
     { quit: true }
   ],
+  // pen (vector editor): add a Caneta layer, click four points, apply; legacy brush layer (the brush tool has no button any more): a freeform layer with strokes opens and renders
+  draw: () => [
+    step(`${OPEN}\n${LAYERS}\nreturn 'layers '+L().length`, 1500),
+    step(`document.querySelectorAll('.icon-tab')[1].click(); await W(1000); const out=[]
+const btn=(re,root=document)=>Array.from(root.querySelectorAll('button')).find(x=>re.test(x.innerText))
+const n0=L().filter(l=>l.kind==='vector').length
+btn(/Adicionar/).click(); await W(300); const pen=btn(/^Caneta/); out.push('pen item '+!!pen); pen.click(); await W(800)
+const ve=document.querySelector('.modal.ve'); out.push('editor open '+!!ve)
+const svg=ve&&ve.querySelector('svg.ve-canvas'); const r=svg.getBoundingClientRect()
+const ptr=(t,x,y)=>svg.dispatchEvent(new PointerEvent(t,{bubbles:true,cancelable:true,pointerId:1,button:0,clientX:r.left+x*r.width,clientY:r.top+y*r.height}))
+for(const [x,y] of [[0.3,0.3],[0.7,0.3],[0.7,0.7],[0.3,0.7]]){ ptr('pointerdown',x,y); ptr('pointerup',x,y); await W(150) }
+out.push('foot '+ve.querySelector('.ve-foot').innerText.slice(0,60))
+btn(/^Aplicar/,ve).click(); await W(800)
+const vs=L().filter(l=>l.kind==='vector'); const last=vs[vs.length-1]
+out.push('editor closed '+!document.querySelector('.modal.ve')+' | vectors '+n0+'->'+vs.length+' | points '+((last.vpaths||[]).reduce((a,p)=>a+p.pts.length,0)))
+return out.join(' | ')`),
+    step(`const st=window.__kc.getState(); const out=[]
+st.updateKit(st.activeSlot,(k)=>({...k,layers:[...k.layers,{id:'tbrush',kind:'freeform',part:'torso',visible:true,opacity:1,color:'#00aaff',size:24,strokes:[{pts:[600,900,800,950,1000,900],w:24},{pts:[600,1000,1000,1000],w:30,erase:true}]}]})); await W(1200)
+document.querySelectorAll('.icon-tab')[1].click(); await W(800)
+const row=Array.from(document.querySelectorAll('.lrow')).find(r=>/Pincel/.test(r.innerText)); out.push('brush row '+!!row)
+if(row){row.click(); await W(600); const b=document.querySelector('.lrow-body'); out.push('body '+(b?H(b.innerText)+' ctl '+b.querySelectorAll('input,select,button').length:'none'))}
+return out.join(' | ')`),
+    step(`return 'errors '+JSON.stringify(window.__errs)`),
+    { quit: true }
+  ],
+  // drag and drop: the mask handle onto another row (mask + source hidden), a layer onto a group row (joins it), a group onto a layer, a locked layer cannot be dragged
+  drag: () => [
+    step(`${OPEN}\n${LAYERS}\nreturn 'layers '+L().length`, 1500),
+    step(`document.querySelectorAll('.icon-tab')[1].click(); await W(1000); const out=[]
+const dnd=async(from,to)=>{const dt=new DataTransfer(); from.dispatchEvent(new DragEvent('dragstart',{bubbles:true,cancelable:true,dataTransfer:dt})); await W(100); to.dispatchEvent(new DragEvent('dragover',{bubbles:true,cancelable:true,dataTransfer:dt})); to.dispatchEvent(new DragEvent('drop',{bubbles:true,cancelable:true,dataTransfer:dt})); from.dispatchEvent(new DragEvent('dragend',{bubbles:true,dataTransfer:dt})); await W(500)}
+const rowOf=(id)=>{const name={ttext:/TEXTO/,tshape:/Faixa/,tpattern:/Design: Riscas/,tgroup:/Grupo 1/}[id]; return Array.from(document.querySelectorAll('.lrow')).find(r=>name.test(r.innerText))}
+const get=(id)=>L().find(l=>l.id===id)
+const h=rowOf('tshape').querySelector('.mask-handle'); await dnd(h,rowOf('ttext'))
+out.push('mask: text.maskLayer='+get('ttext').maskLayer+' shape.visible='+get('tshape').visible)
+const mb=rowOf('ttext').querySelector('.lr-mask'); out.push('mask button '+!!mb); if(mb){mb.click(); await W(400)} out.push('mask removed '+(get('ttext').maskLayer===undefined))
+await dnd(rowOf('tpattern'),rowOf('tgroup')); out.push('group: pattern.group='+get('tpattern').group+' members '+L().filter(l=>l.group==='tgroup').length)
+const ids0=L().map(l=>l.id).join(','); await dnd(rowOf('tgroup'),rowOf('ttext')); out.push('group moved '+(ids0!==L().map(l=>l.id).join(','))+' members kept '+L().filter(l=>l.group==='tgroup').length)
+const st=window.__kc.getState(); st.updateKit(st.activeSlot,(k)=>({...k,layers:k.layers.map(l=>l.id==='ttext'?{...l,locked:true}:l)})); await W(500)
+out.push('locked draggable '+rowOf('ttext').draggable)
+return out.join(' | ')`),
+    step(`return 'errors '+JSON.stringify(window.__errs)`),
+    { quit: true }
+  ],
+  // .kitlab without the file dialogs (the ZIP itself is covered by the Rust tests): build from the open kit, import it through the import modal
+  kitlab: () => [
+    step(`${OPEN}\n${LAYERS}\nreturn 'layers '+L().length`, 1500),
+    step(`const K=window.__kcKitlab; const out=[]; const st=window.__kc.getState(); const p=st.project; const kit=p.kits.find(k=>k.slot===st.activeSlot)
+const b=K.buildKitlab(p,kit,'test'); const m=JSON.parse(b.manifest); out.push('built '+b.fileName+' assets '+b.assets.length+' layers '+m.kit.layers.length+' format '+m.format)
+const assets={}; for(const a of b.assets) assets[a.id]={id:a.id,name:a.id,dataUrl:a.dataUrl}
+const lg=m.kit.logos; const parsed={name:m.name||kit.slot,team:'',slot:m.kit.slot,kit:m.kit,assets,crestId:lg.crest&&lg.crest.assetId,brandId:lg.brand&&lg.brand.assetId,sponsors:(lg.sponsors||[]).length,missingFonts:[],missingAssets:0}
+K.usePendingKitlab.getState().set(parsed); await W(1500)
+const modal=document.querySelector('.modal.kitlab-import'); out.push('modal '+!!modal)
+const imp=modal&&Array.from(modal.querySelectorAll('button')).find(x=>x.classList.contains('primary')); out.push('import button '+(imp?imp.innerText:'none'))
+const before=window.__kc.getState().project.kits.map(k=>k.slot+':'+k.layers.length).join(',')
+if(imp){imp.click(); await W(1200)}
+out.push('kits '+before+' -> '+window.__kc.getState().project.kits.map(k=>k.slot+':'+k.layers.length).join(',')+' | modal closed '+!document.querySelector('.modal.kitlab-import'))
+return out.join(' | ')`),
+    step(`return 'errors '+JSON.stringify(window.__errs)`),
+    { quit: true }
+  ],
   // flyouts and side panels: template, pattern/design pickers, collar, shirt model, add-layer menu, saved templates, number sets (search + favourites), fabric
   flyouts: () => [
     step(`${OPEN}\n${LAYERS}\nreturn 'layers '+L().length`, 1500),
