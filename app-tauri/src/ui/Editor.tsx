@@ -6,7 +6,7 @@ import { describeStep } from './history'
 import { SLOT_LABEL, ALL_SLOTS, uid, contrastOn, slotOrder, solid, fillMain } from '../model/design'
 import { composeKit } from '../compositor/compose'
 import { loadAsset, rgbaToCanvas, canvasToDataUrl } from '../compositor/images'
-import { KitViewer, LIGHT_PRESETS, ENVS, CAMS, readLight, saveCam, resetCams, type CamView, type LightPreset, type EnvKind } from '../three/KitViewer'
+import { KitViewer, LIGHT_PRESETS, ENVS, CAMS, saveCam, resetCams, type CamView } from '../three/KitViewer'
 import { uvWireframe } from '../compositor/uvmesh'
 import { kitTemplate } from '../compositor/template'
 import { TexView, type Tool2D } from './TexView'
@@ -24,7 +24,7 @@ import { Section, Row, Slider, Select, pickColorTarget, TeamColors, Pop, MenuLis
 import { kitPreview3d } from '../previews'
 import type { NumberSet } from '@shared/ipc'
 import { type Tab, TAB_ICONS, TAB_SHORT, TABS, CLEAN_AREAS, type Fly, CAM_LABELS, type ListKey } from './editor/consts'
-import { stripLogos, readWidth, partPalettes, partSpec } from './editor/helpers'
+import { stripLogos, partPalettes, partSpec } from './editor/helpers'
 import type { TabCtx } from './editor/ctx'
 import { OriginTab } from './editor/OriginTab'
 import { LogosTab } from './editor/LogosTab'
@@ -35,6 +35,7 @@ import { SidePanel } from './editor/SidePanel'
 import { LayerContextMenu } from './editor/LayerContextMenu'
 import { LogoContextMenu } from './editor/LogoContextMenu'
 import { LayerSetsModal } from './editor/LayerSetsModal'
+import { useViewPrefs } from './editor/useViewPrefs'
 import { useKitRender } from './editor/useKitRender'
 import { useEditorShortcuts } from './editor/useEditorShortcuts'
 import { useStable } from './editor/useStable'
@@ -62,26 +63,15 @@ function EditorBody(): JSX.Element {
     window.addEventListener('pointerdown', close)
     return () => window.removeEventListener('pointerdown', close)
   }, [histOpen])
-  const [showNames, setShowNames] = useState(() => { try { return localStorage.getItem('kc.showNames') !== '0' } catch { return true } })
-  const [sampleName, setSampleName] = useState(() => { try { return localStorage.getItem('kc.sampleName') ?? 'JOGADOR' } catch { return 'JOGADOR' } })
-  const [sampleNum, setSampleNum] = useState(() => { try { return localStorage.getItem('kc.sampleNum') ?? '10' } catch { return '10' } })
   const [mode, setMode] = useState<'3d' | '2d'>('3d')
   const [cam, setCam] = useState<{ view: CamView; n: number }>({ view: 'front', n: 0 })
   const [spin, setSpin] = useState(false)
   // 3D view settings (kept between sessions)
-  const ls = (k: string, d: string): string => { try { return localStorage.getItem(k) ?? d } catch { return d } }
-  const [view3d, setView3dState] = useState(() => ({ preset: ls('kc.v3.preset', 'hdri') as LightPreset, env: ls('kc.v3.env', 'room') as EnvKind, bg: ls('kc.v3.bg', ''), hideShorts: ls('kc.v3.hs', '0') === '1', hideSocks: ls('kc.v3.hk', '0') === '1', sockKnit: ls('kc.v3.sk', '1') === '1', sockScale: Number(ls('kc.v3.ss', '100')), sockStrength: Number(ls('kc.v3.sg', '100')), sockMix: Number(ls('kc.v3.sm', '100')) }))
-  const setView3d = (patch: Partial<typeof view3d>): void => setView3dState((v) => {
-    const n = { ...v, ...patch }
-    try { localStorage.setItem('kc.v3.preset', n.preset); localStorage.setItem('kc.v3.env', n.env); localStorage.setItem('kc.v3.bg', n.bg); localStorage.setItem('kc.v3.hs', n.hideShorts ? '1' : '0'); localStorage.setItem('kc.v3.hk', n.hideSocks ? '1' : '0'); localStorage.setItem('kc.v3.sk', n.sockKnit ? '1' : '0'); localStorage.setItem('kc.v3.ss', String(n.sockScale)); localStorage.setItem('kc.v3.sg', String(n.sockStrength)); localStorage.setItem('kc.v3.sm', String(n.sockMix)) } catch { /* ignore */ }
-    return n
-  })
+  const { showNames, setShowNames, sampleName, setSampleName, sampleNum, setSampleNum, texBg, setTexBg, showTexBg, setShowTexBg, showFabric, setShowFabric, showStitch, setShowStitch, tucked, setTucked, showMesh, setShowMesh, showOutline, dev, light, setLight, view3d, setView3d, width, setWidth } = useViewPrefs()
   const [savedFlash, setSavedFlash] = useState(false)
   const [camMenu, setCamMenu] = useState(false)
   // developer tool (Settings): save the camera as one of the preset views
-  const [dev] = useState(() => { try { return localStorage.getItem('kc.dev') === '1' } catch { return false } })
   const [devCam, setDevCam] = useState<CamView>('front')
-  const [light, setLight] = useState(readLight)
   const shot3d = useRef<(() => Promise<Blob | null>) | null>(null)
   const setShot3d = useCallback((f: () => Promise<Blob | null>) => { shot3d.current = f }, [])
   const [longSleeves, setLongSleeves] = useState(false)
@@ -141,16 +131,9 @@ function EditorBody(): JSX.Element {
   const refImg = useRef2((r) => r.img), refOv = useRef2((r) => r.overlay)
   const reference = useMemo(() => (refImg ? { img: refImg, o: refOv } : null), [refImg, refOv])
   useReferenceInput(useCallback((m: string) => useApp.getState().notify('err', m), []))
-  const [width, setWidth] = useState(readWidth)
-  useEffect(() => { document.documentElement.style.setProperty('--sidebar-w', width + 'px') }, [width])
-  const [tucked, setTucked] = useState(() => { try { return localStorage.getItem('kc.tucked') === '1' } catch { return false } })
   const teams = useApp((st) => st.teams)
   const settings = useApp((st) => st.settings)
-  const [texBg, setTexBg] = useState(() => { try { return localStorage.getItem('kc.texBg') ?? '#1b1e25' } catch { return '#1b1e25' } })
-  const [showTexBg, setShowTexBg] = useState(() => { try { return localStorage.getItem('kc.showTexBg') !== '0' } catch { return true } })
   // fabric textures in the preview (the 3D uses the same texture; export always has them)
-  const [showFabric, setShowFabric] = useState(() => { try { return localStorage.getItem('kc.showFabric') !== '0' } catch { return true } })
-  const [showStitch, setShowStitch] = useState(() => { try { return localStorage.getItem('kc.showStitch') !== '0' } catch { return true } })
   const canvas2d = useRef<HTMLCanvasElement>(null)
   const kit = project?.kits.find((k) => k.slot === activeSlot) ?? project?.kits[0]
   const assets = useMemo(() => project?.assets ?? {}, [project?.assets])
@@ -163,9 +146,6 @@ function EditorBody(): JSX.Element {
     window.kc.listNumberSets().then(setNumberSets).catch(() => setNumberSets([]))
   }, [])
 
-  useEffect(() => {
-    try { localStorage.setItem('kc.texBg', texBg); localStorage.setItem('kc.showTexBg', showTexBg ? '1' : '0') } catch { /* ignore */ }
-  }, [texBg, showTexBg])
 
   const [tool, setTool] = useState<Tool2D>('hand')
   // 2D select / transform tool
@@ -213,9 +193,7 @@ function EditorBody(): JSX.Element {
   // the kit template (KIT Template.png): its parts are where the texture is used; the same for every kit
   const [islands, setIslands] = useState<OffscreenCanvas | null>(null)
   const [tplOutline, setTplOutline] = useState<OffscreenCanvas | null>(null)
-  const [showOutline] = useState(() => { try { return localStorage.getItem('kc.tplOutline') === '1' } catch { return false } })
   // the 3D model's mesh (UV wireframe) over the texture
-  const [showMesh, setShowMesh] = useState(() => { try { return localStorage.getItem('kc.mesh3d') === '1' } catch { return false } })
   const [meshImg, setMeshImg] = useState<OffscreenCanvas | null>(null)
   const collarId = Number(kit?.config.Collar ?? 66), shortsId = Number(kit?.config.ShortsModel ?? 1)
   useEffect(() => { if (showMesh) uvWireframe(collarId, shortsId).then(setMeshImg).catch(() => setMeshImg(null)) }, [showMesh, collarId, shortsId])
@@ -527,15 +505,15 @@ function EditorBody(): JSX.Element {
           <Pop label="Vista" icon="eye" title="Mostrar ou esconder partes, luz e fundo da pré-visualização">
             {() => mode === '2d' ? (
               <MenuList items={[
-                { label: 'Malha 3D', checked: showMesh, keep: true, title: 'Mostrar ou esconder a malha (contornos) do modelo 3D sobre a textura', onClick: () => { const v = !showMesh; setShowMesh(v); try { localStorage.setItem('kc.mesh3d', v ? '1' : '0') } catch { /* ignore */ } } },
-                { label: 'Mostrar tecidos', checked: showFabric, keep: true, title: 'Mostrar ou esconder a textura dos tecidos (no 3D e na textura)', onClick: () => { const v = !showFabric; setShowFabric(v); try { localStorage.setItem('kc.showFabric', v ? '1' : '0') } catch { /* ignore */ } } },
-                { label: 'Mostrar costuras', checked: showStitch, keep: true, title: 'Mostrar ou esconder as costuras (no 3D e na textura)', onClick: () => { const v = !showStitch; setShowStitch(v); try { localStorage.setItem('kc.showStitch', v ? '1' : '0') } catch { /* ignore */ } } }
+                { label: 'Malha 3D', checked: showMesh, keep: true, title: 'Mostrar ou esconder a malha (contornos) do modelo 3D sobre a textura', onClick: () => setShowMesh(!showMesh) },
+                { label: 'Mostrar tecidos', checked: showFabric, keep: true, title: 'Mostrar ou esconder a textura dos tecidos (no 3D e na textura)', onClick: () => setShowFabric(!showFabric) },
+                { label: 'Mostrar costuras', checked: showStitch, keep: true, title: 'Mostrar ou esconder as costuras (no 3D e na textura)', onClick: () => setShowStitch(!showStitch) }
               ]} />
             ) : (
               <>
                 <MenuList items={[
                   { label: 'Manga comprida', checked: longSleeves, keep: true, onClick: () => setLongSleeves(!longSleeves) },
-                  { label: 'Camisola por dentro dos calções', checked: tucked, keep: true, title: 'Só na pré-visualização', onClick: () => { const v = !tucked; setTucked(v); try { localStorage.setItem('kc.tucked', v ? '1' : '0') } catch { /* ignore */ } } },
+                  { label: 'Camisola por dentro dos calções', checked: tucked, keep: true, title: 'Só na pré-visualização', onClick: () => setTucked(!tucked) },
                   { label: 'Braçadeira', checked: !!ab.show, keep: true, title: 'Mostrar ou esconder a braçadeira de capitão no 3D', onClick: () => setAb({ show: !ab.show }) },
                   { label: 'Esconder calções', checked: view3d.hideShorts, keep: true, onClick: () => setView3d({ hideShorts: !view3d.hideShorts }) },
                   { label: 'Esconder meias', checked: view3d.hideSocks, keep: true, onClick: () => setView3d({ hideSocks: !view3d.hideSocks }) }
@@ -713,7 +691,7 @@ function EditorBody(): JSX.Element {
                 {() => (
                   <div className="pop-body">
                   <Row label="Luz"><Select value={view3d.preset} options={LIGHT_PRESETS} onChange={(preset) => setView3d({ preset })} /></Row>
-                  <Row label="Intensidade"><Slider value={light} min={0} max={100} onChange={(v) => { setLight(v); try { localStorage.setItem('kc.light2', String(v)) } catch { /* ignore */ } }} /></Row>
+                  <Row label="Intensidade"><Slider value={light} min={0} max={100} onChange={(v) => setLight(v)} /></Row>
                   <Row label="Ambiente"><Select value={view3d.env} options={ENVS} onChange={(env) => setView3d({ env })} /></Row>
                   <Row label="Fundo"><Select value={view3d.bg} options={[['', 'Escuro (da app)'], ['#2a2d36', 'Cinzento escuro'], ['#8a8d95', 'Cinzento'], ['#e9e9ec', 'Claro'], ['#ffffff', 'Branco'], ['#2f6b3a', 'Relva']]} onChange={(bg) => setView3d({ bg })} /></Row>
                     <div className="muted small">Só muda a pré-visualização; o jogo usa a sua própria luz.</div>

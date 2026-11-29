@@ -52,7 +52,6 @@ export function useKitRender({ kit, project, notify, mode, showNames, showFabric
   // preview name / numbers: a transparent overlay, rebuilt only when they change
   const ovSeq = useRef(0)
   useEffect(() => {
-    try { localStorage.setItem('kc.showNames', showNames ? '1' : '0'); localStorage.setItem('kc.sampleName', sampleName); localStorage.setItem('kc.sampleNum', sampleNum) } catch { /* ignore */ }
     if (!showNames || !kit) { setOverlay(undefined); return }
     setOverlay({ key: 'deco:' + ++ovSeq.current, img: decorationOverlay({ back: atlases.back, leg: atlases.leg, name: atlases.name, config: kit.config, playerName: sampleName, number: sampleNum, nameBelow: kit.numbers.nameBelow }) })
   }, [atlases, showNames, sampleName, sampleNum, kit?.config, kit?.numbers.nameBelow]) // eslint-disable-line react-hooks/exhaustive-deps

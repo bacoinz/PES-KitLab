@@ -166,6 +166,35 @@ return out.join(' | ')`),
     step(`return 'errors '+JSON.stringify(window.__errs)`),
     { quit: true }
   ],
+  // view preferences kept between sessions: change them in the View menu, read localStorage, reload the page, check they came back
+  prefs: () => [
+    step(`${OPEN}
+for(const k of ['kc.showStitch','kc.sampleName','kc.showNames','kc.v3.hs','kc.tucked']) localStorage.removeItem(k); return 'reset'`, 1500),
+    step(`const out=[]; const popBtn=()=>Array.from(document.querySelectorAll('.stage-bar button')).find(b=>/Vista/.test(b.innerText))
+const item=(re)=>Array.from(document.querySelectorAll('[role=menuitem]')).find(x=>re.test(x.innerText))
+popBtn().click(); await W(500)
+item(/Esconder calções/).click(); await W(300); item(/Camisola por dentro/).click(); await W(300)
+const name=document.querySelector('.np-name'); out.push('name input '+!!name)
+if(name){Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(name,'teste'); name.dispatchEvent(new Event('input',{bubbles:true})); await W(400)}
+document.body.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true})); await W(300)
+Array.from(document.querySelectorAll('.seg button')).find(b=>/Textura/.test(b.innerText)).click(); await W(1000); popBtn().click(); await W(500)
+item(/Mostrar costuras/).click(); await W(300)
+out.push('stored stitch='+localStorage.getItem('kc.showStitch')+' name='+localStorage.getItem('kc.sampleName')+' hideShorts='+localStorage.getItem('kc.v3.hs')+' tucked='+localStorage.getItem('kc.tucked'))
+return out.join(' | ')`),
+    { wait: 500, js: `(async()=>{setTimeout(()=>location.reload(),200); return 'reloading'})()` },
+    step(`${OPEN}
+const out=[]; const popBtn=()=>Array.from(document.querySelectorAll('.stage-bar button')).find(b=>/Vista/.test(b.innerText))
+const item=(re)=>Array.from(document.querySelectorAll('[role=menuitem]')).find(x=>re.test(x.innerText)); const tick=(re)=>{const i=item(re); return i?!!i.querySelector('.pi-tick svg'):'none'}
+popBtn().click(); await W(600)
+out.push('name after reload '+(document.querySelector('.np-name')||{}).value+' | hideShorts '+tick(/Esconder calções/)+' tucked '+tick(/Camisola por dentro/))
+document.body.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true})); await W(300)
+Array.from(document.querySelectorAll('.seg button')).find(b=>/Textura/.test(b.innerText)).click(); await W(1000); popBtn().click(); await W(500)
+out.push('costuras '+tick(/Mostrar costuras/))
+for(const k of ['kc.showStitch','kc.sampleName','kc.v3.hs','kc.tucked']) localStorage.removeItem(k)
+return out.join(' | ')`, 3000),
+    step(`return 'errors '+JSON.stringify(window.__errs)`),
+    { quit: true }
+  ],
   // flyouts and side panels: template, pattern/design pickers, collar, shirt model, add-layer menu, saved templates, number sets (search + favourites), fabric
   flyouts: () => [
     step(`${OPEN}\n${LAYERS}\nreturn 'layers '+L().length`, 1500),
