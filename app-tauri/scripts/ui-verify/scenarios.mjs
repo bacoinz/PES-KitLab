@@ -129,6 +129,43 @@ return out.join(' | ')`),
     step(`return 'errors '+JSON.stringify(window.__errs)`),
     { quit: true }
   ],
+  // 2D view: wheel zoom, fit button, hand-tool pan, select tool (pick, move, locked layers can't be picked, Escape), all through real pointer events on the canvas
+  view2d: () => [
+    step(`${OPEN}\n${LAYERS}\nreturn 'layers '+L().length`, 1500),
+    step(`const out=[]; const btnT=(re)=>Array.from(document.querySelectorAll('button')).find(x=>re.test(x.innerText)||re.test(x.title))
+Array.from(document.querySelectorAll('.seg button')).find(b=>/Textura/.test(b.innerText)).click(); await W(1500)
+const tv=document.querySelector('.texview'); const cv=tv.querySelector('canvas'); out.push('2d view '+!!cv)
+const hashC=()=>H(cv.toDataURL())
+const r=()=>cv.getBoundingClientRect()
+const fit=Math.min(r().width,r().height)/2048*0.96, ox=(r().width-2048*fit)/2, oy=(r().height-2048*fit)/2
+const px=(x,y)=>({clientX:r().left+ox+x*fit,clientY:r().top+oy+y*fit})
+const ptr=(t,x,y,o={})=>cv.dispatchEvent(new PointerEvent(t,{bubbles:true,cancelable:true,pointerId:1,button:0,...px(x,y),...o}))
+const snap=()=>JSON.stringify(L()); const diff=(a,b)=>{const A=JSON.parse(a),B=JSON.parse(b);return B.filter((l,i)=>JSON.stringify(l)!==JSON.stringify(A.find(x=>x.id===l.id))).map(l=>l.id)}
+const h0=hashC(); out.push('hash0 '+h0)
+// zoom with the wheel, then back with the fit button
+tv.dispatchEvent(new WheelEvent('wheel',{bubbles:true,cancelable:true,deltaY:-300,clientX:r().left+r().width/2,clientY:r().top+r().height/2})); await W(600)
+const h1=hashC(); out.push('zoomed changed '+(h1!==h0))
+btnT(/Ajustar à janela/).click(); await W(600); out.push('fit back same '+(hashC()===h0))
+// hand tool pan (default tool)
+btnT(/Mão/).click(); await W(200); ptr('pointerdown',1000,1000); ptr('pointermove',1000,1000,{clientX:r().left+ox+1000*fit+60,clientY:r().top+oy+1000*fit+40}); ptr('pointerup',1000,1000,{clientX:r().left+ox+1000*fit+60,clientY:r().top+oy+1000*fit+40}); await W(500)
+out.push('pan changed '+(hashC()!==h0)); btnT(/Ajustar à janela/).click(); await W(500)
+// select tool: pick the text layer (texture px 1024,1350) and drag it
+btnT(/Selecionar/).click(); await W(300)
+const a=snap(); ptr('pointerdown',1024,1350); await W(200)
+out.push('picked open row: '+(document.querySelector('.lrow.open')?document.querySelector('.lrow.open').innerText.slice(0,16):'none'))
+ptr('pointermove',1024,1350,{clientX:r().left+ox+1024*fit+50,clientY:r().top+oy+1350*fit+30}); await W(200)
+ptr('pointerup',1024,1350,{clientX:r().left+ox+1024*fit+50,clientY:r().top+oy+1350*fit+30}); await W(500)
+out.push('moved layers '+diff(a,snap()).join(','))
+// Escape clears the selection (the box leaves the canvas)
+const hSel=hashC(); window.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true})); await W(400); out.push('escape redraw '+(hashC()!==hSel))
+// a locked layer can't be picked
+const st=window.__kc.getState(); const mv=diff(a,snap())[0]; st.updateKit(st.activeSlot,(k)=>({...k,layers:k.layers.map(l=>l.id===mv?{...l,locked:true}:l)})); await W(500)
+const b=snap(); ptr('pointerdown',1024,1350); ptr('pointermove',1024,1350,{clientX:r().left+ox+1024*fit+80,clientY:r().top+oy+1350*fit}); ptr('pointerup',1024,1350,{clientX:r().left+ox+1024*fit+80,clientY:r().top+oy+1350*fit}); await W(500)
+out.push('locked '+mv+' moved? '+JSON.stringify(diff(b,snap())))
+return out.join(' | ')`),
+    step(`return 'errors '+JSON.stringify(window.__errs)`),
+    { quit: true }
+  ],
   // flyouts and side panels: template, pattern/design pickers, collar, shirt model, add-layer menu, saved templates, number sets (search + favourites), fabric
   flyouts: () => [
     step(`${OPEN}\n${LAYERS}\nreturn 'layers '+L().length`, 1500),

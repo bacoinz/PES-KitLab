@@ -31,7 +31,7 @@ npx tauri build --no-bundle           # exe em src-tauri/target/release/
 npm run dist                          # sobe patch, compila, copia para dist-portable/
 npm run dist:same                     # igual, sem subir a versão
 ```
-UI automática (cenários prontos: `node scripts/ui-verify/run.mjs [tabs rows layers menus draw drag kitlab flyouts] [--compare <pasta>]`, depois de `npm run dist:same`): `KC_SCRIPT=passos.json` (+ `KC_DATA=<pasta>`) corre passos `{wait, js, shot, quit}` e escreve `passos.json.log`; ganchos `window.__kc`, `window.__kcTest`, `window.__kcView`.
+UI automática (cenários prontos: `node scripts/ui-verify/run.mjs [tabs rows layers menus draw drag kitlab view2d flyouts] [--compare <pasta>]`, depois de `npm run dist:same`): `KC_SCRIPT=passos.json` (+ `KC_DATA=<pasta>`) corre passos `{wait, js, shot, quit}` e escreve `passos.json.log`; ganchos `window.__kc`, `window.__kcTest`, `window.__kcView`.
 
 ## Regras
 - **Estilo**: ficheiros de texto sem BOM (cuidado com `Set-Content -Encoding utf8` no PowerShell 5); textos novos na UI em português + entrada no `i18n-dict.ts`; mudar o formato de `KitDesign` = nova versão + `toVN`.
