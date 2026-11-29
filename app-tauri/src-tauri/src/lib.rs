@@ -299,7 +299,10 @@ async fn list_teams(app: AppHandle) -> R<Vec<TeamInfo>> {
             *st.teams.lock().unwrap() = t;
         }
         let mut t = st.teams.lock().unwrap().clone();
+        t.retain(|x| x.id <= crate::game::teams::REFEREE_BASE);
         if let Ok(store) = st.store() { t.extend(store.referee_teams()); }
+        // read_kit_file looks the referee sets' kits up here too
+        *st.teams.lock().unwrap() = t.clone();
         Ok(t)
     }).await
 }
