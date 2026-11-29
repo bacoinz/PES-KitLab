@@ -406,6 +406,24 @@ return out.join(' | ')`, 500),
     step(`return 'errors '+JSON.stringify(window.__errs)`),
     { quit: true }
   ],
+  // referee kit sets (listed as teams 990001-990008): open one, pick a competition for its first kit, save, "Importar para o jogo" writes content\referee and
+  // map_competitions.txt, then restore the original. The runner backs the game files up before and checks they are identical after.
+  referee: () => [
+    step(`${OPEN}\nreturn 'open ok'`, 1000),
+    step(`const out=[]; const st=window.__kc.getState(); await st.refreshTeams(); const t=window.__kc.getState().teams.find(x=>x.id===990001); out.push('referee team '+(t&&t.name)+' slots '+(t&&t.slots.map(s=>s.slot).join(',')))
+await window.__kc.getState().openTeam(t,{fromGame:false}); await W(2500)
+const p=window.__kc.getState().project; out.push('kits '+p.kits.map(k=>k.slot).join(',')+' shirt '+p.kits[0].colors.shirt)
+const groups=await window.kc.listCompGroups(); out.push('groups '+groups.length+' UCL '+JSON.stringify((groups.find(g=>g.name==='UCL')||{}).ids))
+window.__kc.getState().setProject(pp=>({...pp,kits:pp.kits.map((k,i)=>i===0?{...k,competition:'UCL'}:k)})); await W(500)
+return out.join(' | ')`, 500),
+    step(`const out=[]; localStorage.setItem('kc.kitlabWarned','1'); document.querySelector('.save-btn').click(); const t=await until(()=>window.__kc.getState().toast,30000); out.push('saved '+(t&&t.text)); await W(1500)
+window.__kc.setState({toast:null}); window.__kc.getState().exportTeams([990001]); const e=await until(()=>{const s=window.__kc.getState(); return !s.progress&&s.toast?s.toast:null},120000); out.push('export '+(e&&e.kind+': '+e.text))
+const snaps=await window.kc.listSnapshots(990001); out.push('versions '+snaps.map(s=>s.name+(s.active?'*':'')).join(' / '))
+return out.join(' | ')`, 500),
+    step(`const r=await window.kc.restoreOriginal(990001); const snaps=await window.kc.listSnapshots(990001); return 'restore '+JSON.stringify(r)+' versions '+snaps.map(s=>s.name+(s.active?'*':'')).join(' / ')`, 500),
+    step(`return 'errors '+JSON.stringify(window.__errs)`),
+    { quit: true }
+  ],
   // the texture analyser: a PNG file (KC_PICK_FILE), then a kit read from the game; analyse, merge rows, switch a row off, undo, apply to the kit
   analyzer: () => [
     step(`${OPEN}\nwindow.__kc.getState().setView('analyzer'); await W(1500); return 'analyzer view '+window.__kc.getState().view`, 1500),

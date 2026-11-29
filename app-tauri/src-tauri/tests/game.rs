@@ -209,14 +209,59 @@ fn export_competition_kit() {
 
 #[test]
 fn referee_texture_layout() {
-    if !has_game() { return; }
-    let dir = Path::new(GAME).join("SiderAddons/content/referee/ENG1/Asset/model/character/uniform/texture/#windx11");
-    for n in 1..=5 {
-        let b = fs::read(dir.join(format!("referee_{n}.ftex"))).unwrap();
-        let info = ftex_info(&b).unwrap();
-        println!("referee_{n}: {}x{} mips {}", info.width, info.height, info.mips);
-        let img = decode_ftex(&b, 0).unwrap();
-        println!("  {}x{}", img.width, img.height);
-        fs::write(out().join(format!("referee_{n}.png")), kitcreator_lib::store::encode_png(&img.data, img.width, img.height).unwrap()).unwrap();
+    let root = Path::new(r"C:\AI Projects\PES-KitCreator\RefKitServer Vol-10\content\referee_kit-server");
+    if !root.exists() { return; }
+    for pack in ["Nike Default", "EPL", "Adidas Classics"] {
+        let dir = root.join(pack).join("Asset/model/character/uniform/texture/#windx11");
+        for n in 1..=2 {
+            let b = fs::read(dir.join(format!("referee_{n}.ftex"))).unwrap();
+            let info = ftex_info(&b).unwrap();
+            println!("{pack} referee_{n}: {}x{} mips {}", info.width, info.height, info.mips);
+            let img = decode_ftex(&b, 1).unwrap();
+            fs::write(out().join(format!("ref_{}_{n}.png", pack.replace(' ', "_"))), kitcreator_lib::store::encode_png(&img.data, img.width, img.height).unwrap()).unwrap();
+        }
     }
+}
+
+#[test]
+fn export_referee_set() {
+    if !has_game() { return; }
+    let scr = out().join("fakegame_ref");
+    let _ = fs::remove_dir_all(&scr);
+    let sider = scr.join("SiderAddons");
+    copy("SiderAddons/sider.ini", &sider.join("sider.ini"));
+    copy("SiderAddons/content/kits/map.txt", &sider.join("content/kits/map.txt"));
+    copy("SiderAddons/content/SleeveBadge/map.txt", &sider.join("content/SleeveBadge/map.txt"));
+    copy("SiderAddons/content/referee/map_competitions.txt", &sider.join("content/referee/map_competitions.txt"));
+    let tex = "Asset/model/character/uniform/texture/#windx11";
+    for n in 1..=5 { copy(&format!("SiderAddons/content/referee/ENG1/{tex}/referee_{n}_srm.ftex"), &sider.join(format!("content/referee/ENG1/{tex}/referee_{n}_srm.ftex"))); }
+    let mut gi = GameIndex::build(Path::new(GAME), &out().join("index.json"), &|_| {}).unwrap();
+    gi.paths.sider_dir = Some(sider.clone());
+    gi.paths.kits_root = Some(sider.join("content/kits"));
+    let store = Store { data_dir: scr.join("data"), gi: Arc::new(RwLock::new(gi)) };
+
+    let w = 2048u32;
+    let kit: Vec<u8> = (0..w * w).flat_map(|_| [250u8, 220, 0, 255]).collect();
+    let t: TeamExport = serde_json::from_value(serde_json::json!({
+        "teamId": 990001, "teamName": "Árbitros 1", "league": "Kits de árbitro",
+        "kits": [
+            { "slot": "p1", "kit": { "width": w, "height": w, "blob": 0 }, "config": {}, "competition": "UCL" },
+            { "slot": "p2", "kit": { "width": w, "height": w, "blob": 0 }, "config": {} }
+        ]
+    })).unwrap();
+    store.export_team(&t, &[&kit], "{}", None, "DXT5", &|_| {}).unwrap();
+    let dest = sider.join(format!("content/referee/KitCreator_Árbitros_1/{tex}"));
+    let dest = if dest.exists() { dest } else { sider.join(format!("content/referee/KitCreator_Árbitros 1/{tex}")) };
+    assert!(dest.join("referee_1.ftex").exists() && dest.join("referee_2.ftex").exists());
+    assert!(dest.join("referee_1_srm.ftex").exists(), "srm copied from another referee kit");
+    let img = decode_ftex(&fs::read(dest.join("referee_1.ftex")).unwrap(), 0).unwrap();
+    assert!(img.data[0] > 200 && img.data[2] < 40);
+    let mp = read_text(&sider.join("content/referee/map_competitions.txt")).unwrap();
+    assert!(mp.contains("\r\n2, KitCreator_") && mp.contains("\r\n65535, KitCreator_"), "{mp}");
+
+    store.restore_original(990001).unwrap();
+    assert!(!dest.exists());
+    let orig = read_text(&Path::new(GAME).join("SiderAddons/content/referee/map_competitions.txt")).unwrap();
+    let now = read_text(&sider.join("content/referee/map_competitions.txt")).unwrap();
+    assert_eq!(now.replace("\r\n", "\n").trim_end(), orig.replace("\r\n", "\n").trim_end());
 }

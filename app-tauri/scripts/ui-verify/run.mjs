@@ -49,11 +49,12 @@ const walk = (d) => (fs.existsSync(d) ? fs.readdirSync(d, { withFileTypes: true 
 function gameGuard(out) {
   const gameRoot = JSON.parse(fs.readFileSync(path.join(root, 'KitCreatorData', 'settings.json'), 'utf8')).gameRoot
   const sider = path.join(gameRoot, 'SiderAddons')
-  const files = [path.join(sider, 'content', 'kits', 'map.txt'), path.join(sider, 'sider.ini')]
+  const files = [path.join(sider, 'content', 'kits', 'map.txt'), path.join(sider, 'content', 'kits', 'map_comp.txt'), path.join(sider, 'content', 'referee', 'map_competitions.txt'), path.join(sider, 'sider.ini')]
   const dirs = [path.join(sider, 'content', 'kits', 'KitCreator'), path.join(sider, 'livecpk', 'KitCreator')]
   const bak = path.join(out, 'game-backup'); fs.rmSync(bak, { recursive: true, force: true }); fs.mkdirSync(bak, { recursive: true })
   const rel = (f) => path.relative(sider, f)
-  const snap = () => { const m = new Map(); for (const f of files) if (fs.existsSync(f)) m.set(rel(f), sha(f)); for (const d of dirs) for (const f of walk(d)) m.set(rel(f), sha(f)); return m }
+  const refDirs = () => { const r = path.join(sider, 'content', 'referee'); return fs.existsSync(r) ? fs.readdirSync(r).filter((x) => x.startsWith('KitCreator_')).map((x) => path.join(r, x)) : [] }
+  const snap = () => { const m = new Map(); for (const f of files) if (fs.existsSync(f)) m.set(rel(f), sha(f)); for (const d of [...dirs, ...refDirs()]) for (const f of walk(d)) m.set(rel(f), sha(f)); return m }
   const before = snap()
   for (const [r] of before) { const dst = path.join(bak, r); fs.mkdirSync(path.dirname(dst), { recursive: true }); fs.copyFileSync(path.join(sider, r), dst) }
   return () => {
@@ -77,7 +78,7 @@ for (const n of names) {
   fs.cpSync(path.join(root, 'KitCreatorData'), data, { recursive: true }); fs.mkdirSync(saved, { recursive: true })
   fs.rmSync(file + '.log', { force: true })
   fs.mkdirSync(path.join(out, 'shots'), { recursive: true })
-  const check = n === 'export' ? gameGuard(out) : null
+  const check = n === 'export' || n === 'referee' ? gameGuard(out) : null
   fs.writeFileSync(file, JSON.stringify(scenarios[n]({ out, saved, root })))
   const env = { ...process.env, KC_SCRIPT: file, KC_DATA: data, KC_SAVE_DIR: saved, KC_PICK_FILE: path.join(saved, 'SL Benfica-p1.kitlab'), KC_PICK_FOLDER: path.join(saved, 'kitserver'), ...(n === 'analyzer' ? { KC_PICK_FILE: path.join(root, 'public', 'kit-template.png') } : {}) }
   spawnSync(exe, [], { cwd: path.dirname(exe), timeout: 900000, stdio: 'ignore', env })

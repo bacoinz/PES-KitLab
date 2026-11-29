@@ -152,6 +152,7 @@ export const useApp = create<State>((set, get) => ({
       // the team's real home kit is the best source for its colours
       const kitColors = await gameKitColors(team.id).catch(() => null)
       if (kitColors) colors = kitColors
+      else if (team.id >= 990000) colors = ['#f5d90a', '#111111', '#111111'] // referee sets: yellow shirt, black trim
       // derive colours from the team's current config when available
       const cfg = team.slots.find((s) => s.slot === 'p1')?.config
       if (!kitColors && cfg?.ShirtColor1 && /^#[0-9a-f]{6}$/i.test(cfg.ShirtColor1)) colors = [cfg.ShirtColor1, cfg.ShirtColor2 && cfg.ShirtColor2 !== cfg.ShirtColor1 ? cfg.ShirtColor2 : colors[1], colors[2]]

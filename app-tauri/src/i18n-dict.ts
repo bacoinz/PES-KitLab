@@ -1525,4 +1525,13 @@ export const DICT: Record<string, [string, string]> = {
   'Usar só em': ['Use only in', 'Usar solo en'],
   'Todas as competições': ['All competitions', 'Todas las competiciones'],
   'Num kit de competição o jogo só o usa nos jogos dessa competição (ex.: UCL). A lista vem dos badges de manga do Sider.': ['A competition kit is only used by the game in matches of that competition (e.g. UCL). The list comes from the Sider sleeve badges.', 'Una equipación de competición solo se usa en los partidos de esa competición (p. ej. UCL). La lista viene de los parches de manga de Sider.'],
+  'Kits de árbitro': ['Referee kits', 'Equipaciones de árbitro'],
+  'Árbitros 1': ['Referees 1', 'Árbitros 1'],
+  'Árbitros 2': ['Referees 2', 'Árbitros 2'],
+  'Árbitros 3': ['Referees 3', 'Árbitros 3'],
+  'Árbitros 4': ['Referees 4', 'Árbitros 4'],
+  'Árbitros 5': ['Referees 5', 'Árbitros 5'],
+  'Árbitros 6': ['Referees 6', 'Árbitros 6'],
+  'Árbitros 7': ['Referees 7', 'Árbitros 7'],
+  'Árbitros 8': ['Referees 8', 'Árbitros 8'],
 }

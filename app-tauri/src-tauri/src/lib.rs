@@ -298,7 +298,8 @@ async fn list_teams(app: AppHandle) -> R<Vec<TeamInfo>> {
             let t = load_teams(&gi.read().unwrap()).map_err(e2s)?;
             *st.teams.lock().unwrap() = t;
         }
-        let t = st.teams.lock().unwrap().clone();
+        let mut t = st.teams.lock().unwrap().clone();
+        t.extend(crate::game::teams::referee_teams());
         Ok(t)
     }).await
 }

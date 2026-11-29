@@ -34,6 +34,18 @@ pub struct TeamInfo {
     pub has_emblem: bool,
 }
 
+/// Referee kit sets are listed as teams with ids from here up (not game teams): `p1`..`p5` are referee_1..5.ftex.
+pub const REFEREE_BASE: u32 = 990000;
+pub const REFEREE_SETS: u32 = 8;
+
+pub fn referee_teams() -> Vec<TeamInfo> {
+    (1..=REFEREE_SETS).map(|n| TeamInfo {
+        id: REFEREE_BASE + n, name: format!("Árbitros {n}"), abbr: format!("ARB{n}"), league: "Kits de árbitro".into(), country: "Outros".into(), tier: Some(98),
+        kit_folder: None, managed_by_us: false, has_emblem: false,
+        slots: (1..=5).map(|k| KitSlotInfo { slot: format!("p{k}"), source: "referee".into(), file: None, config: None }).collect(),
+    }).collect()
+}
+
 const REC: usize = 1532;
 const NAME_OFF: usize = 368;
 const ABBR_OFF: usize = 882;

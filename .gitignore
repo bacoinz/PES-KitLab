@@ -18,3 +18,5 @@ CometKITpreviewer V1.01b/
 *.log
 .DS_Store
 Thumbs.db
+# third-party reference pack (196 MB), not part of the app
+RefKitServer Vol-10/

@@ -36,7 +36,7 @@ UI automática (cenários prontos: `node scripts/ui-verify/run.mjs [tabs rows la
 ## Regras
 - **Estilo**: ficheiros de texto sem BOM (cuidado com `Set-Content -Encoding utf8` no PowerShell 5); textos novos na UI em português + entrada no `i18n-dict.ts`; mudar o formato de `KitDesign` = nova versão + `toVN`.
 - O 2D é a fonte; o 3D só embrulha. A textura 2D nunca muda por causa do 3D.
-- Só se escreve o que é da app: secção KitCreator no fim de `map.txt` e de `map_comp.txt` (`content\kits`), `content\kits\KitCreator\…`, raiz `livecpk\KitCreator`, linha `cpk.root` no `sider.ini`. Dados em `KitCreatorData\` ao lado do exe (debug: `app-tauri/KitCreatorData` ou `KC_DATA`); o nome interno `KitCreatorData`/`pt.kitcreator.pes` não muda.
+- Só se escreve o que é da app: secção KitCreator no fim de `map.txt` e de `map_comp.txt` (`content\kits`) e de `content\referee\map_competitions.txt`, pastas `content\referee\KitCreator_*`, `content\kits\KitCreator\…`, raiz `livecpk\KitCreator`, linha `cpk.root` no `sider.ini`. Dados em `KitCreatorData\` ao lado do exe (debug: `app-tauri/KitCreatorData` ou `KC_DATA`); o nome interno `KitCreatorData`/`pt.kitcreator.pes` não muda.
 - `loadModel` devolve arrays em cache: nunca lhes fazer push.
 - **Testes**: depois de alterações podes correr a app (`KC_SCRIPT`) e testar a escrita de ficheiros sem pedir licença.
 - **Git/release**: depois de alterações podes fazer commit da versão sem pedir. Sempre que fizeres uma alteração e deres commit, gera uma nova versão da app (`npm run dist`, que remove a anterior de `dist-portable/`) para o utilizador testar. Push, tags e releases no GitHub só quando o utilizador disser. Cada alteração entra no `CHANGELOG.md`; este ficheiro mantém-se curto (sem histórico).

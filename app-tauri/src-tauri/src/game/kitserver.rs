@@ -156,6 +156,12 @@ pub fn write_our_section(text: &str, ours: &BTreeMap<u32, String>) -> String { w
 /// Same, for map files: `quote` writes `id, "folder"` (map.txt); without it `id, GROUP` (map_comp.txt and referee\map_competitions.txt,
 /// whose Lua patterns do not accept quotes).
 pub fn write_our_section_with(text: &str, ours: &BTreeMap<u32, String>, quote: bool) -> String {
+    let lines: Vec<String> = ours.iter().map(|(id, f)| if quote { format!("{id}, \"{f}\"") } else { format!("{id}, {f}") }).collect();
+    write_our_lines(text, &lines)
+}
+
+/// Replaces KitCreator's own section with these ready-made lines (several lines per id are fine, e.g. referee kits).
+pub fn write_our_lines(text: &str, lines: &[String]) -> String {
     let mut kept: Vec<String> = vec![];
     let mut skip = false;
     for l in text.replace('\r', "").split('\n') {
@@ -164,10 +170,10 @@ pub fn write_our_section_with(text: &str, ours: &BTreeMap<u32, String>, quote: b
         if !skip { kept.push(l.to_string()); }
     }
     while kept.last().map(|s| s.is_empty()).unwrap_or(false) { kept.pop(); }
-    if !ours.is_empty() {
+    if !lines.is_empty() {
         kept.push(String::new());
         kept.push(KC_BEGIN.into());
-        for (id, folder) in ours { kept.push(if quote { format!("{id}, \"{folder}\"") } else { format!("{id}, {folder}") }); }
+        kept.extend(lines.iter().cloned());
         kept.push(KC_END.into());
     }
     kept.join("\r\n") + "\r\n"
@@ -235,6 +241,7 @@ pub fn comp_groups_known(content: &Path) -> BTreeMap<String, Vec<u32>> {
         for line in read_text(&f).unwrap_or_default().lines() {
             let l = line.trim_start_matches('\u{feff}').split('#').next().unwrap_or("");
             if let Some(m) = RE.captures(l) {
+                if m[2].starts_with("KitCreator_") { continue; }
                 if let Ok(id) = m[1].parse::<u32>() {
                     let v = out.entry(m[2].to_string()).or_default();
                     if !v.contains(&id) { v.push(id); }

@@ -7,9 +7,9 @@
 //! so "restore original" = remove KitCreator's files/entries for that team.
 //! Every export becomes a snapshot in KitCreatorData\teams\<id>\snapshots\<snapId>\ (files + project + thumbnail).
 use crate::game::index::GameIndex;
-use crate::game::kitserver::{check_kits, comp_groups_known, default_kit_config, order_groups, parse_map, write_our_section_with, read_team_folder, read_text, write_our_section, KitConfig};
+use crate::game::kitserver::{write_our_lines, check_kits, comp_groups_known, default_kit_config, order_groups, parse_map, write_our_section_with, read_team_folder, read_text, write_our_section, KitConfig};
 use crate::game::tex::{encode_ftex, TexFormat};
-use crate::game::teams::{kit_tex_name, KIT_TEX_DIR};
+use crate::game::teams::{kit_tex_name, KIT_TEX_DIR, REFEREE_BASE};
 use anyhow::{anyhow, Context, Result};
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -20,6 +20,7 @@ use std::path::{Path, PathBuf};
 use std::sync::RwLock;
 
 const OUR_ROOT_NAME: &str = "KitCreator";
+const REF_TEX: &str = "Asset\\model\\character\\uniform\\texture\\#windx11";
 const EMBLEM_VARIANTS: [(&str, u32); 9] = [("", 128), ("_l", 256), ("_ll", 512), ("_b", 128), ("_b_l", 256), ("_b_ll", 512), ("_w", 128), ("_w_l", 256), ("_w_ll", 512)];
 
 pub fn safe_name(s: &str) -> String {
@@ -222,6 +223,7 @@ impl Store {
     /// Writes the kit-server layout (p1/, p2/, g1/… each with its textures + config.txt, plus order.ini / gk_order.ini).
     pub fn write_kits(&self, t: &TeamExport, blobs: &[&[u8]], default_format: &str, progress: &(dyn Fn(&str) + Sync), kits_dir: &Path) -> Result<()> {
         // every texture of every kit is encoded in parallel
+        if t.team_id >= REFEREE_BASE { return self.write_referee_kits(t, blobs, default_format, progress, kits_dir); }
         struct Job<'a> { path: PathBuf, img: ImgRef, fmt: TexFormat, label: &'a str }
         let mut jobs: Vec<Job> = vec![];
         for k in &t.kits {
@@ -314,8 +316,8 @@ impl Store {
         }
         let mut r = self.activate_snapshot(t.team_id, &snap_id)?;
         r.snapshot_id = Some(snap_id);
-        if let Some(h) = self.unlicensed_hint(t.team_id) { r.message = format!("{} · {}", r.message, h); }
-        if let Some(h) = self.extra_kits_hint(t) { r.message = format!("{} · {}", r.message, h); }
+        if t.team_id < REFEREE_BASE { if let Some(h) = self.unlicensed_hint(t.team_id) { r.message = format!("{} · {}", r.message, h); } }
+        if t.team_id < REFEREE_BASE { if let Some(h) = self.extra_kits_hint(t) { r.message = format!("{} · {}", r.message, h); } }
         Ok(r)
     }
 
@@ -323,6 +325,7 @@ impl Store {
     pub fn activate_snapshot(&self, team_id: u32, snap_id: &str) -> Result<ExportResult> {
         let dir = self.snap_dir(team_id, snap_id);
         let meta: SnapMeta = serde_json::from_slice(&fs::read(dir.join("meta.json")).context("versão não encontrada")?)?;
+        if team_id >= REFEREE_BASE { return self.activate_referee(team_id, &dir, &meta); }
         let league = if meta.league.is_empty() { "Equipas".to_string() } else { meta.league.clone() };
         let team = if meta.team_name.is_empty() { team_id.to_string() } else { meta.team_name.clone() };
         let rel = format!("{OUR_ROOT_NAME}\\{}\\{}", safe_name(&league), safe_name(&team));
@@ -343,11 +346,19 @@ impl Store {
         self.remove_our_files(team_id)?;
         self.set_state(team_id, &TeamState::default())?;
         self.rebuild_comp_section()?;
+        self.rebuild_referee_section()?;
         Ok(ExportResult { ok: true, message: "Equipa reposta com os kits originais".into(), folder: None, snapshot_id: None })
     }
 
     fn remove_our_files(&self, team_id: u32) -> Result<()> {
         let st = self.state(team_id);
+        if team_id >= REFEREE_BASE {
+            if let (Some(f), Ok(root)) = (st.folder, self.referee_root()) {
+                let p = root.join(&f);
+                if f.starts_with("KitCreator_") && p.exists() { fs::remove_dir_all(&p)?; }
+            }
+            return Ok(());
+        }
         let kr = self.kits_root()?;
         if let Some(f) = st.folder {
             let p = kr.join(&f);
@@ -360,6 +371,83 @@ impl Store {
                 if p.exists() { fs::remove_file(p)?; }
             }
         }
+        Ok(())
+    }
+
+    // ------------------------------------------------------------ referee kits (content\referee, referee.lua)
+    fn referee_root(&self) -> Result<PathBuf> {
+        let kr = self.kits_root()?;
+        Ok(kr.parent().unwrap_or(&kr).join("referee"))
+    }
+
+    /// referee_N_srm.ftex of any referee kit that is not ours (the game falls back to its own material when it is missing, but a real one is safer).
+    fn referee_srm(&self, n: u32) -> Option<Vec<u8>> {
+        let rd = fs::read_dir(self.referee_root().ok()?).ok()?;
+        rd.flatten().filter(|e| e.path().is_dir() && !e.file_name().to_string_lossy().starts_with("KitCreator_"))
+            .find_map(|e| fs::read(e.path().join(REF_TEX).join(format!("referee_{n}_srm.ftex"))).ok())
+    }
+
+    /// Snapshot layout of a referee set: referee_N.ftex (+ srm) and competitions.txt (one group per line, "default" = any competition).
+    fn write_referee_kits(&self, t: &TeamExport, blobs: &[&[u8]], default_format: &str, progress: &(dyn Fn(&str) + Sync), dir: &Path) -> Result<()> {
+        fs::create_dir_all(dir)?;
+        progress("A codificar as texturas do árbitro…");
+        let mut groups: Vec<String> = vec![];
+        for k in &t.kits {
+            let Some(n) = k.slot.strip_prefix('p').and_then(|s| s.parse::<u32>().ok()).filter(|n| (1..=5).contains(n)) else { continue };
+            let data = blobs.get(k.kit.blob).ok_or_else(|| anyhow!("textura em falta ({})", k.slot))?;
+            let fmt = match k.format.as_deref().unwrap_or(default_format) { "BC7" => TexFormat::Bc7, _ => TexFormat::Dxt5 };
+            fs::write(dir.join(format!("referee_{n}.ftex")), encode_ftex(data, k.kit.width, k.kit.height, fmt))?;
+            if let Some(b) = self.referee_srm(n) { fs::write(dir.join(format!("referee_{n}_srm.ftex")), b)?; }
+            let g = k.competition.as_deref().map(str::trim).filter(|c| !c.is_empty() && c.chars().all(|ch| ch.is_alphanumeric() || ch == '_' || ch == '-')).unwrap_or("default").to_string();
+            if !groups.contains(&g) { groups.push(g); }
+        }
+        fs::write(dir.join("competitions.txt"), groups.join("\r\n") + "\r\n")?;
+        Ok(())
+    }
+
+    fn activate_referee(&self, team_id: u32, dir: &Path, meta: &SnapMeta) -> Result<ExportResult> {
+        let name = format!("{OUR_ROOT_NAME}_{}", safe_name(&if meta.team_name.is_empty() { team_id.to_string() } else { meta.team_name.clone() }));
+        let dest = self.referee_root()?.join(&name).join(REF_TEX);
+        self.remove_our_files(team_id)?;
+        fs::create_dir_all(&dest)?;
+        for e in fs::read_dir(dir.join("kits"))?.flatten() {
+            let p = e.path();
+            if p.extension().map(|x| x == "ftex").unwrap_or(false) { fs::copy(&p, dest.join(e.file_name()))?; }
+        }
+        let groups = read_text(&dir.join("kits").join("competitions.txt")).unwrap_or_default().lines().map(|l| l.trim().to_string()).filter(|l| !l.is_empty()).collect();
+        self.set_state(team_id, &TeamState { active: Some(meta.id.clone()), folder: Some(name), groups })?;
+        self.rebuild_referee_section()?;
+        Ok(ExportResult { ok: true, message: format!("Kits de árbitro {} ativos no jogo", meta.team_name), folder: Some(dest.to_string_lossy().into()), snapshot_id: None })
+    }
+
+    /// Our section of content\referee\map_competitions.txt: `compId, KitCreator_<set>` for every active referee set
+    /// (several lines per id = the game draws one). "default" means id 65535 (any competition without its own kits).
+    fn rebuild_referee_section(&self) -> Result<()> {
+        let root = self.referee_root()?;
+        let mp = root.join("map_competitions.txt");
+        let known = comp_groups_known(root.parent().unwrap_or(&root));
+        let mut sets: Vec<(u32, TeamState)> = vec![];
+        if let Ok(rd) = fs::read_dir(self.teams_dir()) {
+            for e in rd.flatten() {
+                let Some(id) = e.file_name().to_string_lossy().parse::<u32>().ok().filter(|id| *id >= REFEREE_BASE) else { continue };
+                if let Some(s) = fs::read(e.path().join("state.json")).ok().and_then(|b| serde_json::from_slice::<TeamState>(&b).ok()) { sets.push((id, s)); }
+            }
+        }
+        sets.sort_by_key(|(id, _)| *id);
+        let mut lines: Vec<String> = vec![];
+        for (_, s) in sets {
+            let Some(folder) = s.folder.filter(|f| f.starts_with("KitCreator_")) else { continue };
+            for g in s.groups {
+                let ids: Vec<u32> = if g == "default" { vec![65535] } else { known.get(&g).cloned().unwrap_or_default() };
+                for id in ids { lines.push(format!("{id}, {folder}")); }
+            }
+        }
+        if lines.is_empty() && !mp.exists() { return Ok(()); }
+        let text = read_text(&mp).unwrap_or_else(|| "# referee kit map\r\n".into());
+        if lines.is_empty() && !text.contains(crate::game::kitserver::KC_BEGIN) { return Ok(()); }
+        self.backup_once(&mp, "map_competitions.txt")?;
+        let new = write_our_lines(&text, &lines);
+        if new != text { fs::write(&mp, new)?; }
         Ok(())
     }
 
@@ -380,6 +468,7 @@ impl Store {
         }
         if ours.is_empty() && !mp.exists() { return Ok(()); }
         let text = read_text(&mp).unwrap_or_else(|| "# competitions map\r\n".into());
+        if ours.is_empty() && !text.contains(crate::game::kitserver::KC_BEGIN) { return Ok(()); } // nothing of ours there: leave the file byte for byte
         self.backup_once(&mp, "map_comp.txt")?;
         let new = write_our_section_with(&text, &ours, false);
         if new != text { fs::write(&mp, new)?; }
