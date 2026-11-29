@@ -219,6 +219,45 @@ return out.join(' | ')`, 3000),
     step(`return 'errors '+JSON.stringify(window.__errs)`),
     { quit: true }
   ],
+  // the stage bar and the panel head: undo / redo / history, export and more menus (opened, nothing saved), slot tabs, add a kit, camera buttons, tab buttons, close
+  stage: () => [
+    step(`${OPEN}\n${LAYERS}\nreturn 'layers '+L().length`, 1500),
+    step(`const out=[]; const bar=()=>document.querySelector('.stage-bar'); const btn=(re,root=document)=>Array.from(root.querySelectorAll('button')).find(b=>re.test(b.title||'')||re.test(b.getAttribute('aria-label')||'')||re.test(b.innerText))
+const n0=L().length; out.push('undo disabled before edit '+btn(/Desfazer/,bar()).disabled)
+const st=window.__kc.getState(); st.updateKit(st.activeSlot,(k)=>({...k,layers:k.layers.slice(0,-1)})); await W(500)
+out.push('layers '+n0+'->'+L().length+' | undo enabled '+!btn(/Desfazer/,bar()).disabled)
+btn(/Desfazer/,bar()).click(); await W(500); out.push('after undo '+L().length+' | redo enabled '+!btn(/Refazer/,bar()).disabled)
+btn(/Refazer/,bar()).click(); await W(500); out.push('after redo '+L().length)
+btn(/Hist/,bar()).click(); await W(400); const items=document.querySelectorAll('.hist-item'); out.push('history items '+items.length+' first '+(items[0]?items[0].innerText.slice(0,24):'-'))
+if(items.length>1){items[items.length-1].click(); await W(500)} out.push('after jump '+L().length)
+document.body.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true})); await W(300); out.push('history closed '+!document.querySelector('.hist-pop'))
+return out.join(' | ')`),
+    step(`const out=[]; const bar=document.querySelector('.stage-bar'); const labels=()=>Array.from(document.querySelectorAll('[role=menuitem]')).map(x=>x.innerText.trim().replace(/\\n/g,' ')+(x.disabled?'(off)':'')).join(' / ')
+const pop=(re)=>Array.from(bar.querySelectorAll('button')).find(b=>re.test(b.innerText)||re.test(b.title))
+pop(/Exportar/).click(); await W(400); out.push('export: '+labels()); document.body.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true})); await W(300)
+pop(/Mais ações/).click(); await W(400); out.push('more: '+labels()); document.body.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true})); await W(300)
+out.push('save button '+(bar.querySelector('.save-btn').disabled?'disabled':'enabled'))
+return out.join(' | ')`),
+    step(`const out=[]; const slots=()=>window.__kc.getState().project.kits.map(k=>k.slot).join(','); const act=()=>window.__kc.getState().activeSlot
+const tabs=Array.from(document.querySelectorAll('.slot-tab')); out.push('slot tabs '+tabs.length+' active '+act())
+const other=tabs.find(t=>!t.classList.contains('active')); if(other){other.click(); await W(600); out.push('switched to '+act())}
+const sel=document.querySelector('.slot-add'); const opt=Array.from(sel.options).find(o=>o.value); out.push('add option '+(opt&&opt.value))
+if(opt){const before=slots(); Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(sel,opt.value); sel.dispatchEvent(new Event('change',{bubbles:true})); await W(800); out.push('kits '+before+' -> '+slots()+' active '+act())}
+return out.join(' | ')`),
+    step(`const out=[]; const tabs=document.querySelectorAll('.icon-tab'); const names=[]
+for(let i=0;i<tabs.length;i++){tabs[i].click(); await W(500); names.push(i+':'+(document.querySelector('.icon-tab.active')||{}).title)} out.push(names.join(' '))
+const cams=Array.from(document.querySelectorAll('.cam-buttons .icon-cam')); out.push('cam buttons '+cams.length)
+for(const c of cams.slice(0,7)){c.click(); await W(200)}
+const more=cams[cams.length-1]; more.click(); await W(400); out.push('extra cam row '+!!document.querySelector('.cam-buttons-2')+' buttons '+document.querySelectorAll('.cam-buttons-2 .icon-cam').length)
+const spin=Array.from(document.querySelectorAll('.cam-buttons-2 .icon-cam')).find(b=>/Rodar/.test(b.title)); if(spin){spin.click(); await W(500); out.push('spin on '+spin.classList.contains('active')); spin.click(); await W(300)}
+const ref=Array.from(document.querySelectorAll('.view-tools button')).find(b=>/referência/.test(b.title)); if(ref){ref.click(); await W(400); out.push('ref menu '+!!document.querySelector('[role=menu], .pop-menu, .pop-body')); document.body.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true})); await W(300)}
+return out.join(' | ')`),
+    step(`const out=[]; const bar=document.querySelector('.stage-bar'); const close=Array.from(bar.querySelectorAll('button')).find(b=>/Fechar|Voltar/.test(b.getAttribute('aria-label')||'')||/Voltar/.test(b.title)); out.push('close button '+!!close)
+close.click(); await W(1200); out.push('view '+window.__kc.getState().view)
+return out.join(' | ')`),
+    step(`return 'errors '+JSON.stringify(window.__errs)`),
+    { quit: true }
+  ],
   // flyouts and side panels: template, pattern/design pickers, collar, shirt model, add-layer menu, saved templates, number sets (search + favourites), fabric
   flyouts: () => [
     step(`${OPEN}\n${LAYERS}\nreturn 'layers '+L().length`, 1500),

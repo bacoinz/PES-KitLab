@@ -1,30 +1,14 @@
-import { askConfirm } from './dialogs'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useApp, PRESET_TEAM, USER_TPL_TEAM, LAYERSET_TEAM, stepTime } from '../state'
-import type { KitDesign, OverlayLayer, Asset, LogoPlacement, Fill, Logos } from '../model/design'
-import { describeStep } from './history'
-import { SLOT_LABEL, ALL_SLOTS, uid, contrastOn, slotOrder, solid, fillMain } from '../model/design'
-import { composeKit } from '../compositor/compose'
-import { loadAsset, rgbaToCanvas, canvasToDataUrl } from '../compositor/images'
-import { KitViewer, LIGHT_PRESETS, ENVS, CAMS, saveCam, resetCams, type CamView } from '../three/KitViewer'
-import { uvWireframe } from '../compositor/uvmesh'
-import { kitTemplate } from '../compositor/template'
-import { TexView, type Tool2D } from './TexView'
-import { Icon, type IconName } from './icons'
+import { useCallback, useMemo, useState } from 'react'
+import { useApp } from '../state'
+import { fillMain } from '../model/design'
+import { type CamView } from '../three/KitViewer'
 import { VectorEditor } from './VectorEditor'
-import { ColorCtx, type NamedColor } from './ColorPicker'
-import { exportKitlab, usePendingKitlab, type ParsedKitlab } from '../kitlab'
+import { ColorCtx } from './ColorPicker'
 import { KitlabImportModal } from './KitlabImportModal'
-import { RefMenu } from './ReferencePanel'
 import { uvToUnit } from '../analyze'
-import { ReferenceWindow } from './ReferenceWindow'
-import { useRef2, useReferenceInput } from './reference'
-import { layerBox, handleAt, hitLayer, toFrame, dragTo, boxOutline, type Zone2D, type DragStart } from './select2d'
-import { Section, Row, Slider, Select, pickColorTarget, TeamColors, Pop, MenuList } from './common'
-import { kitPreview3d } from '../previews'
-import type { NumberSet } from '@shared/ipc'
-import { type Tab, TAB_ICONS, TAB_SHORT, TABS, CLEAN_AREAS, type Fly, CAM_LABELS, type ListKey } from './editor/consts'
-import { stripLogos, partPalettes, partSpec } from './editor/helpers'
+import { type Zone2D } from './select2d'
+import { Section } from './common'
+import { type Tab } from './editor/consts'
 import type { TabCtx } from './editor/ctx'
 import { OriginTab } from './editor/OriginTab'
 import { LogosTab } from './editor/LogosTab'
@@ -35,6 +19,7 @@ import { SidePanel } from './editor/SidePanel'
 import { LayerContextMenu } from './editor/LayerContextMenu'
 import { LogoContextMenu } from './editor/LogoContextMenu'
 import { LayerSetsModal } from './editor/LayerSetsModal'
+import { useKitActions } from './editor/useKitActions'
 import { useViewPrefs } from './editor/useViewPrefs'
 import { useKitRender } from './editor/useKitRender'
 import { useEditorShortcuts } from './editor/useEditorShortcuts'
@@ -42,8 +27,15 @@ import { useStable } from './editor/useStable'
 import { ShirtTab } from './editor/ShirtTab'
 import { ShortsTab } from './editor/ShortsTab'
 import { SocksTab } from './editor/SocksTab'
-
-
+import { useStage } from './editor/useStage'
+import { usePickers } from './editor/usePickers'
+import { useOverlays } from './editor/useOverlays'
+import { useColorCtx } from './editor/useColorCtx'
+import { useLayerDims, usePartPalette } from './editor/useLayerDims'
+import { usePreviewKit } from './editor/usePreviewKit'
+import { PanelHead } from './editor/PanelHead'
+import { StageBar } from './editor/StageBar'
+import { Viewport } from './editor/Viewport'
 
 /** Shows the editor only when a project is open (the body below always has a kit, so its hooks never change between renders). */
 export function Editor(): JSX.Element {
@@ -51,166 +43,28 @@ export function Editor(): JSX.Element {
   return hasKit ? <EditorBody /> : <div className="pad">Nenhum projeto aberto.</div>
 }
 
+/** The editor: it owns what the panels share (the open kit, the open tab / layer / selection) and puts the pieces in place. */
 function EditorBody(): JSX.Element {
-  const { project, savedProject, activeSlot, setActiveSlot, updateKit, setProject, undo, redo, past, future, notify, saveProject, discardAll, setView } = useApp()
-  const jumpHistory = useApp((s) => s.jumpHistory)
-  const [licence, setLicence] = useState<string | null>(null)
-  useEffect(() => { setLicence(null); if (project && project.teamId >= 0) window.kc.licenceHint(project.teamId).then(setLicence).catch(() => undefined) }, [project?.teamId])
-  const [histOpen, setHistOpen] = useState(false)
-  useEffect(() => {
-    if (!histOpen) return
-    const close = (): void => setHistOpen(false)
-    window.addEventListener('pointerdown', close)
-    return () => window.removeEventListener('pointerdown', close)
-  }, [histOpen])
-  const [mode, setMode] = useState<'3d' | '2d'>('3d')
-  const [cam, setCam] = useState<{ view: CamView; n: number }>({ view: 'front', n: 0 })
-  const [spin, setSpin] = useState(false)
-  // 3D view settings (kept between sessions)
-  const { showNames, setShowNames, sampleName, setSampleName, sampleNum, setSampleNum, texBg, setTexBg, showTexBg, setShowTexBg, showFabric, setShowFabric, showStitch, setShowStitch, tucked, setTucked, showMesh, setShowMesh, showOutline, dev, light, setLight, view3d, setView3d, width, setWidth } = useViewPrefs()
-  const [savedFlash, setSavedFlash] = useState(false)
-  const [camMenu, setCamMenu] = useState(false)
-  // developer tool (Settings): save the camera as one of the preset views
-  const [devCam, setDevCam] = useState<CamView>('front')
-  const shot3d = useRef<(() => Promise<Blob | null>) | null>(null)
-  const setShot3d = useCallback((f: () => Promise<Blob | null>) => { shot3d.current = f }, [])
-  const [longSleeves, setLongSleeves] = useState(false)
-  const [busy, setBusy] = useState(false)
-  const [collars, setCollars] = useState<number[]>([])
-  const [numberSets, setNumberSets] = useState<NumberSet[]>([])
-  const [partPal, setPartPal] = useState<Record<string, string[]>>({})
-  const [openLayer, setOpenLayer] = useState<string | null>(null)
-  const [vecEdit, setVecEdit] = useState<string | null>(null) // vector layer open in the editor
-  const [texPick, setTexPick] = useState<{ kind: 'patterns' | 'graphics'; part: 'torso' | 'shorts' | 'socks'; category?: string; replace?: string } | null>(null)
-  const [collarShape, setCollarShape] = useState('')
-  // right-click menu of the layer list (copy / paste layers, also from one kit to another)
-  const [userTpl, setUserTpl] = useState<{ id: string; name: string; date: string; kit: KitDesign; assets: Record<string, Asset> }[] | null>(null) // open = side panel shown
-  const [tplImgs, setTplImgs] = useState<{ path: string; name: string; category: string }[]>([])
-  const loadUserTpls = (): void => {
-    window.kc.listTemplateImages().then(setTplImgs).catch(() => setTplImgs([]))
-    window.kc.listUserTemplates().then((l) => setUserTpl(l.map((j) => { try { return JSON.parse(j) } catch { return null } }).filter(Boolean).sort((a, b) => String(b.date).localeCompare(String(a.date))))).catch(() => setUserTpl([])) }
-  const [ctx, setCtx] = useState<{ x: number; y: number; layer?: string; part: 'torso' | 'shorts' | 'socks' } | null>(null)
-  const [copyColors, setCopyColors] = useState(false)
-  const [logoCtx, setLogoCtx] = useState<{ x: number; y: number; lp: LogoPlacement; set: (n: LogoPlacement) => void; key?: 'sponsors' | 'backSponsors' | 'sleeveBadges' | 'shortsSponsors' | 'socksSponsors'; i?: number } | null>(null)
-  useEffect(() => {
-    if (!logoCtx) return
-    const close = (): void => setLogoCtx(null)
-    window.addEventListener('pointerdown', close); window.addEventListener('blur', close)
-    return () => { window.removeEventListener('pointerdown', close); window.removeEventListener('blur', close) }
-  }, [logoCtx])
-  useEffect(() => {
-    if (!ctx) return
-    const close = (): void => setCtx(null)
-    window.addEventListener('pointerdown', close)
-    window.addEventListener('blur', close)
-    return () => { window.removeEventListener('pointerdown', close); window.removeEventListener('blur', close) }
-  }, [ctx])
-  type TexItem = { path: string; name: string; category: string }
-  const [texLib, setTexLib] = useState<{ root: string; items: TexItem[]; categories: string[] }>({ root: '', items: [], categories: [] })
-  useEffect(() => {
-    if (!texPick) return
-    const load = (): void => { window.kc.listTextures(texPick.kind).then(setTexLib).catch(() => undefined) }
-    load()
-    window.addEventListener('kc:library', load)
-    return () => window.removeEventListener('kc:library', load)
-  }, [texPick?.kind]) // eslint-disable-line react-hooks/exhaustive-deps
-  // free drawing: the stroke being drawn (committed as one undo step on release)
-  const [brushErase, setBrushErase] = useState(false)
-  const strokeRef = useRef<{ id: string; pts: number[]; w: number; color: string } | null>(null)
-  const [, setStrokeTick] = useState(0)
-  const [fly, setFly] = useState<Fly | null>(null)
-  // only one side panel at a time
-  useEffect(() => { if (fly) setTexPick(null) }, [fly])
-  useEffect(() => { if (texPick) setFly(null) }, [texPick])
+  const { project, savedProject, activeSlot, setActiveSlot, updateKit, setProject, notify, saveProject } = useApp()
+  const stage = useStage()
+  const prefs = useViewPrefs()
+  const pk = usePickers()
+  const ov = useOverlays(!!project)
   const [tab, setTab] = useState<Tab>('shirt')
-  const [kitlabFile, setKitlabFile] = useState<ParsedKitlab | null>(null)
-  const [setsOpen, setSetsOpen] = useState(false)
-  // a .kitlab chosen on a team card in the Teams screen
-  const pendingKitlab = usePendingKitlab((s) => s.file)
-  useEffect(() => { if (pendingKitlab && project) { setKitlabFile(pendingKitlab); usePendingKitlab.getState().set(null) } }, [pendingKitlab, project]) // eslint-disable-line react-hooks/exhaustive-deps
-  const refImg = useRef2((r) => r.img), refOv = useRef2((r) => r.overlay)
-  const reference = useMemo(() => (refImg ? { img: refImg, o: refOv } : null), [refImg, refOv])
-  useReferenceInput(useCallback((m: string) => useApp.getState().notify('err', m), []))
-  const teams = useApp((st) => st.teams)
-  const settings = useApp((st) => st.settings)
-  // fabric textures in the preview (the 3D uses the same texture; export always has them)
-  const canvas2d = useRef<HTMLCanvasElement>(null)
+  const [openLayer, setOpenLayer] = useState<string | null>(null) // the layer open in the list
+  const [sel, setSel] = useState<{ id: string; z: Zone2D } | null>(null) // the layer selected in the 2D view
   const kit = project?.kits.find((k) => k.slot === activeSlot) ?? project?.kits[0]
   const assets = useMemo(() => project?.assets ?? {}, [project?.assets])
-  const { tex, texV, atlases, sharedTexRef, setDbgTick, shineMap, reliefMap, sockCover, smallTex } = useKitRender({ kit, project, notify, mode, showNames, showFabric, showStitch, sampleName, sampleNum })
-  const go = useCallback((view: CamView, force = false) => setCam((c) => (c.view === view && !force ? c : { view, n: c.n + 1 })), [])
+  const { mode, go, setMode } = stage
+  const render = useKitRender({ kit, project, notify, mode, showNames: prefs.showNames, showFabric: prefs.showFabric, showStitch: prefs.showStitch, sampleName: prefs.sampleName, sampleNum: prefs.sampleNum })
+  const partPal = usePartPalette(kit, project)
+  const dims = useLayerDims(kit, project)
   const at = (view: CamView) => (e: React.PointerEvent): void => { e.stopPropagation(); go(view) }
-
-  useEffect(() => {
-    window.kc.listCollars().then(setCollars).catch(() => setCollars([]))
-    window.kc.listNumberSets().then(setNumberSets).catch(() => setNumberSets([]))
-  }, [])
-
-
-  const [tool, setTool] = useState<Tool2D>('hand')
-  // 2D select / transform tool
-  const [sel, setSel] = useState<{ id: string; z: Zone2D } | null>(null)
-  const dragRef = useRef<{ d: DragStart; recorded: boolean } | null>(null)
-  const [dims, setDims] = useState<Record<string, { w: number; h: number }>>({})
-  useEffect(() => {
-    for (const L of kit?.layers ?? []) {
-      const a = L.assetId && project?.assets[L.assetId]
-      if (L.kind !== 'image' || !a || dims[a.id]) continue
-      loadAsset(a).then((b) => setDims((d) => ({ ...d, [a.id]: { w: b.width, h: b.height } }))).catch(() => undefined)
-    }
-  }, [kit?.layers, project?.assets]) // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => {
-    const h = (e: KeyboardEvent): void => { if (e.key === 'Escape') setSel(null) }
-    window.addEventListener('keydown', h)
-    return () => window.removeEventListener('keydown', h)
-  }, [])
-  const [nsQ, setNsQ] = useState('')
-  const [favOnly, setFavOnly] = useState(false)
-  const [favs, setFavs] = useState<string[]>([])
-  useEffect(() => { window.kc.getSettings().then((s) => setFavs(((s as unknown as { favNumberSets?: string[] }).favNumberSets) ?? [])).catch(() => undefined) }, [])
-  const toggleFav = (id: string): void => {
-    const next = favs.includes(id) ? favs.filter((x) => x !== id) : [...favs, id]
-    setFavs(next)
-    window.kc.saveSettings({ favNumberSets: next } as never).catch(() => undefined)
-  }
-  const onPickColor = useCallback((hex: string) => {
-    navigator.clipboard?.writeText(hex).catch(() => undefined)
-    notify('ok', pickColorTarget(hex) ? `Cor ${hex} aplicada ao último campo de cor` : `Cor ${hex} copiada — clica num campo de cor para a usar`)
-  }, [notify])
-  // every colour already used by the team's kits, offered as swatches by all colour fields
-  const teamColors = useMemo(() => {
-    const set = new Set<string>()
-    const walk = (v: unknown): void => {
-      if (typeof v === 'string') { if (/^#[0-9a-f]{6}$/i.test(v)) set.add(v.toLowerCase()) }
-      else if (Array.isArray(v)) v.forEach(walk)
-      else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) if (k !== 'dataUrl') walk(x)
-    }
-    for (const k of project?.kits ?? []) walk([k.colors, k.fills, k.collar, k.cuffs, k.layers, k.armband, k.numbers])
-    return [...set].slice(0, 40)
-  }, [project?.kits])
-
-  // UV islands of the models the 3D view uses: the 2D view paints the background everywhere else
-  // the kit template (KIT Template.png): its parts are where the texture is used; the same for every kit
-  const [islands, setIslands] = useState<OffscreenCanvas | null>(null)
-  const [tplOutline, setTplOutline] = useState<OffscreenCanvas | null>(null)
-  // the 3D model's mesh (UV wireframe) over the texture
-  const [meshImg, setMeshImg] = useState<OffscreenCanvas | null>(null)
-  const collarId = Number(kit?.config.Collar ?? 66), shortsId = Number(kit?.config.ShortsModel ?? 1)
-  useEffect(() => { if (showMesh) uvWireframe(collarId, shortsId).then(setMeshImg).catch(() => setMeshImg(null)) }, [showMesh, collarId, shortsId])
-  useEffect(() => { kitTemplate().then((t) => { setIslands(t?.mask ?? null); setTplOutline(t?.outline ?? null) }) }, [])
-
-  const baseId = kit?.base.kind === 'image' ? kit.base.imageAssetId : undefined
-  useEffect(() => {
-    setPartPal({})
-    if (!baseId || !project?.assets[baseId]) return
-    loadAsset(project.assets[baseId]).then((b) => setPartPal(partPalettes(b)))
-  }, [baseId, project?.assets])
-
   const startDrag = useCallback((e: React.MouseEvent) => {
     e.preventDefault()
-    const x0 = e.clientX, w0 = width
+    const x0 = e.clientX, w0 = prefs.width
     let last = w0
-    const move = (ev: MouseEvent): void => { last = Math.max(360, Math.min(900, w0 + ev.clientX - x0)); setWidth(last) }
+    const move = (ev: MouseEvent): void => { last = Math.max(360, Math.min(900, w0 + ev.clientX - x0)); prefs.setWidth(last) }
     const up = (): void => {
       window.removeEventListener('mousemove', move)
       window.removeEventListener('mouseup', up)
@@ -218,524 +72,60 @@ function EditorBody(): JSX.Element {
     }
     window.addEventListener('mousemove', move)
     window.addEventListener('mouseup', up)
-  }, [width])
+  }, [prefs.width, prefs.setWidth]) // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!project || !kit) throw new Error('Editor without a project') // unreachable: Editor() checks first
 
-  const up = (fn: (k: KitDesign) => KitDesign): void => updateKit(kit.slot, fn)
-  const addAsset = (a: Asset): void => setProject((p) => ({ ...p, assets: { ...p.assets, [a.id]: a } }), false)
-  const setLayer = (id: string, fn: (l: OverlayLayer) => OverlayLayer): void => up((k) => ({ ...k, layers: k.layers.map((x) => (x.id === id ? fn(x) : x)) }))
-  // keyboard shortcuts (catalogue in ui/shortcuts.ts)
-  useEditorShortcuts({ kit, tab, setTab, go, setFly, sel, setSel, openLayer, setOpenLayer, dims, up, setLayer, setMode })
-  const setLogos = (fn: (l: Logos) => Logos): void => up((k) => ({ ...k, logos: fn(k.logos) }))
-  const setCfg = (key: string, v: number | string): void => up((k) => ({ ...k, config: { ...k.config, [key]: v } }))
-  const cfg = (key: string, d: number): number => { const v = Number(kit.config[key]); return kit.config[key] !== undefined && Number.isFinite(v) ? v : d }
-  const F = kit.fills ?? {}
-  const setFill = (part: 'shirt' | 'sleeves' | 'shorts' | 'socks', f: Fill): void => up((k) => ({ ...k, fills: { ...k.fills, [part]: f }, colors: { ...k.colors, [part]: fillMain(f, k.colors[part]) } }))
-  /** Swap one colour for another everywhere in this kit (layers, fills, collar, cuffs, armband, numbers…). */
-  const swapColor = (from: string, to: string): void => {
-    const f = from.toLowerCase()
-    const swap = (v: unknown): unknown => typeof v === 'string' ? (v.toLowerCase() === f ? to : v)
-      : Array.isArray(v) ? v.map(swap) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, k === 'dataUrl' || k === 'config' ? x : swap(x)])) : v
-    up((k) => swap(k) as KitDesign)
-  }
-  /** Every colour this kit uses, most used first. */
-  const kitPalette = useMemo(() => {
-    const n = new Map<string, number>()
-    const walk = (v: unknown, key = ''): void => {
-      if (typeof v === 'string') { if (/^#[0-9a-f]{6}$/i.test(v)) n.set(v.toLowerCase(), (n.get(v.toLowerCase()) ?? 0) + 1) }
-      else if (Array.isArray(v)) v.forEach((x) => walk(x))
-      else if (v && typeof v === 'object' && key !== 'config') for (const [k, x] of Object.entries(v)) if (k !== 'dataUrl') walk(x, k)
-    }
-    const visible = (l: OverlayLayer): boolean => l.visible && (!l.group || kit.layers.find((g) => g.id === l.group)?.visible !== false)
-    walk([kit.colors.shirt, kit.colors.sleeves, kit.colors.shorts, kit.colors.socks, kit.fills, kit.base.kind === 'template' ? [kit.collar, kit.cuffs?.style !== 'none' ? kit.cuffs : null] : null,
-      [kit.sleevePattern, kit.shortsPattern, kit.socksPattern].filter((p) => p.id !== 'none'), kit.layers.filter((l) => l.kind !== 'group' && visible(l))])
-    return [...n].sort((a, b) => b[1] - a[1]).map(([c]) => c)
-  }, [kit])
+  const { busy, up, addAsset, setLayer, setLogos, setCfg, cfg, setFill, swapColor, kitPalette, exportKitlabNow, doSave, addSlot, copyFrom, importAtlas, applyNumberSet, toOtherKits, ab, setAb } =
+    useKitActions({ kit, project, notify, setProject, updateKit, setActiveSlot, saveProject, numberSets: pk.numberSets })
+  useEditorShortcuts({ kit, tab, setTab, go, setFly: pk.setFly, sel, setSel, openLayer, setOpenLayer, dims, up, setLayer, setMode })
+  const { teamColors, onPickColor, colorCtx } = useColorCtx(kit, project, notify, swapColor)
+  const { PV, PVB, pvKit, pv3 } = usePreviewKit(kit, assets)
   const dirty = project !== savedProject
+  const F = kit.fills ?? {}
   const collarKey = JSON.stringify([kit.collar, kit.colors.shirt, F.shirt, kit.base.imageAssetId, kit.base.recolor, kit.layers.length])
 
-  const presetMode = project.teamId === PRESET_TEAM
-  const tplMode = project.teamId === USER_TPL_TEAM
-  const lsMode = project.teamId === LAYERSET_TEAM
-  const exportKitlabNow = async (): Promise<void> => {
-    try {
-      if (!localStorage.getItem('kc.kitlabWarned')) {
-        if (!(await askConfirm('O ficheiro .kitlab leva o emblema, a marca e todas as imagens deste kit. Logótipos e marcas oficiais podem ter direitos de autor: partilha-o só se tiveres esse direito. Exportar?', { ok: 'Exportar' }))) return
-        localStorage.setItem('kc.kitlabWarned', '1')
-      }
-    } catch { /* no storage: ask every time */ if (!(await askConfirm('O ficheiro .kitlab leva o emblema, a marca e todas as imagens deste kit. Logótipos e marcas oficiais podem ter direitos de autor: partilha-o só se tiveres esse direito. Exportar?', { ok: 'Exportar' }))) return }
-    try {
-      const r = await exportKitlab(project, kit, await window.kc.getVersion())
-      if (r.path) notify('ok', 'Kit exportado: ' + r.path)
-    } catch (e) { notify('err', String((e as Error).message ?? e)) }
-  }
-  const doSave = async (): Promise<void> => {
-    setBusy(true)
-    if (lsMode) {
-      try { await useApp.getState().saveLayerSet(); notify('ok', 'Camadas guardadas na biblioteca') } catch (e) { notify('err', String((e as Error).message ?? e)) } finally { setBusy(false) }
-      return
-    }
-    if (tplMode) {
-      try { await useApp.getState().saveUserTemplate(); notify('ok', 'Template guardado') } catch (e) { notify('err', String((e as Error).message ?? e)) } finally { setBusy(false) }
-      return
-    }
-    if (presetMode) {
-      // sandbox for the "new kit" templates: every kit here becomes the template of its type
-      try { await useApp.getState().savePresets(); notify('ok', 'Guardado: ' + project.kits.map((k) => SLOT_LABEL[k.slot] ?? k.slot).join(', ') + ' — usados nos kits novos') }
-      catch (e) { notify('err', String((e as Error).message ?? e)) }
-      finally { setBusy(false) }
-      return
-    }
-    try { await saveProject(); notify('ok', 'Alterações guardadas. Exporta para o jogo no ecrã Equipas.') }
-    catch (e) { notify('err', String((e as Error).message ?? e)) }
-    finally { setBusy(false) }
-  }
-  const addSlot = (slot: string): void => {
-    const src = project.kits.find((k) => k.slot === (slot.startsWith('g') ? 'g1' : 'p1')) ?? kit
-    const d = { ...JSON.parse(JSON.stringify(src)), slot } as KitDesign
-    setProject((p) => ({ ...p, kits: [...p.kits, d].sort((a, b) => slotOrder(a.slot, b.slot)) }))
-    setActiveSlot(slot)
-  }
-  const copyFrom = (slot: string, invert: boolean): void => {
-    const src = project.kits.find((k) => k.slot === slot)
-    if (!src) return
-    up((k) => {
-      const d = JSON.parse(JSON.stringify(src)) as KitDesign
-      d.slot = k.slot
-      // a game kit used as base has its crest / brand / sponsors printed into the texture: copying it would carry those
-      // along (and hiding the logo layers would not remove them). Erase the printed ones; the crests that were
-      // printed come back as layers so they can still be hidden or moved.
-      if (d.base.kind === 'image' && d.base.imageAssetId?.startsWith('game_')) {
-        const printed = d.base.clean ?? (d.base.cleanLogos ? CLEAN_AREAS.map((c) => c[0]) : [])
-        const all = CLEAN_AREAS.map((c) => c[0])
-        if (all.some((a) => !printed.includes(a))) {
-          d.base = { ...d.base, cleanLogos: undefined, clean: all }
-          if (!printed.includes('crest') && !d.logos.crest.enabled && d.logos.crest.assetId) d.logos.crest.enabled = true
-          if (!printed.includes('shorts') && !d.logos.shortsCrest.enabled && d.logos.shortsCrest.assetId) d.logos.shortsCrest.enabled = true
-        }
-      }
-      if (invert) {
-        const c = d.colors
-        d.colors = { ...c, shirt: c.shirt2, shirt2: c.shirt, sleeves: c.sleeves === c.shirt ? c.shirt2 : c.shirt, cuffs: c.shirt, collar: c.shirt, shorts: c.shorts2, shorts2: c.shorts, socks: c.socks2, socks2: c.socks }
-        d.fills = {}
-        for (const l of d.layers) if (l.color === c.shirt2) { l.color = c.shirt; l.fill = undefined }
-        d.numbers = { ...d.numbers, fill: contrastOn(d.colors.shirt) }
-      }
-      return d
-    })
-  }
-  const importAtlas = async (part: 'backAsset' | 'legAsset' | 'nameAsset'): Promise<void> => {
-    const f = await window.kc.pickFiles([{ name: 'Texturas', extensions: ['ftex', 'dds', 'png'] }])
-    if (!f[0]) return
-    const img = await window.kc.decodeImageFile(f[0])
-    if (!img) return notify('err', 'Não consegui ler o ficheiro')
-    const a: Asset = { id: uid(), name: f[0].split(/[\\/]/).pop()!, dataUrl: await canvasToDataUrl(rgbaToCanvas(img)) }
-    addAsset(a)
-    up((k) => ({ ...k, numbers: { ...k.numbers, mode: 'file', [part]: a.id } }))
-  }
-  /** Number/name textures from the kit-server sets or from any team in the game. */
-  const readSet = async (id: string, part: 'back' | 'leg' | 'name'): Promise<Asset | null> => {
-    let img = null
-    if (id.startsWith('team:')) img = await window.kc.readKitTexture(Number(id.slice(5)), 'p1', part, 0).catch(() => null)
-    else { const s = numberSets.find((x) => x.id === id); const path = s?.[part]; if (path) img = await window.kc.decodeImageFile(path) }
-    if (!img) return null
-    const a: Asset = { id: uid(), name: `${id} ${part}`, dataUrl: await canvasToDataUrl(rgbaToCanvas(img)) }
-    addAsset(a)
-    return a
-  }
-  const useNumberSet = async (id: string, target: 'both' | 'numbers' | 'name' | 'chest' | 'leg'): Promise<void> => {
-    if (target === 'chest' || target === 'leg') {
-      const a = await readSet(id, target === 'leg' ? 'leg' : 'back') ?? await readSet(id, 'back')
-      if (!a) return notify('err', 'Essa equipa não tem números')
-      up((k) => ({ ...k, numbers: { ...k.numbers, [target]: { ...partSpec(k, target), mode: 'file', asset: a.id } } }))
-      return
-    }
-    const ids: Partial<Record<'backAsset' | 'legAsset' | 'nameAsset', string>> = {}
-    if (target !== 'name') { const b = await readSet(id, 'back'); if (b) ids.backAsset = b.id; const l = await readSet(id, 'leg'); if (l) ids.legAsset = l.id }
-    if (target !== 'numbers') { const n = await readSet(id, 'name'); if (n) ids.nameAsset = n.id }
-    if (!Object.keys(ids).length) return notify('err', 'Essa equipa não tem esses ficheiros')
-    up((k) => ({ ...k, numbers: { ...k.numbers, mode: 'file', ...ids } }))
+  // what the tabs and panels get: stable callbacks, so memo'd components only re-render when their data changes
+  const sAt = useStable(at)
+  const sPv3 = useStable(pv3)
+  const listProps = useMemo(() => ({ openLayer, setOpenLayer, setCtx: ov.setCtx, setSetsOpen: ov.setSetsOpen, setTexPick: pk.setTexPick, setVecEdit: ov.setVecEdit, pv3: sPv3 }), [openLayer, sPv3, ov.setCtx, ov.setSetsOpen, pk.setTexPick, ov.setVecEdit])
+  const tctx: TabCtx = useMemo(() => ({ tab, kit, project, assets, atlases: render.atlases, up, setProject, setActiveSlot, notify, addAsset, go, setFly: pk.setFly, cfg, setCfg, at: sAt, setLayer, setFill }), [tab, kit, project, assets, render.atlases, up, setProject, setActiveSlot, notify, addAsset, go, pk.setFly, cfg, setCfg, sAt, setLayer, setFill])
+  const tabs: Record<Tab, JSX.Element> = {
+    origin: <OriginTab ctx={tctx} kitPalette={kitPalette} swapColor={swapColor} copyFrom={copyFrom} loadUserTpls={pk.loadUserTpls} exportKitlabNow={exportKitlabNow} setKitlabFile={ov.setKitlabFile} />,
+    shirt: <ShirtTab ctx={tctx} partPal={partPal} smallTex={render.smallTex} collarKey={collarKey} setTexPick={pk.setTexPick} setCollarShape={pk.setCollarShape} listProps={listProps} />,
+    shorts: <ShortsTab ctx={tctx} partPal={partPal} listProps={listProps} />,
+    socks: <SocksTab ctx={tctx} partPal={partPal} listProps={listProps} />,
+    armband: <Section title="Braçadeira de capitão" open onActivate={() => go('sleeve')}><ArmbandTab ctx={tctx} ab={ab} setAb={setAb} /></Section>,
+    logos: <LogosTab ctx={tctx} setLogoCtx={ov.setLogoCtx} toOtherKits={toOtherKits} />,
+    numbers: <NumbersTab ctx={tctx} importAtlas={importAtlas} sampleName={prefs.sampleName} sampleNum={prefs.sampleNum} />
   }
 
-
-
-  /**
-   * Layer list in the PES Master style: compact rows (eye · colour swatch · type icon · name · duplicate · delete),
-   * the top row is drawn on top, drag a row to move it (onto a group member = join that group), fixed rows at the
-   * bottom (base, collar, sleeves…) and the "Adicionar camada" grid. Clicking a row opens its settings below it.
-   */
-
-
-
-  // ---------------------------------------------------------------- flyout content
-
-  // ---------------------------------------------------------------- tabs
-  const clean = useMemo(() => kit.base.clean ?? (kit.base.cleanLogos ? CLEAN_AREAS.map((c) => c[0]) : []), [kit.base.clean, kit.base.cleanLogos])
-  const logos = kit.logos
-  // "add to the other kits": a sponsor / badge goes into the same list of every other kit of the team (not twice)
-  const toOtherKits = (key: ListKey, lp: LogoPlacement): void => {
-    if (!lp.assetId) return notify('err', 'Escolhe primeiro a imagem deste logo')
-    let n = 0
-    setProject((p) => ({ ...p, kits: p.kits.map((k) => {
-      if (k.slot === kit.slot) return k
-      const list = k.logos[key] ?? []
-      if (list.some((x) => x.assetId === lp.assetId)) return k
-      n++
-      return { ...k, logos: { ...k.logos, [key]: [...list, JSON.parse(JSON.stringify(lp))] } }
-    }) }))
-    setTimeout(() => notify('ok', n ? `Adicionado a ${n} kit(s)` : 'Os outros kits já o têm'), 0)
-  }
-  const toOthersBtn = (key: ListKey, lp: LogoPlacement): JSX.Element => <button className="btn tiny" title="Põe este logo também nos outros equipamentos da equipa (os que já o têm ficam como estão)" onClick={() => toOtherKits(key, lp)}>Adicionar aos outros kits</button>
-  // right-click on a logo row: copy its look, paste over another logo, duplicate (lists), add to the other kits
-  const logoMenu = (lp: LogoPlacement, set: (n: LogoPlacement) => void, key?: ListKey, i?: number) => ({
-    onContextMenu: (e: React.MouseEvent): void => { e.preventDefault(); e.stopPropagation(); setLogoCtx({ x: e.clientX, y: e.clientY, lp, set, key, i }) }
-  })
-  const listOf = (key: ListKey): LogoPlacement[] => logos[key] ?? []
-  const setList = (key: ListKey, list: LogoPlacement[]): void => setLogos((l) => ({ ...l, [key]: list }))
-
-  // stable versions of the callbacks the tabs get (memo'd tabs only re-render when their data changes)
-  const sUp = useStable(up), sAddAsset = useStable(addAsset), sCfg = useStable(cfg), sSetCfg = useStable(setCfg), sAt = useStable(at), sSetLayer = useStable(setLayer), sSetFill = useStable(setFill)
-  const sSwapColor = useStable(swapColor), sCopyFrom = useStable(copyFrom), sLoadUserTpls = useStable(loadUserTpls), sExportKitlab = useStable(exportKitlabNow), sImportAtlas = useStable(importAtlas)
-  const sToOthersBtn = useStable(toOthersBtn), sLogoMenu = useStable(logoMenu), sListOf = useStable(listOf), sSetList = useStable(setList)
-  const sToOtherKits = useStable(toOtherKits), sToggleFav = useStable(toggleFav), sApplyNumberSet = useStable(useNumberSet)
-  const sPv3 = useStable((...a: Parameters<typeof pv3>) => pv3(...a)) // pv3 is defined further down: called lazily
-  const listProps = useMemo(() => ({ openLayer, setOpenLayer, setCtx, setSetsOpen, setTexPick, setVecEdit, pv3: sPv3 }), [openLayer, sPv3])
-  const tctx: TabCtx = useMemo(() => ({ tab, kit, project, assets, atlases, up: sUp, setProject, setActiveSlot, notify, addAsset: sAddAsset, go, setFly, cfg: sCfg, setCfg: sSetCfg, at: sAt, setLayer: sSetLayer, setFill: sSetFill }), [tab, kit, project, assets, atlases, sUp, setProject, setActiveSlot, notify, sAddAsset, go, sCfg, sSetCfg, sAt, sSetLayer, sSetFill])
-  const originTab = <OriginTab ctx={tctx} licence={licence} kitPalette={kitPalette} swapColor={sSwapColor} copyFrom={sCopyFrom} loadUserTpls={sLoadUserTpls} exportKitlabNow={sExportKitlab} copyColors={copyColors} setCopyColors={setCopyColors} setKitlabFile={setKitlabFile} />
-
-  const ab = useMemo(() => kit.armband ?? { show: true, fill: solid(kit.colors.armband), text: 'C', textColor: '#111111', font: 'Arial Black' }, [kit.armband, kit.colors.armband])
-  // "Aplicar a todos os kits": the armband is the same in every kit of the team (changes go to all of them)
-  const setAb = (patch: Partial<typeof ab>): void => {
-    const next = { ...ab, ...patch }
-    if (next.all) setProject((p) => ({ ...p, kits: p.kits.map((k) => ({ ...k, armband: JSON.parse(JSON.stringify(next)) })) }))
-    else up((k) => ({ ...k, armband: next }))
-  }
-  const sSetAb = useStable(setAb)
-  const armbandBody = <ArmbandTab ctx={tctx} ab={ab} setAb={sSetAb} />
-  const armbandTab = <Section title="Braçadeira de capitão" open onActivate={() => go('sleeve')}>{armbandBody}</Section>
-
-  const shirtTab = <ShirtTab ctx={tctx} partPal={partPal} smallTex={smallTex} collarKey={collarKey} setTexPick={setTexPick} setCollarShape={setCollarShape} listProps={listProps} />
-
-  const shortsTab = <ShortsTab ctx={tctx} partPal={partPal} listProps={listProps} />
-
-  const lsh = kit.logoShine
-  const logosTab = <LogosTab ctx={tctx} lsh={lsh} clean={clean} logos={logos} listOf={sListOf} setList={sSetList} toOthersBtn={sToOthersBtn} logoMenu={sLogoMenu} />
-  const numbersTab = <NumbersTab ctx={tctx} importAtlas={sImportAtlas} sampleName={sampleName} sampleNum={sampleNum} />
-
-  const socksTab = <SocksTab ctx={tctx} partPal={partPal} listProps={listProps} />
-
-
-
-
-  // ---------------------------------------------------------------- side panels: graphics / patterns / base designs (3D previews)
-  const PV = useMemo(() => settings?.previewColors ?? ['#ff1493', '#39ff14', '#00e5ff'], [settings?.previewColors])
-  const PVB = settings?.previewBase ?? '#eeeeee'
-  const pvKit: KitDesign = useMemo(() => ({
-    ...kit, layers: [], fills: {}, fabrics: [], raglan: undefined, sleeveStitch: undefined,
-    colors: { ...kit.colors, shirt: PVB, sleeves: PVB, shorts: PVB, socks: PVB, cuffs: PVB, collar: '#cfcfcf' },
-    sleevePattern: { ...kit.sleevePattern, id: 'none' }, shortsPattern: { ...kit.shortsPattern, id: 'none' }, socksPattern: { ...kit.socksPattern, id: 'none' },
-    cuffs: { ...(kit.cuffs ?? { c1: PVB, c2: PVB, width: 60 }), style: 'none' }, collar: { style: 'solid', c1: '#cfcfcf', c2: PV[1], c3: PV[2] }
-  }), [kit, PV, PVB])
-  const pv3 = (L: OverlayLayer, P: 'torso' | 'shorts' | 'socks' | 'cuff' | 'side' | 'shoulder', key: string, base: KitDesign = kit): Promise<string> =>
-    kitPreview3d({ ...stripLogos(base), layers: [L] }, assets, P, key + JSON.stringify([base.colors, base.config.Collar, base.config.ShortsModel, base === pvKit ? PV : 0]))
-  // the grids show every design in the preview colours (Definições → Pré-visualizações) on a plain kit
-  // colour picker: "apply to all" swaps one colour everywhere in this kit; presets = kit + team colours
-  const colorCtx = {
-    applyAll: (from: string, to: string): void => {
-      swapColor(from, to)
-      notify('ok', `${from} → ${to} em todo o equipamento`)
-    },
-    presets: [
-      ...([['Camisola', kit.colors.shirt], ['Secundária', kit.colors.shirt2], ['Terciária', kit.colors.shirt3], ['Mangas', kit.colors.sleeves], ['Gola', kit.colors.collar], ['Calções', kit.colors.shorts], ['Meias', kit.colors.socks]] as [string, string][]).map(([name, color]) => ({ name: 'Kit · ' + name, color })),
-      ...teamColors.map((color) => ({ name: 'Equipa · ' + color, color }))
-    ] as NamedColor[]
-  }
   return (
     <ColorCtx.Provider value={colorCtx}>
-    {ctx && <LayerContextMenu ctx={tctx} menu={ctx} close={() => setCtx(null)} setSel={setSel} setOpenLayer={setOpenLayer} />}
-    {setsOpen && <LayerSetsModal ctx={tctx} onClose={() => setSetsOpen(false)} />}
-    {kitlabFile && <KitlabImportModal file={kitlabFile} onClose={() => setKitlabFile(null)} />}
-    {logoCtx && <LogoContextMenu ctx={tctx} menu={logoCtx} close={() => setLogoCtx(null)} toOtherKits={sToOtherKits} />}
-    {vecEdit && (() => {
-      const V = kit.layers.find((x) => x.id === vecEdit)
+    {ov.ctx && <LayerContextMenu ctx={tctx} menu={ov.ctx} close={() => ov.setCtx(null)} setSel={setSel} setOpenLayer={setOpenLayer} />}
+    {ov.setsOpen && <LayerSetsModal ctx={tctx} onClose={() => ov.setSetsOpen(false)} />}
+    {ov.kitlabFile && <KitlabImportModal file={ov.kitlabFile} onClose={() => ov.setKitlabFile(null)} />}
+    {ov.logoCtx && <LogoContextMenu ctx={tctx} menu={ov.logoCtx} close={() => ov.setLogoCtx(null)} toOtherKits={toOtherKits} />}
+    {ov.vecEdit && (() => {
+      const V = kit.layers.find((x) => x.id === ov.vecEdit)
       if (!V) return null
       // shapes in texture space are shown in the pen editor scaled to fill it, and put back when applied
       const uv = V.vspace === 'uv' ? uvToUnit(V.vpaths ?? []) : null
-      return <VectorEditor value={uv ? uv.paths : V.vpaths ?? []} color={fillMain(V.fill, V.color)} onClose={() => setVecEdit(null)} onApply={(vpaths) => { setLayer(V.id, (x) => ({ ...x, vpaths: uv ? uv.back(vpaths) : vpaths })); setVecEdit(null) }} />
+      return <VectorEditor value={uv ? uv.paths : V.vpaths ?? []} color={fillMain(V.fill, V.color)} onClose={() => ov.setVecEdit(null)} onApply={(vpaths) => { setLayer(V.id, (x) => ({ ...x, vpaths: uv ? uv.back(vpaths) : vpaths })); ov.setVecEdit(null) }} />
     })()}
     <div className="editor">
-      <aside className="panel" style={{ width }}>
-        <div className="panel-head">
-          <div className="team-title"><b>{project.teamName}</b>{!presetMode && !tplMode && !lsMode && <span className="muted">#{project.teamId}</span>}{dirty && <span className="dirty">● por guardar</span>}</div>
-          {lsMode && <div className="preset-banner">A editar um conjunto de camadas da biblioteca. Podes mudar, vetorizar (Converter em vetor), acrescentar e apagar camadas; "Guardar" grava as alterações no conjunto.</div>}
-          {tplMode && <div className="preset-banner">A editar um template guardado (sem emblema nem patrocinadores). "Guardar" grava as alterações no template.</div>}
-          {presetMode && <div className="preset-banner">Templates do kit novo: cada equipamento aqui (Principal, Alternativo, 3.º, 4.º, GR) é o template desse tipo. "Guardar" passa a usá-los nos kits novos, com as cores de cada equipa.</div>}
-          <div className="slot-tabs">
-            {project.kits.map((k) => (
-              <button key={k.slot} className={'slot-tab' + (k.slot === kit.slot ? ' active' : '')} onClick={() => setActiveSlot(k.slot)}>
-                <span className="swatch" style={{ background: fillMain(k.fills?.shirt, k.colors.shirt) }} />{SLOT_LABEL[k.slot] ?? k.slot}
-              </button>
-            ))}
-            <select className="slot-add" value="" onChange={(e) => e.target.value && addSlot(e.target.value)}>
-              <option value="">+ kit</option>
-              {ALL_SLOTS.filter((s) => !project.kits.some((k) => k.slot === s)).map((s) => <option key={s} value={s}>{SLOT_LABEL[s]}</option>)}
-            </select>
-          </div>
-          <div className="cat-tabs">
-            {TABS.map(([t, label, view]) => <button key={t} className={'icon-tab' + (tab === t ? ' active' : '')} title={label} aria-label={label} onClick={() => { setTab(t); go(view); setFly(null) }}><Icon name={TAB_ICONS[t]} size={18} /><span className="tab-l">{TAB_SHORT[t]}</span></button>)}
-          </div>
-        </div>
-        <div className="panel-scroll">
-          {tab === 'origin' ? originTab : tab === 'shirt' ? shirtTab : tab === 'shorts' ? shortsTab : tab === 'socks' ? socksTab : tab === 'logos' ? logosTab : tab === 'numbers' ? numbersTab : armbandTab}
-        </div>
+      <aside className="panel" style={{ width: prefs.width }}>
+        <PanelHead project={project} kit={kit} dirty={dirty} tab={tab} onTab={(t, view) => { setTab(t); go(view); pk.setFly(null) }} setActiveSlot={setActiveSlot} addSlot={addSlot} />
+        <div className="panel-scroll">{tabs[tab]}</div>
         <div className="resize-handle" onMouseDown={startDrag} title="Arrastar para redimensionar" />
       </aside>
 
-      <SidePanel ctx={tctx} texPick={texPick} setTexPick={setTexPick} userTpl={userTpl} setUserTpl={setUserTpl} tplImgs={tplImgs} texLib={texLib} setOpenLayer={setOpenLayer} loadUserTpls={sLoadUserTpls} pv3={sPv3} pvKit={pvKit} PV={PV} PVB={PVB} />
-      <FlyoutPanel ctx={tctx} fly={fly} collars={collars} collarShape={collarShape} setCollarShape={setCollarShape} smallTex={smallTex} collarKey={collarKey} numberSets={numberSets} nsQ={nsQ} setNsQ={setNsQ} favOnly={favOnly} setFavOnly={setFavOnly} favs={favs} toggleFav={sToggleFav} applyNumberSet={sApplyNumberSet} pvKit={pvKit} PV={PV} PVB={PVB} />
+      <SidePanel ctx={tctx} texPick={pk.texPick} setTexPick={pk.setTexPick} userTpl={pk.userTpl} setUserTpl={pk.setUserTpl} tplImgs={pk.tplImgs} texLib={pk.texLib} setOpenLayer={setOpenLayer} loadUserTpls={pk.loadUserTpls} pv3={sPv3} pvKit={pvKit} PV={PV} PVB={PVB} />
+      <FlyoutPanel ctx={tctx} fly={pk.fly} collars={pk.collars} collarShape={pk.collarShape} setCollarShape={pk.setCollarShape} smallTex={render.smallTex} collarKey={collarKey} numberSets={pk.numberSets} nsQ={pk.nsQ} setNsQ={pk.setNsQ} favOnly={pk.favOnly} setFavOnly={pk.setFavOnly} favs={pk.favs} toggleFav={pk.toggleFav} applyNumberSet={applyNumberSet} pvKit={pvKit} PV={PV} PVB={PVB} />
 
       <section className="stage">
-        <div className="stage-bar">
-          <div className="seg">
-            <button className={mode === '3d' ? 'active' : ''} onClick={() => setMode('3d')}>3D</button>
-            <button className={mode === '2d' ? 'active' : ''} onClick={() => setMode('2d')}>Textura</button>
-          </div>
-
-          <Pop label="Vista" icon="eye" title="Mostrar ou esconder partes, luz e fundo da pré-visualização">
-            {() => mode === '2d' ? (
-              <MenuList items={[
-                { label: 'Malha 3D', checked: showMesh, keep: true, title: 'Mostrar ou esconder a malha (contornos) do modelo 3D sobre a textura', onClick: () => setShowMesh(!showMesh) },
-                { label: 'Mostrar tecidos', checked: showFabric, keep: true, title: 'Mostrar ou esconder a textura dos tecidos (no 3D e na textura)', onClick: () => setShowFabric(!showFabric) },
-                { label: 'Mostrar costuras', checked: showStitch, keep: true, title: 'Mostrar ou esconder as costuras (no 3D e na textura)', onClick: () => setShowStitch(!showStitch) }
-              ]} />
-            ) : (
-              <>
-                <MenuList items={[
-                  { label: 'Manga comprida', checked: longSleeves, keep: true, onClick: () => setLongSleeves(!longSleeves) },
-                  { label: 'Camisola por dentro dos calções', checked: tucked, keep: true, title: 'Só na pré-visualização', onClick: () => setTucked(!tucked) },
-                  { label: 'Braçadeira', checked: !!ab.show, keep: true, title: 'Mostrar ou esconder a braçadeira de capitão no 3D', onClick: () => setAb({ show: !ab.show }) },
-                  { label: 'Esconder calções', checked: view3d.hideShorts, keep: true, onClick: () => setView3d({ hideShorts: !view3d.hideShorts }) },
-                  { label: 'Esconder meias', checked: view3d.hideSocks, keep: true, onClick: () => setView3d({ hideSocks: !view3d.hideSocks }) }
-                ]} />
-                <div className="pop-sep" />
-                <div className="pop-body">
-                  <label className="check"><input type="checkbox" checked={showNames} onChange={(e) => setShowNames(e.target.checked)} /> Nome e número</label>
-                  {showNames && (
-                    <>
-                      <Row label="Nome"><input className="np-name" value={sampleName} maxLength={16} onChange={(e) => setSampleName(e.target.value.toUpperCase().replace(/[^A-Z. ]/g, ''))} title="Nome de exemplo" /></Row>
-                      <Row label="Número"><input className="np-num" value={sampleNum} maxLength={2} onChange={(e) => setSampleNum(e.target.value.replace(/\D/g, ''))} title="Número de exemplo" /></Row>
-                    </>
-                  )}
-                </div>
-              </>
-            )}
-          </Pop>
-          <div className="grow" />
-          <button className="btn ghost" disabled={!past.length} onClick={undo} title="Desfazer (Ctrl+Z)" aria-label="Desfazer"><Icon name="undo" size={16} /></button>
-          <button className="btn ghost" disabled={!future.length} onClick={redo} title="Refazer (Ctrl+Y)" aria-label="Refazer"><Icon name="redo" size={16} /></button>
-          <span className="hist-wrap">
-            <button className={'btn ghost' + (histOpen ? ' active' : '')} disabled={!past.length && !future.length} onClick={() => setHistOpen(!histOpen)} title="Histórico: volta atrás ou para a frente nas alterações" aria-label="Histórico"><Icon name="history" size={16} /></button>
-            {histOpen && (() => {
-              const all = [...past, project, ...future]
-              const cur = past.length
-              const from = Math.max(0, all.length - 120)
-              return (
-                <div className="hist-pop" onPointerDown={(e) => e.stopPropagation()}>
-                  <div className="hist-head"><b>Histórico</b><span className="muted small">{all.length - 1} passos</span></div>
-                  <div className="hist-list">
-                    {all.slice(from).map((p, j) => {
-                      const i = from + j
-                      const t = stepTime.get(p)
-                      return (
-                        <button key={i} className={'hist-item' + (i === cur ? ' cur' : i > cur ? ' fut' : '')} onClick={() => jumpHistory(i)}>
-                          <span>{describeStep(i ? all[i - 1] : undefined, p)}</span>
-                          <span className="muted small">{t ? new Date(t).toLocaleTimeString().slice(0, 8) : ''}</span>
-                        </button>
-                      )
-                    }).reverse()}
-                  </div>
-                </div>
-              )
-            })()}
-          </span>
-          <Pop label="Exportar" icon="download" align="right" title="Guardar imagens e ficheiros deste kit">
-            {(close) => (
-              <MenuList close={close} items={[
-                { label: 'PNG da textura', icon: 'image', onClick: async () => {
-                  if (!kit) return
-                  const b = await (await composeKit(kit, project.assets)).convertToBlob({ type: 'image/png' })
-                  const p = await window.kc.saveFile(`${project.teamName}_${kit.slot}.png`, new Uint8Array(await b.arrayBuffer()))
-                  if (p) notify('ok', 'PNG guardado: ' + p)
-                } },
-                { label: 'PNG da vista 3D', icon: 'camera', disabled: mode !== '3d', hint: mode !== '3d' ? 'só em 3D' : undefined, title: 'Guarda a vista 3D atual como PNG (fundo transparente)', onClick: async () => {
-                  const b = await shot3d.current?.()
-                  if (!b) return
-                  const p = await window.kc.saveFile(`${project.teamName}_${kit.slot}_3d.png`, new Uint8Array(await b.arrayBuffer()))
-                  if (p) notify('ok', 'Imagem guardada: ' + p)
-                } },
-                'sep',
-                { label: 'Ficheiro .kitlab…', icon: 'upload', title: 'Grava este equipamento com tudo o que usa num único ficheiro', onClick: exportKitlabNow }
-              ]} />
-            )}
-          </Pop>
-          <Pop iconOnly icon="more" title="Mais ações" align="right">
-            {(close) => (
-              <MenuList close={close} items={[
-                { label: 'Descartar alterações', icon: 'refresh', disabled: !dirty || !savedProject, title: 'Volta ao último estado guardado', onClick: async () => { if (await askConfirm('Descartar todas as alterações por guardar desta equipa?', { ok: 'Descartar', danger: true })) discardAll() } },
-                'sep',
-                { label: 'Eliminar este kit…', icon: 'trash', danger: true, disabled: project.kits.length < 2, title: 'Apaga este equipamento da equipa', onClick: async () => {
-                  if (!(await askConfirm(`Eliminar o equipamento ${SLOT_LABEL[kit.slot] ?? kit.slot}? (Só fica definitivo quando guardares.)`, { ok: 'Eliminar', danger: true }))) return
-                  setProject((p) => ({ ...p, kits: p.kits.filter((k) => k.slot !== kit.slot) }))
-                  setActiveSlot(project.kits.find((k) => k.slot !== kit.slot)!.slot)
-                } }
-              ]} />
-            )}
-          </Pop>
-          <button className="btn primary save-btn" disabled={busy || !dirty} onClick={async () => { await doSave(); if (useApp.getState().toast?.kind !== 'err') { setSavedFlash(true); setTimeout(() => setSavedFlash(false), 1600) } }}>
-            {busy ? 'A guardar…' : savedFlash ? <><Icon name="check" size={14} /> Guardado</> : 'Guardar'}
-          </button>
-          <button className="btn ghost" aria-label="Fechar o editor" onClick={() => setView(presetMode ? 'settings' : tplMode || lsMode ? 'library' : 'teams')} title={presetMode ? 'Voltar às Definições' : tplMode || lsMode ? 'Voltar à Biblioteca' : 'Voltar às equipas'}><Icon name="close" size={15} /></button>
-        </div>
-        <div className="viewport">
-          {mode === '3d'
-            ? <KitViewer texture={tex} version={texV} sharedTexture={() => sharedTexRef.current} collar={cfg('Collar', 66)} longSleeves={longSleeves} shortsModel={cfg('ShortsModel', 1)} camera={cam} armband={!!ab.show} tucked={tucked} tight={cfg('TightKit', 1) === 1} kappa={cfg('ShortSleevesModel', 1) === 2} shine={kit.shine ?? 0} shineMap={shineMap} relief={reliefMap} autoRotate={spin} snapshot={setShot3d} light={light} lightPreset={view3d.preset} env={view3d.env} background={view3d.bg || null} hideShorts={view3d.hideShorts} hideSocks={view3d.hideSocks} sockKnit={!!kit.socksFabric && showFabric} sockScale={kit.socksFabric?.scale ?? 100} sockStrength={Math.round(((kit.socksFabric?.opacity ?? 0.1) / 0.1) * 100)} sockMix={kit.socksFabric?.mix ?? 50} sockCover={sockCover} />
-            : <TexView reference={reference} tex={tex} version={texV} bg={texBg} showBg={showTexBg} islands={islands} outline={showMesh ? meshImg : showOutline ? tplOutline : null} tool={tool} setTool={setTool} onPick={onPickColor} onDebug={() => setDbgTick((t) => t + 1)}
-              onBrush={(e) => {
-                if (e.type === 'down') {
-                  // paint into the open drawing layer, or start a new one
-                  let L = kit.layers.find((l) => l.id === openLayer && l.kind === 'freeform')
-                  if (!L) {
-                    L = { id: uid(), kind: 'freeform', part: 'torso', visible: true, opacity: 1, color: kit.colors.shirt2, size: 24, strokes: [] }
-                    const nl = L
-                    up((k) => ({ ...k, layers: [...k.layers, nl] }))
-                    setOpenLayer(L.id)
-                  }
-                  strokeRef.current = { id: L.id, pts: [Math.round(e.x), Math.round(e.y)], w: L.size ?? 24, color: fillMain(L.fill, L.color) }
-                  setStrokeTick((t) => t + 1)
-                } else if (e.type === 'move' && strokeRef.current) {
-                  const p = strokeRef.current.pts, lx = p[p.length - 2], ly = p[p.length - 1]
-                  if (Math.hypot(e.x - lx, e.y - ly) < 2) return
-                  p.push(Math.round(e.x), Math.round(e.y))
-                  setStrokeTick((t) => t + 1)
-                } else if (e.type === 'up' && strokeRef.current) {
-                  const st = strokeRef.current
-                  strokeRef.current = null
-                  setLayer(st.id, (x) => ({ ...x, strokes: [...(x.strokes ?? []), { pts: st.pts, w: st.w, ...(brushErase ? { erase: true } : {}) }] }))
-                  setStrokeTick((t) => t + 1)
-                }
-              }}
-              onSelect={(e) => {
-                const dimOf = (id: string): { w: number; h: number } | undefined => dims[id]
-                if (e.type === 'down') {
-                  const cur = sel && kit.layers.find((l) => l.id === sel.id)
-                  if (cur && sel) {
-                    const b = layerBox(cur, dimOf)
-                    const h = b && handleAt(b, sel.z, cur, e.x, e.y, e.tol)
-                    if (b && h) { const [fx, fy] = toFrame(sel.z, cur, e.x, e.y); dragRef.current = { d: { L: cur, z: sel.z, h, fx, fy, box: b }, recorded: false }; return }
-                  }
-                  // locked layers (or members of a locked group) can't be picked in the 2D view
-                  const hit = hitLayer(kit.layers.filter((l) => !l.locked && !(l.group && kit.layers.find((g) => g.id === l.group)?.locked)), e.x, e.y, dimOf)
-                  if (!hit) { setSel(null); return }
-                  setSel({ id: hit.L.id, z: hit.z })
-                  setOpenLayer(hit.L.id)
-                  const b = layerBox(hit.L, dimOf)!
-                  const [fx, fy] = toFrame(hit.z, hit.L, e.x, e.y)
-                  dragRef.current = { d: { L: hit.L, z: hit.z, h: 'move', fx, fy, box: b }, recorded: false }
-                } else if (e.type === 'move' && dragRef.current) {
-                  const r = dragRef.current
-                  const patch = dragTo(r.d, e.x, e.y, e.shift)
-                  // one undo step per drag
-                  setProject((p) => ({ ...p, kits: p.kits.map((k) => (k.slot === kit.slot ? { ...k, layers: k.layers.map((x) => (x.id === r.d.L.id ? { ...x, ...patch } : x)) } : k)) }), !r.recorded)
-                  r.recorded = true
-                } else dragRef.current = null
-              }}
-              overlay={(g, sc) => {
-                const st = strokeRef.current
-                if (st && st.pts.length >= 2) {
-                  // live preview of the stroke being drawn
-                  g.save()
-                  g.lineCap = g.lineJoin = 'round'
-                  g.lineWidth = st.w
-                  g.strokeStyle = g.fillStyle = brushErase ? 'rgba(128,128,128,0.6)' : st.color
-                  g.beginPath(); g.moveTo(st.pts[0], st.pts[1])
-                  for (let i = 2; i < st.pts.length; i += 2) g.lineTo(st.pts[i], st.pts[i + 1])
-                  if (st.pts.length === 2) { g.arc(st.pts[0], st.pts[1], st.w / 2, 0, Math.PI * 2); g.fill() } else g.stroke()
-                  g.restore()
-                }
-                const L = sel && kit.layers.find((l) => l.id === sel.id)
-                if (!L || !sel || tool !== 'select') return
-                const b = layerBox(L, (id) => dims[id])
-                if (!b) return
-                const o = boxOutline(b, sel.z, L)
-                g.save()
-                g.lineWidth = 1.5 / sc
-                g.strokeStyle = '#2fbf71'
-                g.setLineDash([6 / sc, 4 / sc])
-                g.beginPath(); o.pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); g.stroke()
-                g.setLineDash([])
-                const top: [number, number] = [(o.pts[0][0] + o.pts[1][0]) / 2, (o.pts[0][1] + o.pts[1][1]) / 2]
-                g.beginPath(); g.moveTo(...top); g.lineTo(...o.rot); g.stroke()
-                g.fillStyle = '#fff'
-                const hs = 9 / sc
-                for (const [x, y] of o.pts) { g.fillRect(x - hs / 2, y - hs / 2, hs, hs); g.strokeRect(x - hs / 2, y - hs / 2, hs, hs) }
-                g.beginPath(); g.arc(o.rot[0], o.rot[1], hs * 0.6, 0, Math.PI * 2); g.fill(); g.stroke()
-                g.restore()
-              }} />}
-          <TeamColors colors={teamColors} />
-          <ReferenceWindow picking={mode === '2d' && tool === 'picker'} onPick={onPickColor} />
-          <div className="view-tools">
-            <Pop iconOnly icon="image" title="Imagem de referência: carregar de um ficheiro ou de um endereço da net, mostrar / esconder">{() => <RefMenu />}</Pop>
-            {mode === '3d' && (
-              <Pop iconOnly icon="sun" title="Luz, ambiente e fundo da pré-visualização">
-                {() => (
-                  <div className="pop-body">
-                  <Row label="Luz"><Select value={view3d.preset} options={LIGHT_PRESETS} onChange={(preset) => setView3d({ preset })} /></Row>
-                  <Row label="Intensidade"><Slider value={light} min={0} max={100} onChange={(v) => setLight(v)} /></Row>
-                  <Row label="Ambiente"><Select value={view3d.env} options={ENVS} onChange={(env) => setView3d({ env })} /></Row>
-                  <Row label="Fundo"><Select value={view3d.bg} options={[['', 'Escuro (da app)'], ['#2a2d36', 'Cinzento escuro'], ['#8a8d95', 'Cinzento'], ['#e9e9ec', 'Claro'], ['#ffffff', 'Branco'], ['#2f6b3a', 'Relva']]} onChange={(bg) => setView3d({ bg })} /></Row>
-                    <div className="muted small">Só muda a pré-visualização; o jogo usa a sua própria luz.</div>
-                  </div>
-                )}
-              </Pop>
-            )}
-          </div>
-          {mode === '3d' && (
-            <div className="cam-buttons">
-              {([['all', 'Kit completo', 'kit'], ['front', 'Camisola (frente)', 'base'], ['back', 'Camisola (costas)', 'back'], ['sleeve', 'Mangas', 'sleeves'], ['collar', 'Gola', 'collar'], ['shorts', 'Calções', 'shorts'], ['socks', 'Meias', 'sock']] as [CamView, string, IconName][]).map(([v, label, ic]) => <button key={v} className={'icon-cam' + (cam.view === v ? ' active' : '')} title={label} onClick={() => { setSpin(false); go(v, true) }}><Icon name={ic} size={18} /></button>)}
-              <span className="cam-sep" />
-              <button className={'icon-cam' + (camMenu ? ' active' : '')} title="Câmara: mais vistas, rodar, luz e imagem" onClick={() => setCamMenu(!camMenu)}><Icon name="camera" size={18} /></button>
-            </div>
-          )}
-          {mode === '3d' && camMenu && (
-            <div className="cam-buttons cam-buttons-2">
-              {([['threeL', '¾ esquerda', 'rotL'], ['side', 'Lado esquerdo', 'sideL'], ['threeBack', '¾ costas', 'back'], ['sideR', 'Lado direito', 'sideR'], ['threeR', '¾ direita', 'rotR']] as [CamView, string, IconName][]).map(([v, label, ic]) => <button key={v} className={'icon-cam' + (cam.view === v ? ' active' : '')} title={label} onClick={() => { setSpin(false); go(v, true) }}><Icon name={ic} size={18} /></button>)}
-              <button className={'icon-cam' + (spin ? ' active' : '')} title="Rodar o equipamento sem parar" onClick={() => setSpin(!spin)}><Icon name="spin" size={18} /></button>
-              {dev && (
-                <Pop iconOnly icon="gear" title="Desenvolvedor: guardar vistas 3D" align="right">
-                  {() => (
-                    <div className="pop-body">
-                      <div className="muted small">Põe a câmara como queres (arrasta e usa a roda), escolhe o preset e guarda. Fica a valer neste computador.</div>
-                      <Row label="Preset"><Select value={devCam} options={(Object.keys(CAMS) as CamView[]).map((k) => [k, CAM_LABELS[k]] as [string, string])} onChange={(v) => setDevCam(v as CamView)} /></Row>
-                      <div className="btn-row">
-                        <button className="btn small primary" onClick={() => {
-                          const v = (window as unknown as { __kcGetView?: () => [[number, number, number], [number, number, number]] | null }).__kcGetView?.()
-                          if (!v) { notify('err', 'Abre a vista 3D primeiro'); return }
-                          saveCam(devCam, v[0], v[1]); notify('ok', 'Vista guardada: ' + CAM_LABELS[devCam])
-                        }}>Guardar a vista atual</button>
-                        <button className="btn small" onClick={() => { setSpin(false); go(devCam, true) }}>Ver o preset</button>
-                      </div>
-                      <div className="btn-row">
-                        <button className="btn small" onClick={() => { void navigator.clipboard.writeText(JSON.stringify(CAMS)); notify('ok', 'Vistas copiadas (JSON)') }}>Copiar todas (JSON)</button>
-                        <button className="btn small ghost" onClick={() => { resetCams(); go(devCam, true); notify('ok', 'Vistas repostas') }}>Repor predefinidas</button>
-                      </div>
-                    </div>
-                  )}
-                </Pop>
-              )}
-            </div>
-          )}
-        </div>
+        <StageBar stage={stage} prefs={prefs} project={project} kit={kit} ab={ab} setAb={setAb} busy={busy} dirty={dirty} doSave={doSave} exportKitlabNow={exportKitlabNow} />
+        <Viewport stage={stage} prefs={prefs} kit={kit} ab={ab} render={render} cfg={cfg} openLayer={openLayer} setOpenLayer={setOpenLayer} sel={sel} setSel={setSel} dims={dims} teamColors={teamColors} onPickColor={onPickColor} />
       </section>
     </div>
     </ColorCtx.Provider>

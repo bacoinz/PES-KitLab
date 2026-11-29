@@ -9,7 +9,7 @@ import { rgbToHex } from '../model/design'
 import type { RefOverlay } from './reference'
 import { debugPaint } from '../compositor/debugPaint'
 
-export type Tool2D = 'hand' | 'select' | 'picker' | 'brush' | 'dbgBrush' | 'dbgErase'
+export type Tool2D = 'hand' | 'select' | 'picker' | 'dbgBrush' | 'dbgErase'
 
 export interface TexViewProps {
   tex: HTMLCanvasElement | OffscreenCanvas | null
@@ -25,8 +25,6 @@ export interface TexViewProps {
   onPick: (hex: string) => void
   /** select tool: pointer events in texture px (0..2048) */
   onSelect?: (e: { type: 'down' | 'move' | 'up'; x: number; y: number; shift: boolean; tol: number }) => void
-  /** brush tool: pointer strokes in texture px */
-  onBrush?: (e: { type: 'down' | 'move' | 'up'; x: number; y: number }) => void
   overlay?: (g: CanvasRenderingContext2D, px: number) => void // draws selection boxes (in texture px, scale = px)
   /** debug paint changed (stroke ended / cleared): the editor draws the texture again */
   onDebug?: () => void
@@ -47,7 +45,7 @@ function paintRef(g: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2
   g.restore()
 }
 
-export function TexView({ tex, version, bg, showBg, islands, outline, tool, setTool, onPick, onSelect, onBrush, onDebug, overlay, reference }: TexViewProps): JSX.Element {
+export function TexView({ tex, version, bg, showBg, islands, outline, tool, setTool, onPick, onSelect, onDebug, overlay, reference }: TexViewProps): JSX.Element {
   const host = useRef<HTMLDivElement>(null)
   const cv = useRef<HTMLCanvasElement>(null)
   const [view, setView] = useState({ z: 0, x: 0, y: 0 }) // z = 0 → fit
@@ -176,7 +174,6 @@ export function TexView({ tex, version, bg, showBg, islands, outline, tool, setT
           // the exact texture colour; the screen pixel when the texture can't be read
           if (tool === 'picker') { const c = sample(p.x, p.y); if (c) onPick(c); else window.kc.screenPixel().then(onPick).catch(() => undefined) }
           else if (tool === 'select') onSelect?.({ type: 'down', ...p, shift: e.shiftKey, tol: 10 / scale })
-          else if (tool === 'brush') onBrush?.({ type: 'down', ...p })
           else if (tool === 'dbgBrush' || tool === 'dbgErase') { dStroke.current = p; debugPaint.stroke(p.x, p.y, p.x, p.y, dbg.color, dbg.size, tool === 'dbgErase'); setDTick((t) => t + 1) }
         }}
         onPointerMove={(e) => {
@@ -186,14 +183,12 @@ export function TexView({ tex, version, bg, showBg, islands, outline, tool, setT
           if (!d) return
           if (d.pan) setView({ z: scale, x: d.vx + e.clientX - d.x, y: d.vy + e.clientY - d.y })
           else if (tool === 'select') onSelect?.({ type: 'move', ...p, shift: e.shiftKey, tol: 10 / scale })
-          else if (tool === 'brush') onBrush?.({ type: 'move', ...p })
           else if ((tool === 'dbgBrush' || tool === 'dbgErase') && dStroke.current) { debugPaint.stroke(dStroke.current.x, dStroke.current.y, p.x, p.y, dbg.color, dbg.size, tool === 'dbgErase'); dStroke.current = p; setDTick((t) => t + 1) }
         }}
         onPointerUp={(e) => {
           const d = drag.current
           drag.current = null
           if (d && !d.pan && tool === 'select') onSelect?.({ type: 'up', ...toTex(e), shift: e.shiftKey, tol: 10 / scale })
-          if (d && !d.pan && tool === 'brush') onBrush?.({ type: 'up', ...toTex(e) })
           if (dStroke.current) { dStroke.current = null; debugPaint.commit(); onDebug?.() }
         }} />
       <div className="tex-tools">

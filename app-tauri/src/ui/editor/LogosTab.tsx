@@ -1,15 +1,26 @@
-import { memo } from 'react'
+import { memo, useMemo } from 'react'
 import { MAX_LOGO } from '../../state'
-import type { KitDesign, LogoPlacement, Logos } from '../../model/design'
+import type { LogoPlacement, Logos } from '../../model/design'
 import { LOGO_SIZES } from '../../model/design'
 import { Row, Slider, Select, AssetPicker, Sub } from '../common'
 import { CLEAN_AREAS, type ListKey } from './consts'
 import { newLogo } from './helpers'
 import { LogoShineCtx, LogoBlock, Toggle } from './parts'
 import type { TabCtx } from './ctx'
+import type { LogoMenu } from './useOverlays'
 
-export const LogosTab = memo(function LogosTab({ ctx, lsh, clean, logos, listOf, setList, toOthersBtn, logoMenu }: { ctx: TabCtx; lsh: KitDesign['logoShine']; clean: string[]; logos: Logos; listOf: (key: ListKey) => LogoPlacement[]; setList: (key: ListKey, list: LogoPlacement[]) => void; toOthersBtn: (key: ListKey, lp: LogoPlacement) => JSX.Element; logoMenu: (lp: LogoPlacement, set: (n: LogoPlacement) => void, key?: ListKey, i?: number) => object }): JSX.Element {
+export const LogosTab = memo(function LogosTab({ ctx, setLogoCtx, toOtherKits }: { ctx: TabCtx; setLogoCtx: (m: LogoMenu | null) => void; toOtherKits: (key: ListKey, lp: LogoPlacement) => void }): JSX.Element {
   const { kit, project, assets, up, setProject, addAsset, at } = ctx
+  const lsh = kit.logoShine
+  const logos = kit.logos
+  const clean = useMemo(() => kit.base.clean ?? (kit.base.cleanLogos ? CLEAN_AREAS.map((c) => c[0]) : []), [kit.base.clean, kit.base.cleanLogos])
+  const toOthersBtn = (key: ListKey, lp: LogoPlacement): JSX.Element => <button className="btn tiny" title="Põe este logo também nos outros equipamentos da equipa (os que já o têm ficam como estão)" onClick={() => toOtherKits(key, lp)}>Adicionar aos outros kits</button>
+  // right-click on a logo row: copy its look, paste over another logo, duplicate (lists), add to the other kits
+  const logoMenu = (lp: LogoPlacement, set: (n: LogoPlacement) => void, key?: ListKey, i?: number) => ({
+    onContextMenu: (e: React.MouseEvent): void => { e.preventDefault(); e.stopPropagation(); setLogoCtx({ x: e.clientX, y: e.clientY, lp, set, key, i }) }
+  })
+  const setList = (key: ListKey, list: LogoPlacement[]): void => setLogos((x) => ({ ...x, [key]: list }))
+  const listOf = (key: ListKey): LogoPlacement[] => logos[key] ?? []
   const setLogos = (fn: (l: Logos) => Logos): void => up((k) => ({ ...k, logos: fn(k.logos) }))
   return (
     <LogoShineCtx.Provider value={lsh}>

@@ -45,3 +45,5 @@ export function useViewPrefs() {
   useEffect(() => { document.documentElement.style.setProperty('--sidebar-w', width + 'px') }, [width])
   return { showNames, setShowNames, sampleName, setSampleName, sampleNum, setSampleNum, texBg, setTexBg, showTexBg, setShowTexBg, showFabric, setShowFabric, showStitch, setShowStitch, tucked, setTucked, showMesh, setShowMesh, showOutline, dev, light, setLight, view3d, setView3d, width, setWidth }
 }
+
+export type ViewPrefs = ReturnType<typeof useViewPrefs>

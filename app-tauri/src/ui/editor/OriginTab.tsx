@@ -1,4 +1,4 @@
-import { memo } from 'react'
+import { memo, useEffect, useState } from 'react'
 import type { ParsedKitlab } from '../../kitlab'
 import { askConfirm, askPrompt } from '../dialogs'
 import { assetFromFile } from '../../state'
@@ -16,7 +16,10 @@ import { ThumbButton } from '../Picker'
 import { templatePreview } from '../../previews'
 import type { TabCtx } from './ctx'
 
-export const OriginTab = memo(function OriginTab({ ctx, licence, kitPalette, swapColor, copyFrom, loadUserTpls, exportKitlabNow, copyColors, setCopyColors, setKitlabFile }: { ctx: TabCtx; licence: string | null; kitPalette: string[]; swapColor: (from: string, to: string) => void; copyFrom: (slot: string, invert: boolean) => void; loadUserTpls: () => void; exportKitlabNow: () => Promise<void>; copyColors: boolean; setCopyColors: (v: boolean) => void; setKitlabFile: (f: ParsedKitlab | null) => void }): JSX.Element {
+export const OriginTab = memo(function OriginTab({ ctx, kitPalette, swapColor, copyFrom, loadUserTpls, exportKitlabNow, setKitlabFile }: { ctx: TabCtx; kitPalette: string[]; swapColor: (from: string, to: string) => void; copyFrom: (slot: string, invert: boolean) => void; loadUserTpls: () => void; exportKitlabNow: () => Promise<void>; setKitlabFile: (f: ParsedKitlab | null) => void }): JSX.Element {
+  const [licence, setLicence] = useState<string | null>(null)
+  useEffect(() => { setLicence(null); if (ctx.project.teamId >= 0) window.kc.licenceHint(ctx.project.teamId).then(setLicence).catch(() => undefined) }, [ctx.project.teamId])
+  const [copyColors, setCopyColors] = useState(false)
   const { tab, kit, project, assets, atlases, up, setProject, setActiveSlot, notify, addAsset, go, setFly } = ctx
   return (
     <>
