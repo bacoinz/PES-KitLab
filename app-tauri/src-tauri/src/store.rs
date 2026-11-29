@@ -318,6 +318,14 @@ impl Store {
         r.snapshot_id = Some(snap_id);
         if t.team_id < REFEREE_BASE { if let Some(h) = self.unlicensed_hint(t.team_id) { r.message = format!("{} · {}", r.message, h); } }
         if t.team_id < REFEREE_BASE { if let Some(h) = self.extra_kits_hint(t) { r.message = format!("{} · {}", r.message, h); } }
+        if t.team_id > REFEREE_BASE {
+            // a competition without an id in the Sider maps is never asked for: say so
+            let entries = self.comp_entries();
+            let known = self.kits_root().map(|kr| comp_groups_known(kr.parent().unwrap_or(&kr))).unwrap_or_default();
+            if let Some(e) = entries.iter().find(|e| e.id == t.team_id) {
+                if Self::entry_ids(&known, &entries, &e.code).is_empty() { r.message = format!("{} · Atenção: esta competição não tem id nos mapas do Sider; o jogo não vai usar este conjunto", r.message); }
+            }
+        }
         Ok(r)
     }
 
@@ -380,6 +388,28 @@ impl Store {
         Ok(kr.parent().unwrap_or(&kr).join("referee"))
     }
 
+    /// Every competition with a referee set (game/competitions.rs): the table plus the world files' leagues and cups.
+    pub fn comp_entries(&self) -> Vec<crate::game::competitions::Entry> {
+        let Ok(kr) = self.kits_root() else { return vec![] };
+        let content = kr.parent().unwrap_or(&kr).to_path_buf();
+        let gi = self.gi.read().unwrap();
+        let countries = gi.read("common/etc/pesdb/Country.bin").map(|b| crate::game::teams::parse_countries(&b)).unwrap_or_default();
+        let known = comp_groups_known(&content);
+        let static_ids: std::collections::HashSet<u32> = crate::game::competitions::COMPS.iter().flat_map(|c| comp_ids(&known, c.code)).collect();
+        crate::game::competitions::entries(&gi.paths.livecpk_roots, &countries, &static_ids)
+    }
+
+    /// The referee sets as teams, for the Teams list.
+    pub fn referee_teams(&self) -> Vec<crate::game::teams::TeamInfo> { crate::game::teams::referee_teams(&self.comp_entries()) }
+
+    /// Competition ids of a group code or alias: the Sider maps' ids plus the ones the world files add.
+    fn entry_ids(known: &BTreeMap<String, Vec<u32>>, entries: &[crate::game::competitions::Entry], group: &str) -> Vec<u32> {
+        match crate::game::competitions::find_entry(entries, group) {
+            Some(e) => { let mut v = comp_ids(known, &e.code); for x in &e.extra_ids { if !v.contains(x) { v.push(*x); } } v }
+            None => comp_ids(known, group),
+        }
+    }
+
     /// A file of any referee kit that is not ours (referee_N_srm.ftex, referee_ACL_1.bin…): the game falls back to its own when it is
     /// missing, but a real one is safer.
     fn referee_donor(&self, file: &str) -> Option<Vec<u8>> {
@@ -394,12 +424,12 @@ impl Store {
     fn write_referee_kits(&self, t: &TeamExport, blobs: &[&[u8]], default_format: &str, progress: &(dyn Fn(&str) + Sync), dir: &Path) -> Result<()> {
         fs::create_dir_all(dir)?;
         progress("A codificar as texturas do árbitro…");
-        let comp = crate::game::competitions::of_referee_set(t.team_id);
+        let comp = self.comp_entries().into_iter().find(|e| e.id == t.team_id);
         let mut wrote_preview = false;
         for k in &t.kits {
             let Some(n) = k.slot.strip_prefix('p').and_then(|s| s.parse::<u32>().ok()).filter(|n| (1..=9).contains(n)) else { continue };
             let stem = if n <= 5 { format!("referee_{n}") } else {
-                let Some(v) = comp.and_then(|c| c.variant) else { continue };
+                let Some(v) = comp.as_ref().and_then(|c| c.variant) else { continue };
                 format!("referee_{v}_{}", n - 5)
             };
             let data = blobs.get(k.kit.blob).ok_or_else(|| anyhow!("textura em falta ({})", k.slot))?;
@@ -415,7 +445,7 @@ impl Store {
                 if pw % 4 == 0 && ph % 4 == 0 { fs::write(dir.join("preview.dds"), encode_dds_dxt5(&d, pw, ph))?; wrote_preview = true; }
             }
         }
-        fs::write(dir.join("competitions.txt"), comp.map(|c| c.code).unwrap_or("").to_string() + "\r\n")?;
+        fs::write(dir.join("competitions.txt"), comp.map(|c| c.code).unwrap_or_default() + "\r\n")?;
         Ok(())
     }
 
@@ -441,6 +471,7 @@ impl Store {
         let root = self.referee_root()?;
         let mp = root.join("map_competitions.txt");
         let known = comp_groups_known(root.parent().unwrap_or(&root));
+        let entries = self.comp_entries();
         let mut sets: Vec<(u32, TeamState)> = vec![];
         if let Ok(rd) = fs::read_dir(self.teams_dir()) {
             for e in rd.flatten() {
@@ -453,7 +484,7 @@ impl Store {
         for (_, s) in sets {
             let Some(folder) = s.folder.filter(|f| f.starts_with("KitCreator_")) else { continue };
             for g in s.groups {
-                let ids: Vec<u32> = comp_ids(&known, &g);
+                let ids: Vec<u32> = Self::entry_ids(&known, &entries, &g);
                 for id in ids { lines.push(format!("{id}, {folder}")); }
             }
         }
@@ -473,12 +504,13 @@ impl Store {
         let mp = kr.join("map_comp.txt");
         let content = kr.parent().map(Path::to_path_buf).unwrap_or_else(|| kr.clone());
         let known = comp_groups_known(&content);
+        let entries = self.comp_entries();
         let mut ours = BTreeMap::new();
         if let Ok(rd) = fs::read_dir(self.teams_dir()) {
             for e in rd.flatten() {
                 let Ok(b) = fs::read(e.path().join("state.json")) else { continue };
                 let Ok(st) = serde_json::from_slice::<TeamState>(&b) else { continue };
-                for g in st.groups { for id in comp_ids(&known, &g) { ours.insert(id, g.clone()); } }
+                for g in st.groups { for id in Self::entry_ids(&known, &entries, &g) { ours.insert(id, g.clone()); } }
             }
         }
         if ours.is_empty() && !mp.exists() { return Ok(()); }
@@ -490,11 +522,16 @@ impl Store {
         Ok(())
     }
 
-    /// Competitions the game knows (name and ids), for the kit's competition picker.
+    /// Competitions with ids (name = group code, label = readable name), for the kit's competition picker: the catalogue in its order,
+    /// then names the Sider maps have that the catalogue does not know.
     pub fn comp_groups(&self) -> Vec<CompGroup> {
         let Ok(kr) = self.kits_root() else { return vec![] };
-        let mut v: Vec<CompGroup> = comp_groups_known(kr.parent().unwrap_or(&kr)).into_iter().map(|(name, ids)| CompGroup { label: crate::game::competitions::label(&name), name, ids }).collect();
-        v.sort_by(|a, b| crate::game::competitions::rank(&a.name).cmp(&crate::game::competitions::rank(&b.name)).then(a.label.cmp(&b.label)));
+        let known = comp_groups_known(kr.parent().unwrap_or(&kr));
+        let entries = self.comp_entries();
+        let mut v: Vec<CompGroup> = entries.iter().map(|e| CompGroup { name: e.code.clone(), label: e.label(), ids: Self::entry_ids(&known, &entries, &e.code) }).filter(|g| !g.ids.is_empty()).collect();
+        for (name, ids) in &known {
+            if crate::game::competitions::find_entry(&entries, name).is_none() { v.push(CompGroup { label: name.clone(), name: name.clone(), ids: ids.clone() }); }
+        }
         v
     }
 

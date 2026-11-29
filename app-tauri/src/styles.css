@@ -821,3 +821,6 @@ input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1; }
 .ref-group-head:hover { background: var(--bg3); }
 .ref-group-head .muted { margin-left: auto; font-size: 11px; }
 .ref-group .team-grid { margin-bottom: 14px; }
+.flag { width: 18px; height: 13.5px; border-radius: 2px; object-fit: cover; flex: none; margin-right: 2px; }
+.flag-globe { flex: none; font-size: 14px; line-height: 1; margin-right: 2px; }
+.league .chev { margin-left: 2px; }

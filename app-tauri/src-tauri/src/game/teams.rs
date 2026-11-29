@@ -38,10 +38,10 @@ pub use crate::game::competitions::REFEREE_BASE;
 
 /// Referee kit sets are listed as teams, one per competition (see game/competitions.rs): `p1`..`p5` are referee_1..5.ftex, and
 /// `p6`..`p9` the game's own variant textures (referee_EU_1..4, referee_ACL_1..4) where the competition has them.
-/// `abbr` is the competition code, `league` the category of the list.
-pub fn referee_teams() -> Vec<TeamInfo> {
-    crate::game::competitions::COMPS.iter().enumerate().map(|(i, c)| TeamInfo {
-        id: REFEREE_BASE + 1 + i as u32, name: c.name.into(), abbr: c.code.into(), league: c.group.into(), country: "Árbitros".into(), tier: Some(98),
+/// `abbr` is the competition code, `league` the category of the list and `tier` the order inside it.
+pub fn referee_teams(entries: &[crate::game::competitions::Entry]) -> Vec<TeamInfo> {
+    entries.iter().map(|e| TeamInfo {
+        id: e.id, name: e.name.clone(), abbr: e.code.clone(), league: e.group.clone(), country: "Árbitros".into(), tier: Some(e.order()),
         kit_folder: None, managed_by_us: false, has_emblem: false,
         slots: (1..=5).map(|k| KitSlotInfo { slot: format!("p{k}"), source: "referee".into(), file: None, config: None }).collect(),
     }).collect()

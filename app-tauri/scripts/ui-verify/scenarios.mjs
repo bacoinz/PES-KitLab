@@ -515,6 +515,17 @@ await window.__kc.getState().openTeam(wc,{fromGame:false}); await W(1800); out.p
 await window.__kc.getState().openTeam(euro,{fromGame:false}); await W(1800); const sel=document.querySelector('.slot-add'); out.push('Euro set: +kit select '+!!sel+' options '+(sel?Array.from(sel.options).map(o=>o.text).join('/'):''))
 if(sel){Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(sel,'p6'); sel.dispatchEvent(new Event('change',{bubbles:true})); await W(900); out.push('after adding p6: slots '+Array.from(document.querySelectorAll('.slot-tab')).map(x=>x.innerText.trim()).join(','))}
 return out.join(' | ')`, 500),
+    step(`window.__kc.getState().setView('teams'); await W(1200)
+const side=document.querySelector('aside.leagues'); const all=Array.from(side.querySelectorAll('button')).find(x=>/^Todas/.test(x.innerText.trim())); all.click(); await W(600)
+const inter=Array.from(side.querySelectorAll('.country-head')).find(x=>x.querySelector('b').innerText==='Internacional'); inter&&inter.click(); await W(600)
+return 'flags in the sidebar '+side.querySelectorAll('.country-head img.flag').length+' images, globe '+side.querySelectorAll('.country-head .flag-globe').length+' | heads '+Array.from(side.querySelectorAll('.country-head')).slice(0,4).map(x=>x.innerText.split(String.fromCharCode(10)).join(' ')).join(' ; ')`, 500),
+    { shot: 'sidebar-flags.png' },
+    step(`const side=document.querySelector('aside.leagues'); const rb=Array.from(side.querySelectorAll('button')).find(x=>/Kits de árbitro/.test(x.innerText)); rb.click(); await W(1000)
+const por=Array.from(document.querySelectorAll('.ref-group-head')).find(x=>/Portugal/.test(x.innerText)); if(por) por.click(); await W(2500)
+const heads=Array.from(document.querySelectorAll('.ref-group-head')).map(x=>x.innerText.split(String.fromCharCode(10)).join(' '))
+const pt=Array.from(document.querySelectorAll('.ref-group')).find(g=>/Portugal/.test(g.innerText)); const names=pt?Array.from(pt.querySelectorAll('.team-name b')).map(x=>x.innerText):[]
+return 'referee groups order: '+heads.join(' ; ')+' | Portugal: '+names.join(' > ')+' | flags in groups '+document.querySelectorAll('.ref-group-head img.flag').length`, 500),
+    { shot: 'referee-accordion.png' },
     step(`return 'errors '+JSON.stringify(window.__errs)`),
     { quit: true }
   ],

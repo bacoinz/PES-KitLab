@@ -318,3 +318,24 @@ fn team_categories_by_continent() {
     assert!(by.get(&("Outras equipas".into(), "Outros".into())).map(|v| v.iter().any(|n| n.contains("Classics"))).unwrap_or(false), "the generic Classics teams stay in Outros");
     assert!(by.get(&("Internacional".into(), "África".into())).map(|v| v.iter().any(|n| n == "Angola")).unwrap_or(false), "national teams that were in Outros are now in Internacional");
 }
+
+#[test]
+fn competitions_of_the_world_files() {
+    if !has_game() { return; }
+    let gi = GameIndex::build(Path::new(GAME), &out().join("index.json"), &|_| {}).unwrap();
+    let store = Store { data_dir: out().join("data_world"), gi: Arc::new(RwLock::new(gi)) };
+    let e = store.comp_entries();
+    let mut by: std::collections::BTreeMap<String, Vec<String>> = Default::default();
+    for x in &e { by.entry(x.group.clone()).or_default().push(format!("{}[{}:{}]", x.name, x.kind, x.tier)); }
+    for (g, v) in &by { println!("COMP {g}: {}", v.join(" | ")); }
+    println!("COMP total {}", e.len());
+    let pt: Vec<&str> = e.iter().filter(|x| x.group == "Portugal").map(|x| x.name.as_str()).collect();
+    for want in ["Liga Portugal", "Taça de Portugal", "Taça da Liga", "Supertaça de Portugal", "Liga 3 Placard", "Campeonato de Portugal - Serie 1", "Campeonato de Portugal - Serie 2"] {
+        assert!(pt.iter().any(|n| n.contains(want) || *n == want), "Portugal misses {want}: {pt:?}");
+    }
+    assert!(pt.iter().any(|n| n.contains("Liga Portugal 2")), "{pt:?}");
+    let ids = store.comp_groups();
+    println!("COMP picker {}", ids.len());
+    assert!(ids.iter().all(|g| !g.ids.is_empty()), "the picker only lists competitions with ids");
+    assert!(!ids.iter().any(|g| g.label.ends_with("Taça da Liga")), "Taça da Liga has no id in the Sider maps");
+}

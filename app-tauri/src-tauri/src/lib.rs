@@ -299,7 +299,7 @@ async fn list_teams(app: AppHandle) -> R<Vec<TeamInfo>> {
             *st.teams.lock().unwrap() = t;
         }
         let mut t = st.teams.lock().unwrap().clone();
-        t.extend(crate::game::teams::referee_teams());
+        if let Ok(store) = st.store() { t.extend(store.referee_teams()); }
         Ok(t)
     }).await
 }

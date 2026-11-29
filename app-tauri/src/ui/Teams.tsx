@@ -10,6 +10,7 @@ import { Snapshots } from './Snapshots'
 import { exportKitserverTeams } from '../state'
 import { SLOT_LABEL, migrateProject, type TeamProject } from '../model/design'
 import { Recent } from './Recent'
+import { Flag } from './Flag'
 import { exportKitlab, parseKitlab, usePendingKitlab } from '../kitlab'
 
 const thumbCache = new Map<string, string>()
@@ -126,7 +127,7 @@ export function Teams(): JSX.Element {
   const filtered = useMemo(() => teams.filter((t) =>
     (t.country === REFEREES) === (country === REFEREES) && (!country || t.country === country) && (!league || t.league === league) && (kitsF === 'all' || (kitsF === 'with' ? t.slots.length > 0 : t.slots.length === 0)) &&
     (!q || t.name.toLowerCase().includes(q.toLowerCase()) || String(t.id) === q)
-  ).sort((a, b) => (a.country === REFEREES && b.country === REFEREES ? a.id - b.id : 0) || (a.tier ?? 99) - (b.tier ?? 99) || a.league.localeCompare(b.league, 'pt') || a.name.localeCompare(b.name, 'pt')), [teams, country, league, q, kitsF])
+  ).sort((a, b) => (a.tier ?? 99) - (b.tier ?? 99) || a.league.localeCompare(b.league, 'pt') || a.name.localeCompare(b.name, 'pt')), [teams, country, league, q, kitsF])
   const list = useMemo(() => filtered.slice(0, 400), [filtered])
   const refCount = teams.filter((t) => !isPlayable(t)).length
   const sel = new Set(bulkSelection)
@@ -239,11 +240,13 @@ export function Teams(): JSX.Element {
     const order: string[] = []
     const by = new Map<string, TeamInfo[]>()
     for (const t of list) { if (!by.has(t.league)) { by.set(t.league, []); order.push(t.league) } by.get(t.league)!.push(t) }
+    const rank = (g: string): number => (g.startsWith('Competições internacionais (seleções)') ? 0 : g.startsWith('Competições internacionais') ? 1 : 2)
+    order.sort((a, b) => rank(a) - rank(b) || a.localeCompare(b, 'pt'))
     return order.map((g) => {
       const open = q ? true : refOpen[g] ?? g.startsWith('Competições internacionais')
       return (
         <div key={g} className="ref-group" style={{ gridColumn: '1 / -1' }}>
-          <button className="ref-group-head" aria-expanded={open} onClick={() => setRefOpen({ ...refOpen, [g]: !open })}><span className="chev">{open ? '▾' : '▸'}</span><b>{g}</b><span className="muted">{by.get(g)!.length}</span></button>
+          <button className="ref-group-head" aria-expanded={open} onClick={() => setRefOpen({ ...refOpen, [g]: !open })}><Flag name={g} /><b>{g}</b><span className="chev">{open ? '▾' : '▸'}</span><span className="muted">{by.get(g)!.length}</span></button>
           {open && <div className="team-grid" style={{ gridTemplateColumns: `repeat(auto-fill, minmax(${gridW}px, 1fr))`, ['--thumb' as string]: `${Math.round(64 * gridW / 330)}px` }}>{by.get(g)!.map(renderCard)}</div>}
         </div>
       )
@@ -267,8 +270,7 @@ export function Teams(): JSX.Element {
                 className={'league country-head' + (!showRecent && country === c.country && !league ? ' active' : '')}
                 onClick={() => { setCountry(c.country); setLeague(''); if (!single) setOpen({ ...open_, [c.country]: !isOpen }) }}
               >
-                {!single && <span className="chev">{isOpen ? '▾' : '▸'}</span>}
-                <b className="grow">{c.country}</b><span>{c.total}</span>
+                <Flag name={c.country} /><b>{c.country}</b>{!single && <span className="chev">{isOpen ? '▾' : '▸'}</span>}<span className="grow" /><span>{c.total}</span>
               </button>
               {!single && isOpen && c.leagues.map((l) => (
                 <button key={l.league} className={'league sub' + (league === l.league ? ' active' : '')} onClick={() => { setCountry(c.country); setLeague(l.league) }}>
