@@ -1,0 +1,102 @@
+import type { KitDesign, TeamProject } from '../../model/design'
+import { useEffect, useRef, useState } from 'react'
+import { composeKit, composeLive, composeShine, composeRelief, composeSockCover, onStaleRender, composeLiveShared } from '../../compositor/compose'
+import { decorationOverlay, type GlyphAtlas } from '../../compositor/decorate'
+import { loadAtlases } from '../../compositor/atlases'
+import { canvas } from '../../compositor/images'
+
+/** The live preview of the kit: texture (GPU), name / number overlay, atlases, shininess, relief, sock cover and the small copy for the pickers. */
+export function useKitRender({ kit, project, notify, mode, showNames, showFabric, showStitch, sampleName, sampleNum }: {
+  kit: KitDesign | undefined; project: TeamProject | null; notify: (kind: 'ok' | 'err', text: string) => void; mode: '3d' | '2d'
+  showNames: boolean; showFabric: boolean; showStitch: boolean; sampleName: string; sampleNum: string
+}) {
+  // the GPU compositor renders into one shared canvas; `texV` bumps on every new frame
+  const [tex, setTex] = useState<HTMLCanvasElement | null>(null)
+  const [texV, setTexV] = useState(0)
+  const [overlay, setOverlay] = useState<{ key: string; img: OffscreenCanvas } | undefined>(undefined)
+  const [atlases, setAtlases] = useState<Record<string, GlyphAtlas | undefined>>({})
+
+  // GPU render, at most once per animation frame (cached masks make colour/position edits a few ms)
+  const renderSeq = useRef(0)
+  const sharedTexRef = useRef<WebGLTexture | null>(null)
+  // stitching kept while a slider moved: draw again once it stops
+  const [staleTick, setStaleTick] = useState(0)
+  const [dbgTick, setDbgTick] = useState(0) // debug paint changed
+  useEffect(() => { onStaleRender(() => setStaleTick((v) => v + 1)); return () => onStaleRender(null) }, [])
+  const live = mode === '3d' && showNames ? overlay : undefined
+  useEffect(() => {
+    if (!kit || !project) return
+    const seq = ++renderSeq.current
+    const raf = requestAnimationFrame(() => {
+      const o = { overlay: live, skipFabric: !showFabric, skipStitch: !showStitch }
+      // 3D: drawn straight into the 3D view's WebGL context (no copy of the texture); 2D: the compositor's own canvas
+      const draw = mode === '3d'
+        ? composeLiveShared(kit, project.assets, o).then(async (t) => { if (t) { sharedTexRef.current = t; return null } return composeLive(kit, project.assets, o) })
+        : composeLive(kit, project.assets, o)
+      draw
+        .then((c) => { if (seq === renderSeq.current) { if (c) setTex(c); setTexV((v) => v + 1) } })
+        .catch((e) => notify('err', 'Erro a desenhar: ' + e))
+    })
+    return () => cancelAnimationFrame(raf)
+  }, [kit, project, notify, live, showFabric, showStitch, staleTick, mode, dbgTick])
+
+  const numKey = kit ? JSON.stringify([project?.teamId, kit.slot, kit.numbers]) : ''
+  useEffect(() => {
+    if (!kit || !project) return
+    let alive = true
+    // wait until a slider / colour drag settles: building the atlases is the slow part of the number preview
+    const t = setTimeout(() => { loadAtlases(project.teamId, kit.slot, kit.numbers, project.assets).then((a) => { if (alive) setAtlases(a) }).catch(() => setAtlases({})) }, 250)
+    return () => { alive = false; clearTimeout(t) }
+  }, [numKey]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // preview name / numbers: a transparent overlay, rebuilt only when they change
+  const ovSeq = useRef(0)
+  useEffect(() => {
+    try { localStorage.setItem('kc.showNames', showNames ? '1' : '0'); localStorage.setItem('kc.sampleName', sampleName); localStorage.setItem('kc.sampleNum', sampleNum) } catch { /* ignore */ }
+    if (!showNames || !kit) { setOverlay(undefined); return }
+    setOverlay({ key: 'deco:' + ++ovSeq.current, img: decorationOverlay({ back: atlases.back, leg: atlases.leg, name: atlases.name, config: kit.config, playerName: sampleName, number: sampleNum, nameBelow: kit.numbers.nameBelow }) })
+  }, [atlases, showNames, sampleName, sampleNum, kit?.config, kit?.numbers.nameBelow]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // shininess map for the 3D preview (only when some layer has its own shininess; refreshed once edits settle)
+  const [shineMap, setShineMap] = useState<{ width: number; height: number; data: Uint8Array } | null>(null)
+  useEffect(() => {
+    if (!kit || !project || mode !== '3d') return
+    let alive = true
+    const t = setTimeout(() => {
+      // the preview name / numbers, one image per part, when they have their own shininess
+      const decos = kit.numberShine && showNames ? (['back', 'name', 'chest', 'leg'] as const).map((part) => ({ part, key: part + JSON.stringify([kit.config, sampleName, sampleNum, kit.numbers.nameBelow, Object.keys(atlases)]), img: decorationOverlay({ back: atlases.back, leg: atlases.leg, name: atlases.name, config: kit.config, playerName: sampleName, number: sampleNum, nameBelow: kit.numbers.nameBelow, only: part }) })) : []
+      composeShine(kit, project.assets, 512, decos).then((m) => { if (alive) setShineMap(m) }).catch(() => undefined)
+    }, 700)
+    return () => { alive = false; clearTimeout(t) }
+  }, [kit, project, mode, atlases, showNames, sampleName, sampleNum]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // relief (seams / outlines that stand out) for the 3D preview; null when nothing has relief
+  const [reliefMap, setReliefMap] = useState<OffscreenCanvas | null>(null)
+  useEffect(() => {
+    if (!kit || !project || mode !== '3d') return
+    let alive = true
+    const t = setTimeout(() => { (showStitch ? composeRelief(kit, project.assets) : Promise.resolve(null)).then((m) => { if (alive) setReliefMap(m) }).catch(() => undefined) }, 700)
+    return () => { alive = false; clearTimeout(t) }
+  }, [kit, project, mode, showStitch])
+
+  // what the sock layers cover: the sock relief in 3D belongs to the sock base only
+  const [sockCover, setSockCover] = useState<OffscreenCanvas | null>(null)
+  useEffect(() => {
+    if (!kit || !project || mode !== '3d' || !kit.socksFabric) { setSockCover(null); return }
+    let alive = true
+    const t = setTimeout(() => { composeSockCover(kit, project.assets).then((m) => { if (alive) setSockCover(m) }).catch(() => undefined) }, 700)
+    return () => { alive = false; clearTimeout(t) }
+  }, [kit, project, mode])
+
+  // small copy for the collar / shorts picker previews (refreshed once edits settle)
+  const [smallTex, setSmallTex] = useState<OffscreenCanvas | null>(null)
+  useEffect(() => {
+    if (!kit || !project) return
+    let alive = true
+    // drawn on its own (the 3D view's texture is not a canvas)
+    const t = setTimeout(() => { composeKit(kit, project.assets, { size: 512 }).then((c) => { if (alive) setSmallTex(c) }).catch(() => undefined) }, 700)
+    return () => { alive = false; clearTimeout(t) }
+  }, [kit, project])
+
+  return { tex, texV, atlases, sharedTexRef, setDbgTick, shineMap, reliefMap, sockCover, smallTex }
+}

@@ -3,11 +3,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useApp, PRESET_TEAM, USER_TPL_TEAM, LAYERSET_TEAM, stepTime } from '../state'
 import type { KitDesign, OverlayLayer, Asset, LogoPlacement, Fill, Logos } from '../model/design'
 import { describeStep } from './history'
-import { SLOT_LABEL, ALL_SLOTS, uid, contrastOn, slotOrder, solid, fillMain, normalizeGroups } from '../model/design'
-import { composeKit, composeLive, composeShine, composeRelief, composeSockCover, onStaleRender, composeLiveShared } from '../compositor/compose'
-import { decorationOverlay, type GlyphAtlas } from '../compositor/decorate'
-import { loadAtlases } from '../compositor/atlases'
-import { loadAsset, rgbaToCanvas, canvasToDataUrl, canvas } from '../compositor/images'
+import { SLOT_LABEL, ALL_SLOTS, uid, contrastOn, slotOrder, solid, fillMain } from '../model/design'
+import { composeKit } from '../compositor/compose'
+import { loadAsset, rgbaToCanvas, canvasToDataUrl } from '../compositor/images'
 import { KitViewer, LIGHT_PRESETS, ENVS, CAMS, readLight, saveCam, resetCams, type CamView, type LightPreset, type EnvKind } from '../three/KitViewer'
 import { uvWireframe } from '../compositor/uvmesh'
 import { kitTemplate } from '../compositor/template'
@@ -15,15 +13,12 @@ import { TexView, type Tool2D } from './TexView'
 import { Icon, type IconName } from './icons'
 import { VectorEditor } from './VectorEditor'
 import { ColorCtx, type NamedColor } from './ColorPicker'
-import { registerHandlers } from './shortcuts'
 import { exportKitlab, usePendingKitlab, type ParsedKitlab } from '../kitlab'
 import { KitlabImportModal } from './KitlabImportModal'
-import { LayerSetPicker, instantiateSet } from './LayerSets'
 import { RefMenu } from './ReferencePanel'
 import { uvToUnit } from '../analyze'
 import { ReferenceWindow } from './ReferenceWindow'
 import { useRef2, useReferenceInput } from './reference'
-import { nudgeLayer, resizeLayer, rotateLayer, reorderLayer, duplicateLayer } from './layerKeys'
 import { layerBox, handleAt, hitLayer, toFrame, dragTo, boxOutline, type Zone2D, type DragStart } from './select2d'
 import { Section, Row, Slider, Select, pickColorTarget, TeamColors, Pop, MenuList } from './common'
 import { kitPreview3d } from '../previews'
@@ -37,14 +32,16 @@ import { NumbersTab } from './editor/NumbersTab'
 import { ArmbandTab } from './editor/ArmbandTab'
 import { FlyoutPanel } from './editor/FlyoutPanel'
 import { SidePanel } from './editor/SidePanel'
+import { LayerContextMenu } from './editor/LayerContextMenu'
+import { LogoContextMenu } from './editor/LogoContextMenu'
+import { LayerSetsModal } from './editor/LayerSetsModal'
+import { useKitRender } from './editor/useKitRender'
+import { useEditorShortcuts } from './editor/useEditorShortcuts'
 import { useStable } from './editor/useStable'
 import { ShirtTab } from './editor/ShirtTab'
 import { ShortsTab } from './editor/ShortsTab'
 import { SocksTab } from './editor/SocksTab'
 
-let layerClipboard: { layers: OverlayLayer[]; assets: Record<string, Asset> } | null = null
-/** Right-click copy of a logo / sponsor (its image, colours, size and place), also between kits and teams. */
-let logoClipboard: { lp: LogoPlacement; asset?: Asset } | null = null
 
 
 /** Shows the editor only when a project is open (the body below always has a kit, so its hooks never change between renders). */
@@ -65,11 +62,6 @@ function EditorBody(): JSX.Element {
     window.addEventListener('pointerdown', close)
     return () => window.removeEventListener('pointerdown', close)
   }, [histOpen])
-  // the GPU compositor renders into one shared canvas; `texV` bumps on every new frame
-  const [tex, setTex] = useState<HTMLCanvasElement | null>(null)
-  const [texV, setTexV] = useState(0)
-  const [overlay, setOverlay] = useState<{ key: string; img: OffscreenCanvas } | undefined>(undefined)
-  const [atlases, setAtlases] = useState<Record<string, GlyphAtlas | undefined>>({})
   const [showNames, setShowNames] = useState(() => { try { return localStorage.getItem('kc.showNames') !== '0' } catch { return true } })
   const [sampleName, setSampleName] = useState(() => { try { return localStorage.getItem('kc.sampleName') ?? 'JOGADOR' } catch { return 'JOGADOR' } })
   const [sampleNum, setSampleNum] = useState(() => { try { return localStorage.getItem('kc.sampleNum') ?? '10' } catch { return '10' } })
@@ -162,6 +154,7 @@ function EditorBody(): JSX.Element {
   const canvas2d = useRef<HTMLCanvasElement>(null)
   const kit = project?.kits.find((k) => k.slot === activeSlot) ?? project?.kits[0]
   const assets = useMemo(() => project?.assets ?? {}, [project?.assets])
+  const { tex, texV, atlases, sharedTexRef, setDbgTick, shineMap, reliefMap, sockCover, smallTex } = useKitRender({ kit, project, notify, mode, showNames, showFabric, showStitch, sampleName, sampleNum })
   const go = useCallback((view: CamView, force = false) => setCam((c) => (c.view === view && !force ? c : { view, n: c.n + 1 })), [])
   const at = (view: CamView) => (e: React.PointerEvent): void => { e.stopPropagation(); go(view) }
 
@@ -170,54 +163,10 @@ function EditorBody(): JSX.Element {
     window.kc.listNumberSets().then(setNumberSets).catch(() => setNumberSets([]))
   }, [])
 
-  // GPU render, at most once per animation frame (cached masks make colour/position edits a few ms)
-  const renderSeq = useRef(0)
-  const sharedTexRef = useRef<WebGLTexture | null>(null)
-  // stitching kept while a slider moved: draw again once it stops
-  const [staleTick, setStaleTick] = useState(0)
-  const [dbgTick, setDbgTick] = useState(0) // debug paint changed
-  useEffect(() => { onStaleRender(() => setStaleTick((v) => v + 1)); return () => onStaleRender(null) }, [])
-  const live = mode === '3d' && showNames ? overlay : undefined
-  useEffect(() => {
-    if (!kit || !project) return
-    const seq = ++renderSeq.current
-    const raf = requestAnimationFrame(() => {
-      const o = { overlay: live, skipFabric: !showFabric, skipStitch: !showStitch }
-      // 3D: drawn straight into the 3D view's WebGL context (no copy of the texture); 2D: the compositor's own canvas
-      const draw = mode === '3d'
-        ? composeLiveShared(kit, project.assets, o).then(async (t) => { if (t) { sharedTexRef.current = t; return null } return composeLive(kit, project.assets, o) })
-        : composeLive(kit, project.assets, o)
-      draw
-        .then((c) => { if (seq === renderSeq.current) { if (c) setTex(c); setTexV((v) => v + 1) } })
-        .catch((e) => notify('err', 'Erro a desenhar: ' + e))
-    })
-    return () => cancelAnimationFrame(raf)
-  }, [kit, project, notify, live, showFabric, showStitch, staleTick, mode, dbgTick])
-
-  const numKey = kit ? JSON.stringify([project?.teamId, kit.slot, kit.numbers]) : ''
-  useEffect(() => {
-    if (!kit || !project) return
-    let alive = true
-    // wait until a slider / colour drag settles: building the atlases is the slow part of the number preview
-    const t = setTimeout(() => { loadAtlases(project.teamId, kit.slot, kit.numbers, project.assets).then((a) => { if (alive) setAtlases(a) }).catch(() => setAtlases({})) }, 250)
-    return () => { alive = false; clearTimeout(t) }
-  }, [numKey]) // eslint-disable-line react-hooks/exhaustive-deps
-
-  // preview name / numbers: a transparent overlay, rebuilt only when they change
-  const ovSeq = useRef(0)
-  useEffect(() => {
-    try { localStorage.setItem('kc.showNames', showNames ? '1' : '0'); localStorage.setItem('kc.sampleName', sampleName); localStorage.setItem('kc.sampleNum', sampleNum) } catch { /* ignore */ }
-    if (!showNames || !kit) { setOverlay(undefined); return }
-    setOverlay({ key: 'deco:' + ++ovSeq.current, img: decorationOverlay({ back: atlases.back, leg: atlases.leg, name: atlases.name, config: kit.config, playerName: sampleName, number: sampleNum, nameBelow: kit.numbers.nameBelow }) })
-  }, [atlases, showNames, sampleName, sampleNum, kit?.config, kit?.numbers.nameBelow]) // eslint-disable-line react-hooks/exhaustive-deps
-
   useEffect(() => {
     try { localStorage.setItem('kc.texBg', texBg); localStorage.setItem('kc.showTexBg', showTexBg ? '1' : '0') } catch { /* ignore */ }
   }, [texBg, showTexBg])
 
-  // keyboard shortcuts of the editor (catalogue in ui/shortcuts.ts); the handlers are filled in on every render, below
-  const kbd = useRef<Record<string, () => boolean | void>>({})
-  useEffect(() => registerHandlers((id) => (id === 'view.toggle' ? () => setMode((m) => (m === '3d' ? '2d' : '3d')) : kbd.current[id])), [])
   const [tool, setTool] = useState<Tool2D>('hand')
   // 2D select / transform tool
   const [sel, setSel] = useState<{ id: string; z: Zone2D } | null>(null)
@@ -260,47 +209,6 @@ function EditorBody(): JSX.Element {
     return [...set].slice(0, 40)
   }, [project?.kits])
 
-  // shininess map for the 3D preview (only when some layer has its own shininess; refreshed once edits settle)
-  const [shineMap, setShineMap] = useState<{ width: number; height: number; data: Uint8Array } | null>(null)
-  useEffect(() => {
-    if (!kit || !project || mode !== '3d') return
-    let alive = true
-    const t = setTimeout(() => {
-      // the preview name / numbers, one image per part, when they have their own shininess
-      const decos = kit.numberShine && showNames ? (['back', 'name', 'chest', 'leg'] as const).map((part) => ({ part, key: part + JSON.stringify([kit.config, sampleName, sampleNum, kit.numbers.nameBelow, Object.keys(atlases)]), img: decorationOverlay({ back: atlases.back, leg: atlases.leg, name: atlases.name, config: kit.config, playerName: sampleName, number: sampleNum, nameBelow: kit.numbers.nameBelow, only: part }) })) : []
-      composeShine(kit, project.assets, 512, decos).then((m) => { if (alive) setShineMap(m) }).catch(() => undefined)
-    }, 700)
-    return () => { alive = false; clearTimeout(t) }
-  }, [kit, project, mode, atlases, showNames, sampleName, sampleNum]) // eslint-disable-line react-hooks/exhaustive-deps
-
-  // relief (seams / outlines that stand out) for the 3D preview; null when nothing has relief
-  const [reliefMap, setReliefMap] = useState<OffscreenCanvas | null>(null)
-  useEffect(() => {
-    if (!kit || !project || mode !== '3d') return
-    let alive = true
-    const t = setTimeout(() => { (showStitch ? composeRelief(kit, project.assets) : Promise.resolve(null)).then((m) => { if (alive) setReliefMap(m) }).catch(() => undefined) }, 700)
-    return () => { alive = false; clearTimeout(t) }
-  }, [kit, project, mode, showStitch])
-
-  // what the sock layers cover: the sock relief in 3D belongs to the sock base only
-  const [sockCover, setSockCover] = useState<OffscreenCanvas | null>(null)
-  useEffect(() => {
-    if (!kit || !project || mode !== '3d' || !kit.socksFabric) { setSockCover(null); return }
-    let alive = true
-    const t = setTimeout(() => { composeSockCover(kit, project.assets).then((m) => { if (alive) setSockCover(m) }).catch(() => undefined) }, 700)
-    return () => { alive = false; clearTimeout(t) }
-  }, [kit, project, mode])
-
-  // small copy for the collar / shorts picker previews (refreshed once edits settle)
-  const [smallTex, setSmallTex] = useState<OffscreenCanvas | null>(null)
-  useEffect(() => {
-    if (!kit || !project) return
-    let alive = true
-    // drawn on its own (the 3D view's texture is not a canvas)
-    const t = setTimeout(() => { composeKit(kit, project.assets, { size: 512 }).then((c) => { if (alive) setSmallTex(c) }).catch(() => undefined) }, 700)
-    return () => { alive = false; clearTimeout(t) }
-  }, [kit, project])
-
   // UV islands of the models the 3D view uses: the 2D view paints the background everywhere else
   // the kit template (KIT Template.png): its parts are where the texture is used; the same for every kit
   const [islands, setIslands] = useState<OffscreenCanvas | null>(null)
@@ -339,38 +247,8 @@ function EditorBody(): JSX.Element {
   const up = (fn: (k: KitDesign) => KitDesign): void => updateKit(kit.slot, fn)
   const addAsset = (a: Asset): void => setProject((p) => ({ ...p, assets: { ...p.assets, [a.id]: a } }), false)
   const setLayer = (id: string, fn: (l: OverlayLayer) => OverlayLayer): void => up((k) => ({ ...k, layers: k.layers.map((x) => (x.id === id ? fn(x) : x)) }))
-  {
-    // the layer the keys act on: the one selected on the 2D view, else the open one in the list
-    const cur = (sel?.id ?? openLayer) ? kit.layers.find((l) => l.id === (sel?.id ?? openLayer)) : undefined
-    const onLayer = (fn: (L: OverlayLayer) => boolean | void, edits = true) => (): boolean | void => { if (!cur || (edits && cur.locked)) return false; return fn(cur) }
-    const nudge = (dx: number, dy: number) => onLayer((L) => { const p = nudgeLayer(L, dx, dy, (id) => dims[id]); if (!p) return false; setLayer(L.id, (x) => ({ ...x, ...p })) })
-    const goTab = (i: number): void => { const [t, , view] = TABS[(i + TABS.length) % TABS.length]; setTab(t); go(view); setFly(null) }
-    const tabAt = TABS.findIndex(([t]) => t === tab)
-    const k: Record<string, () => boolean | void> = {
-      'ref.toggle': () => { const r = useRef2.getState(); if (!r.url) return false; r.setWin({ open: !r.win.open, min: false }) },
-      'tab.prev': () => goTab(tabAt - 1),
-      'tab.next': () => goTab(tabAt + 1),
-      'layer.left': nudge(-1, 0), 'layer.right': nudge(1, 0), 'layer.up': nudge(0, -1), 'layer.down': nudge(0, 1),
-      'layer.left10': nudge(-10, 0), 'layer.right10': nudge(10, 0), 'layer.up10': nudge(0, -10), 'layer.down10': nudge(0, 10),
-      'layer.forward': onLayer((L) => { const r = reorderLayer(kit.layers, L.id, 1); if (!r) return false; up((x) => ({ ...x, layers: r })) }),
-      'layer.backward': onLayer((L) => { const r = reorderLayer(kit.layers, L.id, -1); if (!r) return false; up((x) => ({ ...x, layers: r })) }),
-      'layer.delete': onLayer((L) => {
-        void (async () => {
-          if (L.kind === 'group' && kit.layers.some((x) => x.group === L.id) && !(await askConfirm('Apagar o grupo e todas as camadas dele? (Para manter as camadas usa "Desagrupar".)', { ok: 'Apagar', danger: true }))) return
-          up((x) => ({ ...x, layers: x.layers.filter((y) => y.id !== L.id && y.group !== L.id) }))
-          setSel(null); setOpenLayer(null)
-        })()
-      }),
-      'layer.duplicate': onLayer((L) => { up((x) => ({ ...x, layers: duplicateLayer(x.layers, L) })) }, false),
-      'layer.hide': onLayer((L) => { setLayer(L.id, (x) => ({ ...x, visible: !x.visible })) }, false),
-      'layer.lock': onLayer((L) => { setLayer(L.id, (x) => ({ ...x, locked: !x.locked || undefined })) }, false),
-      'layer.bigger': onLayer((L) => { setLayer(L.id, (x) => ({ ...x, ...resizeLayer(x, true) })) }),
-      'layer.smaller': onLayer((L) => { setLayer(L.id, (x) => ({ ...x, ...resizeLayer(x, false) })) }),
-      'layer.rotate': onLayer((L) => { setLayer(L.id, (x) => ({ ...x, ...rotateLayer(x) })) })
-    }
-    TABS.forEach((_, i) => { k['tab.' + (i + 1)] = () => goTab(i) })
-    kbd.current = k
-  }
+  // keyboard shortcuts (catalogue in ui/shortcuts.ts)
+  useEditorShortcuts({ kit, tab, setTab, go, setFly, sel, setSel, openLayer, setOpenLayer, dims, up, setLayer, setMode })
   const setLogos = (fn: (l: Logos) => Logos): void => up((k) => ({ ...k, logos: fn(k.logos) }))
   const setCfg = (key: string, v: number | string): void => up((k) => ({ ...k, config: { ...k.config, [key]: v } }))
   const cfg = (key: string, d: number): number => { const v = Number(kit.config[key]); return kit.config[key] !== undefined && Number.isFinite(v) ? v : d }
@@ -542,7 +420,7 @@ function EditorBody(): JSX.Element {
   const sUp = useStable(up), sAddAsset = useStable(addAsset), sCfg = useStable(cfg), sSetCfg = useStable(setCfg), sAt = useStable(at), sSetLayer = useStable(setLayer), sSetFill = useStable(setFill)
   const sSwapColor = useStable(swapColor), sCopyFrom = useStable(copyFrom), sLoadUserTpls = useStable(loadUserTpls), sExportKitlab = useStable(exportKitlabNow), sImportAtlas = useStable(importAtlas)
   const sToOthersBtn = useStable(toOthersBtn), sLogoMenu = useStable(logoMenu), sListOf = useStable(listOf), sSetList = useStable(setList)
-  const sToggleFav = useStable(toggleFav), sApplyNumberSet = useStable(useNumberSet)
+  const sToOtherKits = useStable(toOtherKits), sToggleFav = useStable(toggleFav), sApplyNumberSet = useStable(useNumberSet)
   const sPv3 = useStable((...a: Parameters<typeof pv3>) => pv3(...a)) // pv3 is defined further down: called lazily
   const listProps = useMemo(() => ({ openLayer, setOpenLayer, setCtx, setSetsOpen, setTexPick, setVecEdit, pv3: sPv3 }), [openLayer, sPv3])
   const tctx: TabCtx = useMemo(() => ({ tab, kit, project, assets, atlases, up: sUp, setProject, setActiveSlot, notify, addAsset: sAddAsset, go, setFly, cfg: sCfg, setCfg: sSetCfg, at: sAt, setLayer: sSetLayer, setFill: sSetFill }), [tab, kit, project, assets, atlases, sUp, setProject, setActiveSlot, notify, sAddAsset, go, sCfg, sSetCfg, sAt, sSetLayer, sSetFill])
@@ -597,81 +475,10 @@ function EditorBody(): JSX.Element {
   }
   return (
     <ColorCtx.Provider value={colorCtx}>
-    {ctx && (() => {
-      const L = ctx.layer ? kit.layers.find((x) => x.id === ctx.layer) : undefined
-      const copy = (): void => {
-        if (!L) return
-        const block = L.kind === 'group' ? normalizeGroups(kit.layers).filter((x) => x.id === L.id || x.group === L.id) : [{ ...L, group: undefined }]
-        layerClipboard = { layers: JSON.parse(JSON.stringify(block)), assets: Object.fromEntries(block.filter((x) => x.assetId && assets[x.assetId]).map((x) => [x.assetId!, assets[x.assetId!]])) }
-        notify('ok', block.length > 1 ? `${block.length} camadas copiadas` : 'Camada copiada')
-      }
-      const paste = (): void => {
-        const cb = layerClipboard
-        if (!cb) return
-        // new ids (a group keeps its members), the layers go to this part, just above the clicked row
-        const ids = new Map(cb.layers.map((x) => [x.id, uid()]))
-        const P = ctx.part
-        const fresh = cb.layers.map((x) => ({ ...x, id: ids.get(x.id)!, group: x.group ? ids.get(x.group) : undefined, maskLayer: x.maskLayer && ids.has(x.maskLayer) ? ids.get(x.maskLayer) : undefined, part: P === 'torso' ? (x.part === 'shorts' || x.part === 'socks' ? 'torso' : x.part) : P, zones: P === 'torso' ? x.zones ?? ['front', 'back'] : undefined } as OverlayLayer))
-        setProject((p) => ({ ...p, assets: { ...p.assets, ...cb.assets } }), false)
-        up((k) => {
-          const ls = normalizeGroups(k.layers)
-          const at = L ? (() => { const i = ls.findIndex((x) => x.id === L.id); const end = L.kind === 'group' ? i + ls.filter((x) => x.group === L.id).length : i; return end + 1 })() : ls.length
-          return { ...k, layers: normalizeGroups([...ls.slice(0, at), ...fresh, ...ls.slice(at)]) }
-        })
-        notify('ok', fresh.length > 1 ? `${fresh.length} camadas coladas` : 'Camada colada')
-      }
-      return (
-        <div className="ctx-menu" style={{ left: ctx.x, top: ctx.y }} onPointerDown={(e) => e.stopPropagation()} onContextMenu={(e) => e.preventDefault()}>
-          <button disabled={!L} onClick={() => { copy(); setCtx(null) }}>{L?.kind === 'group' ? 'Copiar grupo' : 'Copiar camada'}</button>
-          <button disabled={!layerClipboard} onClick={() => { paste(); setCtx(null) }}>Colar{layerClipboard && layerClipboard.layers.length > 1 ? ` (${layerClipboard.layers.length} camadas)` : ' camada'}</button>
-          <button disabled={!L} onClick={() => { if (L) up((k) => ({ ...k, layers: duplicateLayer(k.layers, L) })); setCtx(null) }}>{L?.kind === 'group' ? 'Duplicar grupo' : 'Duplicar camada'}</button>
-          <div className="ctx-sep" />
-          <button className="danger" disabled={!L} onClick={async () => {
-            setCtx(null)
-            if (!L) return
-            if (L.kind === 'group' && kit.layers.some((x) => x.group === L.id) && !(await askConfirm('Apagar o grupo e todas as camadas dele? (Para manter as camadas usa "Desagrupar".)', { ok: 'Apagar', danger: true }))) return
-            up((k) => ({ ...k, layers: k.layers.filter((x) => x.id !== L.id && x.group !== L.id) }))
-            setSel(null); setOpenLayer(null)
-          }}>{L?.kind === 'group' ? 'Apagar grupo' : 'Apagar camada'}</button>
-        </div>
-      )
-    })()}
-    {setsOpen && <LayerSetPicker onClose={() => setSetsOpen(false)} onInsert={(s, withColors) => {
-      const { layers, assets: na } = instantiateSet(s)
-      const c = withColors ? s.colors ?? {} : {}
-      setProject((p) => ({ ...p, assets: { ...p.assets, ...na }, kits: p.kits.map((k) => {
-        if (k.slot !== kit.slot) return k
-        const colors = { ...k.colors }
-        if (c.torso) { colors.shirt = c.torso; colors.collar = c.torso }
-        if (c.sleeves) { colors.sleeves = c.sleeves; colors.cuffs = c.sleeves }
-        if (c.shorts) colors.shorts = c.shorts
-        if (c.socks) colors.socks = c.socks
-        return { ...k, colors, layers: [...k.layers, ...layers] }
-      }) }))
-      setSetsOpen(false)
-      notify('ok', `${layers.length} camada(s) inseridas: ${s.name}`)
-    }} />}
+    {ctx && <LayerContextMenu ctx={tctx} menu={ctx} close={() => setCtx(null)} setSel={setSel} setOpenLayer={setOpenLayer} />}
+    {setsOpen && <LayerSetsModal ctx={tctx} onClose={() => setSetsOpen(false)} />}
     {kitlabFile && <KitlabImportModal file={kitlabFile} onClose={() => setKitlabFile(null)} />}
-    {logoCtx && (() => {
-      const { lp, set, key, i } = logoCtx
-      const close = (): void => setLogoCtx(null)
-      const cb = logoClipboard
-      return (
-        <div className="ctx-menu" style={{ left: logoCtx.x, top: logoCtx.y }} onPointerDown={(e) => e.stopPropagation()} onContextMenu={(e) => e.preventDefault()}>
-          <button onClick={() => { logoClipboard = { lp: JSON.parse(JSON.stringify(lp)), asset: lp.assetId ? assets[lp.assetId] : undefined }; notify('ok', 'Logo copiado'); close() }}>Copiar logo</button>
-          <button disabled={!cb} onClick={() => {
-            if (!cb) return
-            if (cb.asset) addAsset(cb.asset)
-            // the copied look over this one (this row keeps its own place: side / spot / position in the back)
-            set({ ...lp, ...cb.lp, side: lp.side ?? cb.lp.side, spot: lp.spot ?? cb.lp.spot, place: lp.place ?? cb.lp.place, brand: lp.brand, alsoShorts: lp.alsoShorts, alsoSocks: lp.alsoSocks, alsoSleeves: lp.alsoSleeves })
-            notify('ok', 'Logo colado'); close()
-          }}>Colar aqui</button>
-          {key && <button disabled={!cb} onClick={() => { if (!cb) return; if (cb.asset) addAsset(cb.asset); setLogos((l) => ({ ...l, [key]: [...(l[key] ?? []), { ...cb.lp, brand: undefined }] })); notify('ok', 'Logo colado como novo'); close() }}>Colar como novo</button>}
-          {key && i !== undefined && <button onClick={() => { setLogos((l) => { const list = l[key] ?? []; return { ...l, [key]: [...list.slice(0, i + 1), { ...list[i], brand: undefined, dy: list[i].dy + 60 }, ...list.slice(i + 1)] } }); close() }}>Duplicar</button>}
-          {key && <button onClick={() => { toOtherKits(key, lp); close() }}>Adicionar aos outros kits</button>}
-        </div>
-      )
-    })()}
+    {logoCtx && <LogoContextMenu ctx={tctx} menu={logoCtx} close={() => setLogoCtx(null)} toOtherKits={sToOtherKits} />}
     {vecEdit && (() => {
       const V = kit.layers.find((x) => x.id === vecEdit)
       if (!V) return null

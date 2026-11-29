@@ -35,6 +35,40 @@ return 'order changed '+(ids0!==L().map(l=>l.id).join(','))`),
     step(`return 'errors '+JSON.stringify(window.__errs)`),
     { quit: true }
   ],
+  // right-click menus (layer: copy/paste/delete, logo: copy/paste) and the keyboard shortcuts (move, hide, duplicate, tabs, 2D/3D)
+  menus: () => [
+    step(`${OPEN}\n${LAYERS}\nreturn 'layers '+L().length`, 1500),
+    step(`document.querySelectorAll('.icon-tab')[1].click(); await W(1000); const out=[]
+const ctxOn=async(el)=>{el.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,clientX:300,clientY:300})); await W(300)}
+const clickBtn=async(re)=>{const b=Array.from(document.querySelectorAll('.ctx-menu button')).find(x=>re.test(x.innerText)); if(b) b.click(); await W(500); return !!b}
+const n0=L().length; const row=()=>document.querySelector('.lrow-wrap:not(.locked) .lrow:not(.fixed):not(.group)')
+await ctxOn(row()); out.push('copy '+await clickBtn(/Copiar camada/))
+await ctxOn(row()); out.push('paste '+await clickBtn(/^Colar/)+' '+n0+'->'+L().length)
+const n1=L().length; await ctxOn(row()); out.push('delete '+await clickBtn(/Apagar camada/)+' '+n1+'->'+L().length)
+return out.join(' | ')`),
+    step(`document.querySelectorAll('.icon-tab')[5].click(); await W(1000); const out=[]
+const byText=(re)=>Array.from(document.querySelectorAll('*')).filter(x=>x.children.length===0&&re.test(x.textContent)).pop()
+const blocks=[byText(/^Emblema . Camisola/),byText(/^Marca . Camisola/)].filter(Boolean)
+const ctxOn=async(el)=>{el.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,clientX:300,clientY:300})); await W(300)}
+const clickBtn=async(re)=>{const b=Array.from(document.querySelectorAll('.ctx-menu button')).find(x=>re.test(x.innerText)); if(b) b.click(); await W(400); return !!b}
+out.push('logo blocks '+blocks.length)
+if(blocks[0]){ await ctxOn(blocks[0]); out.push('menu '+Array.from(document.querySelectorAll('.ctx-menu button')).map(b=>b.innerText).join(',')); out.push('copy '+await clickBtn(/Copiar logo/)); if(blocks[1]){ await ctxOn(blocks[1]); out.push('paste '+await clickBtn(/Colar aqui/)) } }
+return out.join(' | ')`),
+    step(`document.querySelectorAll('.icon-tab')[1].click(); await W(800); const out=[]
+const key=async(k,o={})=>{document.body.dispatchEvent(new KeyboardEvent('keydown',{key:k,bubbles:true,cancelable:true,...o})); await W(300)}
+const row=document.querySelector('.lrow-wrap:not(.locked) .lrow:not(.fixed):not(.group)'); row.click(); await W(500)
+const cur=()=>{const id=document.querySelector('.lrow.open'); return L().find(l=>l.kind!=='group'&&document.querySelector('.lrow.open')&&true)}
+const sum=(f)=>L().reduce((a,l)=>a+(f(l)||0),0); const vis=()=>L().filter(l=>l.visible).length
+const d0=sum(l=>l.dx); await key('ArrowRight'); out.push('right dx '+d0+'->'+sum(l=>l.dx))
+await key('ArrowRight',{shiftKey:true}); out.push('shift-right dx '+sum(l=>l.dx))
+const v0=vis(); await key('h'); out.push('hide visible '+v0+'->'+vis()); await key('h')
+const n0=L().length; await key('d',{ctrlKey:true}); out.push('duplicate '+n0+'->'+L().length)
+const m0=document.querySelector('.seg .active').innerText; await key('Tab',{ctrlKey:true}); out.push('2D/3D '+m0+'->'+document.querySelector('.seg .active').innerText); await key('Tab',{ctrlKey:true})
+const t0=document.querySelector('.icon-tab.active').title; await key('ArrowRight',{ctrlKey:true,shiftKey:true}); out.push('tab '+t0+'->'+document.querySelector('.icon-tab.active').title)
+return out.join(' | ')`),
+    step(`return 'errors '+JSON.stringify(window.__errs)`),
+    { quit: true }
+  ],
   // flyouts and side panels: template, pattern/design pickers, collar, shirt model, add-layer menu, saved templates, number sets (search + favourites), fabric
   flyouts: () => [
     step(`${OPEN}\n${LAYERS}\nreturn 'layers '+L().length`, 1500),
