@@ -38,8 +38,8 @@ export function Viewport({ stage, prefs, kit, ab, render, cfg, openLayer, setOpe
   const [tool, setTool] = useState<Tool2D>('hand')
   // "Remover do kit importado": rectangles drawn on the 2D texture (the Logos tab turns the tool on)
   const cleanOn = useCleanTool((s) => s.active)
-  const [draft, setDraft] = useState<[number, number, number, number] | null>(null)
-  const draftFrom = useRef<{ x: number; y: number } | null>(null)
+  const [draft, setDraft] = useState<[number, number][] | null>(null) // the lasso being drawn
+  const lasso = useRef<[number, number][] | null>(null)
   useEffect(() => { if (cleanOn) { setTool('clean'); stage.setMode('2d') } else setTool((t) => (t === 'clean' ? 'hand' : t)) }, [cleanOn]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (cleanOn && kit.base.kind !== 'image') useCleanTool.getState().set(false) }, [cleanOn, kit.base.kind])
   const pickTool = (t: Tool2D): void => { setTool(t); if (t !== 'clean') useCleanTool.getState().set(false) }
@@ -69,14 +69,21 @@ export function Viewport({ stage, prefs, kit, ab, render, cfg, openLayer, setOpe
                 const dimOf = (id: string): { w: number; h: number } | undefined => dims[id]
                 if (tool === 'clean') {
                   const cl = (v: number): number => Math.max(0, Math.min(2048, Math.round(v)))
-                  if (e.type === 'down') { draftFrom.current = { x: e.x, y: e.y }; setDraft([e.x, e.y, e.x, e.y]); return }
-                  const f = draftFrom.current
-                  if (!f) return
-                  if (e.type === 'move') { setDraft([f.x, f.y, e.x, e.y]); return }
-                  draftFrom.current = null; setDraft(null)
-                  const [x0, x1] = [cl(Math.min(f.x, e.x)), cl(Math.max(f.x, e.x))], [y0, y1] = [cl(Math.min(f.y, e.y)), cl(Math.max(f.y, e.y))]
+                  if (e.type === 'down') { lasso.current = [[e.x, e.y]]; setDraft([[e.x, e.y]]); return }
+                  const pts = lasso.current
+                  if (!pts) return
+                  if (e.type === 'move') {
+                    const l = pts[pts.length - 1]
+                    if (Math.hypot(e.x - l[0], e.y - l[1]) >= e.tol * 0.3) { pts.push([e.x, e.y]); setDraft([...pts]) }
+                    return
+                  }
+                  lasso.current = null; setDraft(null)
+                  if (pts.length < 3) return
+                  const out = pts.map(([x, y]) => [cl(x), cl(y)] as [number, number])
+                  const xs = out.map((q) => q[0]), ys = out.map((q) => q[1])
+                  const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)]
                   if (x1 - x0 < 6 || y1 - y0 < 6) return
-                  setProject((p) => ({ ...p, kits: p.kits.map((k) => (k.slot === kit.slot ? { ...k, base: { ...k.base, cleanRects: [...(k.base.cleanRects ?? []), { id: uid(), name: 'Seleção ' + ((k.base.cleanRects ?? []).length + 1), x0, y0, x1, y1, on: true }] } } : k)) }))
+                  setProject((p) => ({ ...p, kits: p.kits.map((k) => (k.slot === kit.slot ? { ...k, base: { ...k.base, cleanRects: [...(k.base.cleanRects ?? []), { id: uid(), name: 'Seleção ' + ((k.base.cleanRects ?? []).length + 1), x0, y0, x1, y1, on: true, pts: out }] } } : k)) }))
                   return
                 }
                 if (e.type === 'down') {
@@ -105,11 +112,12 @@ export function Viewport({ stage, prefs, kit, ab, render, cfg, openLayer, setOpe
               overlay={(g, sc) => {
                 if (tool === 'clean') {
                   g.save(); g.lineWidth = 1.5 / sc; g.setLineDash([6 / sc, 4 / sc])
+                  const outline = (pts: [number, number][]): void => { g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); g.fill(); g.stroke() }
                   for (const r of kit.base.cleanRects ?? []) {
                     g.fillStyle = r.on ? 'rgba(255,60,60,0.28)' : 'rgba(150,150,150,0.12)'; g.strokeStyle = r.on ? '#ff4d4d' : '#999'
-                    g.fillRect(r.x0, r.y0, r.x1 - r.x0, r.y1 - r.y0); g.strokeRect(r.x0, r.y0, r.x1 - r.x0, r.y1 - r.y0)
+                    outline(r.pts && r.pts.length > 2 ? r.pts : [[r.x0, r.y0], [r.x1, r.y0], [r.x1, r.y1], [r.x0, r.y1]])
                   }
-                  if (draft) { g.fillStyle = 'rgba(47,191,113,0.25)'; g.strokeStyle = '#2fbf71'; g.fillRect(draft[0], draft[1], draft[2] - draft[0], draft[3] - draft[1]); g.strokeRect(draft[0], draft[1], draft[2] - draft[0], draft[3] - draft[1]) }
+                  if (draft) { g.fillStyle = 'rgba(47,191,113,0.25)'; g.strokeStyle = '#2fbf71'; outline(draft) }
                   g.restore()
                   return
                 }
@@ -134,7 +142,7 @@ export function Viewport({ stage, prefs, kit, ab, render, cfg, openLayer, setOpe
               }} />}
           {cleanOn && mode === '2d' && (
             <div className="clean-banner">
-              <span>Faça a sua seleção onde quer remover. Pode fazer quantas seleções quiser: cada seleção é uma parte removida.</span>
+              <span>Faça a sua seleção onde quer remover, à mão livre à volta do que quer tirar. Pode fazer quantas seleções quiser: cada seleção é uma parte removida.</span>
               <button className="btn small primary" onClick={() => useCleanTool.getState().set(false)}>Concluir</button>
             </div>
           )}

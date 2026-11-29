@@ -337,8 +337,8 @@ export interface NumbersSpec {
   outlineWidth: number
 }
 
-/** A part of an imported texture to erase (v13): a rectangle in texture px (0..2048) that can be switched off. */
-export interface CleanRect { id: string; name: string; x0: number; y0: number; x1: number; y1: number; on: boolean }
+/** A part of an imported texture to erase (v13): a rectangle in texture px (0..2048), or from v14 a lasso outline, that can be switched off. */
+export interface CleanRect { id: string; name: string; x0: number; y0: number; x1: number; y1: number; on: boolean; pts?: [number, number][] /* v14: lasso outline (x0..y1 is its box) */ }
 
 export interface KitBase {
   kind: 'template' | 'image'
@@ -394,7 +394,7 @@ export interface KitDesign {
   fabricShorts?: boolean // the kit's main fabric on the shorts too (default yes)
   shortsHem?: StitchSpec | null
   shortsMid?: StitchSpec | null
-  v?: 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13
+  v?: 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14
 }
 
 export interface Asset { id: string; name: string; dataUrl: string; w?: number; h?: number }
@@ -514,8 +514,13 @@ export function defaultFabrics(): FabricLayer[] {
 
 /** Bring any saved design up to the current model (v2): torso pattern → layer, single logos → lists, defaults. */
 export function migrateKit(k: KitDesign): KitDesign {
-  if (k.v === 13) return k
-  return toV13(toV12(toV11(k.v === 10 ? k : toV10(k.v === 9 ? k : toV9(k.v === 8 ? k : toV8(k.v === 7 ? k : toV7(k.v === 6 ? k : toV6(k.v === 5 ? k : toV5(k.v === 4 ? k : toV4(migrateV3(k)))))))))))
+  if (k.v === 14) return k
+  return toV14(toV13(toV12(toV11(k.v === 10 ? k : toV10(k.v === 9 ? k : toV9(k.v === 8 ? k : toV8(k.v === 7 ? k : toV7(k.v === 6 ? k : toV6(k.v === 5 ? k : toV5(k.v === 4 ? k : toV4(migrateV3(k))))))))))))
+}
+
+/** v14 (0.6.48): a selection to erase can be a lasso outline (`pts`); nothing to convert, old kits only get the new number. */
+function toV14(k: KitDesign): KitDesign {
+  return { ...k, v: 14 }
 }
 
 /** Names of the fixed areas the old "Remover do kit importado" boxes erased (CLEAN_RECTS keys). */
@@ -738,7 +743,7 @@ export function copyNumbers(to: NumbersSpec, from: NumbersSpec, withColors: bool
 // ---------------------------------------------------------------- assets used by a kit (templates, .kitlab files)
 const ASSET_KEYS = ['assetId', 'imageAssetId', 'backAsset', 'legAsset', 'nameAsset', 'asset']
 /** The newest kit format (`KitDesign.v`); a file with a higher number was made by a newer app. */
-export const KIT_VERSION = 13
+export const KIT_VERSION = 14
 
 /** Every asset id the kit uses: image layers, logos, base texture, imported number sets, the armband image and fabric layers (`asset:<id>`). */
 export function kitAssetIds(kit: KitDesign): Set<string> {

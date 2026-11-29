@@ -1882,14 +1882,14 @@ export async function buildPasses(design: KitDesign, assets: Record<string, Asse
   if (d.base.kind === 'image' && d.base.imageAssetId && assets[d.base.imageAssetId]) {
     const a = assets[d.base.imageAssetId]
     const img = await loadAsset(a)
-    const keys = (d.base.cleanRects ?? []).filter((r) => r.on).map((r) => [r.x0, r.y0, r.x1, r.y1] as [number, number, number, number])
+    const keys = (d.base.cleanRects ?? []).filter((r) => r.on).map((r) => ({ x0: r.x0, y0: r.y0, x1: r.x1, y1: r.y1, pts: r.pts }))
     const rec = d.base.recolor ?? []
     out.push({
       t: 'rgba', clip: 'all', key: 'base:' + JSON.stringify([a.id, a.dataUrl.length, keys, rec]), img: () => {
         if (!keys.length && !rec.length) return img
         const cv = canvas(S, S), g = ctx2d(cv)
         g.drawImage(img, 0, 0, S, S)
-        if (keys.length) cleanRects(g, keys, 1, a.id + ':' + a.dataUrl.length + ':' + [...Array(24)].reduce<number>((h, _, n) => (h * 31 + a.dataUrl.charCodeAt(Math.floor((n * a.dataUrl.length) / 24))) | 0, 7) + ':')
+        if (keys.length) cleanRects(g, keys, a.id + ':' + a.dataUrl.length + ':' + [...Array(24)].reduce<number>((h, _, n) => (h * 31 + a.dataUrl.charCodeAt(Math.floor((n * a.dataUrl.length) / 24))) | 0, 7) + ':')
         if (rec.length) recolor(g, S, S, rec)
         return cv
       }

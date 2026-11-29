@@ -2,7 +2,7 @@
 import type { Asset, LogoTint } from '../model/design'
 import { hexToRgb, rgbToHex, luminance } from '../model/design'
 import { partAt } from './uv'
-import { clusterRects, inpaintRects } from './inpaint'
+import { clusterRects, inpaintRects, type Shape } from './inpaint'
 
 export type Img = ImageBitmap | HTMLCanvasElement | OffscreenCanvas
 const cache = new Map<string, Promise<ImageBitmap>>()
@@ -179,10 +179,9 @@ const filled = new Map<string, { x: number; y: number; img: ImageData }>()
  * Erase logos inside rectangles with a content-aware fill (compositor/inpaint.ts): the area is rebuilt from patches of the pixels around it.
  * `key` names the picture; with it a rectangle already filled (with the same ones before it) is reused instead of calculated again.
  */
-export function cleanRects(g: OffscreenCanvasRenderingContext2D, rects: [number, number, number, number][], scale = 1, key?: string): void {
-  const sized = rects.map((r) => r.map((v) => Math.round(v * scale)) as [number, number, number, number])
-  const done: typeof sized = []
-  for (const cluster of clusterRects(sized)) {
+export function cleanRects(g: OffscreenCanvasRenderingContext2D, shapes: Shape[], key?: string): void {
+  const done: Shape[] = []
+  for (const cluster of clusterRects(shapes)) {
     done.push(...cluster)
     const k = key ? key + JSON.stringify(done) : ''
     const hit = k ? filled.get(k) : undefined

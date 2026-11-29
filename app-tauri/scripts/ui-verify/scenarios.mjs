@@ -406,6 +406,18 @@ return out.join(' | ')`, 500),
     step(`return 'errors '+JSON.stringify(window.__errs)`),
     { quit: true }
   ],
+  // the lasso tool on the 2D texture: a shot with the message and a selection drawn
+  cleanTool: (ctx) => [
+    step(`${OPEN}
+return 'open ok'`, 1000),
+    step(`const st=window.__kc.getState(); st.setView('teams'); await W(600); const t=st.teams.find(x=>/Juventus/.test(x.name)&&x.slots.length); await st.openTeam(t,{fromGame:true}); await W(2500)
+Array.from(document.querySelectorAll('.icon-tab')).find(x=>/Logos/.test(x.title)).click(); await W(500); Array.from(document.querySelectorAll('button')).find(b=>/Selecionar na textura/.test(b.innerText)).click(); await W(1200)
+const cv=document.querySelector('.texview canvas'); const r=cv.getBoundingClientRect(); const ev=(t,x,y)=>cv.dispatchEvent(new PointerEvent(t,{bubbles:true,clientX:r.left+x,clientY:r.top+y,pointerId:1,button:0}))
+const cx=r.width*0.5, cy=r.height*0.62; ev('pointerdown',cx-60,cy-40); for(let a=0;a<=24;a++){const t=a/24*Math.PI*2; ev('pointermove',cx+Math.cos(t)*70-Math.sin(t)*10,cy+Math.sin(t)*45)} ev('pointerup',cx-60,cy-40); await W(500)
+return 'rows '+document.querySelectorAll('.clean-row').length+' pts '+JSON.stringify(((window.__kc.getState().project.kits[0].base.cleanRects||[])[0]||{}).pts||[]).length`, 500),
+    { wait: 500, shot: `${ctx.out}/shots/clean-tool.png` },
+    { quit: true }
+  ],
   // content-aware fill of "remover do kit importado": a striped game kit with the chest and crest areas erased; time and a shot of the 2D texture
   cleanFill: (ctx) => [
     step(`${OPEN}
@@ -431,7 +443,7 @@ const out=[]; const btn=Array.from(document.querySelectorAll('button')).find(b=>
 out.push('banner '+!!document.querySelector('.clean-banner')+' texview '+!!document.querySelector('.texview'))
 const cv=document.querySelector('.texview canvas'); const r=cv.getBoundingClientRect(); const ev=(t,x,y)=>cv.dispatchEvent(new PointerEvent(t,{bubbles:true,clientX:r.left+x,clientY:r.top+y,pointerId:1,button:0}))
 const x0=r.width*0.40, y0=r.height*0.45; ev('pointerdown',x0,y0); ev('pointermove',x0+60,y0+40); ev('pointermove',x0+120,y0+80); ev('pointerup',x0+120,y0+80); await W(500)
-ev('pointerdown',x0-100,y0); ev('pointermove',x0-60,y0+50); ev('pointerup',x0-60,y0+50); await W(500)
+ev('pointerdown',x0-100,y0); ev('pointermove',x0-60,y0); ev('pointermove',x0-60,y0+50); ev('pointerup',x0-60,y0+50); await W(500)
 out.push('rows '+document.querySelectorAll('.clean-row').length+' kit '+JSON.stringify((window.__kc.getState().project.kits[0].base.cleanRects||[]).map(q=>q.name+':'+q.x0+','+q.y0+','+q.x1+','+q.y1)))
 document.querySelector('.clean-row input').click(); await W(300); out.push('first on '+window.__kc.getState().project.kits[0].base.cleanRects[0].on)
 Array.from(document.querySelectorAll('.clean-banner button')).find(b=>/Concluir/.test(b.innerText)).click(); await W(300); out.push('banner after '+!!document.querySelector('.clean-banner'))
@@ -448,7 +460,10 @@ const p=window.__kc.getState().project; out.push('kits '+p.kits.map(k=>k.slot).j
 const groups=await window.kc.listCompGroups(); out.push('groups '+groups.length+' UCL '+JSON.stringify((groups.find(g=>g.name==='UCL')||{}).ids))
 window.__kc.getState().setProject(pp=>({...pp,kits:pp.kits.map((k,i)=>i===0?{...k,competition:'UCL'}:k)})); await W(500)
 return out.join(' | ')`, 500),
-    step(`document.querySelectorAll('.icon-tab')[0].click(); await W(800); let b=await until(()=>Array.from(document.querySelectorAll('button')).find(x=>/Importar pasta/.test(x.innerText)),8000); if(!b) return 'NO BUTTON on view '+window.__kc.getState().view+': '+['Competição','Ponto de partida','Importar kit de árbitro','Cores do kit'].map(k=>k+':'+document.body.innerText.includes(k)).join(',')+' tabs '+Array.from(document.querySelectorAll('.icon-tab')).map(t=>t.title+(t.classList.contains('active')?'*':'')).join(','); window.__kc.setState({toast:null}); b.click(); return 'clicked'`, 30000),
+    step(`document.querySelectorAll('.icon-tab')[0].click(); await W(800); let b=await until(()=>Array.from(document.querySelectorAll('button')).find(x=>/Copiar de outro kit do jogo/.test(x.innerText)),8000); if(!b) return 'NO BUTTON'; window.__kc.setState({toast:null}); b.click(); await W(400)
+const inp=document.querySelector('.copy-kit input'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(inp,'Mundo'); inp.dispatchEvent(new Event('input',{bubbles:true})); await W(400)
+const row=Array.from(document.querySelectorAll('.copy-kit-row')).find(x=>/Campeonato do Mundo/.test(x.innerText)); if(!row) return 'NO TEAM ROW'; row.click(); await W(400)
+const slot=Array.from(document.querySelectorAll('.copy-kit .btn-row button')).find(x=>/Kit 1/.test(x.innerText)); if(!slot) return 'NO SLOT'; slot.click(); await W(1500); return 'clicked'`, 30000),
     step(`const s=window.__kc.getState(); const p=s.project; return 'toast '+(s.toast&&s.toast.text)+' | bases '+p.kits.map(k=>k.slot+':'+k.base.kind).join(',')`, 20000),
     step(`const out=[]; localStorage.setItem('kc.kitlabWarned','1'); document.querySelector('.save-btn').click(); const t=await until(()=>window.__kc.getState().toast,30000); out.push('saved '+(t&&t.text)); await W(1500)
 window.__kc.setState({toast:null}); window.__kc.getState().exportTeams([990001]); const e=await until(()=>{const s=window.__kc.getState(); return !s.progress&&s.toast?s.toast:null},120000); out.push('export '+(e&&e.kind+': '+e.text))

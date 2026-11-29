@@ -238,32 +238,41 @@ function lineFill(a: Lv, vertical: boolean, bb: Rect): void {
   }
 }
 
-/** Groups of rectangles that touch or overlap: each group is filled as one hole, so a neighbour's logo never leaks into the fill. */
-export function clusterRects(rects: Rect[]): Rect[][] {
-  const g = rects.map((_, i) => i)
+/** A part to fill: its bounding box in texture px and, for a lasso selection, the outline (the box alone is a rectangle). */
+export interface Shape { x0: number; y0: number; x1: number; y1: number; pts?: [number, number][] }
+
+/** Groups of shapes whose boxes touch or overlap: each group is filled as one hole, so a neighbour's logo never leaks into the fill. */
+export function clusterRects<T extends Shape>(shapes: T[]): T[][] {
+  const g = shapes.map((_, i) => i)
   const find = (i: number): number => (g[i] === i ? i : (g[i] = find(g[i])))
   const gap = 4
-  for (let i = 0; i < rects.length; i++) for (let j = i + 1; j < rects.length; j++) {
-    const a = rects[i], b = rects[j]
-    if (a[0] - gap < b[2] && b[0] - gap < a[2] && a[1] - gap < b[3] && b[1] - gap < a[3]) g[find(j)] = find(i)
+  for (let i = 0; i < shapes.length; i++) for (let j = i + 1; j < shapes.length; j++) {
+    const a = shapes[i], b = shapes[j]
+    if (a.x0 - gap < b.x1 && b.x0 - gap < a.x1 && a.y0 - gap < b.y1 && b.y0 - gap < a.y1) g[find(j)] = find(i)
   }
-  const out = new Map<number, Rect[]>()
-  rects.forEach((r, i) => { const k = find(i); out.set(k, [...(out.get(k) ?? []), r]) })
+  const out = new Map<number, T[]>()
+  shapes.forEach((r, i) => { const k = find(i); out.set(k, [...(out.get(k) ?? []), r]) })
   return [...out.values()]
 }
 
-/** Fills the rectangles of one group of `g` (a W×H canvas) from the pixels around them; returns what it wrote. */
-export function inpaintRects(g: OffscreenCanvasRenderingContext2D, rects: Rect[], W: number, H: number): { x: number; y: number; img: ImageData } | null {
-  const rs = rects.map((r) => [Math.max(0, Math.round(r[0])), Math.max(0, Math.round(r[1])), Math.min(W, Math.round(r[2])), Math.min(H, Math.round(r[3]))] as Rect).filter((r) => r[2] - r[0] > 2 && r[3] - r[1] > 2)
+/** Fills the shapes of one group of `g` (a W×H canvas) from the pixels around them; returns what it wrote. */
+export function inpaintRects(g: OffscreenCanvasRenderingContext2D, shapes: Shape[], W: number, H: number): { x: number; y: number; img: ImageData } | null {
+  const rs = shapes.map((r) => ({ ...r, x0: Math.max(0, Math.round(r.x0)), y0: Math.max(0, Math.round(r.y0)), x1: Math.min(W, Math.round(r.x1)), y1: Math.min(H, Math.round(r.y1)) })).filter((r) => r.x1 - r.x0 > 2 && r.y1 - r.y0 > 2)
   if (!rs.length) return null
-  const rx0 = Math.min(...rs.map((r) => r[0])), ry0 = Math.min(...rs.map((r) => r[1])), rx1 = Math.max(...rs.map((r) => r[2])), ry1 = Math.max(...rs.map((r) => r[3]))
+  const rx0 = Math.min(...rs.map((r) => r.x0)), ry0 = Math.min(...rs.map((r) => r.y0)), rx1 = Math.max(...rs.map((r) => r.x1)), ry1 = Math.max(...rs.map((r) => r.y1))
   const rw = rx1 - rx0, rh = ry1 - ry0
   const m = Math.max(40, Math.round(Math.max(rw, rh) * 0.8))
   const cx0 = Math.max(0, rx0 - m), cy0 = Math.max(0, ry0 - m), cx1 = Math.min(W, rx1 + m), cy1 = Math.min(H, ry1 + m)
   const cw = cx1 - cx0, ch = cy1 - cy0
   const img = g.getImageData(cx0, cy0, cw, ch)
   const hole = new Uint8Array(cw * ch)
-  for (const r of rs) for (let y = r[1]; y < r[3]; y++) for (let x = r[0]; x < r[2]; x++) hole[(y - cy0) * cw + x - cx0] = 1
+  // rectangles are marked directly, lasso outlines are drawn into a scratch canvas and read back
+  const lasso = rs.filter((r) => r.pts && r.pts.length > 2)
+  const sc = lasso.length ? new OffscreenCanvas(cw, ch) : null
+  const sg = sc?.getContext('2d', { willReadFrequently: true }) ?? null
+  if (sg) { sg.fillStyle = '#fff'; for (const r of lasso) { sg.beginPath(); r.pts!.forEach(([x, y], i) => (i ? sg.lineTo(x - cx0, y - cy0) : sg.moveTo(x - cx0, y - cy0))); sg.closePath(); sg.fill() } }
+  for (const r of rs) if (!(r.pts && r.pts.length > 2)) for (let y = r.y0; y < r.y1; y++) for (let x = r.x0; x < r.x1; x++) hole[(y - cy0) * cw + x - cx0] = 1
+  if (sg) { const m4 = sg.getImageData(0, 0, cw, ch).data; for (let i = 0; i < cw * ch; i++) if (m4[i * 4 + 3] > 127) hole[i] = 1 }
   const rnd = mulberry(rx0 * 73856093 ^ ry0 * 19349663 ^ rw * 83492791 ^ rh * 2654435761)
   // stripes or hoops: when the picture around the hole is made of straight lines, they are carried through it (lineFill) so they stay
   // straight and no blobs appear; any other picture gets the patch fill
