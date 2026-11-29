@@ -2,7 +2,7 @@
 import type { Asset, LogoTint } from '../model/design'
 import { hexToRgb, rgbToHex, luminance } from '../model/design'
 import { partAt } from './uv'
-import { inpaintRect } from './inpaint'
+import { clusterRects, inpaintRects } from './inpaint'
 
 export type Img = ImageBitmap | HTMLCanvasElement | OffscreenCanvas
 const cache = new Map<string, Promise<ImageBitmap>>()
@@ -181,13 +181,15 @@ const filled = new Map<string, { x: number; y: number; img: ImageData }>()
  */
 export function cleanRects(g: OffscreenCanvasRenderingContext2D, rects: [number, number, number, number][], scale = 1, key?: string): void {
   const sized = rects.map((r) => r.map((v) => Math.round(v * scale)) as [number, number, number, number])
-  sized.forEach((r, i) => {
-    const k = key ? key + JSON.stringify(sized.slice(0, i + 1)) : ''
+  const done: typeof sized = []
+  for (const cluster of clusterRects(sized)) {
+    done.push(...cluster)
+    const k = key ? key + JSON.stringify(done) : ''
     const hit = k ? filled.get(k) : undefined
-    if (hit) { g.putImageData(hit.img, hit.x, hit.y); return }
-    const out = inpaintRect(g, r, g.canvas.width, g.canvas.height)
+    if (hit) { g.putImageData(hit.img, hit.x, hit.y); continue }
+    const out = inpaintRects(g, cluster, g.canvas.width, g.canvas.height)
     if (out && k) { filled.set(k, out); if (filled.size > 80) filled.delete(filled.keys().next().value as string) }
-  })
+  }
 }
 
 export async function dataUrlFromBytes(bytes: Uint8Array, mime: string): Promise<string> {

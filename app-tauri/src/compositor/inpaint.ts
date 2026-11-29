@@ -1,5 +1,6 @@
 /**
- * Content-aware fill (PatchMatch inpainting, as in Wexler et al. / Barnes et al.): the hole is filled with patches copied from the
+ * Content-aware fill: straight stripes / hoops are carried through the hole along their own slope (lineFill); anything else is filled
+ * with PatchMatch inpainting, as in Wexler et al. / Barnes et al.): the hole is filled with patches copied from the
  * pixels around it. Coarse to fine: the hole is solved on a small copy of the picture first (onion-peel start), then refined at every
  * finer level by repeating "find the most similar patch outside the hole" (PatchMatch) and "every hole pixel takes the mean of the
  * patches that cover it". Deterministic (seeded), so the same selection always gives the same result.
@@ -126,20 +127,160 @@ function refine(a: Lv, iters: number, r: number, rnd: () => number): void {
   }
 }
 
-/** Fills the rectangle `[x0, y0, x1, y1]` of `g` (2048-px canvas) from the pixels around it; returns what it wrote. */
-export function inpaintRect(g: OffscreenCanvasRenderingContext2D, rect: [number, number, number, number], W: number, H: number): { x: number; y: number; img: ImageData } | null {
-  const [rx0, ry0, rx1, ry1] = rect.map(Math.round)
+type Rect = [number, number, number, number]
+
+/** Runs of hole pixels down the columns (`vertical`) or along the rows: first index, step between pixels, length. */
+function runs(a: Lv, vertical: boolean, bb: Rect): { i0: number; step: number; len: number }[] {
+  const { w, hole } = a
+  const out: { i0: number; step: number; len: number }[] = []
+  const [x0, y0, x1, y1] = bb
+  if (vertical) {
+    for (let x = x0; x < x1; x++) for (let y = y0; y < y1; y++) {
+      if (!hole[y * w + x]) continue
+      let e = y; while (e < y1 && hole[e * w + x]) e++
+      out.push({ i0: y * w + x, step: w, len: e - y }); y = e
+    }
+  } else {
+    for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
+      if (!hole[y * w + x]) continue
+      let e = x; while (e < x1 && hole[y * w + e]) e++
+      out.push({ i0: y * w + x, step: 1, len: e - x }); x = e
+    }
+  }
+  return out
+}
+
+/** The pixels (mean of up to two) just before a run and just after it; null when the run touches the picture's edge or another hole. */
+function ends(a: Lv, r: { i0: number; step: number; len: number }, vertical: boolean): [number[], number[]] | null {
+  const { w, h, d, hole } = a
+  const bx = r.i0 % w, by = (r.i0 / w) | 0
+  const inside = (k: number): boolean => { const x = vertical ? bx : bx + k, y = vertical ? by + k : by; return x >= 0 && x < w && y >= 0 && y < h && !hole[y * w + x] }
+  const grab = (k0: number, dk: number): number[] | null => {
+    const v = [0, 0, 0, 0]; let n = 0
+    for (let t = 0; t < 2; t++) {
+      const k = k0 + dk * t
+      if (!inside(k)) break
+      const o = (vertical ? (by + k) * w + bx : by * w + bx + k) * 4
+      for (let c = 0; c < 4; c++) v[c] += d[o + c]
+      n++
+    }
+    return n ? v.map((x) => x / n) : null
+  }
+  const p = grab(-1, -1), q = grab(r.len, 1)
+  return p && q ? [p, q] : null
+}
+
+/** Mean difference per channel between the two ends of every run; Infinity when a run has no end on one side. */
+function edgeDiff(a: Lv, vertical: boolean, bb: Rect): number {
+  let sum = 0, n = 0
+  for (const r of runs(a, vertical, bb)) {
+    const e = ends(a, r, vertical)
+    if (!e) return Infinity
+    for (let c = 0; c < 3; c++) { sum += Math.abs(e[0][c] - e[1][c]) * r.len; n += r.len }
+  }
+  return n ? sum / n : Infinity
+}
+
+/** Mean brightness change over 6 px across (gx) and down (gy) the picture, over the pixels that are not hole or near it (6 px skips the fabric's fine grain). */
+function grads(a: Lv, bb: Rect): { gx: number; gy: number } {
+  const { w, h, d, hole } = a
+  const K = 6, R = 36 // only the ring of R px around the hole: what is further away (bars, other parts) says nothing about the lines in it
+  let sx = 0, sy = 0, n = 0
+  const l = (j: number): number => d[j * 4] + d[j * 4 + 1] + d[j * 4 + 2]
+  for (let y = Math.max(K, bb[1] - R); y < Math.min(h - K, bb[3] + R); y++) for (let x = Math.max(K, bb[0] - R); x < Math.min(w - K, bb[2] + R); x++) {
+    const i = y * w + x
+    if (hole[i] || hole[i + K] || hole[i + K * w] || hole[i - K] || hole[i - K * w]) continue
+    sx += Math.abs(l(i + K) - l(i - K)); sy += Math.abs(l(i + K * w) - l(i - K * w)); n++
+  }
+  return n ? { gx: sx / n, gy: sy / n } : { gx: 0, gy: 0 }
+}
+
+/**
+ * Stripes / hoops: every run of hole is filled by carrying the line that arrives at one end over to the other, along the slope that
+ * makes the two ends match best (a stripe that tapers or leans keeps doing so, and stays a straight edge). `vertical`: runs go down the columns.
+ */
+function lineFill(a: Lv, vertical: boolean, bb: Rect): void {
+  const { d } = a
+  const rs = runs(a, vertical, bb).map((r) => ({ r, e: ends(a, r, vertical), u: vertical ? r.i0 % a.w : (r.i0 / a.w) | 0 })).filter((x): x is { r: { i0: number; step: number; len: number }; e: [number[], number[]]; u: number } => !!x.e)
+  if (!rs.length) return
+  const u0 = vertical ? bb[0] : bb[1], n = (vertical ? bb[2] : bb[3]) - u0
+  // the line colours at each end, by line (the first run of the line)
+  const E0: (number[] | null)[] = Array(n).fill(null), E1: (number[] | null)[] = Array(n).fill(null), LEN = Array(n).fill(0)
+  for (const x of rs) if (!E0[x.u - u0]) { E0[x.u - u0] = x.e[0]; E1[x.u - u0] = x.e[1]; LEN[x.u - u0] = x.r.len }
+  const at = (E: (number[] | null)[], u: number): number[] | null => {
+    const i = Math.min(n - 1, Math.max(0, Math.floor(u))), f = u - Math.floor(u)
+    const p = E[i] ?? null, q = E[Math.min(n - 1, i + 1)] ?? p
+    if (!p) return null
+    return p.map((v, c) => v * (1 - f) + (q ?? p)[c] * f)
+  }
+  // slope (px across per px along) that makes the end at one side match the other
+  let best = 0, bestErr = Infinity
+  for (let k = -40; k <= 40; k++) {
+    const rho = k / 100
+    let err = 0, cnt = 0
+    for (let i = 0; i < n; i++) {
+      const p = E0[i]
+      if (!p || !LEN[i]) continue
+      const q = at(E1, i + rho * LEN[i])
+      if (!q) { err += 600; cnt++; continue }
+      err += Math.abs(p[0] - q[0]) + Math.abs(p[1] - q[1]) + Math.abs(p[2] - q[2]); cnt++
+    }
+    if (cnt && err / cnt < bestErr - 1e-6) { bestErr = err / cnt; best = rho }
+  }
+  for (const x of rs) {
+    const s = best * x.r.len, ui = x.u - u0
+    for (let t = 0; t < x.r.len; t++) {
+      const f = (t + 1) / (x.r.len + 1)
+      const p = at(E0, ui - s * f) ?? x.e[0], q = at(E1, ui - s * f + s) ?? x.e[1]
+      const o = (x.r.i0 + t * x.r.step) * 4
+      for (let c = 0; c < 4; c++) d[o + c] = p[c] * (1 - f) + q[c] * f
+    }
+  }
+}
+
+/** Groups of rectangles that touch or overlap: each group is filled as one hole, so a neighbour's logo never leaks into the fill. */
+export function clusterRects(rects: Rect[]): Rect[][] {
+  const g = rects.map((_, i) => i)
+  const find = (i: number): number => (g[i] === i ? i : (g[i] = find(g[i])))
+  const gap = 4
+  for (let i = 0; i < rects.length; i++) for (let j = i + 1; j < rects.length; j++) {
+    const a = rects[i], b = rects[j]
+    if (a[0] - gap < b[2] && b[0] - gap < a[2] && a[1] - gap < b[3] && b[1] - gap < a[3]) g[find(j)] = find(i)
+  }
+  const out = new Map<number, Rect[]>()
+  rects.forEach((r, i) => { const k = find(i); out.set(k, [...(out.get(k) ?? []), r]) })
+  return [...out.values()]
+}
+
+/** Fills the rectangles of one group of `g` (a W×H canvas) from the pixels around them; returns what it wrote. */
+export function inpaintRects(g: OffscreenCanvasRenderingContext2D, rects: Rect[], W: number, H: number): { x: number; y: number; img: ImageData } | null {
+  const rs = rects.map((r) => [Math.max(0, Math.round(r[0])), Math.max(0, Math.round(r[1])), Math.min(W, Math.round(r[2])), Math.min(H, Math.round(r[3]))] as Rect).filter((r) => r[2] - r[0] > 2 && r[3] - r[1] > 2)
+  if (!rs.length) return null
+  const rx0 = Math.min(...rs.map((r) => r[0])), ry0 = Math.min(...rs.map((r) => r[1])), rx1 = Math.max(...rs.map((r) => r[2])), ry1 = Math.max(...rs.map((r) => r[3]))
   const rw = rx1 - rx0, rh = ry1 - ry0
-  if (rw <= 2 || rh <= 2) return null
   const m = Math.max(40, Math.round(Math.max(rw, rh) * 0.8))
   const cx0 = Math.max(0, rx0 - m), cy0 = Math.max(0, ry0 - m), cx1 = Math.min(W, rx1 + m), cy1 = Math.min(H, ry1 + m)
   const cw = cx1 - cx0, ch = cy1 - cy0
   const img = g.getImageData(cx0, cy0, cw, ch)
   const hole = new Uint8Array(cw * ch)
-  for (let y = Math.max(ry0, cy0); y < Math.min(ry1, cy1); y++) for (let x = Math.max(rx0, cx0); x < Math.min(rx1, cx1); x++) hole[(y - cy0) * cw + x - cx0] = 1
-  const levels: Lv[] = [{ w: cw, h: ch, d: img.data, hole }]
-  for (let big = Math.max(rw, rh); big > 40 && Math.min(levels[levels.length - 1].w, levels[levels.length - 1].h) > 64; big /= 2) levels.push(down(levels[levels.length - 1]))
+  for (const r of rs) for (let y = r[1]; y < r[3]; y++) for (let x = r[0]; x < r[2]; x++) hole[(y - cy0) * cw + x - cx0] = 1
   const rnd = mulberry(rx0 * 73856093 ^ ry0 * 19349663 ^ rw * 83492791 ^ rh * 2654435761)
+  // stripes or hoops: when the picture around the hole is made of straight lines, they are carried through it (lineFill) so they stay
+  // straight and no blobs appear; any other picture gets the patch fill
+  const a0: Lv = { w: cw, h: ch, d: img.data, hole }
+  const bb: Rect = [rx0 - cx0, ry0 - cy0, rx1 - cx0, ry1 - cy0]
+  const dV = edgeDiff(a0, true, bb), dH = edgeDiff(a0, false, bb)
+  // which way the lines run is read from the picture around the hole: stripes change a lot across them and (almost) not along them
+  const { gx, gy } = grads(a0, bb)
+  const flat = gx + gy < 12
+  const axis: 0 | 1 | 2 = flat ? (Math.min(dV, dH) <= 24 ? (dV <= dH ? 1 : 2) : 0) : gy * 2 <= gx && dV < Infinity ? 1 : gx * 2 <= gy && dH < Infinity ? 2 : 0
+  if (axis) {
+    lineFill(a0, axis === 1, bb)
+    g.putImageData(img, cx0, cy0)
+    return { x: cx0, y: cy0, img }
+  }
+  const levels: Lv[] = [a0]
+  for (let big = Math.max(rw, rh); big > 40 && Math.min(levels[levels.length - 1].w, levels[levels.length - 1].h) > 64; big /= 2) levels.push(down(levels[levels.length - 1]))
   const top = levels.length - 1
   peel(levels[top])
   refine(levels[top], 6, 3, rnd)
