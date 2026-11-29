@@ -426,6 +426,57 @@ return out.join(' | ')`, 500),
     step(`return 'errors '+JSON.stringify(window.__errs)`),
     { quit: true }
   ],
+  // Settings > Verificar kits: read-only check of the kit-server folders; the button, the count and the list of problems (nothing is written)
+  doctor: () => [
+    step(`${OPEN}\nwindow.__kc.getState().setView('settings'); await W(1200); return 'view '+window.__kc.getState().view`, 1000),
+    step(`const out=[]; const b=await until(()=>Array.from(document.querySelectorAll('button')).find(x=>x.innerText.trim()==='Verificar kits'),8000); out.push('button '+!!b); if(!b) return out.join(' | ')
+b.click(); const res=await until(()=>{const sp=Array.from(document.querySelectorAll('.set-row .muted.small')).map(x=>x.innerText).find(t=>/problemas|Sem problemas/.test(t)); return sp},60000); out.push('result '+res)
+const direct=await window.kc.checkKits(); out.push('api '+direct.length+' codes '+Array.from(new Set(direct.map(i=>i.code))).join(','))
+const rows=Array.from(document.querySelectorAll('.set-card .muted.small div')).filter(d=>/\u25cf|\u25cb/.test(d.innerText)); out.push('rows '+rows.length+(rows[0]?' first: '+rows[0].innerText.slice(0,90):''))
+return out.join(' | ')`, 500),
+    step(`return 'errors '+JSON.stringify(window.__errs)`),
+    { quit: true }
+  ],
+  // General tab > Competição: the picker lists the game's competitions, sets and clears kit.competition (no export, nothing is written to the game)
+  competition: () => [
+    step(`${OPEN}\ndocument.querySelectorAll('.icon-tab')[0].click(); await W(900); return 'tab '+(document.querySelector('.icon-tab.active')||{}).title`, 1000),
+    step(`const out=[]; const row=()=>Array.from(document.querySelectorAll('label.row')).find(r=>/Usar só em/.test(r.innerText)); const sel=row()&&row().querySelector('select'); out.push('picker '+!!sel); if(!sel) return out.join(' | ')
+const setv=async(v)=>{Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(row().querySelector('select'),v); row().querySelector('select').dispatchEvent(new Event('change',{bubbles:true})); await W(600)}
+const cur=()=>{const s=window.__kc.getState(); return s.project.kits.find(k=>k.slot===s.activeSlot).competition}
+out.push('options '+Array.from(sel.options).length+' has UCL '+Array.from(sel.options).some(o=>o.value==='UCL')+' first '+sel.options[0].text)
+await setv('UCL'); out.push('after UCL '+cur()); await setv(''); out.push('after clear '+cur())
+return out.join(' | ')`, 500),
+    step(`return 'errors '+JSON.stringify(window.__errs)`),
+    { quit: true }
+  ],
+  // the config.txt keys added to the editor: Camisola (short sleeves model, shirt pattern, winter collar picker), Números (two-digit back number), Logos (competition badge position)
+  cfgkeys: () => [
+    step(`${OPEN}\nreturn 'open ok'`, 1000),
+    step(`const out=[]; const cfg=()=>{const s=window.__kc.getState(); return s.project.kits.find(k=>k.slot===s.activeSlot).config}
+const row=(re)=>Array.from(document.querySelectorAll('label.row')).find(r=>re.test(r.querySelector('.row-label').innerText))
+const setSel=async(re,v)=>{const r=row(re); if(!r) return false; const sel=r.querySelector('select'); Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(sel,v); sel.dispatchEvent(new Event('change',{bubbles:true})); await W(500); return true}
+const openRow=async(re)=>{const op=document.querySelector('.lrow.open'); if(op){op.click(); await W(300)} const r=Array.from(document.querySelectorAll('.lrow')).find(x=>re.test(x.innerText.trim())); out.push('lrow '+re+' '+!!r); if(r){r.click(); await W(600)}}
+document.querySelectorAll('.icon-tab')[1].click(); await W(900); await openRow(/^Base/)
+out.push('short sleeves row '+await setSel(/Mangas curtas/,'2')+' => '+cfg().ShortSleevesModel)
+out.push('shirt pattern row '+await setSel(/Padrão da camisola/,'3')+' => '+cfg().ShirtPattern)
+await openRow(/^Gola/); const before=[cfg().Collar,cfg().WinterCollar]
+const tb=Array.from(document.querySelectorAll('.thumb-btn')).find(b=>/Gola de inverno/.test(b.innerText)); out.push('winter thumb '+!!tb+' '+(tb?tb.innerText.trim():''))
+if(tb){tb.click(); await W(1200); const fly=()=>document.querySelector('.flyout'); out.push('fly '+(fly()&&fly().querySelector('.flyout-head').innerText.slice(0,30)))
+ const items=()=>Array.from(fly().querySelectorAll('button')).filter(b=>b.querySelector('img')); items()[0].click(); await W(1200); out.push('category open '+(fly()&&fly().querySelector('.flyout-head').innerText.slice(0,30)))
+ const pick=items().find(b=>!/^Gola 66/.test(b.innerText)&&/Gola/.test(b.innerText)); out.push('pick '+(pick&&pick.innerText.trim())); if(pick){pick.click(); await W(900)}
+ document.querySelectorAll('.flyout').forEach(f=>{const b=f.querySelector('.flyout-head button'); if(b) b.click()}); await W(300)}
+out.push('collar '+before[0]+'/'+before[1]+' -> '+cfg().Collar+'/'+cfg().WinterCollar+' (the normal collar must not change)')
+document.querySelectorAll('.icon-tab')[6].click(); await W(900)
+out.push('two digits row '+await setSel(/Dois dígitos/,'1')+' => '+cfg().BackNumberType)
+document.querySelectorAll('.icon-tab')[5].click(); await W(900)
+const bar=Array.from(document.querySelectorAll('.sub-head')).find(x=>/Posição do badge da competição/.test(x.innerText)); out.push('badge section '+!!bar); if(bar){ if(!row(/Direita, curta · X/)) {bar.click(); await W(500)}
+ const r=row(/Direita, curta · X/); const inp=r&&r.querySelector('input[type=range]'); out.push('slider '+!!inp+(inp?' value '+inp.value+' cfg '+cfg().RightShortX:''))
+ if(inp){Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(inp,'20'); inp.dispatchEvent(new Event('input',{bubbles:true})); await W(500); out.push('RightShortX -> '+cfg().RightShortX)}
+ out.push('rows '+['Direita, curta · Y','Direita, comprida · X','Esquerda, curta · X','Esquerda, comprida · Y'].map(t=>!!row(new RegExp(t))).join(','))}
+return out.join(' | ')`, 500),
+    step(`return 'errors '+JSON.stringify(window.__errs)`),
+    { quit: true }
+  ],
   // the texture analyser: a PNG file (KC_PICK_FILE), then a kit read from the game; analyse, merge rows, switch a row off, undo, apply to the kit
   analyzer: () => [
     step(`${OPEN}\nwindow.__kc.getState().setView('analyzer'); await W(1500); return 'analyzer view '+window.__kc.getState().view`, 1500),
