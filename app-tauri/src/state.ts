@@ -148,7 +148,9 @@ export const useApp = create<State>((set, get) => ({
         assets.crest = { id: 'crest', name: team.name, dataUrl: await dataUrlFromBytes(emb, 'image/png') }
         colors = teamColorsFromPalette(palette(trim(await loadAsset(assets.crest)), 5))
       }
-      const slots = team.slots.length ? [...new Set(team.slots.map((s) => s.slot))].sort(slotOrder) : ['p1', 'p2', 'g1']
+      // always three outfield kits: when the game defines a third kit for the team and the kit-server has none, the game shows
+      // one of another team's instead (the Sider kit-server only replaces the kits it has); an unused third kit is ignored
+      const slots = [...new Set([...(team.slots.length ? team.slots.map((s) => s.slot) : ['g1']), 'p1', 'p2', 'p3'])].sort(slotOrder)
       // the team's real home kit is the best source for its colours
       const kitColors = await gameKitColors(team.id).catch(() => null)
       if (kitColors) colors = kitColors
