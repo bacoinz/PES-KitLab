@@ -482,7 +482,7 @@ const ucl=cat.comps.find(c=>c.id===2); out.push('ucl teams '+(ucl&&ucl.teams.len
 const head=Array.from(document.querySelectorAll('.leagues .league')).find(x=>/Internacionais Clubes/.test(x.innerText)); if(head){head.click(); await W(400)}; const b=Array.from(document.querySelectorAll('.leagues .league')).find(x=>/Liga dos Campe/.test(x.innerText)); if(b){b.click(); await W(700)}
 const ucl2=cat.comps.find(c=>c.id===2); out.push('ucl '+ucl2.name+' / '+ucl2.group+' ids '+ucl2.siderIds.slice(0,4)); const uel=cat.comps.find(c=>c.id===3); out.push('uel '+uel.name); out.push('c56 '+cat.comps.find(c=>c.id===56).name)
 out.push('panel '+!!document.querySelector('.comp-body')+' sections '+document.querySelectorAll('.comp-body .section, .comp-body details, .comp-body h3').length)
-const sb=cat.scoreboards[0]; const st=cat.stadiums[0]; const ball=cat.balls[0]
+const sb=cat.scoreboards[0].folder; const st=cat.stadiums[0]; const ball=cat.balls[0]
 let s=await window.kc.compSet(2,{scoreboard:sb,stadium:st,ball:{id:ball.id,name:ball.name,folder:ball.folder}}); out.push('set '+JSON.stringify(s.comps[2]).slice(0,120))
 const prev=await window.kc.compPreview('stadium',st.folder); out.push('stadium preview '+(prev&&prev.length))
 const c2=await window.kc.compList(); out.push('state '+!!c2.state.comps[2])

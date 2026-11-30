@@ -125,7 +125,7 @@ export function TeamPanel({ cat, teamId, ver, busy, hasStadium, apply, stadium, 
         </div>
       </div>
       {(ed.name || ed.abbr || ed.emblem || ed.coachKey != null || ed.coachName || ed.rivals) && <div><button className="btn small danger" onClick={() => apply({ reset: true }, 'Equipa reposta')}>Repor dados desta equipa</button></div>}
-      {pickSt && <PickModal title="Escolher estádio" items={cat.stadiums.map((s) => ({ key: s.folder, label: s.name, sub: 'ID ' + s.id, node: <Prev kind="stadium" id={s.folder} size={84} /> }))}
+      {pickSt && <PickModal title="Escolher estádio" items={cat.stadiums.map((s) => ({ key: s.folder, label: s.name, sub: 'ID ' + s.id, group: s.group, node: <Prev kind="stadium" id={s.folder} size={84} /> }))}
         onClose={() => setPickSt(false)} onPick={(k) => { const s = cat.stadiums.find((x) => x.folder === k)!; setPickSt(false); onStadium({ id: s.id, name: s.name, folder: s.folder }) }} />}
       {colors && <KitColorsModal teamId={teamId} onClose={() => setColors(false)} />}
     </div>

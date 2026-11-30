@@ -800,7 +800,8 @@ async fn comp_list(app: AppHandle) -> R<comps::Catalog> {
     blocking(move || {
         let st = app.state::<AppState>();
         let ids: std::collections::BTreeSet<u32> = st.teams.lock().unwrap().iter().filter(|t| t.id < crate::game::teams::REFEREE_BASE).map(|t| t.id).collect();
-        st.store()?.comp_catalog(&ids).map_err(e2s)
+        let country: BTreeMap<u32, String> = st.teams.lock().unwrap().iter().filter(|t| t.id < crate::game::teams::REFEREE_BASE).map(|t| (t.id, t.country.clone())).collect();
+        st.store()?.comp_catalog(&ids, &country).map_err(e2s)
     }).await
 }
 #[tauri::command]

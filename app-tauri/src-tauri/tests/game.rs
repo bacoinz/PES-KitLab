@@ -347,7 +347,14 @@ fn competitions_catalog_and_apply() {
     let gi = GameIndex::build(Path::new(GAME), &out().join("index.json"), &|_| {}).unwrap();
     let real = Store { data_dir: out().join("comp_real_data"), gi: Arc::new(RwLock::new(gi)) };
     let ids: std::collections::BTreeSet<u32> = (0..200000).collect();
-    let cat = real.comp_catalog(&ids).unwrap();
+    let tc: std::collections::BTreeMap<u32, String> = load_teams(&real.gi.read().unwrap()).unwrap().into_iter().map(|t| (t.id, t.country)).collect();
+    let cat = real.comp_catalog(&ids, &tc).unwrap();
+    let names: std::collections::HashMap<u32, String> = load_teams(&real.gi.read().unwrap()).unwrap().into_iter().map(|t| (t.id, t.name)).collect();
+    for c in cat.comps.iter().filter(|c| !c.teams.is_empty() && c.group == "Outras competições") { println!("OUTRA {} {}", c.id, c.file_name); }
+    for id in [174u32, 100, 28, 43, 140] { let c = cat.comps.iter().find(|c| c.id == id).unwrap(); println!("C {} {} | {} | {:?} | {:?}", id, c.name, c.group, c.sider_ids, c.teams.iter().take(4).map(|t| names[t].clone()).collect::<Vec<_>>()); }
+    let mut sg: std::collections::BTreeMap<&str, usize> = Default::default(); for s in &cat.stadiums { *sg.entry(s.group.as_str()).or_default() += 1; } println!("STG {:?}", sg);
+    for s in cat.scoreboards.iter().step_by(11) { println!("SB {} -> {} | {} | {}", s.folder, s.name, s.group, s.preview); }
+    assert!(!cat.comps.iter().any(|c| !c.teams.is_empty() && c.group == "Outras competições"));
     println!("{} comps, {} stadiums, {} balls, {} scoreboards, has {:?}", cat.comps.len(), cat.stadiums.len(), cat.balls.len(), cat.scoreboards.len(), cat.has);
     assert!(cat.comps.iter().any(|c| c.id == 2 && !c.teams.is_empty()), "UCL has teams");
     let by = |id: u32| cat.comps.iter().find(|c| c.id == id).unwrap();
@@ -410,7 +417,7 @@ fn competitions_catalog_and_apply() {
         assert_eq!(db::rivals_of(&gi.read("common/etc/pesdb/Derby.bin").unwrap(), 191), vec![108, 109]);
     }
     assert!(sider.join("livecpk/KitCreator/common/render/symbol/coach/coach_200192.png").exists());
-    assert!(store.comp_catalog(&(0..200000).collect()).unwrap().coaches.iter().any(|c| c.0 == 200_192));
+    assert!(store.comp_catalog(&(0..200000).collect(), &Default::default()).unwrap().coaches.iter().any(|c| c.0 == 200_192));
     // pack round trip
     let pack = store.comp_pack().unwrap();
     store.comps_reset_all().unwrap();

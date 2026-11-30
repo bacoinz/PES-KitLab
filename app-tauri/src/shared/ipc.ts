@@ -108,7 +108,7 @@ export interface KcApi {
   listCompGroups(): Promise<CompGroup[]>
   /** Competitions tab: catalogue, previews (PNG data URL), edits (stored in KitCreatorData and written to the Sider maps), share pack */
   compList(): Promise<CompCatalog>
-  compPreview(kind: 'stadium' | 'ball' | 'logo' | 'badge' | 'coach' | 'emblem', key: string): Promise<string | null>
+  compPreview(kind: 'stadium' | 'ball' | 'logo' | 'badge' | 'coach' | 'emblem' | 'scoreboard', key: string): Promise<string | null>
   compSet(id: number, patch: CompPatch): Promise<CompState>
   compTeamStadium(teamId: number, pick: StadiumPick | null): Promise<CompState>
   compTeamSet(teamId: number, patch: TeamPatch): Promise<CompState>
@@ -169,9 +169,9 @@ export interface CompState { comps: Record<number, CompAssign>; teamStadiums: Re
 export interface CompPatch { stadium?: StadiumPick | null; scoreboard?: string | null; ball?: BallPick | null; logoPath?: string | null; badgePath?: string | null; reset?: boolean }
 export interface CompCatalog {
   comps: { id: number; name: string; fileName: string; teams: number[]; group: string; order: number; siderIds: number[]; now: [string, string, string] }[]
-  stadiums: StadiumPick[]
+  stadiums: (StadiumPick & { group: string })[]
   balls: (BallPick & { preview: boolean })[]
-  scoreboards: string[]
+  scoreboards: { folder: string; name: string; group: string; preview: boolean }[]
   state: CompState
   current: { stadiums: Record<number, string>; scoreboards: Record<number, string>; balls: Record<number, string>; teamStadiums: Record<number, string> }
   has: string[]

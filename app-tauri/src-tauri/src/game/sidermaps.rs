@@ -142,12 +142,66 @@ pub fn list_balls(content: &Path) -> Vec<BallFound> {
 }
 
 /// Scoreboard folders of content\scoreboards: those with `common\menu\general\game2d.bin`.
-pub fn list_scoreboards(content: &Path) -> Vec<String> {
+pub struct ScoreboardFound { pub folder: String, pub name: String, pub group: String, pub preview: Option<PathBuf> }
+
+pub fn list_scoreboards(content: &Path) -> Vec<ScoreboardFound> {
     let base = content.join("scoreboards");
     let mut out = vec![];
     walk(&base, &base, 0, &mut |d| {
-        if d.join("common").join("menu").join("general").join("game2d.bin").exists() { out.push(rel(&base, d)); true } else { false }
+        if !d.join("common").join("menu").join("general").join("game2d.bin").exists() { return false; }
+        let folder = rel(&base, d);
+        let (name, group) = scoreboard_label(&folder);
+        out.push(ScoreboardFound { preview: Some(d.join("preview.dds")).filter(|p| p.exists()), folder, name, group });
+        true
     });
+    out.sort_by(|a, b| a.group.cmp(&b.group).then(a.name.cmp(&b.name)));
+    out
+}
+
+/// Three-letter folder prefixes of the scoreboard packs (ALB, POL1…) → country.
+const SB_COUNTRIES: &[(&str, &str)] = &[
+    ("ALB", "Albânia"), ("AND", "Andorra"), ("ARM", "Arménia"), ("AUT", "Áustria"), ("AZE", "Azerbaijão"), ("BEL", "Bélgica"), ("BIH", "Bósnia e Herzegovina"),
+    ("BLR", "Bielorrússia"), ("BOL", "Bolívia"), ("BUL", "Bulgária"), ("CYP", "Chipre"), ("CZE", "Chéquia"), ("DEN", "Dinamarca"), ("ECU", "Equador"),
+    ("ENG", "Inglaterra"), ("ESP", "Espanha"), ("EST", "Estónia"), ("FIN", "Finlândia"), ("FRA", "França"), ("FRO", "Ilhas Faroé"), ("GEO", "Geórgia"),
+    ("GER", "Alemanha"), ("GIB", "Gibraltar"), ("GRE", "Grécia"), ("HNL", "Honduras"), ("HUN", "Hungria"), ("IRL", "Irlanda"), ("ISL", "Islândia"),
+    ("ISR", "Israel"), ("ITA", "Itália"), ("KAZ", "Cazaquistão"), ("KOS", "Kosovo"), ("LTU", "Lituânia"), ("LUX", "Luxemburgo"), ("LVA", "Letónia"),
+    ("MDA", "Moldávia"), ("MEX", "México"), ("MKD", "Macedónia do Norte"), ("MLT", "Malta"), ("MNE", "Montenegro"), ("NED", "Países Baixos"),
+    ("NIR", "Irlanda do Norte"), ("NOR", "Noruega"), ("PAR", "Paraguai"), ("PER", "Peru"), ("POL", "Polónia"), ("POR", "Portugal"), ("ROU", "Roménia"),
+    ("RUS", "Rússia"), ("SCO", "Escócia"), ("SMR", "São Marinho"), ("SRB", "Sérvia"), ("SUI", "Suíça"), ("SVK", "Eslováquia"), ("SVN", "Eslovénia"),
+    ("SWE", "Suécia"), ("TUR", "Turquia"), ("UKR", "Ucrânia"), ("URU", "Uruguai"), ("VEN", "Venezuela"), ("WAL", "País de Gales"), ("COL", "Colômbia"), ("HR", "Croácia"),
+];
+
+/// Readable (name, group) of a scoreboard folder: the Sider's codes (`ENG1`, `UCL`), country packs (`Modpack\POL2`), mod folders.
+pub fn scoreboard_label(folder: &str) -> (String, String) {
+    use crate::game::competitions as cm;
+    let parts: Vec<&str> = folder.split('\\').collect();
+    let last = *parts.last().unwrap_or(&folder);
+    if let Some(c) = cm::find(folder) { return (c.name.to_string(), c.group.to_string()); }
+    if folder.eq_ignore_ascii_case("CA") { return ("Copa América".into(), cm::INTL_NATIONAL.into()); }
+    if folder.eq_ignore_ascii_case("default") { return ("Predefinido".into(), "Outros".into()); }
+    let country = |code: &str| -> Option<(String, Option<char>)> {
+        let head = code.trim_end_matches(|c: char| c.is_ascii_digit());
+        let name = SB_COUNTRIES.iter().find(|(c, _)| c.eq_ignore_ascii_case(head)).map(|(_, n)| n.to_string())?;
+        Some((name, code[head.len()..].chars().next()))
+    };
+    // COL\Liga Betplay I → Colômbia · Liga Betplay I
+    if parts.len() == 2 { if let Some((c, _)) = country(parts[0]) { return (last.to_string(), c); } }
+    if parts.first() == Some(&"_FL26M2400E") || parts.first() == Some(&"_FL26MyWorld2") {
+        if parts.get(2) == Some(&"Modpack") { if let Some((c, d)) = country(last) { return (match d { Some(d) => format!("{c} · divisão {d}"), None => c.clone() }, c); } }
+        if parts.get(2) == Some(&"Modpack") { return (last.to_string(), "Outros".into()); }
+        if parts.get(1) == Some(&"_packs") && parts.len() > 3 { return (parts[3..].join(" · "), parts[2].to_string()); }
+        return (last.to_string(), "Outros".into());
+    }
+    if let Some((c, d)) = country(last) { return (match d { Some(d) => format!("{c} · divisão {d}"), None => c.clone() }, c); }
+    (last.to_string(), "Outros".into())
+}
+
+/// Stadium folder → the teams `map_teams.txt` gives it (the game's own rows).
+pub fn stadium_teams(content: &Path) -> std::collections::HashMap<String, Vec<u32>> {
+    let mut out: std::collections::HashMap<String, Vec<u32>> = Default::default();
+    for (team, rows) in foreign_rows(&read_or_empty(&content.join("stadiums").join("map_teams.txt"))) {
+        for r in rows { if let Some(f) = r.split('|').nth(3) { out.entry(f.trim().to_string()).or_default().push(team); } }
+    }
     out
 }
 

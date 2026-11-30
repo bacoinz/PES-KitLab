@@ -65,7 +65,10 @@ pub struct CompRow {
 }
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-pub struct StadiumRow { pub id: String, pub name: String, pub folder: String }
+pub struct StadiumRow { pub id: String, pub name: String, pub folder: String, pub group: String }
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ScoreboardRow { pub folder: String, pub name: String, pub group: String, pub preview: bool }
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct BallRow { pub id: String, pub name: String, pub folder: String, pub preview: bool }
@@ -75,7 +78,7 @@ pub struct Current { pub stadiums: BTreeMap<u32, String>, pub scoreboards: BTree
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Catalog {
-    pub comps: Vec<CompRow>, pub stadiums: Vec<StadiumRow>, pub balls: Vec<BallRow>, pub scoreboards: Vec<String>,
+    pub comps: Vec<CompRow>, pub stadiums: Vec<StadiumRow>, pub balls: Vec<BallRow>, pub scoreboards: Vec<ScoreboardRow>,
     pub state: CompState, pub current: Current,
     /// which Sider modules are present (their maps exist)
     pub has: Vec<String>,
@@ -132,6 +135,7 @@ impl Store {
         let entries = cm::entries(&gi.paths.livecpk_roots, &countries, &static_ids);
         let re = regex::Regex::new(r"^([A-Z]+)_D(\d)_(LEAGUE|CUP)$").unwrap();
         let sc = regex::Regex::new(r"^([A-Z]+)_SUPER_CUP$").unwrap();
+        let cup1 = regex::Regex::new(r"^([A-Z]+)_CUP$").unwrap();
         let mut taken: BTreeSet<String> = BTreeSet::new();
         let mut out: Vec<CompRow> = vec![];
         for m in crate::game::teams::competition_members(&gi) {
@@ -147,11 +151,14 @@ impl Store {
                 let fixed = match f {
                     "UEFA_CHAMPIONS_LEAGUE" => Some("UCL"), "UEFA_EUROPE_LEAGUE" => Some("UEL"), "UEFA_SUPER_CUP" => Some("USC"), "COPA_LIBERTADORES" => Some("lib"),
                     "AFC_CHAMPIONS_LEAGUE" => Some("ACL"), "FIFA_CLUB_WORLD_CUP" => Some("FCWC"), "EURO" => Some("Euro"), "COPA_AMERICA" => Some("CopaAmerica"),
-                    "AFC_ASIA_CUP" => Some("AFC"), "AFRICA_NATIONS_CUP" => Some("CAF"), "FIFA_WORLD_CUP" => Some("FWC"), "SPE_FRIENDLY_MATCH" => Some("FP"), _ => None,
+                    "AFC_ASIA_CUP" => Some("AFC"), "AFRICA_NATIONS_CUP" => Some("CAF"), "FIFA_WORLD_CUP" => Some("FWC"), "SPE_FRIENDLY_MATCH" => Some("FP"),
+                    // the confederations' qualifying rounds all play under the Sider's one qualifiers entry
+                    "FIFA_WORLD_CUP_EUROPE" | "FIFA_WORLD_CUP_ASIA" | "FIFA_WORLD_CUP_AFRICA" | "FIFA_WORLD_CUP_NCAMERICA" | "FIFA_WORLD_CUP_SAMERICA" => Some("FWCq"), _ => None,
                 };
                 if let Some(c) = fixed { cm::find_entry(&entries, c) }
                 else if let Some(c) = re.captures(f) { if &c[3] == "LEAGUE" { by_country(&c[1], 0, c[2].parse().ok()) } else { by_country(&c[1], 1, None) } }
                 else if let Some(c) = sc.captures(f) { by_country(&c[1], 3, None) }
+                else if let Some(c) = cup1.captures(f) { by_country(&c[1], 1, None) }
                 else { None }
             };
             let (name, group, order, mut ids) = match entry {
@@ -164,7 +171,32 @@ impl Store {
                     let g = m.world_country.and_then(|c| countries.get(&c)).map(|c| match c.as_str() { "Holanda" => "Países Baixos".to_string(), "Estados Unidos" => "EUA".to_string(), c => c.to_string() }).unwrap_or_else(|| "Outras competições".into());
                     (m.world_name.clone().unwrap_or_else(|| pretty(&m.file)), g, m.world_tier, vec![m.world_n.unwrap()])
                 }
-                None => (pretty(&m.file), "Outras competições".to_string(), 900, vec![]),
+                None => {
+                    // a country's competition the Sider table does not know: named after its country
+                    let f = m.file.as_str();
+                    let (key, kind, tier) = if let Some(c) = re.captures(f) { (c[1].to_string(), if &c[3] == "LEAGUE" { 0 } else { 1 }, c[2].parse::<u32>().unwrap_or(1)) }
+                        else if let Some(c) = sc.captures(f) { (c[1].to_string(), 3, 1) } else if let Some(c) = cup1.captures(f) { (c[1].to_string(), 1, 1) } else { (String::new(), 9, 1) };
+                    match crate::game::teams::country_name(&key) {
+                        Some(g) if kind < 9 => {
+                            let name = match (kind, tier) { (0, 1) => format!("Liga ({g})"), (0, t) => format!("Liga ({g}) - {t}ª divisão"), (1, _) => format!("Taça ({g})"), _ => format!("Supertaça ({g})") };
+                            (name, g.to_string(), kind as u32 * 10 + tier, vec![])
+                        }
+                        _ => (pretty(&m.file), "Outras competições".to_string(), 900, vec![]),
+                    }
+                }
+            };
+            // names the game gives in English or abbreviated, by their file name
+            let (name, group, order) = match m.file.as_str() {
+                "CHAMPIONS_CUP_NA" => ("Champions Cup - NA".to_string(), cm::INTL_CLUBS.to_string(), 30),
+                "CHAMPIONS_CUP_SA" => ("Champions Cup - SA".to_string(), cm::INTL_CLUBS.to_string(), 31),
+                "CHAMPIONS_CUP_ASIA" => ("Champions Cup - Asia".to_string(), cm::INTL_CLUBS.to_string(), 32),
+                "FL_UECL" => ("UEFA Conference League".to_string(), cm::INTL_CLUBS.to_string(), 25),
+                "FIFA_WORLD_CUP_EUROPE" => ("Qualificação Mundial - Europa".to_string(), cm::INTL_NATIONAL.to_string(), 40),
+                "FIFA_WORLD_CUP_ASIA" => ("Qualificação Mundial - Ásia".to_string(), cm::INTL_NATIONAL.to_string(), 41),
+                "FIFA_WORLD_CUP_AFRICA" => ("Qualificação Mundial - África".to_string(), cm::INTL_NATIONAL.to_string(), 42),
+                "FIFA_WORLD_CUP_NCAMERICA" => ("Qualificação Mundial - América do Norte e Central".to_string(), cm::INTL_NATIONAL.to_string(), 43),
+                "FIFA_WORLD_CUP_SAMERICA" => ("Qualificação Mundial - América do Sul".to_string(), cm::INTL_NATIONAL.to_string(), 44),
+                _ => (name, group, order),
             };
             let code = entry.map(|e| e.code.clone());
             // a competition that already owns the ids (several Competition.bin rows can map to the same Sider code) leaves them alone
@@ -176,13 +208,20 @@ impl Store {
     }
 
     // ------------------------------------------------------------ catalog
-    pub fn comp_catalog(&self, team_ids: &BTreeSet<u32>) -> Result<Catalog> {
+    pub fn comp_catalog(&self, team_ids: &BTreeSet<u32>, team_country: &BTreeMap<u32, String>) -> Result<Catalog> {
         let content = self.content_dir()?;
         let mut comps = self.comp_table(team_ids)?;
         let gi = self.gi.read().unwrap();
-        let stadiums = sm::list_stadiums(&content).into_iter().map(|s| StadiumRow { id: s.id, name: s.name, folder: s.folder }).collect();
+        // a stadium belongs to the country most of its teams (map_teams.txt) are from; the shared ones and the rest are grouped apart
+        let st_teams = sm::stadium_teams(&content);
+        let stadiums = sm::list_stadiums(&content).into_iter().map(|s| {
+            let mut n: BTreeMap<&str, usize> = BTreeMap::new();
+            for t in st_teams.get(&s.folder).into_iter().flatten() { if let Some(c) = team_country.get(t).filter(|c| c.as_str() != "Outras equipas") { *n.entry(if c == "Internacional" { "Seleções" } else { c.as_str() }).or_default() += 1; } }
+            let group = n.into_iter().max_by_key(|(_, k)| *k).map(|(c, _)| c.to_string()).unwrap_or_else(|| if s.folder.starts_with("common\\") { "Estádios comuns".into() } else { "Sem país".into() });
+            StadiumRow { id: s.id, name: s.name, folder: s.folder, group }
+        }).collect();
         let balls = sm::list_balls(&content).into_iter().map(|b| BallRow { id: b.id, name: b.name, folder: b.folder, preview: b.preview.is_some() }).collect();
-        let scoreboards = sm::list_scoreboards(&content);
+        let scoreboards = sm::list_scoreboards(&content).into_iter().map(|s| ScoreboardRow { folder: s.folder, name: s.name, group: s.group, preview: s.preview.is_some() }).collect();
         let mut current = Current::default();
         let mut has = vec![];
         let mut cur = |name: &str, f: &str, put: &mut dyn FnMut(u32, Vec<String>)| {
@@ -212,6 +251,10 @@ impl Store {
         Ok(match kind {
             "stadium" => match sm::list_stadiums(&content).into_iter().find(|s| s.folder == key) {
                 Some(s) => { let d = decode_dds(&fs::read(&s.preview)?)?; Some(png_url(&thumb_png(d.data, d.width, d.height, 480)?)) }
+                None => None,
+            },
+            "scoreboard" => match sm::list_scoreboards(&content).into_iter().find(|s| s.folder == key).and_then(|s| s.preview) {
+                Some(p) => { let d = decode_dds(&fs::read(&p)?)?; Some(png_url(&thumb_png(d.data, d.width, d.height, 480)?)) }
                 None => None,
             },
             "ball" => match sm::list_balls(&content).into_iter().find(|b| b.folder == key).and_then(|b| b.preview) {
@@ -531,7 +574,7 @@ impl Store {
         let content = self.content_dir()?;
         let have_st: BTreeSet<String> = sm::list_stadiums(&content).into_iter().map(|s| s.folder).collect();
         let have_ball: BTreeSet<String> = sm::list_balls(&content).into_iter().map(|b| b.folder).collect();
-        let have_sb: BTreeSet<String> = sm::list_scoreboards(&content).into_iter().collect();
+        let have_sb: BTreeSet<String> = sm::list_scoreboards(&content).into_iter().map(|s| s.folder).collect();
         let mut warn = BTreeSet::new();
         let mut st = self.comp_state();
         for (id, a) in inc.comps {

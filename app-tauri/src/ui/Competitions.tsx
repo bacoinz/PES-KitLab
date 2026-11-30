@@ -3,7 +3,7 @@ import type { BallPick, CompCatalog, CompPatch, TeamPatch } from '@shared/ipc'
 import { useApp } from '../state'
 import { Emblem } from './Teams'
 import { Flag } from './Flag'
-import { Section, Row } from './common'
+import { Section } from './common'
 import { askConfirm } from './dialogs'
 import { ImagePick, PickModal, Prev } from './comp/shared'
 import { TeamPanel } from './comp/TeamPanel'
@@ -20,6 +20,7 @@ export function Competitions(): JSX.Element {
   const [q, setQ] = useState('')
   const [ver, setVer] = useState(0)
   const [pickBall, setPickBall] = useState(false)
+  const [pickSb, setPickSb] = useState(false)
   const [team, setTeam] = useState<number | null>(null)
   const [busy, setBusy] = useState(false)
   const [open_, setOpen] = useState<Record<string, boolean>>({})
@@ -55,6 +56,8 @@ export function Competitions(): JSX.Element {
   if (!cat) return <div className="pv-empty"><div className="muted">A ler competições…</div></div>
   const has = (f: string): boolean => cat.has.some((h) => h === f)
   const sider = (cur?.siderIds.length ?? 0) > 0
+  const sbOf = (f: string): CompCatalog['scoreboards'][number] | undefined => cat.scoreboards.find((s) => s.folder.toLowerCase() === f.toLowerCase())
+  const sbName = (f: string): string => { const s = f ? sbOf(f) : undefined; return s ? `${s.group} · ${s.name}` : f }
   const selectComp = (id: number): void => { setSel(id); setTeam(null) }
 
   return (
@@ -116,12 +119,14 @@ export function Competitions(): JSX.Element {
               {sider && (
                 <Section title="Scoreboard">
                   {has('scoreboards/map_competitions.txt') ? (
-                    <Row label={'No jogo: ' + (cur.now[1] || '—')}>
-                      <select value={a.scoreboard ?? ''} onChange={(e) => set({ scoreboard: e.target.value || null })}>
-                        <option value="">Original do jogo</option>
-                        {cat.scoreboards.map((s) => <option key={s} value={s}>{s}</option>)}
-                      </select>
-                    </Row>
+                    <div className="comp-img-row">
+                      {a.scoreboard && sbOf(a.scoreboard)?.preview ? <Prev kind="scoreboard" id={a.scoreboard} size={64} /> : null}
+                      <div className="comp-img-btns">
+                        <b>{a.scoreboard ? sbName(a.scoreboard) : 'Original do jogo'}</b>
+                        <span className="muted small">No jogo: {sbName(cur.now[1]) || '—'}</span>
+                        <div><button className="btn small" onClick={() => setPickSb(true)}>Escolher scoreboard…</button> {a.scoreboard && <button className="btn small ghost" onClick={() => set({ scoreboard: null })}>Repor</button>}</div>
+                      </div>
+                    </div>
                   ) : <div className="muted small">Servidor de scoreboards do Sider não encontrado.</div>}
                 </Section>
               )}
@@ -150,6 +155,10 @@ export function Competitions(): JSX.Element {
           </div>
         )}
       </section>
+      {pickSb && (
+        <PickModal wide title="Escolher scoreboard" items={cat.scoreboards.map((s) => ({ key: s.folder, label: s.name, sub: s.folder, group: s.group, node: s.preview ? <Prev kind="scoreboard" id={s.folder} size={72} /> : undefined }))}
+          onClose={() => setPickSb(false)} onPick={(k) => { setPickSb(false); void set({ scoreboard: k }, 'Scoreboard aplicado') }} />
+      )}
       {pickBall && (
         <PickModal title="Escolher bola" items={cat.balls.map((b) => ({ key: b.folder, label: b.name, sub: 'ID ' + b.id, node: b.preview ? <Prev kind="ball" id={b.folder} size={84} /> : <div className="comp-prev" style={{ width: 84, height: 84 }} /> }))}
           onClose={() => setPickBall(false)} onPick={(k) => { const b = cat.balls.find((x) => x.folder === k)!; setPickBall(false); const bp: BallPick = { id: b.id, name: b.name, folder: b.folder }; void set({ ball: bp }, 'Bola aplicada') }} />
