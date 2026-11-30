@@ -21,6 +21,8 @@ export interface DecorateInput {
   nameBelow?: boolean
   /** the competition badge the game draws on the sleeves (SleeveBadge\<comp>adge.ftex); placed by Right/LeftShortX/Y of config.txt */
   badge?: CanvasImageSource
+  /** which sleeves show it (off until the sleeve is switched on in the Logos tab) */
+  badgeSides?: { left: boolean; right: boolean }
   /** only this part (shininess map of the 3D preview) */
   only?: 'back' | 'name' | 'chest' | 'leg' | 'badge'
 }
@@ -72,10 +74,17 @@ export function decorationOverlay(inp: DecorateInput): OffscreenCanvas {
 function drawSleeveBadges(g: OffscreenCanvasRenderingContext2D, inp: DecorateInput): void {
   const b = inp.badge
   if (!b) return
-  const c = inp.config, D = 138, STEP_X = 16.7, STEP_Y = 8
+  const c = inp.config, D = 128, STEP_X = 16.7, STEP_Y = 8
+  // config values → the spot calibrated first: the game's 7 / 14 / 21 sit where the preview first had 11 / 13 / 16 (X) and 12 / 20 where it had 17 / 31 (Y)
+  const lerp = (v: number, a: number[], b: number[]): number => {
+    const i = v <= a[1] ? 0 : 1
+    return b[i] + ((v - a[i]) * (b[i + 1] - b[i])) / (a[i + 1] - a[i])
+  }
+  const cx = (v: number): number => lerp(v, [7, 14, 21], [11, 13, 16]), cy = (v: number): number => 17 + (v - 12) * 1.75
   const sides = [{ x: 'RightShortX', y: 'RightShortY', lx: 'RightLongX', ly: 'RightLongY', left: false }, { x: 'LeftShortX', y: 'LeftShortY', lx: 'LeftLongX', ly: 'LeftLongY', left: true }]
   for (const s of sides) for (const long of [false, true]) {
-    const bx = num(c, long ? s.lx : s.x, 14), by = num(c, long ? s.ly : s.y, 12)
+    if (!inp.badgeSides?.[s.left ? 'left' : 'right']) continue
+    const bx = cx(num(c, long ? s.lx : s.x, 14)), by = cy(num(c, long ? s.ly : s.y, 12))
     const short = 740 - STEP_Y * by, round = 975 + (bx - 14) * STEP_X
     // long sleeve: the same spot on the arm, 0.93× along it and 560 px up in the island
     const along = long ? 691 - 0.93 * (762 - short) : short, y = long ? round - 560 : round

@@ -54,6 +54,7 @@ export function useKitRender({ kit, project, notify, mode, showNames, showFabric
   const [badge, setBadge] = useState<OffscreenCanvas | undefined>(undefined)
   const teamId = project?.teamId
   const picked = useBadgePreview((s) => (teamId === undefined ? '' : s.code[teamId] ?? ''))
+  const sides = useBadgePreview((s) => (teamId === undefined ? undefined : s.sides[teamId]))
   const comp = picked || kit?.competition
   useEffect(() => {
     setBadge(undefined)
@@ -68,8 +69,8 @@ export function useKitRender({ kit, project, notify, mode, showNames, showFabric
   const ovSeq = useRef(0)
   useEffect(() => {
     if (!showNames || !kit) { setOverlay(undefined); return }
-    setOverlay({ key: 'deco:' + ++ovSeq.current, img: decorationOverlay({ back: atlases.back, leg: atlases.leg, name: atlases.name, config: kit.config, playerName: sampleName, number: sampleNum, nameBelow: kit.numbers.nameBelow, badge }) })
-  }, [atlases, showNames, sampleName, sampleNum, kit?.config, kit?.numbers.nameBelow, badge]) // eslint-disable-line react-hooks/exhaustive-deps
+    setOverlay({ key: 'deco:' + ++ovSeq.current, img: decorationOverlay({ back: atlases.back, leg: atlases.leg, name: atlases.name, config: kit.config, playerName: sampleName, number: sampleNum, nameBelow: kit.numbers.nameBelow, badge, badgeSides: sides }) })
+  }, [atlases, showNames, sampleName, sampleNum, kit?.config, kit?.numbers.nameBelow, badge, sides]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // shininess map for the 3D preview (only when some layer has its own shininess; refreshed once edits settle)
   const [shineMap, setShineMap] = useState<{ width: number; height: number; data: Uint8Array } | null>(null)

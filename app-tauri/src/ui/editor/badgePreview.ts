@@ -1,7 +1,11 @@
 import { create } from 'zustand'
 
-/** The competition badge shown on the sleeves of the preview (Logos tab), by team id; none = the one of the kit / of the team's league. Preview only. */
-export const useBadgePreview = create<{ code: Record<number, string>; set: (teamId: number, code: string) => void }>((set) => ({
-  code: {},
-  set: (teamId, code) => set((s) => ({ code: { ...s.code, [teamId]: code } }))
+/** Preview of the competition badge on the sleeves (Logos tab), by team id: which badge (none = the kit's / the team's league one) and which sleeves show it (both off at first). */
+export const useBadgePreview = create<{
+  code: Record<number, string>; sides: Record<number, { left: boolean; right: boolean }>
+  set: (teamId: number, code: string) => void; setSide: (teamId: number, side: 'left' | 'right', on: boolean) => void
+}>((set) => ({
+  code: {}, sides: {},
+  set: (teamId, code) => set((s) => ({ code: { ...s.code, [teamId]: code } })),
+  setSide: (teamId, side, on) => set((s) => ({ sides: { ...s.sides, [teamId]: { ...(s.sides[teamId] ?? { left: false, right: false }), [side]: on } } }))
 }))

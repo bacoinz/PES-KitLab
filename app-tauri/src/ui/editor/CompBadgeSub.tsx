@@ -14,7 +14,8 @@ export function CompBadgeSub({ ctx }: { ctx: TabCtx }): JSX.Element | null {
   const [comps, setComps] = useState<{ code: string; label: string }[]>([])
   const picked = useBadgePreview((s) => s.code[teamId] ?? '')
   const pick = useBadgePreview((s) => s.set)
-  const [shown, setShown] = useState({ left: false, right: false })
+  const shown = useBadgePreview((s) => s.sides[teamId] ?? { left: false, right: false })
+  const setSide = useBadgePreview((s) => s.setSide)
   useEffect(() => { setComps([]); if (teamId >= 0) window.kc.listBadgeComps(teamId).then(setComps).catch(() => undefined) }, [teamId])
   if (teamId < 0) return null
   const side = (left: boolean): JSX.Element => {
@@ -22,7 +23,7 @@ export function CompBadgeSub({ ctx }: { ctx: TabCtx }): JSX.Element | null {
     const set = (axis: 'X' | 'Y', v: number): void => { setCfg(`${k}Short${axis}`, v); setCfg(`${k}Long${axis}`, v) }
     return (
       <>
-        <Toggle on={shown[left ? 'left' : 'right']} label={left ? 'Manga esquerda' : 'Manga direita'} onChange={(v) => setShown((s) => ({ ...s, [left ? 'left' : 'right']: v }))} />
+        <Toggle on={shown[left ? 'left' : 'right']} label={left ? 'Manga esquerda' : 'Manga direita'} onChange={(v) => setSide(teamId, left ? 'left' : 'right', v)} />
         {shown[left ? 'left' : 'right'] && (
           <>
             <Row label="X (à volta do braço)"><Slider value={cfg(`${k}ShortX`, left ? 0 : 14)} min={0} max={31} onChange={(v) => set('X', v)} /></Row>
