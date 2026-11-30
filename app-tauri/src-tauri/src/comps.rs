@@ -1,8 +1,7 @@
 //! Competitions tab: per-competition stadium / scoreboard / ball / logo / sleeve badge and per-team stadium, written to the Sider content maps
 //! (our section only, see game/sidermaps.rs) and to our livecpk root. Choices live in KitCreatorData\competitions.json and are replayed by `apply`.
-use crate::game::kitserver::read_text;
 use crate::game::sidermaps::{self as sm, BallPick, StadiumPick};
-use crate::game::tex::{decode_dds, decode_ftex, encode_ftex, ftex_info, TexFormat};
+use crate::game::tex::{decode_ftex, encode_ftex, ftex_info, TexFormat};
 use crate::store::{b64, encode_png, write_zip, Store};
 use anyhow::{anyhow, Result};
 use serde::{Deserialize, Serialize};
@@ -272,15 +271,15 @@ impl Store {
         let content = self.content_dir()?;
         Ok(match kind {
             "stadium" => match sm::list_stadiums(&content).into_iter().find(|s| s.folder.eq_ignore_ascii_case(key)) {
-                Some(s) => { let d = decode_dds(&fs::read(&s.preview)?)?; Some(png_url(&thumb_png(d.data, d.width, d.height, 480)?)) }
+                Some(s) => { let d = sm::read_dds(&s.preview).ok_or_else(|| anyhow!("preview inválida"))?; Some(png_url(&thumb_png(d.data, d.width, d.height, 480)?)) }
                 None => None,
             },
             "scoreboard" => match sm::list_scoreboards(&content).into_iter().find(|s| s.folder.eq_ignore_ascii_case(key)).and_then(|s| s.preview) {
-                Some(p) => { let d = decode_dds(&fs::read(&p)?)?; Some(png_url(&thumb_png(d.data, d.width, d.height, 480)?)) }
+                Some(p) => { let d = sm::read_dds(&p).ok_or_else(|| anyhow!("preview inválida"))?; Some(png_url(&thumb_png(d.data, d.width, d.height, 480)?)) }
                 None => None,
             },
             "ball" => match sm::list_balls(&content).into_iter().find(|b| b.folder.eq_ignore_ascii_case(key)).and_then(|b| b.preview) {
-                Some(p) => { let d = decode_dds(&fs::read(&p)?)?; Some(png_url(&thumb_png(d.data, d.width, d.height, 256)?)) }
+                Some(p) => { let d = sm::read_dds(&p).ok_or_else(|| anyhow!("preview inválida"))?; Some(png_url(&thumb_png(d.data, d.width, d.height, 256)?)) }
                 None => None,
             },
             "emblem" => { let id: u32 = key.parse()?; let g = self.gi.read().unwrap(); let b = crate::game::teams::EMBLEM_SUFFIXES.iter().find_map(|s| g.read(&crate::game::teams::emblem_path(id, s))); b.map(|b| png_url(&b)) }

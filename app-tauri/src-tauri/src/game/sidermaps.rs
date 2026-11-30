@@ -244,7 +244,7 @@ pub fn scoreboard_label(folder: &str) -> (String, String) {
         if parts.get(2) == Some(&"Modpack") && last == "PNL" { return ("Prva NL".into(), "Croácia".into()); }
         if parts.get(2) == Some(&"Modpack") && last == "DNL" { return ("Druga NL".into(), "Croácia".into()); }
         if parts.get(2) == Some(&"Modpack") { return (last.to_string(), "Outros".into()); }
-        if parts.get(1) == Some(&"_packs") && parts.len() > 3 { return (parts[3..].join(" · "), parts[2].to_string()); }
+        if parts.get(1) == Some(&"_packs") && parts.len() > 3 { let g = match parts[2] { "France" => "França", "Russia" => "Rússia", "Scotland" => "Escócia", "Turkey" => "Turquia", "England" => "Inglaterra", "Germany" => "Alemanha", "Spain" => "Espanha", "Italy" => "Itália", "Netherlands" => "Países Baixos", "Brazil" => "Brasil", "Belgium" => "Bélgica", "Greece" => "Grécia", "Denmark" => "Dinamarca", "Poland" => "Polónia", "Ukraine" => "Ucrânia", o => o }; return (parts[3..].join(" · "), g.to_string()); }
         // mod folders named after their country ("Liga Portugal 2 Meu Super")
         let g = SB_COUNTRIES.iter().find(|(_, n)| last.contains(n)).map(|(_, n)| n.to_string()).unwrap_or_else(|| "Outros".into());
         return (last.to_string(), g);
@@ -275,6 +275,12 @@ pub fn badge_folder(content: &Path, tid: u32) -> Option<String> {
         let (a, b) = l.split_once(',')?;
         (a.trim().trim_start_matches('\u{feff}').parse::<u32>().ok()? == tid).then(|| b.trim().trim_matches('"').to_string())
     }).last()
+}
+
+/// A preview .dds of the Sider folders: several (balls) are WESYS-wrapped.
+pub fn read_dds(p: &Path) -> Option<crate::game::tex::Rgba> {
+    let b = crate::game::wesys::unwesys(fs::read(p).ok()?);
+    crate::game::tex::decode_dds(&b).ok()
 }
 
 pub fn read_or_empty(p: &Path) -> String { read_text(p).unwrap_or_default() }

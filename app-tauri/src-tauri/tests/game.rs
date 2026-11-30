@@ -365,6 +365,8 @@ fn competitions_catalog_and_apply() {
     assert_eq!(by(56).name, "Copa Chile");
     assert!(by(9).sider_ids.contains(&17) && by(9).name == "Premier League");
     assert!(by(45).name == "Jogos de preparação" && by(45).sider_ids.contains(&56));
+    for b in cat.balls.iter().filter(|b| b.preview) { assert!(real.comp_preview("ball", &b.folder).unwrap().is_some(), "ball preview {}", b.folder); }
+    for g in ["France", "Russia", "Scotland", "Turkey"] { assert!(!cat.scoreboards.iter().any(|s| s.group == g), "duplicate group {g}"); }
     assert!(cat.stadiums.len() > 50 && cat.scoreboards.len() > 20 && !cat.balls.is_empty());
     for id in [40u32, 111, 119, 139, 29, 130] { assert!(real.comp_preview("logo", &id.to_string()).unwrap().is_some(), "logo {id}"); }
     for id in [40u32, 111, 119, 139, 2, 9] { assert!(real.comp_preview("badge", &id.to_string()).unwrap().is_some(), "badge {id}"); }
