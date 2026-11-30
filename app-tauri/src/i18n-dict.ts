@@ -1581,4 +1581,9 @@ export const DICT: Record<string, [string, string]> = {
   'Pesquisar equipa ou competição…': ['Search team or competition…', 'Buscar equipo o competición…'],
   'mudar': ['change', 'cambiar'],
   'Esse kit não tem textura no jogo': ['That kit has no texture in the game', 'Esa equipación no tiene textura en el juego'],
+  'Badge de competição (apenas pré-visualização)': ['Competition badge (preview only)', 'Insignia de competición (solo vista previa)'],
+  'A da equipa (automático)': ["The team's own (automatic)", 'La del equipo (automático)'],
+  'O badge é desenhado pelo jogo, não faz parte da textura do kit. As posições ficam guardadas no config.txt do kit (iguais para mangas curtas e compridas).': ['The badge is drawn by the game, it is not part of the kit texture. The positions are saved in the kit’s config.txt (the same for short and long sleeves).', 'La insignia la dibuja el juego, no forma parte de la textura de la equipación. Las posiciones se guardan en el config.txt de la equipación (iguales para mangas cortas y largas).'],
+  'X (à volta do braço)': ['X (round the arm)', 'X (alrededor del brazo)'],
+  'Y (ao longo do braço)': ['Y (along the arm)', 'Y (a lo largo del brazo)'],
 }

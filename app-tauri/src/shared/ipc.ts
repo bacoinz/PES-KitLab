@@ -108,6 +108,7 @@ export interface KcApi {
   listCompGroups(): Promise<CompGroup[]>
   readCompBadge(code: string): Promise<RgbaImage | null>
   teamBadge(teamId: number): Promise<string | null>
+  listBadgeComps(teamId: number): Promise<{ code: string; label: string }[]>
   readFolderKit(folder: string, slot: string, mip: number): Promise<RgbaImage | null>
   mapFolders(maps: { to: number; folder: string }[]): Promise<string[]>
   exportSnapshotZip(teamId: number, id: string): Promise<string | null>

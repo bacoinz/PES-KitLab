@@ -65,21 +65,22 @@ export function decorationOverlay(inp: DecorateInput): OffscreenCanvas {
 }
 
 /**
- * Sleeve badge (calibrated on in-game captures, short sleeves): X 0..31 runs round the arm (14 = middle of the outer face, 7 and 21 near the
- * edges, 0 and 31 out of sight), Y 0..31 down the arm from the shoulder (12 = mid sleeve, ~20 = at the cuff, 28 = past it). The left sleeve's X runs the
- * other way. Only the player's right sleeve has been measured with all values; the left one agrees on Y and on X = 14.
+ * Sleeve badge (calibrated on in-game captures): X 0..31 runs round the arm (14 = middle of the outer face, 7 and 21 near the edges,
+ * 0 and 31 out of sight), Y 0..31 down the arm from the shoulder (12 = mid sleeve, ~20 = at the cuff, 28 = past it). The values mean the same on both
+ * sleeves and on short and long sleeves (the long sleeve has the short one's spot at the same place on the arm, see LONG_BADGES in compose.ts).
  */
 function drawSleeveBadges(g: OffscreenCanvasRenderingContext2D, inp: DecorateInput): void {
   const b = inp.badge
   if (!b) return
-  const c = inp.config, D = 118, STEP_X = 16.7, STEP_Y = 8
-  const sides = [{ x: 'RightShortX', y: 'RightShortY', left: false }, { x: 'LeftShortX', y: 'LeftShortY', left: true }]
-  for (const s of sides) {
-    const bx = num(c, s.x, 14), by = num(c, s.y, 12)
-    // the defaults of a kit without badge values (0, 31) put it out of sight on purpose
-    const along = 740 - STEP_Y * by, round = 975 + (s.left ? -1 : 1) * (bx - 14) * STEP_X
+  const c = inp.config, D = 138, STEP_X = 16.7, STEP_Y = 8
+  const sides = [{ x: 'RightShortX', y: 'RightShortY', lx: 'RightLongX', ly: 'RightLongY', left: false }, { x: 'LeftShortX', y: 'LeftShortY', lx: 'LeftLongX', ly: 'LeftLongY', left: true }]
+  for (const s of sides) for (const long of [false, true]) {
+    const bx = num(c, long ? s.lx : s.x, 14), by = num(c, long ? s.ly : s.y, 12)
+    const short = 740 - STEP_Y * by, round = 975 + (bx - 14) * STEP_X
+    // long sleeve: the same spot on the arm, 0.93× along it and 560 px up in the island
+    const along = long ? 691 - 0.93 * (762 - short) : short, y = long ? round - 560 : round
     g.save()
-    g.translate(s.left ? 2048 - along : along, round)
+    g.translate(s.left ? 2048 - along : along, y)
     g.rotate(s.left ? -Math.PI / 2 : Math.PI / 2)
     g.drawImage(b, -D / 2, -D / 2, D, D)
     g.restore()

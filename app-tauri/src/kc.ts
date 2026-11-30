@@ -117,6 +117,7 @@ export const kc: KcApi & { launchGame(): Promise<string> } = {
   listCompGroups: () => call('list_comp_groups'),
   readCompBadge: async (code) => rgba(await call<ArrayBuffer>('read_comp_badge', { code })),
   teamBadge: (teamId) => call('team_badge', { teamId }),
+  listBadgeComps: (teamId) => call('list_badge_comps', { teamId }),
   readFolderKit: async (folder, slot, mip) => rgba(await call<ArrayBuffer>('read_folder_kit', { folder, slot, mip })),
   mapFolders: (maps) => call('map_folders', { maps }),
   exportSnapshotZip: (teamId, id) => call('export_snapshot_zip', { teamId, id }),

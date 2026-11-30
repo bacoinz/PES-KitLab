@@ -761,6 +761,38 @@ async fn team_badge(app: AppHandle, team_id: u32) -> R<Option<String>> {
         Ok(ok.then(|| code.to_string()))
     }).await
 }
+#[derive(Serialize)]
+struct BadgeComp { code: String, label: String }
+/// The competitions whose badge can be previewed on a team's sleeves: every national league and cup the game has a badge for, plus the
+/// international ones of the team's confederation (national-team ones only for national teams).
+#[tauri::command]
+async fn list_badge_comps(app: AppHandle, team_id: u32) -> R<Vec<BadgeComp>> {
+    blocking(move || {
+        use crate::game::competitions::{COMPS, INTL_CLUBS, INTL_NATIONAL};
+        let st = app.state::<AppState>();
+        let found = { let g = st.teams.lock().unwrap(); g.iter().find(|t| t.id == team_id).cloned() };
+        let country = found.map(|t| t.country).unwrap_or_default();
+        let national = country == "Seleções";
+        let cont = crate::game::continents::continent_of_name(&country);
+        let gi = st.gi().map_err(e2s)?;
+        let Some(kr) = gi.read().unwrap().paths.kits_root.clone() else { return Ok(vec![]) };
+        let base = kr.parent().unwrap_or(&kr).join("SleeveBadge");
+        // which confederation each international competition belongs to
+        let of = |code: &str| -> Option<&'static str> {
+            use crate::game::continents::{EUROPE, SOUTH, ASIA_OCEANIA};
+            match code { "UCL" | "UEL" | "USC" => Some(EUROPE), "lib" => Some(SOUTH), "ACL" => Some(ASIA_OCEANIA), _ => None }
+        };
+        Ok(COMPS.iter()
+            .filter(|c| base.join(c.code).join("badge").join("badge.ftex").exists())
+            .filter(|c| match c.group {
+                g if g == INTL_NATIONAL => national,
+                g if g == INTL_CLUBS => of(c.code).map_or(true, |k| cont.map_or(true, |x| x == k)),
+                _ => true,
+            })
+            .map(|c| BadgeComp { code: c.code.to_string(), label: if c.group == INTL_NATIONAL || c.group == INTL_CLUBS { c.name.to_string() } else { format!("{} · {}", c.group, c.name) } })
+            .collect())
+    }).await
+}
 #[tauri::command]
 async fn map_folders(app: AppHandle, maps: Vec<FolderMap>) -> R<Vec<String>> {
     blocking(move || Ok(app.state::<AppState>().store()?.map_folders(&maps))).await
@@ -1003,7 +1035,7 @@ pub fn run() {
             get_settings, get_version, check_update, install_update, save_settings, pick_folder, export_kitserver, pick_files, save_file, open_game, list_teams, read_kit_texture,
             read_emblem, read_model, list_collars, list_number_sets, read_file, list_fonts, user_font_files, decode_image_file, fetch_url, list_library, list_textures, export_team,
             restore_original, list_snapshots, save_snapshot, rename_snapshot, delete_snapshot, activate_snapshot, load_snapshot_project,
-            export_snapshot_zip, list_stored_teams, read_stored_kit, remap_teams, list_map_lines, list_kit_folders, read_comp_badge, team_badge, read_referee_folder, list_comp_groups, check_kits, read_folder_kit, map_folders, backup_original_zip, open_path, save_draft, load_draft, delete_draft, list_drafts, launch_game, save_user_template, export_kitlab, read_kitlab, analyze_texture, vectorize_mask, list_user_templates, delete_user_template, save_user_layers, list_user_layers, delete_user_layers, list_template_images, template_dir_path, screen_pixel, licence_hint,
+            export_snapshot_zip, list_stored_teams, read_stored_kit, remap_teams, list_map_lines, list_kit_folders, read_comp_badge, team_badge, list_badge_comps, read_referee_folder, list_comp_groups, check_kits, read_folder_kit, map_folders, backup_original_zip, open_path, save_draft, load_draft, delete_draft, list_drafts, launch_game, save_user_template, export_kitlab, read_kitlab, analyze_texture, vectorize_mask, list_user_templates, delete_user_template, save_user_layers, list_user_layers, delete_user_layers, list_template_images, template_dir_path, screen_pixel, licence_hint,
             script_result
         ])
         .setup(|app| {

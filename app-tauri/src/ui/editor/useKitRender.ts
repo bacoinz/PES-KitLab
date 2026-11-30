@@ -4,6 +4,7 @@ import { composeKit, composeLive, composeShine, composeRelief, composeSockCover,
 import { decorationOverlay, type GlyphAtlas } from '../../compositor/decorate'
 import { loadAtlases } from '../../compositor/atlases'
 import { canvas, rgbaToCanvas } from '../../compositor/images'
+import { useBadgePreview } from './badgePreview'
 
 /** The live preview of the kit: texture (GPU), name / number overlay, atlases, shininess, relief, sock cover and the small copy for the pickers. */
 export function useKitRender({ kit, project, notify, mode, showNames, showFabric, showStitch, sampleName, sampleNum }: {
@@ -51,7 +52,9 @@ export function useKitRender({ kit, project, notify, mode, showNames, showFabric
 
   // the competition badge of the kit (SleeveBadge\<competition>), drawn on the sleeves of the preview where config.txt puts it
   const [badge, setBadge] = useState<OffscreenCanvas | undefined>(undefined)
-  const comp = kit?.competition, teamId = project?.teamId
+  const teamId = project?.teamId
+  const picked = useBadgePreview((s) => (teamId === undefined ? '' : s.code[teamId] ?? ''))
+  const comp = picked || kit?.competition
   useEffect(() => {
     setBadge(undefined)
     if (!comp && (teamId === undefined || teamId < 0)) return
