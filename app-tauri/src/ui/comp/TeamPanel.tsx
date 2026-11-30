@@ -3,7 +3,7 @@ import type { CompCatalog, StadiumPick, TeamPatch } from '@shared/ipc'
 import { useApp } from '../../state'
 import { fillMain, slotLabel, solid, type KitColors } from '../../model/design'
 import { Emblem, forgetEmblem } from '../Teams'
-import { ColorInput, Row } from '../common'
+import { ColorInput, Row, useDebounced } from '../common'
 import { ImagePick, PickModal, Prev, mem } from './shared'
 
 const COLOR_ROWS: [keyof KitColors, string][] = [
@@ -70,6 +70,16 @@ export function TeamPanel({ cat, teamId, ver, busy, hasStadium, apply, stadium, 
   const [rq, setRq] = useState('')
   const [custom, setCustom] = useState('')
   const [pickSt, setPickSt] = useState(false)
+  const cfg = t.slots.find((s) => s.slot === 'p1')?.config
+  const cur1 = ed.color1 ?? cfg?.UniColor_Color1 ?? '#ffffff'
+  const cur2 = ed.color2 ?? cfg?.UniColor_Color2 ?? '#000000'
+  const [c1, setC1] = useState(cur1)
+  const [c2, setC2] = useState(cur2)
+  useEffect(() => { setC1(cur1); setC2(cur2) }, [teamId, cur1, cur2])
+  const d1 = useDebounced(c1, 700)
+  const d2 = useDebounced(c2, 700)
+  useEffect(() => { if (d1 !== cur1 && /^#[0-9a-f]{6}$/i.test(d1)) void apply({ color1: d1.toLowerCase() }, 'Cor 1 alterada') }, [d1])
+  useEffect(() => { if (d2 !== cur2 && /^#[0-9a-f]{6}$/i.test(d2)) void apply({ color2: d2.toLowerCase() }, 'Cor 2 alterada') }, [d2])
   const [colors, setColors0] = useState(mem.colors && mem.team === teamId)
   const setColors = (v: boolean): void => { mem.colors = v; setColors0(v) }
   useEffect(() => { setName(t.name); setAbbr(t.abbr); setCq(''); setRq(''); setCustom('') }, [teamId, t.name, t.abbr])
@@ -92,6 +102,8 @@ export function TeamPanel({ cat, teamId, ver, busy, hasStadium, apply, stadium, 
         <div className="comp-box">
           <Row label="Nome completo"><input className="search" value={name} maxLength={60} onChange={(e) => setName(e.target.value)} onBlur={() => name.trim() && name !== t.name && apply({ name }, 'Nome alterado')} onKeyDown={blur} /></Row>
           <Row label="Nome curto (3 letras)"><input className="search" style={{ width: 80 }} value={abbr} maxLength={3} onChange={(e) => setAbbr(e.target.value.toUpperCase())} onBlur={() => abbr.trim() && abbr !== t.abbr && apply({ abbr }, 'Nome curto alterado')} onKeyDown={blur} /></Row>
+          <Row label="Cor da equipa 1"><ColorInput value={c1} onChange={setC1} /></Row>
+          <Row label="Cor da equipa 2"><ColorInput value={c2} onChange={setC2} /></Row>
           <button className="btn small" onClick={() => setColors(true)}>Cores dos kits…</button>
         </div>
         <div className="comp-box">
@@ -134,7 +146,7 @@ export function TeamPanel({ cat, teamId, ver, busy, hasStadium, apply, stadium, 
           {rivals.map((id) => <span key={id} className="comp-team"><Emblem id={id} size={32} /><span className="grow">{byId.get(id)?.name ?? id}</span><button className="btn tiny ghost" title="Remover" onClick={() => apply({ rivals: rivals.filter((r) => r !== id) })}>✕</button></span>)}
         </div>
       </div>
-      {(ed.name || ed.abbr || ed.emblem || ed.coachKey != null || ed.coachName || ed.rivals) && <div><button className="btn small danger" onClick={() => apply({ reset: true }, 'Equipa reposta')}>Repor dados desta equipa</button></div>}
+      {(ed.name || ed.abbr || ed.emblem || ed.color1 || ed.color2 || ed.coachKey != null || ed.coachName || ed.rivals) && <div><button className="btn small danger" onClick={() => apply({ reset: true }, 'Equipa reposta')}>Repor dados desta equipa</button></div>}
       {pickSt && <PickModal title="Escolher estádio" items={cat.stadiums.map((s) => ({ key: s.folder, label: s.name, sub: 'ID ' + s.id, group: s.group, node: <Prev kind="stadium" id={s.folder} size={84} /> }))}
         onClose={() => setPickSt(false)} onPick={(k) => { const s = cat.stadiums.find((x) => x.folder === k)!; setPickSt(false); onStadium({ id: s.id, name: s.name, folder: s.folder }) }} />}
       {colors && <KitColorsModal teamId={teamId} onClose={() => setColors(false)} />}

@@ -1638,6 +1638,8 @@ export const DICT: Record<string, [string, string]> = {
   'As cores são as do Editor: guarda o rascunho ou importa já para o jogo.': ["The colours are the Editor's: save the draft or import into the game now.", 'Los colores son los del Editor: guarda el borrador o importa ya al juego.'],
   'Internacionais Seleções': ['International National Teams', 'Internacionales Selecciones'],
   'Internacionais Clubes': ['International Clubs', 'Internacionales Clubes'],
+  'Cor da equipa 1': ['Team colour 1', 'Color del equipo 1'],
+  'Cor da equipa 2': ['Team colour 2', 'Color del equipo 2'],
   'Escolher scoreboard…': ['Choose scoreboard…', 'Elegir marcador…'],
   'Escolher scoreboard': ['Choose scoreboard', 'Elegir marcador'],
   'Estádios comuns': ['Common stadiums', 'Estadios comunes'],

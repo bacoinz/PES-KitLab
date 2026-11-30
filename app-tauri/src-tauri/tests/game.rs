@@ -418,6 +418,23 @@ fn competitions_catalog_and_apply() {
     }
     assert!(sider.join("livecpk/KitCreator/common/render/symbol/coach/coach_200192.png").exists());
     assert!(store.comp_catalog(&(0..200000).collect(), &Default::default()).unwrap().coaches.iter().any(|c| c.0 == 200_192));
+    // team colours: UniColor_Color1/2 of the main kit's config.txt, put back on reset
+    let kdir = sider.join("content/kits/FakeColors/p1");
+    fs::create_dir_all(&kdir).unwrap();
+    fs::write(kdir.join("config.txt"), "ShirtModel=144
+UniColor_Color1=#111111 ; one
+").unwrap();
+    let mp = sider.join("content/kits/map.txt");
+    fs::write(&mp, format!("{}
+99999, \"FakeColors\"
+", fs::read_to_string(&mp).unwrap())).unwrap();
+    store.comp_team_set(99999, &serde_json::json!({ "color1": "#ff0000", "color2": "#00ff00" })).unwrap();
+    let cfg = fs::read_to_string(kdir.join("config.txt")).unwrap();
+    assert!(cfg.contains("UniColor_Color1=#ff0000") && cfg.contains("UniColor_Color2=#00ff00") && cfg.contains("; one"), "{cfg}");
+    store.comp_team_set(99999, &serde_json::json!({ "reset": true })).unwrap();
+    let cfg = fs::read_to_string(kdir.join("config.txt")).unwrap();
+    assert!(cfg.contains("UniColor_Color1=#111111") && cfg.contains("UniColor_Color2=#000000"), "{cfg}");
+    assert!(store.comp_team_set(98888, &serde_json::json!({ "color1": "#ff0000" })).is_err());
     // pack round trip
     let pack = store.comp_pack().unwrap();
     store.comps_reset_all().unwrap();

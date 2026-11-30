@@ -1,5 +1,6 @@
 //! Competitions tab: per-competition stadium / scoreboard / ball / logo / sleeve badge and per-team stadium, written to the Sider content maps
 //! (our section only, see game/sidermaps.rs) and to our livecpk root. Choices live in KitCreatorData\competitions.json and are replayed by `apply`.
+use crate::game::kitserver::read_text;
 use crate::game::sidermaps::{self as sm, BallPick, StadiumPick};
 use crate::game::tex::{decode_dds, decode_ftex, encode_ftex, ftex_info, TexFormat};
 use crate::store::{b64, encode_png, write_zip, Store};
@@ -46,6 +47,10 @@ pub struct TeamEdit {
     pub rivals: Option<Vec<u32>>,
     /// a club crest chosen here (written as the game's e_<id>_r*.png variants)
     pub emblem: bool,
+    /// the two team colours (UniColor_Color1/2 of the main kit's config.txt) and what the file had before, to put it back
+    pub color1: Option<String>,
+    pub color2: Option<String>,
+    pub colors_orig: Option<[String; 2]>,
 }
 impl TeamEdit { fn is_empty(&self) -> bool { *self == TeamEdit::default() } }
 pub const CUSTOM_COACH: u32 = 200_000;
@@ -338,7 +343,8 @@ impl Store {
     pub fn comp_team_set(&self, team_id: u32, patch: &serde_json::Value) -> Result<CompState> {
         let mut st = self.comp_state();
         let e = st.teams.entry(team_id).or_default();
-        if patch["reset"].as_bool().unwrap_or(false) { *e = TeamEdit::default(); let _ = fs::remove_file(self.comps_dir().join(format!("coach_{team_id}.png"))); }
+        let reset = patch["reset"].as_bool().unwrap_or(false);
+        if reset { e.color1 = None; e.color2 = None; let _ = self.write_unicolor(team_id, e); *e = TeamEdit::default(); let _ = fs::remove_file(self.comps_dir().join(format!("coach_{team_id}.png"))); }
         let txt = |k: &str| patch.get(k).map(|v| v.as_str().map(|s| s.trim().to_string()).filter(|s| !s.is_empty()));
         if let Some(v) = txt("name") { e.name = v; }
         if let Some(v) = txt("abbr") { e.abbr = v.map(|a| a.to_uppercase()); }
@@ -361,12 +367,45 @@ impl Store {
             }
         }
         if patch["reset"].as_bool().unwrap_or(false) { self.remove_emblem_files(team_id); let _ = fs::remove_file(self.comps_dir().join(format!("emblem_{team_id}.png"))); }
+        if let Some(v) = txt("color1") { e.color1 = v; }
+        if let Some(v) = txt("color2") { e.color2 = v; }
+        if !reset && (patch.get("color1").is_some() || patch.get("color2").is_some()) { self.write_unicolor(team_id, e)?; }
         if let Some(v) = patch.get("rivals") { e.rivals = v.as_array().map(|a| a.iter().filter_map(|x| x.as_u64().map(|x| x as u32)).collect()); }
         if e.coach_photo && e.coach_name.is_none() { e.coach_photo = false; }
         if e.is_empty() { st.teams.remove(&team_id); }
         self.save_comp_state(&st)?;
         self.comps_apply(&st)?;
         Ok(st)
+    }
+
+    /// The main kit's config.txt of a team in the Sider kit-server (map.txt, last row wins).
+    fn p1_config(&self, team_id: u32) -> Result<PathBuf> {
+        use crate::game::kitserver::{effective_map, parse_map};
+        let kr = self.kits_root()?;
+        let map = effective_map(parse_map(&read_text(&kr.join("map.txt")).unwrap_or_default()));
+        let e = map.get(&team_id).ok_or_else(|| anyhow!("Esta equipa usa os kits do jogo, sem pasta no kit-server: cria os kits no Editor primeiro"))?;
+        let p = kr.join(&e.folder).join("p1").join("config.txt");
+        if !p.exists() { return Err(anyhow!("A pasta de kits desta equipa não tem o kit principal (p1)")); }
+        Ok(p)
+    }
+
+    /// Writes the two team colours into the main kit's config.txt (UniColor_Color1/2), keeping what the file had to restore it later.
+    fn write_unicolor(&self, team_id: u32, e: &mut TeamEdit) -> Result<()> {
+        use crate::game::kitserver::KitConfig;
+        let none = e.color1.is_none() && e.color2.is_none();
+        if none && e.colors_orig.is_none() { return Ok(()); }
+        let p = self.p1_config(team_id)?;
+        let mut cfg = KitConfig::parse(&read_text(&p).unwrap_or_default());
+        if none {
+            if let Some([a, b]) = e.colors_orig.take() { cfg.set("UniColor_Color1", &a); cfg.set("UniColor_Color2", &b); }
+        } else {
+            if e.colors_orig.is_none() { e.colors_orig = Some([cfg.get("UniColor_Color1").unwrap_or("#ffffff").to_string(), cfg.get("UniColor_Color2").unwrap_or("#000000").to_string()]); }
+            if let Some(c) = &e.color1 { cfg.set("UniColor_Color1", c); }
+            if let Some(c) = &e.color2 { cfg.set("UniColor_Color2", c); }
+        }
+        self.backup_once(&p, &format!("p1_config_{team_id}.txt"))?;
+        fs::write(&p, cfg.to_text())?;
+        Ok(())
     }
 
     fn remove_emblem_files(&self, team_id: u32) {
@@ -537,7 +576,10 @@ impl Store {
 
     /// Puts everything back as the game had it.
     pub fn comps_reset_all(&self) -> Result<()> {
-        for (id, e) in &self.comp_state().teams { if e.emblem { self.remove_emblem_files(*id); } }
+        for (id, e) in self.comp_state().teams.iter_mut() {
+            if e.emblem { self.remove_emblem_files(*id); }
+            if e.colors_orig.is_some() { e.color1 = None; e.color2 = None; let _ = self.write_unicolor(*id, e); }
+        }
         let st = CompState::default();
         self.comps_apply(&st)?;
         self.save_comp_state(&st)?;
@@ -596,7 +638,10 @@ impl Store {
             if let Some(s) = &a.scoreboard { if !have_sb.contains(s) { warn.insert(format!("Scoreboard em falta: {s}")); } }
             st.comps.insert(id, a);
         }
-        for (id, e) in inc.teams { st.teams.insert(id, e); }
+        for (id, mut e) in inc.teams {
+            if e.color1.is_some() || e.color2.is_some() { e.colors_orig = None; let _ = self.write_unicolor(id, &mut e); }
+            st.teams.insert(id, e);
+        }
         for (id, s) in inc.team_stadiums {
             if !have_st.contains(&s.folder) { warn.insert(format!("Estádio em falta: {}", s.folder)); }
             st.team_stadiums.insert(id, s);
