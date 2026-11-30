@@ -58,6 +58,7 @@ export function Competitions(): JSX.Element {
   const sider = (cur?.siderIds.length ?? 0) > 0
   const sbOf = (f: string): CompCatalog['scoreboards'][number] | undefined => cat.scoreboards.find((s) => s.folder.toLowerCase() === f.toLowerCase())
   const sbName = (f: string): string => { const s = f ? sbOf(f) : undefined; return s ? `${s.group} · ${s.name}` : f }
+  const ballName = (f: string): string => { const b = f ? cat.balls.find((x) => x.folder.toLowerCase() === f.toLowerCase()) : undefined; return b ? `${b.group} · ${b.name}` : f }
   const selectComp = (id: number): void => { setSel(id); setTeam(null) }
 
   return (
@@ -105,11 +106,11 @@ export function Competitions(): JSX.Element {
               {sider && (
                 <Section title="Bola">
                   {has('omb/map_competitions.txt') ? (
-                    <div className="comp-img-row">
-                      {a.ball ? <Prev kind="ball" id={a.ball.folder} size={72} /> : null}
+                    <div className="comp-top-prev">
+                      {a.ball?.folder || cur.now[2] ? <Prev kind="ball" id={a.ball?.folder || cur.now[2]} size={96} fill /> : null}
                       <div className="comp-img-btns">
-                        <b>{a.ball?.name ?? 'Original do jogo'}</b>
-                        <span className="muted small">No jogo: {cur.now[2] || '—'}</span>
+                        <b>{a.ball ? a.ball.name : 'Original do jogo'}</b>
+                        <span className="muted small">No jogo: {ballName(cur.now[2]) || '—'}</span>
                         <div><button className="btn small" onClick={() => setPickBall(true)}>Escolher bola…</button> {a.ball && <button className="btn small ghost" onClick={() => set({ ball: null })}>Repor</button>}</div>
                       </div>
                     </div>
@@ -119,8 +120,8 @@ export function Competitions(): JSX.Element {
               {sider && (
                 <Section title="Scoreboard">
                   {has('scoreboards/map_competitions.txt') ? (
-                    <div className="comp-img-row">
-                      {a.scoreboard && sbOf(a.scoreboard)?.preview ? <Prev kind="scoreboard" id={a.scoreboard} size={64} /> : null}
+                    <div className="comp-top-prev">
+                      {sbOf(a.scoreboard || cur.now[1])?.preview ? <Prev kind="scoreboard" id={a.scoreboard || cur.now[1]} size={64} fill /> : null}
                       <div className="comp-img-btns">
                         <b>{a.scoreboard ? sbName(a.scoreboard) : 'Original do jogo'}</b>
                         <span className="muted small">No jogo: {sbName(cur.now[1]) || '—'}</span>
@@ -156,11 +157,11 @@ export function Competitions(): JSX.Element {
         )}
       </section>
       {pickSb && (
-        <PickModal wide title="Escolher scoreboard" items={cat.scoreboards.map((s) => ({ key: s.folder, label: s.name, sub: s.folder, group: s.group, node: s.preview ? <Prev kind="scoreboard" id={s.folder} size={72} /> : <div className="comp-prev" /> }))}
+        <PickModal wide title="Escolher scoreboard" items={cat.scoreboards.map((s) => ({ key: s.folder, label: s.name, sub: s.folder, group: s.group, node: s.preview ? <Prev kind="scoreboard" id={s.folder} size={72} /> : undefined }))}
           onClose={() => setPickSb(false)} onPick={(k) => { setPickSb(false); void set({ scoreboard: k }, 'Scoreboard aplicado') }} />
       )}
       {pickBall && (
-        <PickModal title="Escolher bola" items={cat.balls.map((b) => ({ key: b.folder, label: b.name, sub: 'ID ' + b.id, node: b.preview ? <Prev kind="ball" id={b.folder} size={84} /> : <div className="comp-prev" style={{ width: 84, height: 84 }} /> }))}
+        <PickModal title="Escolher bola" items={cat.balls.map((b) => ({ key: b.folder, label: b.name, sub: b.folder + ' · ID ' + b.id, group: b.group, node: b.preview ? <Prev kind="ball" id={b.folder} size={84} /> : <div className="comp-prev" style={{ width: 84, height: 84 }} /> }))}
           onClose={() => setPickBall(false)} onPick={(k) => { const b = cat.balls.find((x) => x.folder === k)!; setPickBall(false); const bp: BallPick = { id: b.id, name: b.name, folder: b.folder }; void set({ ball: bp }, 'Bola aplicada') }} />
       )}
     </div>

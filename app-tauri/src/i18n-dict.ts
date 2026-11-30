@@ -1642,4 +1642,5 @@ export const DICT: Record<string, [string, string]> = {
   'Escolher scoreboard': ['Choose scoreboard', 'Elegir marcador'],
   'Estádios comuns': ['Common stadiums', 'Estadios comunes'],
   'Sem país': ['No country', 'Sin país'],
+  'Procurar equipa para adicionar…': ['Search a team to add…', 'Buscar equipo para añadir…'],
 }

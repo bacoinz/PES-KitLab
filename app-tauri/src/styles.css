@@ -862,3 +862,9 @@ input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1; }
 .comp-leagues { overflow-x: hidden; }
 .comp-leagues .comp-search { width: 100%; box-sizing: border-box; flex-shrink: 0; margin: 0 0 6px; }
 .comp-leagues { width: 268px; }
+.comp-top-prev { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.comp-wide-search { width: 100%; box-sizing: border-box; min-width: 0; }
+.comp-inline { display: flex; gap: 6px; align-items: center; }
+.comp-coach .comp-img-btns { min-width: 0; flex: 1; }
+.comp-team-name { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
+.comp-rivals .comp-teams { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); }

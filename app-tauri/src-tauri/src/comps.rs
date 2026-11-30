@@ -71,10 +71,10 @@ pub struct StadiumRow { pub id: String, pub name: String, pub folder: String, pu
 pub struct ScoreboardRow { pub folder: String, pub name: String, pub group: String, pub preview: bool }
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-pub struct BallRow { pub id: String, pub name: String, pub folder: String, pub preview: bool }
+pub struct BallRow { pub id: String, pub name: String, pub folder: String, pub preview: bool, pub group: String }
 #[derive(Serialize, Default)]
 #[serde(rename_all = "camelCase")]
-pub struct Current { pub stadiums: BTreeMap<u32, String>, pub scoreboards: BTreeMap<u32, String>, pub balls: BTreeMap<u32, String>, pub team_stadiums: BTreeMap<u32, String> }
+pub struct Current { pub stadiums: BTreeMap<u32, String>, pub scoreboards: BTreeMap<u32, String>, pub balls: BTreeMap<u32, String>, pub team_stadiums: BTreeMap<u32, String>, pub team_stadium_folders: BTreeMap<u32, String> }
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Catalog {
@@ -233,7 +233,7 @@ impl Store {
             let group = n.into_iter().max_by_key(|(_, k)| *k).map(|(c, _)| c.to_string()).unwrap_or_else(|| if s.folder.starts_with("common\\") { "Estádios comuns".into() } else { "Sem país".into() });
             StadiumRow { id: s.id, name: s.name, folder: s.folder, group }
         }).collect();
-        let balls = sm::list_balls(&content).into_iter().map(|b| BallRow { id: b.id, name: b.name, folder: b.folder, preview: b.preview.is_some() }).collect();
+        let balls = sm::list_balls(&content).into_iter().map(|b| BallRow { id: b.id, name: b.name, folder: b.folder, preview: b.preview.is_some(), group: b.group }).collect();
         let scoreboards = sm::list_scoreboards(&content).into_iter().map(|s| ScoreboardRow { folder: s.folder, name: s.name, group: s.group, preview: s.preview.is_some() }).collect();
         let mut current = Current::default();
         let mut has = vec![];
@@ -246,7 +246,7 @@ impl Store {
         cur("stadiums", "map_competitions.txt", &mut |id, rows| { current.stadiums.insert(id, rows.iter().map(|r| r.split('|').nth(2).unwrap_or("").to_string()).collect::<Vec<_>>().join(" / ")); });
         cur("scoreboards", "map_competitions.txt", &mut |id, rows| { current.scoreboards.insert(id, rows.iter().map(|r| r.split('|').nth(1).unwrap_or("").to_string()).collect::<Vec<_>>().join(" / ")); });
         cur("omb", "map_competitions.txt", &mut |id, rows| { current.balls.insert(id, rows.iter().map(|r| r.split('|').nth(2).unwrap_or("").to_string()).collect::<Vec<_>>().join(" / ")); });
-        cur("stadiums", "map_teams.txt", &mut |id, rows| { current.team_stadiums.insert(id, rows.iter().map(|r| r.split('|').nth(2).unwrap_or("").to_string()).collect::<Vec<_>>().join(" / ")); });
+        cur("stadiums", "map_teams.txt", &mut |id, rows| { current.team_stadium_folders.insert(id, rows.first().map(|r| r.split('|').nth(3).unwrap_or("").trim().to_string()).unwrap_or_default()); current.team_stadiums.insert(id, rows.iter().map(|r| r.split('|').nth(2).unwrap_or("").to_string()).collect::<Vec<_>>().join(" / ")); });
         for c in comps.iter_mut() {
             let t = c.sider_ids.first().copied();
             let get = |m: &BTreeMap<u32, String>| t.and_then(|t| m.get(&t).cloned()).unwrap_or_default();
@@ -262,15 +262,15 @@ impl Store {
     pub fn comp_preview(&self, kind: &str, key: &str) -> Result<Option<String>> {
         let content = self.content_dir()?;
         Ok(match kind {
-            "stadium" => match sm::list_stadiums(&content).into_iter().find(|s| s.folder == key) {
+            "stadium" => match sm::list_stadiums(&content).into_iter().find(|s| s.folder.eq_ignore_ascii_case(key)) {
                 Some(s) => { let d = decode_dds(&fs::read(&s.preview)?)?; Some(png_url(&thumb_png(d.data, d.width, d.height, 480)?)) }
                 None => None,
             },
-            "scoreboard" => match sm::list_scoreboards(&content).into_iter().find(|s| s.folder == key).and_then(|s| s.preview) {
+            "scoreboard" => match sm::list_scoreboards(&content).into_iter().find(|s| s.folder.eq_ignore_ascii_case(key)).and_then(|s| s.preview) {
                 Some(p) => { let d = decode_dds(&fs::read(&p)?)?; Some(png_url(&thumb_png(d.data, d.width, d.height, 480)?)) }
                 None => None,
             },
-            "ball" => match sm::list_balls(&content).into_iter().find(|b| b.folder == key).and_then(|b| b.preview) {
+            "ball" => match sm::list_balls(&content).into_iter().find(|b| b.folder.eq_ignore_ascii_case(key)).and_then(|b| b.preview) {
                 Some(p) => { let d = decode_dds(&fs::read(&p)?)?; Some(png_url(&thumb_png(d.data, d.width, d.height, 256)?)) }
                 None => None,
             },

@@ -124,7 +124,7 @@ pub fn list_stadiums(content: &Path) -> Vec<StadiumFound> {
     out
 }
 
-pub struct BallFound { pub id: String, pub name: String, pub folder: String, pub preview: Option<PathBuf> }
+pub struct BallFound { pub id: String, pub name: String, pub group: String, pub folder: String, pub preview: Option<PathBuf> }
 
 /// Ball folders of content\omb: those with `Asset\model\ball\ballNNN`.
 pub fn list_balls(content: &Path) -> Vec<BallFound> {
@@ -135,13 +135,63 @@ pub fn list_balls(content: &Path) -> Vec<BallFound> {
         let Ok(rd) = fs::read_dir(&bd) else { return false };
         let Some(id) = rd.flatten().filter(|e| e.path().is_dir()).map(|e| e.file_name().to_string_lossy().into_owned()).find_map(|n| n.strip_prefix("ball").filter(|x| !x.is_empty() && x.chars().all(|c| c.is_ascii_digit())).map(String::from)) else { return false };
         let preview = Some(d.join("common").join("render").join("thumbnail").join("ball").join(format!("ball_{id}.dds"))).filter(|p| p.exists());
-        out.push(BallFound { name: rel(&base, d), folder: rel(&base, d), id, preview });
+        let folder = rel(&base, d);
+        let (name, group) = ball_label(&folder);
+        out.push(BallFound { name, group, folder, id, preview });
         true
     });
+    out.sort_by(|a, b| a.group.cmp(&b.group).then(a.name.cmp(&b.name)));
     out
 }
 
 /// Scoreboard folders of content\scoreboards: those with `common\menu\general\game2d.bin`.
+
+/// Readable (name, group) of a ball folder: `ENG\ENG EPLw` -> ("Premier League (inverno)", "Inglaterra"). The ball folders are named
+/// `<country or confederation>\<competition>`; a trailing `w` is the winter ball and `f` the final's.
+pub fn ball_label(folder: &str) -> (String, String) {
+    use crate::game::competitions::{INTL_CLUBS, INTL_NATIONAL};
+    let (pre, rest) = match folder.split_once('\\') { Some((a, b)) => (a, b), None => (folder, "") };
+    let country = match pre {
+        "ARG" => "Argentina", "BEL" => "Bélgica", "BRA" => "Brasil", "CHI" => "China", "CHL" => "Chile", "COL" => "Colômbia", "DEN" => "Dinamarca",
+        "DUT" => "Países Baixos", "ENG" => "Inglaterra", "FRA" => "França", "GER" => "Alemanha", "GRE" => "Grécia", "ITA" => "Itália", "JAP" => "Japão",
+        "KSA" => "Arábia Saudita", "POR" => "Portugal", "RUS" => "Rússia", "SCO" => "Escócia", "SPA" => "Espanha", "TUR" => "Turquia", "USA" => "EUA", _ => "",
+    };
+    // the competition part, without the country prefix repeated in it ("ENG EPLw" -> "EPLw")
+    let tok = rest.strip_prefix(pre).map(|t| t.trim()).unwrap_or(rest);
+    let (base, kind) = match tok.strip_suffix('w').filter(|b| !b.is_empty() && b.len() > 1 && !b.ends_with(' ')) { Some(b) if tok != "super" => (b, " (inverno)"), _ => (tok, "") };
+    let (base, kind) = if kind.is_empty() { match base.strip_suffix('f').filter(|b| b.len() > 1) { Some(b) => (b, " (final)"), None => (base, "") } } else { (base, kind) };
+    let word = |b: &str| -> String {
+        match b {
+            "cup" => "Taça", "super" => "Supertaça", "league" => "Liga", "prom" => "Play-offs", "EPL" => "Premier League", "EFL" => "EFL Championship",
+            "Bundesliga" => "Bundesliga", "Ligue1" => "Ligue 1", "Ligue2" => "Ligue 2", "SerieA" => "Serie A", "SerieB" => "Serie B", "serieA" => "Série A", "serieB" => "Série B",
+            "Liga1" => "La Liga", "Liga2" => "Segunda División", "Jupiler" => "Jupiler Pro League", "Eredivisie" => "Eredivisie", "CSL" => "Super Liga Chinesa",
+            "AFP" => "Primera División", "RPL" => "Premier League Russa", "SL" => "Süper Lig", "SPFL" => "Premiership Escocesa", "Superliga" => "Superliga", "MLS" => "MLS",
+            "Asian Cup" => "Taça da Ásia", "CL" => "Liga dos Campeões da Ásia", "WC" => "Campeonato do Mundo", "WCQ" => "Qualificação Mundial", "CWC" => "Mundial de Clubes",
+            "EL" => "Liga Europa", "UCL" => "Liga dos Campeões", "UCLg" => "Liga dos Campeões (fase de grupos)", "SC" => "Supertaça Europeia", "EURO" => "Campeonato da Europa",
+            "WCF" => "Campeonato do Mundo (final)", "" => "",
+            o => return o.to_string(),
+        }.to_string()
+    };
+    let named = |n: &str, g: &str| (n.to_string(), g.to_string());
+    match folder {
+        "CAF" => return named("Taça das Nações Africanas", INTL_NATIONAL),
+        "CopaAmerica" => return named("Copa América", INTL_NATIONAL),
+        "CopaAmericaf" => return named("Copa América (final)", INTL_NATIONAL),
+        "GRE" => return named("Superliga", "Grécia"),
+        "KSA" => return named("Liga Saudita", "Arábia Saudita"),
+        "LIB" => return named("Copa Libertadores", INTL_CLUBS),
+        "Exhibition" => return named("Exibição", "Outros"),
+        _ => {}
+    }
+    if !country.is_empty() { return (format!("{}{kind}", word(base)), country.to_string()); }
+    match pre {
+        "UEFA" => (format!("{}{kind}", word(base)), if matches!(base, "EURO") { INTL_NATIONAL } else { INTL_CLUBS }.to_string()),
+        "AFC" => (format!("{}{kind}", word(base)), if base == "CL" { INTL_CLUBS } else { INTL_NATIONAL }.to_string()),
+        "FIFA" => (format!("{}{kind}", word(base)), if base == "CWC" { INTL_CLUBS } else { INTL_NATIONAL }.to_string()),
+        _ => (folder.to_string(), "Outros".to_string()),
+    }
+}
+
 pub struct ScoreboardFound { pub folder: String, pub name: String, pub group: String, pub preview: Option<PathBuf> }
 
 pub fn list_scoreboards(content: &Path) -> Vec<ScoreboardFound> {
@@ -177,6 +227,8 @@ pub fn scoreboard_label(folder: &str) -> (String, String) {
     let parts: Vec<&str> = folder.split('\\').collect();
     let last = *parts.last().unwrap_or(&folder);
     if let Some(c) = cm::find(folder) { return (c.name.to_string(), c.group.to_string()); }
+    if folder.eq_ignore_ascii_case("GERS") { return ("DFL-Supercup".into(), "Alemanha".into()); }
+    if folder.eq_ignore_ascii_case("CHN") { return ("Super Liga Chinesa".into(), "China".into()); }
     if folder.eq_ignore_ascii_case("CA") { return ("Copa América".into(), cm::INTL_NATIONAL.into()); }
     if folder.eq_ignore_ascii_case("default") { return ("Predefinido".into(), "Outros".into()); }
     let country = |code: &str| -> Option<(String, Option<char>)> {
@@ -188,9 +240,14 @@ pub fn scoreboard_label(folder: &str) -> (String, String) {
     if parts.len() == 2 { if let Some((c, _)) = country(parts[0]) { return (last.to_string(), c); } }
     if parts.first() == Some(&"_FL26M2400E") || parts.first() == Some(&"_FL26MyWorld2") {
         if parts.get(2) == Some(&"Modpack") { if let Some((c, d)) = country(last) { return (match d { Some(d) => format!("{c} · divisão {d}"), None => c.clone() }, c); } }
+        // Croatian packs: Prva NL / Druga NL (checked on their previews)
+        if parts.get(2) == Some(&"Modpack") && last == "PNL" { return ("Prva NL".into(), "Croácia".into()); }
+        if parts.get(2) == Some(&"Modpack") && last == "DNL" { return ("Druga NL".into(), "Croácia".into()); }
         if parts.get(2) == Some(&"Modpack") { return (last.to_string(), "Outros".into()); }
         if parts.get(1) == Some(&"_packs") && parts.len() > 3 { return (parts[3..].join(" · "), parts[2].to_string()); }
-        return (last.to_string(), "Outros".into());
+        // mod folders named after their country ("Liga Portugal 2 Meu Super")
+        let g = SB_COUNTRIES.iter().find(|(_, n)| last.contains(n)).map(|(_, n)| n.to_string()).unwrap_or_else(|| "Outros".into());
+        return (last.to_string(), g);
     }
     if let Some((c, d)) = country(last) { return (match d { Some(d) => format!("{c} · divisão {d}"), None => c.clone() }, c); }
     (last.to_string(), "Outros".into())

@@ -170,10 +170,10 @@ export interface CompPatch { stadium?: StadiumPick | null; scoreboard?: string |
 export interface CompCatalog {
   comps: { id: number; name: string; fileName: string; teams: number[]; group: string; order: number; siderIds: number[]; now: [string, string, string] }[]
   stadiums: (StadiumPick & { group: string })[]
-  balls: (BallPick & { preview: boolean })[]
+  balls: (BallPick & { preview: boolean; group: string })[]
   scoreboards: { folder: string; name: string; group: string; preview: boolean }[]
   state: CompState
-  current: { stadiums: Record<number, string>; scoreboards: Record<number, string>; balls: Record<number, string>; teamStadiums: Record<number, string> }
+  current: { stadiums: Record<number, string>; scoreboards: Record<number, string>; balls: Record<number, string>; teamStadiums: Record<number, string>; teamStadiumFolders: Record<number, string> }
   has: string[]
   coaches: [number, string][]
   teamCoach: Record<number, number>
