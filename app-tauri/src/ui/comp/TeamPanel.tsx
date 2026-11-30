@@ -108,13 +108,11 @@ export function TeamPanel({ cat, teamId, ver, busy, hasStadium, apply, stadium, 
         </div>
         <div className="comp-box">
           {hasStadium ? (
-            <div className="comp-img-row">
-              {stadium?.folder || stadiumNow ? <Prev kind="stadium" id={stadium?.folder || stadiumNow} size={64} /> : null}
-              <div className="comp-img-btns">
-                <div><b>Estádio</b> <span className="muted small">No jogo: {cat.current.teamStadiums[teamId] || '—'}</span></div>
-                {stadium && <span className="small">{stadium.name}</span>}
-                <div><button className="btn small" onClick={() => setPickSt(true)}>Escolher estádio…</button> {stadium && <button className="btn small ghost" onClick={() => onStadium(null)}>Repor</button>}</div>
-              </div>
+            <div className="comp-box">
+              <div><b>Estádio</b> <span className="muted small">No jogo: {cat.current.teamStadiums[teamId] || '—'}</span></div>
+              {stadium?.folder || stadiumNow ? <Prev kind="stadium" id={stadium?.folder || stadiumNow} size={120} /> : null}
+              {stadium && <span className="small">{stadium.name}</span>}
+              <div><button className="btn small" onClick={() => setPickSt(true)}>Escolher estádio…</button> {stadium && <button className="btn small ghost" onClick={() => onStadium(null)}>Repor</button>}</div>
             </div>
           ) : <div className="muted small">Servidor de estádios do Sider não encontrado.</div>}
         </div>
