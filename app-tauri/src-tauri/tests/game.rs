@@ -339,3 +339,53 @@ fn competitions_of_the_world_files() {
     assert!(ids.iter().all(|g| !g.ids.is_empty()), "the picker only lists competitions with ids");
     assert!(!ids.iter().any(|g| g.label.ends_with("Taça da Liga")), "Taça da Liga has no id in the Sider maps");
 }
+
+#[test]
+fn competitions_catalog_and_apply() {
+    if !has_game() { return; }
+    // real game, read only: competitions with teams, stadiums with previews, scoreboards, balls
+    let gi = GameIndex::build(Path::new(GAME), &out().join("index.json"), &|_| {}).unwrap();
+    let real = Store { data_dir: out().join("comp_real_data"), gi: Arc::new(RwLock::new(gi)) };
+    let ids: std::collections::BTreeSet<u32> = (0..200000).collect();
+    let cat = real.comp_catalog(&ids).unwrap();
+    println!("{} comps, {} stadiums, {} balls, {} scoreboards, has {:?}", cat.comps.len(), cat.stadiums.len(), cat.balls.len(), cat.scoreboards.len(), cat.has);
+    assert!(cat.comps.iter().any(|c| c.id == 2 && !c.teams.is_empty()), "UCL has teams");
+    assert!(cat.stadiums.len() > 50 && cat.scoreboards.len() > 20 && !cat.balls.is_empty());
+    assert!(real.comp_preview("stadium", &cat.stadiums[0].folder).unwrap().is_some());
+
+    // scratch copy: pick things, check the maps, reset, maps are as before
+    let scr = out().join("fakegame_comps");
+    let _ = fs::remove_dir_all(&scr);
+    let sider = scr.join("SiderAddons");
+    let maps = ["stadiums/map_competitions.txt", "stadiums/map_teams.txt", "scoreboards/map_competitions.txt", "omb/map_competitions.txt", "SleeveBadge/map.txt"];
+    copy("SiderAddons/sider.ini", &sider.join("sider.ini"));
+    copy("SiderAddons/content/kits/map.txt", &sider.join("content/kits/map.txt"));
+    for m in maps { copy(&format!("SiderAddons/content/{m}"), &sider.join("content").join(m)); }
+    let mut gi = GameIndex::build(Path::new(GAME), &out().join("index.json"), &|_| {}).unwrap();
+    gi.paths.sider_dir = Some(sider.clone());
+    gi.paths.kits_root = Some(sider.join("content/kits"));
+    let store = Store { data_dir: scr.join("data"), gi: Arc::new(RwLock::new(gi)) };
+    let norm = |p: &str| fs::read_to_string(sider.join("content").join(p)).unwrap().replace("\r\n", "\n").trim_end().to_string();
+    let before: Vec<String> = maps.iter().map(|m| norm(m)).collect();
+    let png = scr.join("logo.png");
+    image::RgbaImage::from_pixel(64, 40, image::Rgba([200, 30, 30, 255])).save(&png).unwrap();
+    let pick = serde_json::json!({ "id": "004", "name": "Anfield", "folder": "Anfield" });
+    store.comp_set(2, &serde_json::json!({ "stadium": pick, "scoreboard": "UCL2", "ball": { "id": "802", "name": "X", "folder": "ITA SerieA" }, "logoPath": png.to_string_lossy(), "badgePath": png.to_string_lossy() })).unwrap();
+    let st = norm("stadiums/map_competitions.txt");
+    assert!(st.contains("2, 004, Anfield, Anfield"), "{st}");
+    assert!(norm("scoreboards/map_competitions.txt").contains("2, UCL2") && norm("scoreboards/map_competitions.txt").contains("#KC-off"));
+    assert!(norm("omb/map_competitions.txt").contains("2, 802, ITA SerieA"));
+    assert!(norm("SleeveBadge/map.txt").contains("2, \"KitCreator_2\""));
+    assert!(sider.join("livecpk/KitCreator/common/render/symbol/emblemLc/emb_0002_ll.png").exists());
+    store.comp_team_stadium(191, serde_json::from_value(pick.clone()).unwrap()).unwrap();
+    assert!(norm("stadiums/map_teams.txt").contains("191, 004, Anfield, Anfield"));
+    // pack round trip
+    let pack = store.comp_pack().unwrap();
+    store.comps_reset_all().unwrap();
+    for (m, b) in maps.iter().zip(&before) { assert_eq!(&norm(m), b, "{m} restored"); }
+    assert!(!sider.join("livecpk/KitCreator/common/render/symbol/emblemLc/emb_0002_ll.png").exists());
+    store.comp_unpack(&pack).unwrap();
+    assert!(norm("scoreboards/map_competitions.txt").contains("2, UCL2"));
+    store.comps_reset_all().unwrap();
+    for (m, b) in maps.iter().zip(&before) { assert_eq!(&norm(m), b, "{m} restored again"); }
+}

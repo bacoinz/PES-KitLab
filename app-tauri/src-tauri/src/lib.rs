@@ -4,6 +4,7 @@ pub mod fonts;
 pub mod game;
 pub mod kitlab;
 pub mod store;
+pub mod comps;
 
 use game::fmdl::{parse_fmdl, MeshData};
 use game::index::GameIndex;
@@ -793,6 +794,56 @@ async fn list_badge_comps(app: AppHandle, team_id: u32) -> R<Vec<BadgeComp>> {
             .collect())
     }).await
 }
+// ---------------------------------------------------------------- competitions tab (see comps.rs)
+#[tauri::command]
+async fn comp_list(app: AppHandle) -> R<comps::Catalog> {
+    blocking(move || {
+        let st = app.state::<AppState>();
+        let ids: std::collections::BTreeSet<u32> = st.teams.lock().unwrap().iter().filter(|t| t.id < crate::game::teams::REFEREE_BASE).map(|t| t.id).collect();
+        st.store()?.comp_catalog(&ids).map_err(e2s)
+    }).await
+}
+#[tauri::command]
+async fn comp_preview(app: AppHandle, kind: String, key: String) -> R<Option<String>> {
+    blocking(move || app.state::<AppState>().store()?.comp_preview(&kind, &key).map_err(e2s)).await
+}
+#[tauri::command]
+async fn comp_set(app: AppHandle, id: u32, patch: Value) -> R<comps::CompState> {
+    blocking(move || app.state::<AppState>().store()?.comp_set(id, &patch).map_err(e2s)).await
+}
+#[tauri::command]
+async fn comp_team_stadium(app: AppHandle, team_id: u32, pick: Option<game::sidermaps::StadiumPick>) -> R<comps::CompState> {
+    blocking(move || app.state::<AppState>().store()?.comp_team_stadium(team_id, pick).map_err(e2s)).await
+}
+#[tauri::command]
+async fn comp_reset_all(app: AppHandle) -> R<()> {
+    blocking(move || app.state::<AppState>().store()?.comps_reset_all().map_err(e2s)).await
+}
+#[tauri::command]
+async fn comp_export(app: AppHandle) -> R<Option<String>> {
+    blocking(move || {
+        let z = app.state::<AppState>().store()?.comp_pack().map_err(e2s)?;
+        let Some(mut p) = save_dialog(&app, "competicoes.kcpack") else { return Ok(None) };
+        if p.extension().is_none() { p.set_extension("kcpack"); }
+        fs::write(&p, z).map_err(e2s)?;
+        Ok(Some(p.to_string_lossy().into_owned()))
+    }).await
+}
+/// Reads a .kcpack picked by the user (KC_PICK_FILE in automated runs); None = cancelled.
+#[tauri::command]
+async fn comp_import(app: AppHandle) -> R<Option<Vec<String>>> {
+    blocking(move || {
+        let path = match std::env::var_os("KC_PICK_FILE") {
+            Some(p) => Some(PathBuf::from(p)),
+            None => app.dialog().file().add_filter("Pacote de competições", &["kcpack", "zip"]).blocking_pick_file().and_then(|p| p.into_path().ok()),
+        };
+        let Some(path) = path else { return Ok(None) };
+        let data = fs::read(&path).map_err(e2s)?;
+        if data.len() > 256 << 20 { return Err("Ficheiro demasiado grande".into()); }
+        app.state::<AppState>().store()?.comp_unpack(&data).map(Some).map_err(e2s)
+    }).await
+}
+
 #[tauri::command]
 async fn map_folders(app: AppHandle, maps: Vec<FolderMap>) -> R<Vec<String>> {
     blocking(move || Ok(app.state::<AppState>().store()?.map_folders(&maps))).await
@@ -1036,6 +1087,7 @@ pub fn run() {
             read_emblem, read_model, list_collars, list_number_sets, read_file, list_fonts, user_font_files, decode_image_file, fetch_url, list_library, list_textures, export_team,
             restore_original, list_snapshots, save_snapshot, rename_snapshot, delete_snapshot, activate_snapshot, load_snapshot_project,
             export_snapshot_zip, list_stored_teams, read_stored_kit, remap_teams, list_map_lines, list_kit_folders, read_comp_badge, team_badge, list_badge_comps, read_referee_folder, list_comp_groups, check_kits, read_folder_kit, map_folders, backup_original_zip, open_path, save_draft, load_draft, delete_draft, list_drafts, launch_game, save_user_template, export_kitlab, read_kitlab, analyze_texture, vectorize_mask, list_user_templates, delete_user_template, save_user_layers, list_user_layers, delete_user_layers, list_template_images, template_dir_path, screen_pixel, licence_hint,
+            comp_list, comp_preview, comp_set, comp_team_stadium, comp_reset_all, comp_export, comp_import,
             script_result
         ])
         .setup(|app| {

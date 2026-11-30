@@ -148,10 +148,10 @@ impl Store {
         fs::write(self.team_dir(id).join("state.json"), serde_json::to_vec_pretty(s)?)?;
         Ok(())
     }
-    fn kits_root(&self) -> Result<PathBuf> {
+    pub(crate) fn kits_root(&self) -> Result<PathBuf> {
         self.gi.read().unwrap().paths.kits_root.clone().ok_or_else(|| anyhow!("Sider kit-server não encontrado (pasta content\\kits)"))
     }
-    fn sider_dir(&self) -> Option<PathBuf> { self.gi.read().unwrap().paths.sider_dir.clone() }
+    pub(crate) fn sider_dir(&self) -> Option<PathBuf> { self.gi.read().unwrap().paths.sider_dir.clone() }
     /// A club made by an FL26 Mod Studio pack built with "Kits you can edit in the game" (editable_kits) borrows no
     /// kit of the game: the Sider Kit Server then treats it as unlicensed and switches its kit-server kits off
     /// ("team is unlicensed. Disabling kits."). Our files are right, but the game won't show them: say so.
@@ -188,7 +188,7 @@ impl Store {
         let list = over.iter().map(|n| format!("{n}.º")).collect::<Vec<_>>().join(", ");
         Some(format!("Atenção: o jogo só tem {game_max} kits de jogador para esta equipa; o Sider kit-server ignora o(s) kit(s) {list} (limite do jogo, não da app). Usa-os no lugar de um dos {game_max} primeiros."))
     }
-    fn our_livecpk(&self) -> Result<PathBuf> {
+    pub(crate) fn our_livecpk(&self) -> Result<PathBuf> {
         Ok(self.sider_dir().ok_or_else(|| anyhow!("Sider não encontrado"))?.join("livecpk").join(OUR_ROOT_NAME))
     }
 
@@ -570,7 +570,7 @@ impl Store {
     }
 
     /// Keep one pristine copy of a user file before KitCreator first touches it.
-    fn backup_once(&self, path: &Path, label: &str) -> Result<()> {
+    pub(crate) fn backup_once(&self, path: &Path, label: &str) -> Result<()> {
         let b = self.data_dir.join("backups").join(format!("{label}.original"));
         if b.exists() || !path.exists() { return Ok(()); }
         fs::create_dir_all(b.parent().unwrap())?;
@@ -578,7 +578,7 @@ impl Store {
         Ok(())
     }
 
-    fn ensure_livecpk_root(&self) -> Result<()> {
+    pub(crate) fn ensure_livecpk_root(&self) -> Result<()> {
         let sider = self.sider_dir().ok_or_else(|| anyhow!("Sider não encontrado"))?;
         let ini = sider.join("sider.ini");
         let txt = read_text(&ini).unwrap_or_default();

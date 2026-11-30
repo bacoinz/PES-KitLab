@@ -473,6 +473,23 @@ return out.join(' | ')`, 500),
     step(`return 'errors '+JSON.stringify(window.__errs)`),
     { quit: true }
   ],
+  // Competitions tab: list, pick UCL, change scoreboard / ball / stadium through the API, see the state, restore everything (run.mjs checks the game maps are back as they were)
+  competitions: () => [
+    step(`${OPEN}
+window.__kc.getState().setView('competitions'); await W(2500); const n=document.querySelectorAll('.leagues .league').length; return 'view '+window.__kc.getState().view+' comps '+n`, 1000),
+    step(`const out=[]; const cat=await window.kc.compList(); out.push('comps '+cat.comps.length+' stadiums '+cat.stadiums.length+' balls '+cat.balls.length+' sb '+cat.scoreboards.length+' has '+cat.has.length)
+const ucl=cat.comps.find(c=>c.id===2); out.push('ucl teams '+(ucl&&ucl.teams.length))
+const b=Array.from(document.querySelectorAll('.leagues .league')).find(x=>/Liga dos Campe/.test(x.innerText)); if(b){b.click(); await W(700)}
+out.push('panel '+!!document.querySelector('.comp-body')+' sections '+document.querySelectorAll('.comp-body .section, .comp-body details, .comp-body h3').length)
+const sb=cat.scoreboards[0]; const st=cat.stadiums[0]; const ball=cat.balls[0]
+let s=await window.kc.compSet(2,{scoreboard:sb,stadium:st,ball:{id:ball.id,name:ball.name,folder:ball.folder}}); out.push('set '+JSON.stringify(s.comps[2]).slice(0,120))
+const prev=await window.kc.compPreview('stadium',st.folder); out.push('stadium preview '+(prev&&prev.length))
+const c2=await window.kc.compList(); out.push('state '+!!c2.state.comps[2])
+await window.kc.compResetAll(); const c3=await window.kc.compList(); out.push('after reset '+Object.keys(c3.state.comps).length)
+return out.join(' | ')`, 500),
+    step(`return 'errors '+JSON.stringify(window.__errs)`),
+    { quit: true }
+  ],
   // Settings > Verificar kits: read-only check of the kit-server folders; the button, the count and the list of problems (nothing is written)
   doctor: () => [
     step(`${OPEN}\nwindow.__kc.getState().setView('settings'); await W(1200); return 'view '+window.__kc.getState().view`, 1000),

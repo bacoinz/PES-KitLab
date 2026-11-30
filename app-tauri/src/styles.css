@@ -832,3 +832,16 @@ input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1; }
 .flag { width: 18px; height: 13.5px; border-radius: 2px; object-fit: cover; flex: none; margin-right: 2px; }
 .flag-globe { flex: none; font-size: 14px; line-height: 1; margin-right: 2px; }
 .league .chev { margin-left: 2px; }
+
+/* competitions tab */
+.comp-body { flex: 1; overflow: auto; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+.comp-prev { background: var(--bg3); border: 1px solid var(--line); border-radius: 6px; display: flex; align-items: center; justify-content: center; overflow: hidden; flex-shrink: 0; }
+.comp-prev img { width: 100%; height: 100%; object-fit: contain; }
+.comp-img-row { display: flex; gap: 12px; align-items: center; }
+.comp-img-btns { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.comp-pick-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; padding: 12px; max-height: 70vh; overflow: auto; }
+.comp-pick { background: var(--bg3); border: 1px solid var(--line); border-radius: 8px; padding: 8px; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 6px; color: var(--text); font-size: 12px; }
+.comp-pick:hover { border-color: var(--accent); }
+.comp-teams { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 6px; }
+.comp-team { display: flex; align-items: center; gap: 8px; background: var(--bg3); border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; cursor: pointer; color: var(--text); text-align: left; }
+.comp-team.active { border-color: var(--accent); }

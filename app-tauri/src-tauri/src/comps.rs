@@ -1,0 +1,340 @@
+//! Competitions tab: per-competition stadium / scoreboard / ball / logo / sleeve badge and per-team stadium, written to the Sider content maps
+//! (our section only, see game/sidermaps.rs) and to our livecpk root. Choices live in KitCreatorData\competitions.json and are replayed by `apply`.
+use crate::game::sidermaps::{self as sm, BallPick, StadiumPick};
+use crate::game::tex::{decode_dds, decode_ftex, encode_ftex, ftex_info, TexFormat};
+use crate::store::{b64, encode_png, write_zip, Store};
+use anyhow::{anyhow, Result};
+use serde::{Deserialize, Serialize};
+use std::collections::{BTreeMap, BTreeSet};
+use std::fs;
+use std::path::{Path, PathBuf};
+
+pub const EXHIBITION: u32 = 65535;
+/// emblemLc variants the game reads (all PNG in a livecpk root): name suffix, size.
+const LOGO_VARIANTS: [(&str, u32); 6] = [("_l", 256), ("_ll", 512), ("_b_l", 256), ("_b_ll", 512), ("_w_l", 256), ("_w_ll", 512)];
+
+#[derive(Default, Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase", default)]
+pub struct CompAssign {
+    pub stadium: Option<StadiumPick>,
+    pub scoreboard: Option<String>,
+    pub ball: Option<BallPick>,
+    pub logo: bool,
+    pub badge: bool,
+}
+impl CompAssign { fn is_empty(&self) -> bool { *self == CompAssign::default() } }
+
+#[derive(Default, Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct CompState {
+    pub comps: BTreeMap<u32, CompAssign>,
+    pub team_stadiums: BTreeMap<u32, StadiumPick>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CompRow { pub id: u32, pub name: String, pub file_name: String, pub teams: Vec<u32> }
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StadiumRow { pub id: String, pub name: String, pub folder: String }
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BallRow { pub id: String, pub name: String, pub folder: String, pub preview: bool }
+#[derive(Serialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct Current { pub stadiums: BTreeMap<u32, String>, pub scoreboards: BTreeMap<u32, String>, pub balls: BTreeMap<u32, String>, pub team_stadiums: BTreeMap<u32, String> }
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Catalog {
+    pub comps: Vec<CompRow>, pub stadiums: Vec<StadiumRow>, pub balls: Vec<BallRow>, pub scoreboards: Vec<String>,
+    pub state: CompState, pub current: Current,
+    /// which Sider modules are present (their maps exist)
+    pub has: Vec<String>,
+}
+
+fn png_url(png: &[u8]) -> String { format!("data:image/png;base64,{}", b64(png)) }
+
+fn thumb_png(rgba: Vec<u8>, w: u32, h: u32, max: u32) -> Result<Vec<u8>> {
+    let img = image::RgbaImage::from_raw(w, h, rgba).ok_or_else(|| anyhow!("bad image"))?;
+    let img = if w > max { image::imageops::resize(&img, max, (h * max / w).max(1), image::imageops::FilterType::Triangle) } else { img };
+    encode_png(img.as_raw(), img.width(), img.height())
+}
+
+/// Image file → square RGBA of `n` px (contain, transparent borders).
+fn fit_square(path: &Path, n: u32) -> Result<Vec<u8>> {
+    let img = image::open(path)?.to_rgba8();
+    let (w, h) = (img.width().max(1), img.height().max(1));
+    let k = (n as f32 / w as f32).min(n as f32 / h as f32);
+    let (nw, nh) = (((w as f32 * k).round() as u32).max(1), ((h as f32 * k).round() as u32).max(1));
+    let r = image::imageops::resize(&img, nw, nh, image::imageops::FilterType::Lanczos3);
+    let mut out = image::RgbaImage::new(n, n);
+    image::imageops::overlay(&mut out, &r, ((n - nw) / 2) as i64, ((n - nh) / 2) as i64);
+    Ok(out.into_raw())
+}
+
+impl Store {
+    fn comps_dir(&self) -> PathBuf { self.data_dir.join("competitions") }
+    pub fn comp_state(&self) -> CompState {
+        fs::read(self.data_dir.join("competitions.json")).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default()
+    }
+    fn save_comp_state(&self, s: &CompState) -> Result<()> {
+        fs::write(self.data_dir.join("competitions.json"), serde_json::to_vec_pretty(s)?)?;
+        Ok(())
+    }
+    fn content_dir(&self) -> Result<PathBuf> {
+        let kr = self.kits_root()?;
+        Ok(kr.parent().unwrap_or(&kr).to_path_buf())
+    }
+
+    // ------------------------------------------------------------ catalog
+    pub fn comp_catalog(&self, team_ids: &BTreeSet<u32>) -> Result<Catalog> {
+        let content = self.content_dir()?;
+        let gi = self.gi.read().unwrap();
+        let countries = gi.read("common/etc/pesdb/Country.bin").map(|d| crate::game::teams::parse_countries(&d)).unwrap_or_default();
+        let known = crate::game::kitserver::comp_groups_known(&content);
+        let code_of = |id: u32| known.iter().find(|(_, v)| v.contains(&id)).map(|(k, _)| k.clone());
+        let mut comps: Vec<CompRow> = crate::game::teams::competition_members(&gi, &countries).into_iter().map(|(id, world, file, teams)| {
+            let name = world.or_else(|| code_of(id).map(|c| crate::game::competitions::label(&c))).unwrap_or_else(|| pretty(&file));
+            CompRow { id, name, file_name: file, teams: teams.into_iter().filter(|t| team_ids.contains(t)).collect() }
+        }).collect();
+        comps.push(CompRow { id: EXHIBITION, name: "Exibição (jogos amigáveis)".into(), file_name: "EXHIBITION".into(), teams: vec![] });
+        let stadiums = sm::list_stadiums(&content).into_iter().map(|s| StadiumRow { id: s.id, name: s.name, folder: s.folder }).collect();
+        let balls = sm::list_balls(&content).into_iter().map(|b| BallRow { id: b.id, name: b.name, folder: b.folder, preview: b.preview.is_some() }).collect();
+        let scoreboards = sm::list_scoreboards(&content);
+        let mut current = Current::default();
+        let mut has = vec![];
+        let mut cur = |name: &str, f: &str, put: &mut dyn FnMut(u32, Vec<String>)| {
+            let p = content.join(name).join(f);
+            if !p.exists() { return; }
+            has.push(format!("{name}/{f}"));
+            for (id, rows) in sm::foreign_rows(&sm::read_or_empty(&p)) { put(id, rows); }
+        };
+        cur("stadiums", "map_competitions.txt", &mut |id, rows| { current.stadiums.insert(id, rows.iter().map(|r| r.split('|').nth(2).unwrap_or("").to_string()).collect::<Vec<_>>().join(" / ")); });
+        cur("scoreboards", "map_competitions.txt", &mut |id, rows| { current.scoreboards.insert(id, rows.iter().map(|r| r.split('|').nth(1).unwrap_or("").to_string()).collect::<Vec<_>>().join(" / ")); });
+        cur("omb", "map_competitions.txt", &mut |id, rows| { current.balls.insert(id, rows.iter().map(|r| r.split('|').nth(2).unwrap_or("").to_string()).collect::<Vec<_>>().join(" / ")); });
+        cur("stadiums", "map_teams.txt", &mut |id, rows| { current.team_stadiums.insert(id, rows.iter().map(|r| r.split('|').nth(2).unwrap_or("").to_string()).collect::<Vec<_>>().join(" / ")); });
+        Ok(Catalog { comps, stadiums, balls, scoreboards, state: self.comp_state(), current, has })
+    }
+
+    // ------------------------------------------------------------ previews (data URLs)
+    pub fn comp_preview(&self, kind: &str, key: &str) -> Result<Option<String>> {
+        let content = self.content_dir()?;
+        Ok(match kind {
+            "stadium" => match sm::list_stadiums(&content).into_iter().find(|s| s.folder == key) {
+                Some(s) => { let d = decode_dds(&fs::read(&s.preview)?)?; Some(png_url(&thumb_png(d.data, d.width, d.height, 480)?)) }
+                None => None,
+            },
+            "ball" => match sm::list_balls(&content).into_iter().find(|b| b.folder == key).and_then(|b| b.preview) {
+                Some(p) => { let d = decode_dds(&fs::read(&p)?)?; Some(png_url(&thumb_png(d.data, d.width, d.height, 256)?)) }
+                None => None,
+            },
+            "logo" => {
+                let id: u32 = key.parse()?;
+                let ours = self.comps_dir().join(format!("logo_{id}.png"));
+                if ours.exists() { Some(png_url(&fs::read(ours)?)) } else {
+                    self.gi.read().unwrap().read(&format!("common/render/symbol/emblemLc/emb_{id:04}_l.png")).map(|b| png_url(&b))
+                }
+            }
+            "badge" => {
+                let id: u32 = key.parse()?;
+                let ours = self.comps_dir().join(format!("badge_{id}.png"));
+                if ours.exists() { return Ok(Some(png_url(&fs::read(ours)?))); }
+                let known = crate::game::kitserver::comp_groups_known(&content);
+                let Some(code) = known.iter().find(|(_, v)| v.contains(&id)).map(|(k, _)| k.clone()) else { return Ok(None) };
+                match fs::read(content.join("SleeveBadge").join(&code).join("badge").join("badge.ftex")) {
+                    Ok(b) => { let d = decode_ftex(&b, 0)?; Some(png_url(&thumb_png(d.data, d.width, d.height, 256)?)) }
+                    Err(_) => None,
+                }
+            }
+            _ => None,
+        })
+    }
+
+    // ------------------------------------------------------------ edits
+    /// `patch`: keys present are applied (null clears): stadium, scoreboard, ball, logoPath, badgePath, reset.
+    pub fn comp_set(&self, id: u32, patch: &serde_json::Value) -> Result<CompState> {
+        let mut st = self.comp_state();
+        let a = st.comps.entry(id).or_default();
+        if patch["reset"].as_bool().unwrap_or(false) { *a = CompAssign::default(); }
+        if let Some(v) = patch.get("stadium") { a.stadium = serde_json::from_value(v.clone()).ok(); }
+        if let Some(v) = patch.get("scoreboard") { a.scoreboard = v.as_str().map(String::from); }
+        if let Some(v) = patch.get("ball") { a.ball = serde_json::from_value(v.clone()).ok(); }
+        fs::create_dir_all(self.comps_dir())?;
+        for (key, file, size) in [("logoPath", format!("logo_{id}.png"), 512u32), ("badgePath", format!("badge_{id}.png"), 256)] {
+            let Some(v) = patch.get(key) else { continue };
+            let dest = self.comps_dir().join(&file);
+            match v.as_str() {
+                Some(p) => { let rgba = fit_square(Path::new(p), size)?; fs::write(&dest, encode_png(&rgba, size, size)?)?; }
+                None => { let _ = fs::remove_file(&dest); }
+            }
+            if key == "logoPath" { a.logo = v.is_string(); } else { a.badge = v.is_string(); }
+        }
+        if patch["reset"].as_bool().unwrap_or(false) { for f in [format!("logo_{id}.png"), format!("badge_{id}.png")] { let _ = fs::remove_file(self.comps_dir().join(f)); } }
+        if st.comps.get(&id).map(|a| a.is_empty()).unwrap_or(false) { st.comps.remove(&id); }
+        self.save_comp_state(&st)?;
+        self.comps_apply(&st)?;
+        Ok(st)
+    }
+
+    pub fn comp_team_stadium(&self, team_id: u32, pick: Option<StadiumPick>) -> Result<CompState> {
+        let mut st = self.comp_state();
+        match pick { Some(p) => { st.team_stadiums.insert(team_id, p); } None => { st.team_stadiums.remove(&team_id); } }
+        self.save_comp_state(&st)?;
+        self.comps_apply(&st)?;
+        Ok(st)
+    }
+
+    // ------------------------------------------------------------ writing
+    fn write_map(&self, path: &Path, label: &str, variants: bool, want: &BTreeSet<u32>, line: &dyn Fn(u32, u32) -> String) -> Result<()> {
+        if !path.exists() { return Ok(()); }
+        let text = sm::read_or_empty(path);
+        let ids = if variants { sm::expand_ids(&text, want) } else { want.clone() };
+        let lines: Vec<String> = ids.iter().map(|&i| line(i, if want.contains(&i) { i } else { i % 1024 })).collect();
+        let out = sm::apply(&text, &ids, &lines);
+        if out.replace("\r\n", "\n") != text.replace("\r\n", "\n") {
+            self.backup_once(path, label)?;
+            fs::write(path, out)?;
+        }
+        Ok(())
+    }
+
+    /// Rewrites every map section and file of ours from the saved choices.
+    pub fn comps_apply(&self, st: &CompState) -> Result<()> {
+        let content = self.content_dir()?;
+        let ids = |f: &dyn Fn(&CompAssign) -> bool| -> BTreeSet<u32> { st.comps.iter().filter(|(_, a)| f(a)).map(|(i, _)| *i).collect() };
+        // stadiums (competitions + teams)
+        let want = ids(&|a| a.stadium.is_some());
+        self.write_map(&content.join("stadiums").join("map_competitions.txt"), "stadiums_map_competitions.txt", true, &want, &|id, base| {
+            let s = st.comps[&base].stadium.as_ref().unwrap();
+            format!("{id}, {}, {}, {}, , , ", s.id, sm::clean(&s.name), s.folder)
+        })?;
+        let want: BTreeSet<u32> = st.team_stadiums.keys().copied().collect();
+        self.write_map(&content.join("stadiums").join("map_teams.txt"), "stadiums_map_teams.txt", false, &want, &|id, _| {
+            let s = &st.team_stadiums[&id];
+            format!("{id}, {}, {}, {}", s.id, sm::clean(&s.name), s.folder)
+        })?;
+        // scoreboards, balls
+        let want = ids(&|a| a.scoreboard.is_some());
+        self.write_map(&content.join("scoreboards").join("map_competitions.txt"), "scoreboards_map_competitions.txt", true, &want, &|id, base| {
+            format!("{id}, {}", st.comps[&base].scoreboard.as_ref().unwrap())
+        })?;
+        let want = ids(&|a| a.ball.is_some());
+        self.write_map(&content.join("omb").join("map_competitions.txt"), "omb_map_competitions.txt", true, &want, &|id, base| {
+            let b = st.comps[&base].ball.as_ref().unwrap();
+            format!("{id}, {}, {}, , , , ", b.id, b.folder)
+        })?;
+        // sleeve badges: content\SleeveBadge\KitCreator_<id>\badge\badge.ftex
+        let want = ids(&|a| a.badge);
+        let sb = content.join("SleeveBadge");
+        if sb.join("map.txt").exists() {
+            self.write_map(&sb.join("map.txt"), "SleeveBadge_map.txt", true, &want, &|id, base| format!("{id}, \"KitCreator_{base}\""))?;
+            if let Ok(rd) = fs::read_dir(&sb) {
+                for e in rd.flatten() {
+                    let n = e.file_name().to_string_lossy().into_owned();
+                    if let Some(i) = n.strip_prefix("KitCreator_").and_then(|x| x.parse::<u32>().ok()) { if !want.contains(&i) { let _ = fs::remove_dir_all(e.path()); } }
+                }
+            }
+            let fmt_dims = ["UCL", "eng1"].iter().find_map(|c| fs::read(sb.join(c).join("badge").join("badge.ftex")).ok().and_then(|b| ftex_info(&b).ok()));
+            for id in &want {
+                let src = fs::read(self.comps_dir().join(format!("badge_{id}.png")))?;
+                let img = image::load_from_memory(&src)?.to_rgba8();
+                let (fmt, w, h) = fmt_dims.as_ref().map(|i| (i.format, i.width, i.height)).unwrap_or((TexFormat::Dxt5, 256, 256));
+                let r = image::imageops::resize(&img, w, h, image::imageops::FilterType::Lanczos3);
+                let d = sb.join(format!("KitCreator_{id}")).join("badge");
+                fs::create_dir_all(&d)?;
+                fs::write(d.join("badge.ftex"), encode_ftex(r.as_raw(), w, h, fmt))?;
+            }
+        }
+        // logos in our livecpk root
+        let lc = self.our_livecpk()?.join("common/render/symbol/emblemLc");
+        let logos = ids(&|a| a.logo);
+        if let Ok(rd) = fs::read_dir(&lc) {
+            for e in rd.flatten() {
+                let n = e.file_name().to_string_lossy().into_owned();
+                let id = n.strip_prefix("emb_").and_then(|x| x.get(..4)).and_then(|x| x.parse::<u32>().ok());
+                if id.map(|i| !logos.contains(&i)).unwrap_or(false) { let _ = fs::remove_file(e.path()); }
+            }
+        }
+        if !logos.is_empty() {
+            self.ensure_livecpk_root()?;
+            fs::create_dir_all(&lc)?;
+            for id in &logos {
+                let img = image::open(self.comps_dir().join(format!("logo_{id}.png")))?.to_rgba8();
+                for (suf, n) in LOGO_VARIANTS {
+                    let r = image::imageops::resize(&img, n, n, image::imageops::FilterType::Lanczos3);
+                    fs::write(lc.join(format!("emb_{id:04}{suf}.png")), encode_png(r.as_raw(), n, n)?)?;
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// Puts everything back as the game had it.
+    pub fn comps_reset_all(&self) -> Result<()> {
+        let st = CompState::default();
+        self.comps_apply(&st)?;
+        self.save_comp_state(&st)?;
+        let _ = fs::remove_dir_all(self.comps_dir());
+        Ok(())
+    }
+
+    // ------------------------------------------------------------ share pack (.kcpack = zip)
+    pub fn comp_pack(&self) -> Result<Vec<u8>> {
+        let st = self.comp_state();
+        let mut files = vec![("manifest.json".to_string(), serde_json::to_vec_pretty(&serde_json::json!({ "kind": "kcpack", "version": 1, "state": st }))?)];
+        for (id, a) in &st.comps {
+            if a.logo { if let Ok(b) = fs::read(self.comps_dir().join(format!("logo_{id}.png"))) { files.push((format!("logo_{id}.png"), b)); } }
+            if a.badge { if let Ok(b) = fs::read(self.comps_dir().join(format!("badge_{id}.png"))) { files.push((format!("badge_{id}.png"), b)); } }
+        }
+        write_zip(&files)
+    }
+
+    /// Merges a pack into our choices; returns the warnings (stadium / ball / scoreboard folders this game does not have).
+    pub fn comp_unpack(&self, data: &[u8]) -> Result<Vec<String>> {
+        use std::io::Read;
+        let mut z = zip::ZipArchive::new(std::io::Cursor::new(data))?;
+        let mut manifest = String::new();
+        z.by_name("manifest.json").map_err(|_| anyhow!("Ficheiro inválido (sem manifest.json)"))?.take(4 << 20).read_to_string(&mut manifest)?;
+        let m: serde_json::Value = serde_json::from_str(&manifest)?;
+        if m["kind"] != "kcpack" { return Err(anyhow!("Não é um pacote de competições")); }
+        let inc: CompState = serde_json::from_value(m["state"].clone())?;
+        fs::create_dir_all(self.comps_dir())?;
+        for (id, a) in &inc.comps {
+            for (flag, f) in [(a.logo, format!("logo_{id}.png")), (a.badge, format!("badge_{id}.png"))] {
+                if !flag { continue; }
+                let mut b = vec![];
+                if let Ok(e) = z.by_name(&f) { e.take(16 << 20).read_to_end(&mut b)?; fs::write(self.comps_dir().join(&f), b)?; }
+            }
+        }
+        let content = self.content_dir()?;
+        let have_st: BTreeSet<String> = sm::list_stadiums(&content).into_iter().map(|s| s.folder).collect();
+        let have_ball: BTreeSet<String> = sm::list_balls(&content).into_iter().map(|b| b.folder).collect();
+        let have_sb: BTreeSet<String> = sm::list_scoreboards(&content).into_iter().collect();
+        let mut warn = BTreeSet::new();
+        let mut st = self.comp_state();
+        for (id, a) in inc.comps {
+            if let Some(s) = &a.stadium { if !have_st.contains(&s.folder) { warn.insert(format!("Estádio em falta: {}", s.folder)); } }
+            if let Some(b) = &a.ball { if !have_ball.contains(&b.folder) { warn.insert(format!("Bola em falta: {}", b.folder)); } }
+            if let Some(s) = &a.scoreboard { if !have_sb.contains(s) { warn.insert(format!("Scoreboard em falta: {s}")); } }
+            st.comps.insert(id, a);
+        }
+        for (id, s) in inc.team_stadiums {
+            if !have_st.contains(&s.folder) { warn.insert(format!("Estádio em falta: {}", s.folder)); }
+            st.team_stadiums.insert(id, s);
+        }
+        self.save_comp_state(&st)?;
+        self.comps_apply(&st)?;
+        Ok(warn.into_iter().collect())
+    }
+}
+
+fn pretty(file: &str) -> String {
+    file.split('_').filter(|w| !w.is_empty()).map(|w| { let l = w.to_lowercase(); let mut c = l.chars(); c.next().map(|f| f.to_uppercase().collect::<String>() + c.as_str()).unwrap_or_default() }).collect::<Vec<_>>().join(" ")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn pretty_names() { assert_eq!(pretty("ENGLAND_D1_LEAGUE"), "England D1 League"); }
+}

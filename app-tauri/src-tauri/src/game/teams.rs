@@ -183,6 +183,31 @@ fn leagues_from_competitions(gi: &GameIndex, countries: &HashMap<u32, String>) -
     (by_team, by_name, continent)
 }
 
+/// Every competition of Competition.bin with the teams of CompetitionEntry.bin: (id, in-game name when a world file names it, file name, team ids).
+pub fn competition_members(gi: &GameIndex, countries: &HashMap<u32, String>) -> Vec<(u32, Option<String>, String, Vec<u32>)> {
+    let (Some(comp), Some(ent)) = (gi.read("common/etc/pesdb/Competition.bin"), gi.read("common/etc/pesdb/CompetitionEntry.bin")) else { return vec![] };
+    let world = world_leagues(gi, countries);
+    let mut names: Vec<(u32, String)> = vec![];
+    let mut o = 0;
+    while o + 36 <= comp.len() {
+        let raw = &comp[o + 8..o + 36];
+        let z = raw.iter().position(|&c| c == 0).unwrap_or(28);
+        names.push((comp[o + 5] as u32, raw[..z].iter().map(|&c| c as char).collect()));
+        o += 36;
+    }
+    let mut members: HashMap<u32, Vec<u32>> = HashMap::new();
+    let mut o = 0;
+    while o + 12 <= ent.len() {
+        members.entry(ent[o + 8] as u32).or_default().push(u32::from_le_bytes(ent[o..o + 4].try_into().unwrap()));
+        o += 12;
+    }
+    names.into_iter().map(|(id, n)| {
+        let mut t = members.remove(&id).unwrap_or_default();
+        t.sort(); t.dedup();
+        (id, world.get(&id).map(|w| w.league.clone()), n, t)
+    }).collect()
+}
+
 /// Collar of every game kit from UniformParameter.bin (records of 120 / 96 bytes listed in a table of (offset, size, id)
 /// triples that starts at byte 8; the kit file name `u0107p1` is at byte 40 and the collar model at byte 20, the
 /// winter collar at 21: checked on Aston Villa / Greece / Hull City against the game). A livecpk copy wins over the game's.
