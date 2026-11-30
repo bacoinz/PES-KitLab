@@ -1,6 +1,8 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 
 const cache = new Map<string, Promise<string | null>>()
+/** What the tab had open: the kit colours dialog loads the team in the editor, which unmounts the tab, so it comes back to this. */
+export const mem: { sel: number | null; team: number | null; colors: boolean } = { sel: null, team: null, colors: false }
 export type PrevKind = 'stadium' | 'ball' | 'logo' | 'badge' | 'coach' | 'emblem' | 'scoreboard'
 
 /** Preview (PNG data URL) of a stadium, ball, competition logo, badge, coach photo or crest; `ver` forces a reload after an edit. */

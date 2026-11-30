@@ -4,7 +4,7 @@ import { useApp } from '../../state'
 import { fillMain, slotLabel, solid, type KitColors } from '../../model/design'
 import { Emblem, forgetEmblem } from '../Teams'
 import { ColorInput, Row } from '../common'
-import { ImagePick, PickModal, Prev } from './shared'
+import { ImagePick, PickModal, Prev, mem } from './shared'
 
 const COLOR_ROWS: [keyof KitColors, string][] = [
   ['shirt', 'Camisola'], ['shirt2', 'Camisola 2'], ['shirt3', 'Camisola 3'], ['sleeves', 'Mangas'], ['cuffs', 'Punhos'], ['collar', 'Gola'],
@@ -70,7 +70,8 @@ export function TeamPanel({ cat, teamId, ver, busy, hasStadium, apply, stadium, 
   const [rq, setRq] = useState('')
   const [custom, setCustom] = useState('')
   const [pickSt, setPickSt] = useState(false)
-  const [colors, setColors] = useState(false)
+  const [colors, setColors0] = useState(mem.colors && mem.team === teamId)
+  const setColors = (v: boolean): void => { mem.colors = v; setColors0(v) }
   useEffect(() => { setName(t.name); setAbbr(t.abbr); setCq(''); setRq(''); setCustom('') }, [teamId, t.name, t.abbr])
   const key = cat.teamCoach[teamId]
   const coachName = cat.coaches.find((c) => c[0] === key)?.[1] ?? '—'

@@ -5,7 +5,7 @@ import { Emblem } from './Teams'
 import { Flag } from './Flag'
 import { Section } from './common'
 import { askConfirm } from './dialogs'
-import { ImagePick, PickModal, Prev } from './comp/shared'
+import { ImagePick, PickModal, Prev, mem } from './comp/shared'
 import { TeamPanel } from './comp/TeamPanel'
 
 const INTL = ['Competições internacionais (seleções)', 'Competições internacionais (clubes)']
@@ -16,12 +16,14 @@ const GROUP_LABEL: Record<string, string> = { [INTL[0]]: 'Internacionais Seleç�
 export function Competitions(): JSX.Element {
   const { teams, notify, refreshTeams } = useApp()
   const [cat, setCat] = useState<CompCatalog | null>(null)
-  const [sel, setSel] = useState<number | null>(null)
+  const [sel, setSel0] = useState<number | null>(mem.sel)
+  const setSel = (v: number | null | ((s: number | null) => number | null)): void => setSel0((s) => { const n = typeof v === 'function' ? v(s) : v; mem.sel = n; return n })
   const [q, setQ] = useState('')
   const [ver, setVer] = useState(0)
   const [pickBall, setPickBall] = useState(false)
   const [pickSb, setPickSb] = useState(false)
-  const [team, setTeam] = useState<number | null>(null)
+  const [team, setTeam0] = useState<number | null>(mem.team)
+  const setTeam = (v: number | null): void => { mem.team = v; setTeam0(v) }
   const [busy, setBusy] = useState(false)
   const [open_, setOpen] = useState<Record<string, boolean>>({})
 
