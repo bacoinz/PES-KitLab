@@ -279,7 +279,7 @@ impl Store {
                 Some(p) => { let d = decode_dds(&fs::read(&p)?)?; Some(png_url(&thumb_png(d.data, d.width, d.height, 256)?)) }
                 None => None,
             },
-            "emblem" => { let id: u32 = key.parse()?; let b = self.gi.read().unwrap().read(&crate::game::teams::emblem_path(id, "_l")).or_else(|| self.gi.read().unwrap().read(&crate::game::teams::emblem_path(id, ""))); b.map(|b| png_url(&b)) }
+            "emblem" => { let id: u32 = key.parse()?; let g = self.gi.read().unwrap(); let b = crate::game::teams::EMBLEM_SUFFIXES.iter().find_map(|s| g.read(&crate::game::teams::emblem_path(id, s))); b.map(|b| png_url(&b)) }
             "coach" => self.gi.read().unwrap().read(&format!("common/render/symbol/coach/coach_{}.png", key.parse::<u32>()?)).map(|b| png_url(&b)),
             "logo" => {
                 let id: u32 = key.parse()?;
@@ -370,7 +370,7 @@ impl Store {
         if let Some(v) = txt("color1") { e.color1 = v; }
         if let Some(v) = txt("color2") { e.color2 = v; }
         if !reset && (patch.get("color1").is_some() || patch.get("color2").is_some()) { self.write_unicolor(team_id, e)?; }
-        if let Some(v) = patch.get("rivals") { e.rivals = v.as_array().map(|a| a.iter().filter_map(|x| x.as_u64().map(|x| x as u32)).collect()); }
+        if let Some(v) = patch.get("rivals") { e.rivals = v.as_array().map(|a| a.iter().filter_map(|x| x.as_u64().map(|x| x as u32)).take(3).collect()); }
         if e.coach_photo && e.coach_name.is_none() { e.coach_photo = false; }
         if e.is_empty() { st.teams.remove(&team_id); }
         self.save_comp_state(&st)?;

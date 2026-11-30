@@ -73,6 +73,8 @@ pub fn parse_team_bin(d: &[u8]) -> Vec<(u32, String, String, u32)> {
 
 pub fn kit_tex_name(id: u32, slot: &str) -> String { format!("u{id:04}{slot}") }
 pub const KIT_TEX_DIR: &str = "Asset/model/character/uniform/texture/#windx11/";
+/// Variants of a crest file, best first: a few teams (Sporting CP) only have the `_w` ones in the game.
+pub const EMBLEM_SUFFIXES: [&str; 9] = ["_ll", "_l", "", "_w_ll", "_w_l", "_w", "_b_ll", "_b_l", "_b"];
 pub fn emblem_path(id: u32, suffix: &str) -> String { format!("common/render/symbol/flag/e_{id:06}_r{suffix}.png") }
 
 fn country_key(k: &str) -> Option<&'static str> {
@@ -312,7 +314,7 @@ pub fn load_teams(gi: &GameIndex) -> Result<Vec<TeamInfo>> {
             kit_folder: m.map(|m| m.folder.clone()),
             managed_by_us: m.map(|m| m.ours).unwrap_or(false),
             slots,
-            has_emblem: gi.exists(&emblem_path(id, "")),
+            has_emblem: EMBLEM_SUFFIXES.iter().any(|s| gi.exists(&emblem_path(id, s))),
         });
     }
     Ok(out)

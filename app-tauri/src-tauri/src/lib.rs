@@ -343,7 +343,7 @@ async fn read_emblem(app: AppHandle, team_id: u32) -> R<Response> {
     blocking(move || {
         let gi = app.state::<AppState>().gi()?;
         let g = gi.read().unwrap();
-        for suf in ["_ll", "_l", ""] { if let Some(b) = g.read(&emblem_path(team_id, suf)) { return Ok(Response::new(b)); } }
+        for suf in crate::game::teams::EMBLEM_SUFFIXES { if let Some(b) = g.read(&emblem_path(team_id, suf)) { return Ok(Response::new(b)); } }
         Ok(Response::new(vec![]))
     }).await
 }

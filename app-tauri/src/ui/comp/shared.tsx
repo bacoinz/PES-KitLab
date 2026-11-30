@@ -27,7 +27,7 @@ export function Prev({ kind, id, ver = 0, size = 96, fill }: { kind: PrevKind; i
     p.then((u) => { if (alive) setSrc(u) })
     return () => { alive = false }
   }, [vis, kind, id, ver])
-  const wide = kind === 'stadium' || kind === 'scoreboard'
+  const wide = kind === 'stadium'
   return <div ref={ref} className="comp-prev" style={fill ? { width: '100%', aspectRatio: '3 / 1' } : { width: wide ? size * 1.5 : size, height: size }}>{src ? <img src={src} alt="" /> : <span className="muted small">{vis ? 'sem imagem' : ''}</span>}</div>
 }
 

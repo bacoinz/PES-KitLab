@@ -122,8 +122,8 @@ export function Competitions(): JSX.Element {
               {sider && (
                 <Section title="Scoreboard">
                   {has('scoreboards/map_competitions.txt') ? (
-                    <div className="comp-top-prev">
-                      {sbOf(a.scoreboard || cur.now[1])?.preview ? <Prev kind="scoreboard" id={a.scoreboard || cur.now[1]} size={64} fill /> : null}
+                    <div className="comp-img-row">
+                      {sbOf(a.scoreboard || cur.now[1])?.preview ? <Prev kind="scoreboard" id={a.scoreboard || cur.now[1]} size={88} /> : null}
                       <div className="comp-img-btns">
                         <b>{a.scoreboard ? sbName(a.scoreboard) : 'Original do jogo'}</b>
                         <span className="muted small">No jogo: {sbName(cur.now[1]) || '—'}</span>

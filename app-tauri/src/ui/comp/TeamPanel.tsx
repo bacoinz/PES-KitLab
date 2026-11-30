@@ -129,12 +129,12 @@ export function TeamPanel({ cat, teamId, ver, busy, hasStadium, apply, stadium, 
         </div>
       </div>
       <div className="comp-box comp-rivals">
-        <div className="muted small">Rivais (derbis)</div>
-        <input className="search comp-wide-search" placeholder="Procurar equipa para adicionar…" value={rq} onChange={(e) => setRq(e.target.value)} />
-        {rivalList.length > 0 && (
+        <div className="muted small">{`Rivais (derbis) · ${rivals.length}/3`}</div>
+        {rivals.length < 3 && <input className="search comp-wide-search" placeholder="Procurar equipa para adicionar…" value={rq} onChange={(e) => setRq(e.target.value)} />}
+        {rivals.length < 3 && rivalList.length > 0 && (
           <div className="comp-teams">
             {rivalList.map((x) => (
-              <button key={x.id} className="comp-team" onClick={() => { setRq(''); void apply({ rivals: [...rivals, x.id] }) }}>
+              <button key={x.id} className="comp-team" onClick={() => { setRq(''); void apply({ rivals: [...rivals, x.id].slice(0, 3) }) }}>
                 <Emblem id={x.id} size={32} /><span className="grow comp-team-name">{x.name}<span className="muted small">{x.league}</span></span><span>+</span>
               </button>
             ))}
