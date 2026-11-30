@@ -492,6 +492,9 @@ await window.kc.compResetAll(); const c3=await window.kc.compList(); await windo
 return out.join(' | ')`, 500),
     step(`const h=Array.from(document.querySelectorAll('.leagues .league')).find(x=>/Inglaterra/.test(x.innerText)); if(h){h.click(); await W(400)}; const p=Array.from(document.querySelectorAll('.leagues .league.sub')).find(x=>/Premier/.test(x.innerText)); if(p){p.click(); await W(1200)}; const t=document.querySelector('.comp-team'); if(t){t.click(); await W(1500)}; return 'team panel '+!!document.querySelector('.comp-team-panel')`, 500),
     { shot: 'competitions.png' },
+    step(`const b=Array.from(document.querySelectorAll('button')).find(x=>/Escolher scoreboard/.test(x.innerText)); if(b){b.click(); await W(2500)}; return 'picker '+!!document.querySelector('.comp-pick-wide')+' cols '+getComputedStyle(document.querySelector('.comp-pick-wide')||document.body).gridTemplateColumns`, 500),
+    { shot: 'scoreboards.png' },
+    step(`document.querySelector('.modal-bg')&&document.querySelector('.modal-bg').dispatchEvent(new PointerEvent('pointerdown',{bubbles:true})); return 'closed'`, 300),
     step(`return 'errors '+JSON.stringify(window.__errs)`),
     { quit: true }
   ],

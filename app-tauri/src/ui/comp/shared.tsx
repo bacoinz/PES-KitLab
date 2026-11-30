@@ -44,7 +44,7 @@ export function PickModal({ title, items, onPick, onClose, wide }: { title: stri
   return (
     <div className="modal-bg" onPointerDown={onClose}>
       <div className="modal" onPointerDown={(e) => e.stopPropagation()} style={{ width: 760, maxWidth: '92vw' }}>
-        <div className="modal-head"><b>{title}</b><div className="grow" /><input className="search" placeholder="Pesquisar…" value={q} onChange={(e) => setQ(e.target.value)} autoFocus /><button className="btn ghost" onClick={onClose}>✕</button></div>
+        <div className="modal-head"><b>{title}</b><input className="search comp-pick-search" placeholder="Pesquisar…" value={q} onChange={(e) => setQ(e.target.value)} autoFocus /><button className="btn ghost" onClick={onClose}>✕</button></div>
         <div className={'comp-pick-grid' + (wide ? ' comp-pick-wide' : '')}>
           {groups.map(([g, l]) => (
             <Fragment key={g}>
