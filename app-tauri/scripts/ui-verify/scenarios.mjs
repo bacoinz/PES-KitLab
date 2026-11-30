@@ -473,6 +473,23 @@ return out.join(' | ')`, 500),
     step(`return 'errors '+JSON.stringify(window.__errs)`),
     { quit: true }
   ],
+  // Scoreboards tab (read-only, nothing is written): lists the packs, opens ARG, shows the named plates over a texture, steps through the files and textures
+  scoreboards: () => [
+    step(`${OPEN}
+window.__kc.getState().setView('scoreboards'); await W(2500); const n=document.querySelectorAll('.leagues .league').length; return 'view '+window.__kc.getState().view+' packs '+n`, 1000),
+    step(`const b=Array.from(document.querySelectorAll('.leagues .league')).find(x=>x.title==='ARG'); if(!b) return 'no ARG pack'; b.click()
+await until(()=>document.querySelectorAll('.sb-uv').length>0&&!!document.querySelector('.sb-frame img'),60000); await W(800)
+const files=Array.from(document.querySelectorAll('.sb-files')[0].querySelectorAll('button')).map(x=>x.textContent); const texs=Array.from(document.querySelectorAll('.sb-files')[1].querySelectorAll('button')).map(x=>x.textContent)
+const rows=Array.from(document.querySelectorAll('.sb-uvrow')).map(x=>x.textContent); const img=document.querySelector('.sb-frame img')
+return 'files '+files.length+' ['+files.join(', ')+'] | textures '+texs.join(' ; ')+' | uvs '+document.querySelectorAll('.sb-uv').length+' | plateMain '+rows.some(r=>/score-plateMain/.test(r))+' | img '+img.naturalWidth+'x'+img.naturalHeight+' | copy button '+!!Array.from(document.querySelectorAll('button')).find(x=>/Criar cópia/.test(x.innerText))+' | replace button '+!!Array.from(document.querySelectorAll('button')).find(x=>/Substituir textura/.test(x.innerText))`, 500),
+    { shot: 'scoreboards-tab.png' },
+    step(`const r=Array.from(document.querySelectorAll('.sb-uvrow')).find(x=>/score-plateMain/.test(x.innerText)); r.click(); await W(500); const on=document.querySelectorAll('.sb-uv.on').length; const b=Array.from(document.querySelectorAll('.sb-files')[0].querySelectorAll('button')).find(x=>/game2dPesEnter/.test(x.innerText)); b.click()
+await until(()=>document.querySelectorAll('.sb-files')[1]&&document.querySelectorAll('.sb-files')[1].querySelectorAll('button').length>=6,60000); await until(()=>!!document.querySelector('.sb-frame img'),60000); await W(800)
+return 'selected '+on+' | enter textures '+document.querySelectorAll('.sb-files')[1].querySelectorAll('button').length+' | uvs '+document.querySelectorAll('.sb-uv').length`, 500),
+    { shot: 'scoreboards-enter.png' },
+    step(`return 'errors '+JSON.stringify(window.__errs)`),
+    { quit: true }
+  ],
   // Competitions tab: list, pick UCL, change scoreboard / ball / stadium through the API, see the state, restore everything (run.mjs checks the game maps are back as they were)
   competitions: () => [
     step(`${OPEN}

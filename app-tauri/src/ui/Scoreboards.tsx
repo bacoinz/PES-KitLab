@@ -1,0 +1,188 @@
+/**
+ * "Scoreboards" tab: opens a scoreboard pack of the game (the AFP files behind the scoreboard, pause menu, lineups...), shows its
+ * textures with the named plates (UV rectangles) over them, and lets the user make an editable copy (KitCreator_*) and replace a
+ * texture with a PNG of the same size. The game's own packs are never written.
+ */
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import type { CompCatalog, SbFile, SbInspect } from '@shared/ipc'
+import { useApp } from '../state'
+import { askPrompt } from './dialogs'
+import { Section } from './common'
+
+const OWN = 'KitCreator_'
+const fileLabel = (rel: string): string => rel.split('/').slice(-2).join('/').replace(/\.bin$/, '')
+
+export function Scoreboards(): JSX.Element {
+  const { notify } = useApp()
+  const [cat, setCat] = useState<CompCatalog | null>(null)
+  const [q, setQ] = useState('')
+  const [folder, setFolder] = useState<string | null>(null)
+  const [files, setFiles] = useState<SbFile[]>([])
+  const [rel, setRel] = useState<string | null>(null)
+  const [insp, setInsp] = useState<SbInspect | null>(null)
+  const [tex, setTex] = useState(0)
+  const [img, setImg] = useState<string | null>(null)
+  const [selUv, setSelUv] = useState<number | null>(null)
+  const [showUvs, setShowUvs] = useState(true)
+  const [busy, setBusy] = useState(false)
+  const seq = useRef(0)
+
+  const err = useCallback((e: unknown) => notify('err', String((e as Error)?.message ?? e)), [notify])
+  const reloadList = useCallback(async () => { try { setCat(await window.kc.compList()) } catch (e) { err(e) } }, [err])
+  useEffect(() => { void reloadList() }, [reloadList])
+
+  const openPack = useCallback(async (f: string, keepRel?: string | null) => {
+    setFolder(f); setInsp(null); setImg(null); setSelUv(null)
+    try {
+      const list = await window.kc.sbFiles(f)
+      setFiles(list)
+      const pick = (keepRel && list.find((x) => x.rel === keepRel)?.rel) || list.find((x) => x.rel === 'licence/game2dPes.bin')?.rel || list[0]?.rel || null
+      setRel(pick); setTex(0)
+    } catch (e) { err(e); setFiles([]); setRel(null) }
+  }, [err])
+
+  // inspect the chosen file
+  useEffect(() => {
+    if (!folder || !rel) return
+    let live = true
+    setInsp(null); setSelUv(null)
+    window.kc.sbInspect(folder, rel).then((i) => {
+      if (!live) return
+      setInsp(i)
+      // open the biggest texture first: it is the one with the plates
+      setTex(i.textures.reduce((b, x, k) => (x.width * x.height > i.textures[b].width * i.textures[b].height ? k : b), 0))
+    }).catch((e) => { if (live) err(e) })
+    return () => { live = false }
+  }, [folder, rel, err])
+
+  // texture image
+  useEffect(() => {
+    if (!folder || !rel || !insp || !insp.textures[tex]) return
+    const my = ++seq.current
+    setImg(null)
+    window.kc.sbTexture(folder, rel, tex).then((u) => { if (seq.current === my) setImg(u) }).catch((e) => { if (seq.current === my) err(e) })
+  }, [folder, rel, insp, tex, err])
+
+  const groups = useMemo(() => {
+    const n = q.trim().toLowerCase()
+    const m = new Map<string, NonNullable<typeof cat>['scoreboards']>()
+    for (const s of cat?.scoreboards ?? []) {
+      if (n && !(s.name + ' ' + s.folder + ' ' + s.group).toLowerCase().includes(n)) continue
+      const g = s.folder.startsWith(OWN) ? 'Os meus packs' : s.group || 'Outros'
+      m.set(g, [...(m.get(g) ?? []), s])
+    }
+    return [...m.entries()].sort((a, b) => (a[0] === 'Os meus packs' ? -1 : b[0] === 'Os meus packs' ? 1 : a[0].localeCompare(b[0])))
+  }, [cat, q])
+
+  const own = !!folder && folder.startsWith(OWN)
+  const t = insp?.textures[tex]
+  const uvs = useMemo(() => (insp?.uvs ?? []).filter((u) => u.tex === tex), [insp, tex])
+  const sel = uvs.find((u) => u.index === selUv) ?? null
+
+  const run = async (f: () => Promise<void>): Promise<void> => { setBusy(true); try { await f() } catch (e) { err(e) } finally { setBusy(false) } }
+  const makeCopy = (): Promise<void> => run(async () => {
+    if (!folder) return
+    const name = await askPrompt('Nome do novo pack (fica em content\\scoreboards\\KitCreator_…):', (folder.split(/[\\/]/).pop() ?? 'pack') + ' editado')
+    if (!name) return
+    const nf = await window.kc.sbMakeCopy(folder, name)
+    await reloadList(); await openPack(nf, rel)
+    notify('ok', 'Cópia criada: já podes escolhê-la em Competições › Scoreboard')
+  })
+  const replace = (): Promise<void> => run(async () => {
+    if (!folder || !rel || !t) return
+    const [p] = await window.kc.pickFiles([{ name: 'Imagem PNG', extensions: ['png'] }])
+    if (!p) return
+    await window.kc.sbReplaceTexture(folder, rel, tex, p)
+    notify('ok', 'Textura substituída')
+    const u = await window.kc.sbTexture(folder, rel, tex); setImg(u)
+  })
+  const exportPng = (): Promise<void> => run(async () => {
+    if (!folder || !rel || !t) return
+    const p = await window.kc.sbExportTexture(folder, rel, tex)
+    if (p) notify('ok', 'Textura guardada')
+  })
+
+  return (
+    <div className="teams">
+      <aside className="leagues comp-leagues">
+        <input className="search comp-search" placeholder="Pesquisar pack…" value={q} onChange={(e) => setQ(e.target.value)} />
+        {groups.map(([g, l]) => (
+          <div key={g} className="country">
+            <div className="muted small" style={{ padding: '6px 10px 2px' }}>{g}</div>
+            {l.map((s) => (
+              <button key={s.folder} className={'league sub' + (folder === s.folder ? ' active' : '')} title={s.folder} onClick={() => void openPack(s.folder)}>
+                <span className="grow">{s.name}</span>
+              </button>
+            ))}
+          </div>
+        ))}
+      </aside>
+      <section className="team-list">
+        <div className="toolbar">
+          <b>{folder ? folder.split(/[\\/]/).slice(-1)[0] : 'Scoreboards'}</b>
+          {own && <span className="muted small">pack editável</span>}
+          <div className="grow" />
+          {folder && !own && <button className="btn small" disabled={busy} title="Copia o pack para content\scoreboards\KitCreator_… para o poderes alterar" onClick={() => void makeCopy()}>Criar cópia editável…</button>}
+          {t && <button className="btn small" disabled={busy} onClick={() => void exportPng()}>Exportar textura…</button>}
+          {t && own && <button className="btn small primary" disabled={busy || !t.editable} title={t.editable ? `PNG de ${t.width}×${t.height} px` : 'Máscara de 8 bits: ainda só leitura'} onClick={() => void replace()}>Substituir textura…</button>}
+        </div>
+        {!folder && <div className="comp-body"><div className="muted">Escolhe um pack à esquerda para ver as texturas e as placas do scoreboard, do menu de pausa e das formações.</div></div>}
+        {folder && (
+          <div className="comp-body">
+            <div className="sb-files">
+              {files.map((f) => (
+                <button key={f.rel} className={'btn small' + (rel === f.rel ? ' primary' : ' ghost')} title={`${f.rel} · ${(f.size / 1048576).toFixed(1)} MB`} onClick={() => { setRel(f.rel); setTex(0) }}>
+                  {fileLabel(f.rel)}{f.textures ? ` · ${f.textures}` : ''}
+                </button>
+              ))}
+            </div>
+            {insp && insp.textures.length > 0 && (
+              <div className="sb-files">
+                {insp.textures.map((x) => (
+                  <button key={x.index} className={'btn small' + (tex === x.index ? ' primary' : ' ghost')} onClick={() => { setTex(x.index); setSelUv(null) }}>
+                    {x.name} · {x.width}×{x.height} · {x.format}
+                  </button>
+                ))}
+                <label className="small muted" style={{ marginLeft: 'auto' }}><input type="checkbox" checked={showUvs} onChange={(e) => setShowUvs(e.target.checked)} /> Mostrar placas</label>
+              </div>
+            )}
+            <div className="sb-stage">
+              <div className="sb-view checker-bg">
+                {t && (
+                  <div className="sb-frame" style={{ aspectRatio: `${t.width} / ${t.height}` }}>
+                    {img ? <img src={img} alt="" draggable={false} /> : <div className="muted sb-wait">A carregar…</div>}
+                    {showUvs && t && uvs.map((u) => (
+                      <button key={u.index} className={'sb-uv' + (u.index === selUv ? ' on' : '')} title={u.name ?? `UV ${u.index}`}
+                        style={{ left: `${(u.x1 / t.width) * 100}%`, top: `${(u.y1 / t.height) * 100}%`, width: `${((u.x2 - u.x1) / t.width) * 100}%`, height: `${((u.y2 - u.y1) / t.height) * 100}%` }}
+                        onClick={() => setSelUv(u.index === selUv ? null : u.index)} />
+                    ))}
+                  </div>
+                )}
+              </div>
+              <div className="sb-side">
+                <Section title={`Placas (${uvs.length})`}>
+                  <div className="sb-uvlist">
+                    {uvs.map((u) => (
+                      <button key={u.index} className={'sb-uvrow' + (u.index === selUv ? ' on' : '')} onClick={() => setSelUv(u.index === selUv ? null : u.index)}>
+                        <span className="grow">{u.name ?? `UV ${u.index}`}</span><span className="muted small">{Math.round(u.x2 - u.x1)}×{Math.round(u.y2 - u.y1)}</span>
+                      </button>
+                    ))}
+                    {!uvs.length && <span className="muted small">Esta textura não tem placas nomeadas.</span>}
+                  </div>
+                </Section>
+                {sel && <div className="muted small">{sel.name ?? `UV ${sel.index}`}: ({sel.x1}, {sel.y1}) → ({sel.x2}, {sel.y2}) px</div>}
+                {insp && insp.shapes.length > 0 && (
+                  <Section title={`Shapes (${insp.shapes.length})`}>
+                    <div className="sb-uvlist">
+                      {insp.shapes.map((s) => <div key={s.index} className="sb-uvrow static"><span className="grow">{s.name}</span><span className="muted small">{s.vertices.length} pts</span></div>)}
+                    </div>
+                  </Section>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+      </section>
+    </div>
+  )
+}

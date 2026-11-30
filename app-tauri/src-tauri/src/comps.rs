@@ -122,7 +122,7 @@ impl Store {
         fs::write(self.data_dir.join("competitions.json"), serde_json::to_vec_pretty(s)?)?;
         Ok(())
     }
-    fn content_dir(&self) -> Result<PathBuf> {
+    pub(crate) fn content_dir(&self) -> Result<PathBuf> {
         let kr = self.kits_root()?;
         Ok(kr.parent().unwrap_or(&kr).to_path_buf())
     }

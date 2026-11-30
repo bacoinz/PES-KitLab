@@ -20,3 +20,6 @@ CometKITpreviewer V1.01b/
 Thumbs.db
 # third-party reference pack (196 MB), not part of the app
 RefKitServer Vol-10/
+# third-party scoreboard tools (reference only, not part of the app)
+CPGE V0.7.1/
+HexX/

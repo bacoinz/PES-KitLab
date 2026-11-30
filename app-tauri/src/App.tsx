@@ -14,10 +14,11 @@ import { UpdateModal, checkForUpdates } from './ui/UpdateModal'
 import { WorldMismatchModal, checkWorldMismatch } from './ui/WorldMismatch'
 import { setLang } from './i18n'
 import { Competitions } from './ui/Competitions'
+import { Scoreboards } from './ui/Scoreboards'
 import { CommandPalette, ShortcutSheet } from './ui/CommandPalette'
 import { installShortcuts, registerHandlers, setUserKeys } from './ui/shortcuts'
 
-const NAV: [View, string][] = [['teams', 'Kits'], ['editor', 'Editor'], ['bulk', 'Gerador em massa'], ['analyzer', 'Analisador'], ['competitions', 'Competições'], ['library', 'Biblioteca'], ['settings', 'Definições']]
+const NAV: [View, string][] = [['teams', 'Kits'], ['editor', 'Editor'], ['bulk', 'Gerador em massa'], ['analyzer', 'Analisador'], ['competitions', 'Competições'], ['scoreboards', 'Scoreboards'], ['library', 'Biblioteca'], ['settings', 'Definições']]
 
 function Wordmark(): JSX.Element {
   return <span className="wordmark">PES Kit<span>Lab</span></span>
@@ -143,7 +144,7 @@ export function App(): JSX.Element {
         <div className="game-chip" title={status.root}>{status.teamCount} equipas · {status.kitsRoot ? 'Sider kit-server ✓' : 'sem kit-server'}</div>
       </header>}
       <main className="content">
-        {!status ? <Splash version={version} booting={booting} /> : view === 'teams' ? <Teams /> : view === 'editor' && project ? <Editor /> : view === 'bulk' ? <Bulk /> : view === 'analyzer' ? <Analyzer /> : view === 'competitions' ? <Competitions /> : view === 'library' ? <Library /> : view === 'settings' ? <Settings /> : <Teams />}
+        {!status ? <Splash version={version} booting={booting} /> : view === 'teams' ? <Teams /> : view === 'editor' && project ? <Editor /> : view === 'bulk' ? <Bulk /> : view === 'analyzer' ? <Analyzer /> : view === 'competitions' ? <Competitions /> : view === 'scoreboards' ? <Scoreboards /> : view === 'library' ? <Library /> : view === 'settings' ? <Settings /> : <Teams />}
       </main>
       <UpdateModal />
       <WorldMismatchModal />

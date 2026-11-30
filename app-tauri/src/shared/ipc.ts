@@ -113,6 +113,13 @@ export interface KcApi {
   compTeamStadium(teamId: number, pick: StadiumPick | null): Promise<CompState>
   compTeamSet(teamId: number, patch: TeamPatch): Promise<CompState>
   compResetAll(): Promise<void>
+  /** Scoreboards tab: look inside a pack (AFP files), preview textures (PNG data URL), edit the app's own copies (KitCreator_*) */
+  sbFiles(folder: string): Promise<SbFile[]>
+  sbInspect(folder: string, rel: string): Promise<SbInspect>
+  sbTexture(folder: string, rel: string, index: number): Promise<string>
+  sbMakeCopy(src: string, name: string): Promise<string>
+  sbReplaceTexture(folder: string, rel: string, index: number, path: string): Promise<void>
+  sbExportTexture(folder: string, rel: string, index: number): Promise<string | null>
   compExport(): Promise<string | null>
   compImport(): Promise<string[] | null>
   readCompBadge(code: string): Promise<RgbaImage | null>
@@ -180,3 +187,9 @@ export interface CompCatalog {
   rivals: Record<number, number[]>
   teamColors: Record<number, [string, string]>
 }
+
+export interface SbFile { rel: string; textures: number; size: number }
+export interface SbTex { index: number; name: string; width: number; height: number; format: string; editable: boolean }
+export interface SbUv { index: number; tex: number; x1: number; y1: number; x2: number; y2: number; name: string | null }
+export interface SbShape { index: number; name: string; vertices: [number, number][] }
+export interface SbInspect { textures: SbTex[]; uvs: SbUv[]; shapes: SbShape[] }

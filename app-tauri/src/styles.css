@@ -868,3 +868,20 @@ input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1; }
 .comp-coach .comp-img-btns { min-width: 0; flex: 1; }
 .comp-team-name { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
 .comp-rivals .comp-teams { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); }
+
+/* ---- Scoreboards tab ---- */
+.sb-files { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.sb-stage { flex: 1; min-height: 0; display: flex; gap: 12px; }
+.sb-view { flex: 1; min-width: 0; overflow: auto; border: 1px solid var(--line); border-radius: var(--r-md); padding: 8px; }
+.sb-frame { position: relative; width: 100%; }
+.sb-frame img { display: block; width: 100%; height: 100%; }
+.sb-wait { position: absolute; inset: 0; display: grid; place-items: center; }
+.sb-uv { position: absolute; padding: 0; background: transparent; border: 1px solid #ff4fa099; cursor: pointer; }
+.sb-uv:hover { border-color: #ffd400; background: #ffd40026; }
+.sb-uv.on { border: 2px solid #ffd400; background: #ffd40033; }
+.sb-side { width: 290px; flex: none; display: flex; flex-direction: column; gap: 10px; overflow: auto; }
+.sb-uvlist { display: flex; flex-direction: column; gap: 1px; }
+.sb-uvrow { display: flex; gap: 8px; align-items: center; text-align: left; padding: 4px 8px; border: 0; border-radius: var(--r-sm); background: transparent; cursor: pointer; }
+.sb-uvrow:hover { background: var(--bg3); }
+.sb-uvrow.on { background: var(--bg3); outline: 1px solid #ffd400; }
+.sb-uvrow.static { cursor: default; }

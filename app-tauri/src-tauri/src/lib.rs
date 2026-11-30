@@ -5,6 +5,7 @@ pub mod game;
 pub mod kitlab;
 pub mod store;
 pub mod comps;
+pub mod sb;
 
 use game::fmdl::{parse_fmdl, MeshData};
 use game::index::GameIndex;
@@ -794,6 +795,37 @@ async fn list_badge_comps(app: AppHandle, team_id: u32) -> R<Vec<BadgeComp>> {
             .collect())
     }).await
 }
+// ---------------------------------------------------------------- scoreboards tab (see sb.rs)
+#[tauri::command]
+async fn sb_files(app: AppHandle, folder: String) -> R<Vec<sb::SbFile>> {
+    blocking(move || app.state::<AppState>().store()?.sb_files(&folder).map_err(e2s)).await
+}
+#[tauri::command]
+async fn sb_inspect(app: AppHandle, folder: String, rel: String) -> R<sb::SbInspect> {
+    blocking(move || app.state::<AppState>().store()?.sb_inspect(&folder, &rel).map_err(e2s)).await
+}
+#[tauri::command]
+async fn sb_texture(app: AppHandle, folder: String, rel: String, index: usize) -> R<String> {
+    blocking(move || app.state::<AppState>().store()?.sb_texture(&folder, &rel, index, 2400).map_err(e2s)).await
+}
+#[tauri::command]
+async fn sb_make_copy(app: AppHandle, src: String, name: String) -> R<String> {
+    blocking(move || app.state::<AppState>().store()?.sb_make_copy(&src, &name).map_err(e2s)).await
+}
+#[tauri::command]
+async fn sb_replace_texture(app: AppHandle, folder: String, rel: String, index: usize, path: String) -> R<()> {
+    blocking(move || app.state::<AppState>().store()?.sb_replace_texture(&folder, &rel, index, std::path::Path::new(&path)).map_err(e2s)).await
+}
+#[tauri::command]
+async fn sb_export_texture(app: AppHandle, folder: String, rel: String, index: usize) -> R<Option<String>> {
+    blocking(move || {
+        let flat = |s: &str| s.replace(['\\', '/'], "_");
+        let name = format!("{}_{}_tex{index}.png", flat(&folder), flat(rel.trim_end_matches(".bin")));
+        let Some(p) = save_dialog(&app, &name) else { return Ok(None) };
+        app.state::<AppState>().store()?.sb_export_texture(&folder, &rel, index, &p).map_err(e2s)?;
+        Ok(Some(p.to_string_lossy().into_owned()))
+    }).await
+}
 // ---------------------------------------------------------------- competitions tab (see comps.rs)
 #[tauri::command]
 async fn comp_list(app: AppHandle) -> R<comps::Catalog> {
@@ -1093,6 +1125,7 @@ pub fn run() {
             restore_original, list_snapshots, save_snapshot, rename_snapshot, delete_snapshot, activate_snapshot, load_snapshot_project,
             export_snapshot_zip, list_stored_teams, read_stored_kit, remap_teams, list_map_lines, list_kit_folders, read_comp_badge, team_badge, list_badge_comps, read_referee_folder, list_comp_groups, check_kits, read_folder_kit, map_folders, backup_original_zip, open_path, save_draft, load_draft, delete_draft, list_drafts, launch_game, save_user_template, export_kitlab, read_kitlab, analyze_texture, vectorize_mask, list_user_templates, delete_user_template, save_user_layers, list_user_layers, delete_user_layers, list_template_images, template_dir_path, screen_pixel, licence_hint,
             comp_list, comp_preview, comp_set, comp_team_stadium, comp_team_set, comp_reset_all, comp_export, comp_import,
+            sb_files, sb_inspect, sb_texture, sb_make_copy, sb_replace_texture, sb_export_texture,
             script_result
         ])
         .setup(|app| {

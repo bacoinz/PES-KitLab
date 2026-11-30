@@ -11,3 +11,4 @@ pub mod continents;
 pub mod teams;
 pub mod tex;
 pub mod wesys;
+pub mod afp;

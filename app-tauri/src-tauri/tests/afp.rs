@@ -1,0 +1,165 @@
+//! AFP (scoreboard .bin) codec tests. The real-game tests are read-only and skipped when the install isn't there;
+//! every rewrite happens in memory.
+use kitcreator_lib::game::afp::{lzss_decode, lzss_encode, Afp, FMT_ARGB};
+use std::fs;
+use std::path::{Path, PathBuf};
+
+const GAME: &str = "D:/Games/SP Football Life 2027";
+fn pack(name: &str) -> PathBuf { Path::new(GAME).join("SiderAddons/content/scoreboards").join(name) }
+fn read(p: &str, rel: &str) -> Option<Vec<u8>> { fs::read(pack(p).join("common/menu").join(rel)).ok() }
+
+#[test]
+fn lzss_roundtrip_synthetic() {
+    // runs, repeated phrases and noise, longer than the 4 KB ring
+    let mut d = vec![];
+    let mut x = 12345u32;
+    for i in 0..60_000u32 {
+        x = x.wrapping_mul(1664525).wrapping_add(1013904223);
+        d.push(match i % 7000 { 0..=2999 => 0, 3000..=4999 => (i % 13) as u8, _ => (x >> 24) as u8 });
+    }
+    let c = lzss_encode(&d);
+    assert!(c.len() < d.len());
+    assert_eq!(lzss_decode(&c, d.len()), d);
+    assert_eq!(lzss_decode(&lzss_encode(&[]), 0), Vec::<u8>::new());
+    assert_eq!(lzss_decode(&lzss_encode(&[7]), 1), vec![7]);
+}
+
+#[test]
+fn game2dpes_reads_and_names() {
+    let Some(f) = read("ARG", "licence/game2dPes.bin") else { return };
+    let a = Afp::parse(&f).unwrap();
+    let t = a.textures().unwrap();
+    assert_eq!(t.len(), 2);
+    assert_eq!((t[1].width, t[1].height, t[1].format), (3200, 1000, FMT_ARGB));
+    assert_eq!(t[1].name, "tex001");
+    let img = a.decode_texture(1).unwrap();
+    assert_eq!(img.data.len(), 3200 * 1000 * 4);
+    // black plate interiors and red ESPN pixels exist (ARGB order)
+    assert!(img.data.chunks_exact(4).any(|p| p[..3] == [0, 0, 0] && p[3] > 200));
+    assert!(img.data.chunks_exact(4).any(|p| p[0] == 229 && p[1] == 37 && p[2] == 52));
+    let uvs = a.uvs().unwrap();
+    let main = uvs.iter().find(|u| u.name.as_deref() == Some("game2dPes-score-plateMain")).expect("plateMain");
+    assert_eq!((main.tex, main.x1, main.y1), (1, 474.5, 642.5));
+    assert!(uvs.iter().any(|u| u.name.as_deref() == Some("MatchPlate-texFont-digit0")));
+    let shapes = a.shapes().unwrap();
+    let card = shapes.iter().find(|s| s.name == "game2d_card_shape8").expect("card_shape8");
+    assert_eq!(card.vertices, vec![(-3.0, 93.0), (-3.0, 0.0), (471.0, 93.0), (471.0, 0.0)]);
+}
+
+#[test]
+fn replace_last_texture_roundtrip() {
+    let Some(f) = read("ARG", "licence/game2dPes.bin") else { return };
+    let mut a = Afp::parse(&f).unwrap();
+    let mut img = a.decode_texture(1).unwrap();
+    for p in img.data.chunks_exact_mut(4) { if p[..3] == [0, 0, 0] && p[3] > 100 { p[0] = 0; p[1] = 200; p[2] = 0; p[3] = 255; } }
+    a.replace_texture(1, &img.data).unwrap();
+    let out = a.to_file().unwrap();
+    let b = Afp::parse(&out).unwrap();
+    assert_eq!(b.decode_texture(1).unwrap().data, img.data);
+    // the other texture and every table are untouched
+    assert_eq!(b.decode_texture(0).unwrap().data, Afp::parse(&f).unwrap().decode_texture(0).unwrap().data);
+    assert_eq!(b.uvs().unwrap().len(), Afp::parse(&f).unwrap().uvs().unwrap().len());
+}
+
+#[test]
+fn replace_first_texture_shifts_the_next() {
+    // game2dPesEnter has 6 textures: replacing texture 0 must move the blobs after it
+    let Some(f) = read("ARG", "licence/game2dPesEnter.bin") else { return };
+    let orig = Afp::parse(&f).unwrap();
+    let mut a = Afp::parse(&f).unwrap();
+    let mut img = a.decode_texture(0).unwrap();
+    for p in img.data.chunks_exact_mut(4).take(50_000) { p[0] ^= 0x55; p[1] ^= 0x33; }
+    a.replace_texture(0, &img.data).unwrap();
+    let b = Afp::parse(&a.to_file().unwrap()).unwrap();
+    assert_eq!(b.decode_texture(0).unwrap().data, img.data);
+    for i in 1..orig.texture_count() {
+        assert_eq!(b.decode_texture(i).unwrap().data, orig.decode_texture(i).unwrap().data, "texture {i}");
+    }
+}
+
+#[test]
+fn uv_and_shape_edits_are_in_place() {
+    let Some(f) = read("ARG", "licence/game2dPes.bin") else { return };
+    let mut a = Afp::parse(&f).unwrap();
+    a.set_uv(19, 10.0, 20.5, 30.0, 40.0).unwrap();
+    let mut v = a.shapes().unwrap().into_iter().find(|s| s.name == "game2d_card_shape8").unwrap();
+    v.vertices[3] = (1000.0, 0.0);
+    a.set_shape_vertices(v.index, &v.vertices).unwrap();
+    let b = Afp::parse(&a.to_file().unwrap()).unwrap();
+    let u = &b.uvs().unwrap()[19];
+    assert_eq!((u.x1, u.y1, u.x2, u.y2), (10.0, 20.5, 30.0, 40.0));
+    assert_eq!(b.shapes().unwrap()[v.index].vertices[3], (1000.0, 0.0));
+    assert!(a.set_shape_vertices(v.index, &[(0.0, 0.0)]).is_err());
+}
+
+#[test]
+fn every_arg_file_parses_and_decodes() {
+    let base = pack("ARG").join("common/menu");
+    if !base.exists() { return; }
+    let mut n = 0;
+    fn walk(d: &Path, out: &mut Vec<PathBuf>) {
+        for e in fs::read_dir(d).unwrap().flatten() {
+            let p = e.path();
+            if p.is_dir() { walk(&p, out) } else if p.extension().is_some_and(|x| x == "bin") { out.push(p) }
+        }
+    }
+    let mut files = vec![];
+    walk(&base, &mut files);
+    for p in files {
+        let a = Afp::parse(&fs::read(&p).unwrap()).unwrap_or_else(|e| panic!("{}: {e}", p.display()));
+        for t in a.textures().unwrap() { a.decode_texture(t.index).unwrap_or_else(|e| panic!("{} tex{}: {e}", p.display(), t.index)); n += 1; }
+        a.uvs().unwrap();
+        a.shapes().unwrap();
+    }
+    assert!(n >= 15, "decoded {n} textures");
+}
+
+#[test]
+fn every_pack_of_the_game() {
+    let base = Path::new(GAME).join("SiderAddons/content/scoreboards");
+    if !base.exists() { return; }
+    fn walk(d: &Path, out: &mut Vec<PathBuf>) {
+        for e in fs::read_dir(d).unwrap().flatten() {
+            let p = e.path();
+            if p.is_dir() { walk(&p, out) } else if p.extension().is_some_and(|x| x == "bin") { out.push(p) }
+        }
+    }
+    let mut files = vec![];
+    walk(&base, &mut files);
+    let (mut ok, mut tex, mut bad) = (0, 0, vec![]);
+    for p in &files {
+        let Ok(b) = fs::read(p) else { continue };
+        match Afp::parse(&b) {
+            Ok(a) => {
+                let mut fine = true;
+                match a.textures() {
+                    Ok(ts) => for t in ts {
+                        match a.decode_texture(t.index) { Ok(_) => tex += 1, Err(e) => { if t.format == FMT_ARGB || t.format == kitcreator_lib::game::afp::FMT_A8 { fine = false; bad.push(format!("{} tex{}: {e}", p.display(), t.index)); } } }
+                    },
+                    Err(e) => { fine = false; bad.push(format!("{} textures: {e}", p.display())); }
+                }
+                if a.uvs().is_err() || a.shapes().is_err() { fine = false; bad.push(format!("{} uv/shape", p.display())); }
+                if fine { ok += 1 }
+            }
+            Err(e) => bad.push(format!("{}: {e}", p.display())),
+        }
+    }
+    println!("{} files, {ok} fine, {tex} textures, {} problems", files.len(), bad.len());
+    for b in bad.iter() { println!("  {b}"); }
+    assert!(bad.is_empty());
+}
+
+#[test]
+fn replace_stored_texture_in_a_modpack_file() {
+    // Mod Studio packs store the textures without compression (csz = 0); texture 1 is in the middle
+    let Some(f) = fs::read(pack("_FL26M2400E/_packs/Modpack/ALB").join("common/menu/licence/game2dPesEnter.bin")).ok() else { return };
+    let orig = Afp::parse(&f).unwrap();
+    let mut a = Afp::parse(&f).unwrap();
+    let mut img = a.decode_texture(1).unwrap();
+    for p in img.data.chunks_exact_mut(4).take(5000) { p[1] = 255; }
+    a.replace_texture(1, &img.data).unwrap();
+    let out = a.to_file().unwrap();
+    let b = Afp::parse(&out).unwrap();
+    assert_eq!(b.decode_texture(1).unwrap().data, img.data);
+    for i in [0usize, 2, 3, 4, 5] { assert_eq!(b.decode_texture(i).unwrap().data, orig.decode_texture(i).unwrap().data, "texture {i}"); }
+}
