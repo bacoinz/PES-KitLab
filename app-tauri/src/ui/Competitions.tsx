@@ -108,8 +108,8 @@ export function Competitions(): JSX.Element {
               {sider && (
                 <Section title="Bola">
                   {has('omb/map_competitions.txt') ? (
-                    <div className="comp-top-prev">
-                      {a.ball?.folder || cur.now[2] ? <Prev kind="ball" id={a.ball?.folder || cur.now[2]} size={96} fill /> : null}
+                    <div className="comp-img-row">
+                      {a.ball?.folder || cur.now[2] ? <Prev kind="ball" id={a.ball?.folder || cur.now[2]} size={88} /> : null}
                       <div className="comp-img-btns">
                         <b>{a.ball ? a.ball.name : 'Original do jogo'}</b>
                         <span className="muted small">No jogo: {ballName(cur.now[2]) || '—'}</span>
