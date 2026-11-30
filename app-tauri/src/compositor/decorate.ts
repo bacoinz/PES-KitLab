@@ -19,8 +19,10 @@ export interface DecorateInput {
   playerName: string
   number: string
   nameBelow?: boolean
+  /** the competition badge the game draws on the sleeves (SleeveBadge\<comp>adge.ftex); placed by Right/LeftShortX/Y of config.txt */
+  badge?: CanvasImageSource
   /** only this part (shininess map of the 3D preview) */
-  only?: 'back' | 'name' | 'chest' | 'leg'
+  only?: 'back' | 'name' | 'chest' | 'leg' | 'badge'
 }
 
 const num = (c: Record<string, number | string>, k: string, d: number): number => {
@@ -62,8 +64,32 @@ export function decorationOverlay(inp: DecorateInput): OffscreenCanvas {
   return out
 }
 
+/**
+ * Sleeve badge (calibrated on in-game captures, short sleeves): X 0..31 runs round the arm (14 = middle of the outer face, 7 and 21 near the
+ * edges, 0 and 31 out of sight), Y 0..31 down the arm from the shoulder (12 = mid sleeve, ~20 = at the cuff, 28 = past it). The left sleeve's X runs the
+ * other way. Only the player's right sleeve has been measured with all values; the left one agrees on Y and on X = 14.
+ */
+function drawSleeveBadges(g: OffscreenCanvasRenderingContext2D, inp: DecorateInput): void {
+  const b = inp.badge
+  if (!b) return
+  const c = inp.config, D = 118, STEP_X = 16.7, STEP_Y = 8
+  const sides = [{ x: 'RightShortX', y: 'RightShortY', left: false }, { x: 'LeftShortX', y: 'LeftShortY', left: true }]
+  for (const s of sides) {
+    const bx = num(c, s.x, 14), by = num(c, s.y, 12)
+    // the defaults of a kit without badge values (0, 31) put it out of sight on purpose
+    const along = 740 - STEP_Y * by, round = 975 + (s.left ? -1 : 1) * (bx - 14) * STEP_X
+    g.save()
+    g.translate(s.left ? 2048 - along : along, round)
+    g.rotate(s.left ? -Math.PI / 2 : Math.PI / 2)
+    g.drawImage(b, -D / 2, -D / 2, D, D)
+    g.restore()
+  }
+}
+
 function draw(g: OffscreenCanvasRenderingContext2D, inp: DecorateInput): void {
   const c = inp.config
+  if (inp.only === 'badge') { drawSleeveBadges(g, inp); return }
+  if (!inp.only) drawSleeveBadges(g, inp)
 
   // back (stored rotated 180° above the shoulder seam): local +y = down the player's back
   g.save()

@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { composeKit, composeLive, composeShine, composeRelief, composeSockCover, onStaleRender, composeLiveShared } from '../../compositor/compose'
 import { decorationOverlay, type GlyphAtlas } from '../../compositor/decorate'
 import { loadAtlases } from '../../compositor/atlases'
-import { canvas } from '../../compositor/images'
+import { canvas, rgbaToCanvas } from '../../compositor/images'
 
 /** The live preview of the kit: texture (GPU), name / number overlay, atlases, shininess, relief, sock cover and the small copy for the pickers. */
 export function useKitRender({ kit, project, notify, mode, showNames, showFabric, showStitch, sampleName, sampleNum }: {
@@ -49,12 +49,23 @@ export function useKitRender({ kit, project, notify, mode, showNames, showFabric
     return () => { alive = false; clearTimeout(t) }
   }, [numKey]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  // the competition badge of the kit (SleeveBadge\<competition>), drawn on the sleeves of the preview where config.txt puts it
+  const [badge, setBadge] = useState<OffscreenCanvas | undefined>(undefined)
+  const comp = kit?.competition
+  useEffect(() => {
+    setBadge(undefined)
+    if (!comp) return
+    let alive = true
+    window.kc.readCompBadge(comp).then((img) => { if (alive && img) setBadge(rgbaToCanvas(img)) }).catch(() => undefined)
+    return () => { alive = false }
+  }, [comp])
+
   // preview name / numbers: a transparent overlay, rebuilt only when they change
   const ovSeq = useRef(0)
   useEffect(() => {
     if (!showNames || !kit) { setOverlay(undefined); return }
-    setOverlay({ key: 'deco:' + ++ovSeq.current, img: decorationOverlay({ back: atlases.back, leg: atlases.leg, name: atlases.name, config: kit.config, playerName: sampleName, number: sampleNum, nameBelow: kit.numbers.nameBelow }) })
-  }, [atlases, showNames, sampleName, sampleNum, kit?.config, kit?.numbers.nameBelow]) // eslint-disable-line react-hooks/exhaustive-deps
+    setOverlay({ key: 'deco:' + ++ovSeq.current, img: decorationOverlay({ back: atlases.back, leg: atlases.leg, name: atlases.name, config: kit.config, playerName: sampleName, number: sampleNum, nameBelow: kit.numbers.nameBelow, badge }) })
+  }, [atlases, showNames, sampleName, sampleNum, kit?.config, kit?.numbers.nameBelow, badge]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // shininess map for the 3D preview (only when some layer has its own shininess; refreshed once edits settle)
   const [shineMap, setShineMap] = useState<{ width: number; height: number; data: Uint8Array } | null>(null)
