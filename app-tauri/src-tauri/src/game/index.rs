@@ -26,7 +26,7 @@ static INTERESTING: Lazy<Vec<Regex>> = Lazy::new(|| {
         r"^Asset/model/character/uniform/",
         r"^common/character0/model/character/uniform/team/(UniColor|UniformParameter)\.bin$",
         r"^common/etc/pesdb/[^/]+\.bin$",
-        r"^common/render/symbol/(flag|emblemLc)/",
+        r"^common/render/symbol/(flag|emblemLc|coach)/",
         r"character/common/(socks_\w+|arm\w*)\.fmdl$",
         r"^Asset/model/character/parts/(naked|torso)/.*\.fmdl$",
     ]
@@ -71,7 +71,7 @@ pub fn read_sider_roots(sider_dir: &Path) -> Vec<PathBuf> {
 struct IndexEntry { path: String, size: u64, mtime: u64, files: Vec<String> }
 #[derive(Serialize, Deserialize)]
 struct IndexFile { version: u32, cpks: Vec<IndexEntry> }
-const VERSION: u32 = 3;
+const VERSION: u32 = 4;
 
 pub struct GameIndex {
     pub paths: GamePaths,

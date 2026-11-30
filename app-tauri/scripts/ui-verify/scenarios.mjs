@@ -485,7 +485,9 @@ const sb=cat.scoreboards[0]; const st=cat.stadiums[0]; const ball=cat.balls[0]
 let s=await window.kc.compSet(2,{scoreboard:sb,stadium:st,ball:{id:ball.id,name:ball.name,folder:ball.folder}}); out.push('set '+JSON.stringify(s.comps[2]).slice(0,120))
 const prev=await window.kc.compPreview('stadium',st.folder); out.push('stadium preview '+(prev&&prev.length))
 const c2=await window.kc.compList(); out.push('state '+!!c2.state.comps[2])
-await window.kc.compResetAll(); const c3=await window.kc.compList(); out.push('after reset '+Object.keys(c3.state.comps).length)
+await window.kc.compTeamSet(191,{name:'SL Benfica UI',abbr:'uit',rivals:[108],coachName:'Coach UI'}); await window.__kc.getState().refreshTeams(); const tb=window.__kc.getState().teams.find(t=>t.id===191); out.push('team '+tb.name+'/'+tb.abbr)
+const c4=await window.kc.compList(); out.push('rivals '+JSON.stringify(c4.rivals[191])+' coach '+(c4.coaches.find(c=>c[0]===c4.teamCoach[191])||[])[1])
+await window.kc.compResetAll(); const c3=await window.kc.compList(); await window.__kc.getState().refreshTeams(); out.push('after reset '+Object.keys(c3.state.comps).length+' name '+window.__kc.getState().teams.find(t=>t.id===191).name)
 return out.join(' | ')`, 500),
     step(`return 'errors '+JSON.stringify(window.__errs)`),
     { quit: true }

@@ -4,6 +4,7 @@ pub mod cpk;
 pub mod fmdl;
 pub mod index;
 pub mod sidermaps;
+pub mod pesdb;
 pub mod kitserver;
 pub mod competitions;
 pub mod continents;

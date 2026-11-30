@@ -119,6 +119,7 @@ export const kc: KcApi & { launchGame(): Promise<string> } = {
   compPreview: (kind, key) => call('comp_preview', { kind, key }),
   compSet: (id, patch) => call('comp_set', { id, patch }),
   compTeamStadium: (teamId, pick) => call('comp_team_stadium', { teamId, pick }),
+  compTeamSet: (teamId, patch) => call('comp_team_set', { teamId, patch }),
   compResetAll: () => call('comp_reset_all'),
   compExport: () => call('comp_export'),
   compImport: () => call('comp_import'),

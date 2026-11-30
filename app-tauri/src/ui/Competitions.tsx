@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { BallPick, CompCatalog, CompPatch, StadiumPick } from '@shared/ipc'
+import type { BallPick, CompCatalog, CompPatch, StadiumPick, TeamPatch } from '@shared/ipc'
 import { useApp } from '../state'
 import { Emblem } from './Teams'
 import { Section, Row } from './common'
@@ -7,7 +7,7 @@ import { askConfirm } from './dialogs'
 
 const cache = new Map<string, Promise<string | null>>()
 /** Preview (PNG data URL) of a stadium, ball, competition logo or badge; `ver` forces a reload after an edit. */
-function Prev({ kind, id, ver = 0, size = 96 }: { kind: 'stadium' | 'ball' | 'logo' | 'badge'; id: string; ver?: number; size?: number }): JSX.Element {
+function Prev({ kind, id, ver = 0, size = 96 }: { kind: 'stadium' | 'ball' | 'logo' | 'badge' | 'coach'; id: string; ver?: number; size?: number }): JSX.Element {
   const ref = useRef<HTMLDivElement>(null)
   const [src, setSrc] = useState<string | null>(null)
   const [vis, setVis] = useState(false)
@@ -66,8 +66,54 @@ function ImagePick({ kind, id, ver, has, label, onPick, onClear }: { kind: 'logo
   )
 }
 
+/** Names, coach and rivals of a team: written to a copy of Team.bin / Coach.bin / Derby.bin in livecpk\KitCreator. */
+function TeamData({ cat, teamId, ver, busy, apply }: { cat: CompCatalog; teamId: number; ver: number; busy: boolean; apply: (p: TeamPatch, ok?: string) => Promise<void> }): JSX.Element {
+  const { teams } = useApp()
+  const t = teams.find((x) => x.id === teamId)!
+  const ed = cat.state.teams[teamId] ?? {}
+  const [name, setName] = useState(t.name)
+  const [abbr, setAbbr] = useState(t.abbr)
+  const [cq, setCq] = useState('')
+  const [rq, setRq] = useState('')
+  useEffect(() => { setName(t.name); setAbbr(t.abbr); setCq(''); setRq('') }, [teamId, t.name, t.abbr])
+  const key = cat.teamCoach[teamId]
+  const coachName = cat.coaches.find((c) => c[0] === key)?.[1] ?? '—'
+  const coachList = useMemo(() => { const n = cq.trim().toLowerCase(); return n ? cat.coaches.filter((c) => c[1].toLowerCase().includes(n)).slice(0, 40) : [] }, [cq, cat.coaches])
+  const rivals = cat.rivals[teamId] ?? []
+  const byId = new Map(teams.map((x) => [x.id, x]))
+  const rivalList = useMemo(() => { const n = rq.trim().toLowerCase(); return n.length < 2 ? [] : teams.filter((x) => x.id < 990000 && x.id !== teamId && !rivals.includes(x.id) && x.name.toLowerCase().includes(n)).slice(0, 30) }, [rq, teams, teamId, rivals])
+  const [custom, setCustom] = useState('')
+  return (
+    <>
+      <Row label="Nome completo"><input className="search" value={name} maxLength={60} onChange={(e) => setName(e.target.value)} onBlur={() => name.trim() && name !== t.name && apply({ name }, 'Nome alterado')} onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()} /></Row>
+      <Row label="Nome curto (3 letras)"><input className="search" style={{ width: 80 }} value={abbr} maxLength={3} onChange={(e) => setAbbr(e.target.value.toUpperCase())} onBlur={() => abbr.trim() && abbr !== t.abbr && apply({ abbr }, 'Nome curto alterado')} onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()} /></Row>
+      <div className="comp-img-row">
+        <Prev kind="coach" id={String(key ?? 0)} ver={ver} size={88} />
+        <div className="comp-img-btns">
+          <b>Treinador: {ed.coachName ?? coachName}</b>
+          <input className="search" placeholder="Procurar treinador…" value={cq} onChange={(e) => setCq(e.target.value)} />
+          {coachList.map((c) => <button key={c[0]} className="btn small ghost" onClick={() => apply({ coachKey: c[0] }, 'Treinador alterado')}>{c[1]}</button>)}
+          <div className="muted small">Ou criar um treinador novo para esta equipa:</div>
+          <div><input className="search" placeholder="Nome do treinador" value={custom} onChange={(e) => setCustom(e.target.value)} /> <button className="btn small" disabled={busy || !custom.trim()} onClick={() => apply({ coachName: custom }, 'Treinador criado')}>Criar</button></div>
+          {ed.coachName && <button className="btn small" onClick={async () => { const f = await window.kc.pickFiles([{ name: 'Imagens', extensions: ['png', 'jpg', 'jpeg', 'webp', 'bmp'] }]); if (f[0]) await apply({ coachPhotoPath: f[0] }, 'Foto aplicada') }}>Escolher foto…</button>}
+        </div>
+      </div>
+      <div>
+        <div className="muted small">Rivais (derbis)</div>
+        <div className="comp-teams">
+          {rivals.map((id) => <span key={id} className="comp-team"><Emblem id={id} size={28} /><span className="grow">{byId.get(id)?.name ?? id}</span><button className="btn tiny ghost" title="Remover" onClick={() => apply({ rivals: rivals.filter((r) => r !== id) })}>✕</button></span>)}
+        </div>
+        <input className="search" placeholder="Adicionar rival…" value={rq} onChange={(e) => setRq(e.target.value)} style={{ marginTop: 6 }} />
+        {rivalList.map((x) => <button key={x.id} className="btn small ghost" onClick={() => { setRq(''); void apply({ rivals: [...rivals, x.id] }) }}>{x.name}</button>)}
+      </div>
+      <div className="muted small">Cores da equipa: o campo ainda não está descodificado no Team.bin; as cores do kit editam-se no Editor.</div>
+      {(ed.name || ed.abbr || ed.coachKey != null || ed.coachName || ed.rivals) && <div><button className="btn small danger" onClick={() => apply({ reset: true }, 'Equipa reposta')}>Repor dados desta equipa</button></div>}
+    </>
+  )
+}
+
 export function Competitions(): JSX.Element {
-  const { teams, notify } = useApp()
+  const { teams, notify, refreshTeams } = useApp()
   const [cat, setCat] = useState<CompCatalog | null>(null)
   const [sel, setSel] = useState<number | null>(null)
   const [q, setQ] = useState('')
@@ -195,7 +241,7 @@ export function Competitions(): JSX.Element {
                     </div>
                   </div>
                 ) : <div className="muted small">Servidor de estádios do Sider não encontrado.</div>}
-                <div className="muted small">Nomes, cores, rivais e treinador: em breve (fase 2).</div>
+                <TeamData cat={cat} teamId={team} ver={ver} busy={busy} apply={(p, ok) => run(async () => { await window.kc.compTeamSet(team, p); await refreshTeams() }, ok)} />
               </Section>
             )}
           </div>

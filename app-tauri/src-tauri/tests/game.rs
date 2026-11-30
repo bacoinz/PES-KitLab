@@ -379,11 +379,34 @@ fn competitions_catalog_and_apply() {
     assert!(sider.join("livecpk/KitCreator/common/render/symbol/emblemLc/emb_0002_ll.png").exists());
     store.comp_team_stadium(191, serde_json::from_value(pick.clone()).unwrap()).unwrap();
     assert!(norm("stadiums/map_teams.txt").contains("191, 004, Anfield, Anfield"));
+    // team data: names, coach, rivals in a copy of the pesdb tables
+    use kitcreator_lib::game::pesdb as db;
+    let photo = scr.join("coach.png");
+    image::RgbaImage::from_pixel(80, 100, image::Rgba([30, 30, 200, 255])).save(&photo).unwrap();
+    let src_team = store.gi.read().unwrap().read("common/etc/pesdb/Team.bin").unwrap();
+    let key = db::team_rows(&src_team).iter().find(|t| t.id == 108).unwrap().coach;
+    store.comp_team_set(191, &serde_json::json!({ "name": "SL Benfica Teste", "abbr": "tst", "coachKey": key, "rivals": [108, 109] })).unwrap();
+    store.comp_team_set(192, &serde_json::json!({ "coachName": "Treinador Novo", "coachPhotoPath": photo.to_string_lossy() })).unwrap();
+    {
+        let gi = store.gi.read().unwrap();
+        let t = db::team_rows(&gi.read("common/etc/pesdb/Team.bin").unwrap());
+        let b = t.iter().find(|t| t.id == 191).unwrap();
+        assert_eq!((b.name.as_str(), b.abbr.as_str(), b.coach), ("SL Benfica Teste", "TST", key));
+        assert_eq!(t.len(), db::team_rows(&src_team).len());
+        let p = t.iter().find(|t| t.id == 192).unwrap();
+        assert_eq!(p.coach, 200_000 + 192);
+        let c = db::coach_rows(&gi.read("common/etc/pesdb/Coach.bin").unwrap());
+        assert!(c.iter().any(|c| c.key == 200_192 && c.name == "Treinador Novo"));
+        assert_eq!(db::rivals_of(&gi.read("common/etc/pesdb/Derby.bin").unwrap(), 191), vec![108, 109]);
+    }
+    assert!(sider.join("livecpk/KitCreator/common/render/symbol/coach/coach_200192.png").exists());
+    assert!(store.comp_catalog(&(0..200000).collect()).unwrap().coaches.iter().any(|c| c.0 == 200_192));
     // pack round trip
     let pack = store.comp_pack().unwrap();
     store.comps_reset_all().unwrap();
     for (m, b) in maps.iter().zip(&before) { assert_eq!(&norm(m), b, "{m} restored"); }
     assert!(!sider.join("livecpk/KitCreator/common/render/symbol/emblemLc/emb_0002_ll.png").exists());
+    assert!(!sider.join("livecpk/KitCreator/common/etc/pesdb/Team.bin").exists() && !sider.join("livecpk/KitCreator/common/render/symbol/coach/coach_200192.png").exists());
     store.comp_unpack(&pack).unwrap();
     assert!(norm("scoreboards/map_competitions.txt").contains("2, UCL2"));
     store.comps_reset_all().unwrap();

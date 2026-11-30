@@ -29,7 +29,24 @@ impl CompAssign { fn is_empty(&self) -> bool { *self == CompAssign::default() } 
 pub struct CompState {
     pub comps: BTreeMap<u32, CompAssign>,
     pub team_stadiums: BTreeMap<u32, StadiumPick>,
+    pub teams: BTreeMap<u32, TeamEdit>,
 }
+
+/// Edits of a team's Team.bin / Coach.bin / Derby.bin rows (written to a copy of the tables in our livecpk root).
+#[derive(Default, Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase", default)]
+pub struct TeamEdit {
+    pub name: Option<String>,
+    pub abbr: Option<String>,
+    /// an existing coach of Coach.bin (its key)
+    pub coach_key: Option<u32>,
+    /// a coach made here: new Coach.bin row with key CUSTOM_COACH + team id, optional photo
+    pub coach_name: Option<String>,
+    pub coach_photo: bool,
+    pub rivals: Option<Vec<u32>>,
+}
+impl TeamEdit { fn is_empty(&self) -> bool { *self == TeamEdit::default() } }
+pub const CUSTOM_COACH: u32 = 200_000;
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -50,6 +67,10 @@ pub struct Catalog {
     pub state: CompState, pub current: Current,
     /// which Sider modules are present (their maps exist)
     pub has: Vec<String>,
+    /// Coach.bin (key, name) and, per team, its coach key and rivals as the game will read them
+    pub coaches: Vec<(u32, String)>,
+    pub team_coach: BTreeMap<u32, u32>,
+    pub rivals: BTreeMap<u32, Vec<u32>>,
 }
 
 fn png_url(png: &[u8]) -> String { format!("data:image/png;base64,{}", b64(png)) }
@@ -113,7 +134,10 @@ impl Store {
         cur("scoreboards", "map_competitions.txt", &mut |id, rows| { current.scoreboards.insert(id, rows.iter().map(|r| r.split('|').nth(1).unwrap_or("").to_string()).collect::<Vec<_>>().join(" / ")); });
         cur("omb", "map_competitions.txt", &mut |id, rows| { current.balls.insert(id, rows.iter().map(|r| r.split('|').nth(2).unwrap_or("").to_string()).collect::<Vec<_>>().join(" / ")); });
         cur("stadiums", "map_teams.txt", &mut |id, rows| { current.team_stadiums.insert(id, rows.iter().map(|r| r.split('|').nth(2).unwrap_or("").to_string()).collect::<Vec<_>>().join(" / ")); });
-        Ok(Catalog { comps, stadiums, balls, scoreboards, state: self.comp_state(), current, has })
+        let coaches = gi.read("common/etc/pesdb/Coach.bin").map(|b| crate::game::pesdb::coach_rows(&b).into_iter().map(|c| (c.key, c.name)).collect()).unwrap_or_default();
+        let team_coach = gi.read("common/etc/pesdb/Team.bin").map(|b| crate::game::pesdb::team_rows(&b).into_iter().map(|t| (t.id, t.coach)).collect()).unwrap_or_default();
+        let rivals = gi.read("common/etc/pesdb/Derby.bin").map(|b| { let mut m: BTreeMap<u32, Vec<u32>> = BTreeMap::new(); for (a, c, _) in crate::game::pesdb::derby_pairs(&b) { m.entry(a).or_default().push(c); m.entry(c).or_default().push(a); } m }).unwrap_or_default();
+        Ok(Catalog { comps, stadiums, balls, scoreboards, state: self.comp_state(), current, has, coaches, team_coach, rivals })
     }
 
     // ------------------------------------------------------------ previews (data URLs)
@@ -128,6 +152,7 @@ impl Store {
                 Some(p) => { let d = decode_dds(&fs::read(&p)?)?; Some(png_url(&thumb_png(d.data, d.width, d.height, 256)?)) }
                 None => None,
             },
+            "coach" => self.gi.read().unwrap().read(&format!("common/render/symbol/coach/coach_{}.png", key.parse::<u32>()?)).map(|b| png_url(&b)),
             "logo" => {
                 let id: u32 = key.parse()?;
                 let ours = self.comps_dir().join(format!("logo_{id}.png"));
@@ -184,6 +209,84 @@ impl Store {
         Ok(st)
     }
 
+    /// `patch` keys present are applied (null clears): name, abbr, coachKey, coachName, coachPhotoPath, rivals, reset.
+    pub fn comp_team_set(&self, team_id: u32, patch: &serde_json::Value) -> Result<CompState> {
+        let mut st = self.comp_state();
+        let e = st.teams.entry(team_id).or_default();
+        if patch["reset"].as_bool().unwrap_or(false) { *e = TeamEdit::default(); let _ = fs::remove_file(self.comps_dir().join(format!("coach_{team_id}.png"))); }
+        let txt = |k: &str| patch.get(k).map(|v| v.as_str().map(|s| s.trim().to_string()).filter(|s| !s.is_empty()));
+        if let Some(v) = txt("name") { e.name = v; }
+        if let Some(v) = txt("abbr") { e.abbr = v.map(|a| a.to_uppercase()); }
+        if let Some(v) = patch.get("coachKey") { e.coach_key = v.as_u64().map(|k| k as u32); if e.coach_key.is_some() { e.coach_name = None; e.coach_photo = false; } }
+        if let Some(v) = txt("coachName") { e.coach_name = v; if e.coach_name.is_some() { e.coach_key = None; } }
+        if let Some(v) = patch.get("coachPhotoPath") {
+            fs::create_dir_all(self.comps_dir())?;
+            let dest = self.comps_dir().join(format!("coach_{team_id}.png"));
+            match v.as_str() {
+                Some(p) => { let img = image::open(p)?.to_rgba8(); let r = image::imageops::resize(&img, 256, 256, image::imageops::FilterType::Lanczos3); fs::write(&dest, encode_png(r.as_raw(), 256, 256)?)?; e.coach_photo = true; }
+                None => { let _ = fs::remove_file(&dest); e.coach_photo = false; }
+            }
+        }
+        if let Some(v) = patch.get("rivals") { e.rivals = v.as_array().map(|a| a.iter().filter_map(|x| x.as_u64().map(|x| x as u32)).collect()); }
+        if e.coach_photo && e.coach_name.is_none() { e.coach_photo = false; }
+        if e.is_empty() { st.teams.remove(&team_id); }
+        self.save_comp_state(&st)?;
+        self.comps_apply(&st)?;
+        Ok(st)
+    }
+
+    /// Source (never our copy) of a pesdb table.
+    fn pesdb_src(&self, name: &str) -> Option<Vec<u8>> {
+        let ours = self.our_livecpk().ok()?;
+        self.gi.read().unwrap().read_opts(&format!("common/etc/pesdb/{name}"), &[ours])
+    }
+
+    /// Regenerates our copies of Team.bin / Coach.bin / Derby.bin from the game's current tables (so a rebuilt world is never hidden by a stale copy).
+    fn apply_pesdb(&self, st: &CompState) -> Result<()> {
+        use crate::game::pesdb as db;
+        let lc = self.our_livecpk()?;
+        let dir = lc.join("common/etc/pesdb");
+        let photos = lc.join("common/render/symbol/coach");
+        let want_photos: BTreeSet<u32> = st.teams.iter().filter(|(_, e)| e.coach_photo && e.coach_name.is_some()).map(|(t, _)| CUSTOM_COACH + t).collect();
+        if let Ok(rd) = fs::read_dir(&photos) {
+            for e in rd.flatten() {
+                let k = e.file_name().to_string_lossy().strip_prefix("coach_").and_then(|x| x.strip_suffix(".png")).and_then(|x| x.parse::<u32>().ok());
+                if k.map(|k| k >= CUSTOM_COACH && !want_photos.contains(&k)).unwrap_or(false) { let _ = fs::remove_file(e.path()); }
+            }
+        }
+        let any_team = st.teams.values().any(|e| e.name.is_some() || e.abbr.is_some() || e.coach_key.is_some() || e.coach_name.is_some());
+        let any_coach = st.teams.values().any(|e| e.coach_name.is_some());
+        let any_rival = st.teams.values().any(|e| e.rivals.is_some());
+        for (name, keep) in [("Team.bin", any_team), ("Coach.bin", any_coach), ("Derby.bin", any_rival)] { if !keep { let _ = fs::remove_file(dir.join(name)); } }
+        if !(any_team || any_coach || any_rival) { return Ok(()); }
+        self.ensure_livecpk_root()?;
+        fs::create_dir_all(&dir)?;
+        if any_team {
+            let mut t = self.pesdb_src("Team.bin").ok_or_else(|| anyhow!("Team.bin não encontrado"))?;
+            let coach_tpl: std::collections::HashMap<u32, u32> = db::team_rows(&t).into_iter().map(|r| (r.id, r.coach)).collect();
+            for (id, e) in &st.teams {
+                let coach = if e.coach_name.is_some() { Some(CUSTOM_COACH + id) } else { e.coach_key };
+                db::set_team(&mut t, *id, e.name.as_deref(), e.abbr.as_deref(), coach);
+            }
+            fs::write(dir.join("Team.bin"), db::pack_wesys(&t))?;
+            if any_coach {
+                let mut c = self.pesdb_src("Coach.bin").ok_or_else(|| anyhow!("Coach.bin não encontrado"))?;
+                for (id, e) in &st.teams { if let Some(n) = &e.coach_name { db::set_coach(&mut c, CUSTOM_COACH + id, coach_tpl.get(id).copied().unwrap_or(0), n); } }
+                fs::write(dir.join("Coach.bin"), db::pack_wesys(&c))?;
+            }
+        }
+        if any_rival {
+            let mut d = self.pesdb_src("Derby.bin").ok_or_else(|| anyhow!("Derby.bin não encontrado"))?;
+            for (id, e) in &st.teams { if let Some(r) = &e.rivals { db::set_rivals(&mut d, *id, r); } }
+            fs::write(dir.join("Derby.bin"), db::pack_wesys(&d))?;
+        }
+        if !want_photos.is_empty() {
+            fs::create_dir_all(&photos)?;
+            for (id, e) in &st.teams { if e.coach_photo && e.coach_name.is_some() { fs::copy(self.comps_dir().join(format!("coach_{id}.png")), photos.join(format!("coach_{}.png", CUSTOM_COACH + id)))?; } }
+        }
+        Ok(())
+    }
+
     // ------------------------------------------------------------ writing
     fn write_map(&self, path: &Path, label: &str, variants: bool, want: &BTreeSet<u32>, line: &dyn Fn(u32, u32) -> String) -> Result<()> {
         if !path.exists() { return Ok(()); }
@@ -200,6 +303,7 @@ impl Store {
 
     /// Rewrites every map section and file of ours from the saved choices.
     pub fn comps_apply(&self, st: &CompState) -> Result<()> {
+        self.apply_pesdb(st)?;
         let content = self.content_dir()?;
         let ids = |f: &dyn Fn(&CompAssign) -> bool| -> BTreeSet<u32> { st.comps.iter().filter(|(_, a)| f(a)).map(|(i, _)| *i).collect() };
         // stadiums (competitions + teams)
@@ -286,6 +390,7 @@ impl Store {
             if a.logo { if let Ok(b) = fs::read(self.comps_dir().join(format!("logo_{id}.png"))) { files.push((format!("logo_{id}.png"), b)); } }
             if a.badge { if let Ok(b) = fs::read(self.comps_dir().join(format!("badge_{id}.png"))) { files.push((format!("badge_{id}.png"), b)); } }
         }
+        for (id, e) in &st.teams { if e.coach_photo { if let Ok(b) = fs::read(self.comps_dir().join(format!("coach_{id}.png"))) { files.push((format!("coach_{id}.png"), b)); } } }
         write_zip(&files)
     }
 
@@ -306,6 +411,12 @@ impl Store {
                 if let Ok(e) = z.by_name(&f) { e.take(16 << 20).read_to_end(&mut b)?; fs::write(self.comps_dir().join(&f), b)?; }
             }
         }
+        for (id, e) in &inc.teams {
+            if !e.coach_photo { continue; }
+            let f = format!("coach_{id}.png");
+            let mut b = vec![];
+            if let Ok(mut zf) = z.by_name(&f) { zf.by_ref().take(16 << 20).read_to_end(&mut b)?; fs::write(self.comps_dir().join(&f), b)?; }
+        }
         let content = self.content_dir()?;
         let have_st: BTreeSet<String> = sm::list_stadiums(&content).into_iter().map(|s| s.folder).collect();
         let have_ball: BTreeSet<String> = sm::list_balls(&content).into_iter().map(|b| b.folder).collect();
@@ -318,6 +429,7 @@ impl Store {
             if let Some(s) = &a.scoreboard { if !have_sb.contains(s) { warn.insert(format!("Scoreboard em falta: {s}")); } }
             st.comps.insert(id, a);
         }
+        for (id, e) in inc.teams { st.teams.insert(id, e); }
         for (id, s) in inc.team_stadiums {
             if !have_st.contains(&s.folder) { warn.insert(format!("Estádio em falta: {}", s.folder)); }
             st.team_stadiums.insert(id, s);
