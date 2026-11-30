@@ -185,19 +185,31 @@ impl Store {
                     }
                 }
             };
-            // names the game gives in English or abbreviated, by their file name
-            let (name, group, order) = match m.file.as_str() {
-                "CHAMPIONS_CUP_NA" => ("Champions Cup - NA".to_string(), cm::INTL_CLUBS.to_string(), 30),
-                "CHAMPIONS_CUP_SA" => ("Champions Cup - SA".to_string(), cm::INTL_CLUBS.to_string(), 31),
-                "CHAMPIONS_CUP_ASIA" => ("Champions Cup - Asia".to_string(), cm::INTL_CLUBS.to_string(), 32),
-                "FL_UECL" => ("UEFA Conference League".to_string(), cm::INTL_CLUBS.to_string(), 25),
-                "FIFA_WORLD_CUP_EUROPE" => ("Qualificação Mundial - Europa".to_string(), cm::INTL_NATIONAL.to_string(), 40),
-                "FIFA_WORLD_CUP_ASIA" => ("Qualificação Mundial - Ásia".to_string(), cm::INTL_NATIONAL.to_string(), 41),
-                "FIFA_WORLD_CUP_AFRICA" => ("Qualificação Mundial - África".to_string(), cm::INTL_NATIONAL.to_string(), 42),
-                "FIFA_WORLD_CUP_NCAMERICA" => ("Qualificação Mundial - América do Norte e Central".to_string(), cm::INTL_NATIONAL.to_string(), 43),
-                "FIFA_WORLD_CUP_SAMERICA" => ("Qualificação Mundial - América do Sul".to_string(), cm::INTL_NATIONAL.to_string(), 44),
-                _ => (name, group, order),
+            // international competitions are named after their confederation and sorted UEFA, AFC, CONMEBOL, CONCACAF, CAF, FIFA
+            let intl: Option<(&str, &str, u32, &str)> = match m.file.as_str() {
+                "UEFA_CHAMPIONS_LEAGUE" => Some(("UEFA", "Liga dos Campeões", 0, cm::INTL_CLUBS)),
+                "UEFA_EUROPE_LEAGUE" => Some(("UEFA", "Liga Europa", 1, cm::INTL_CLUBS)),
+                "FL_UECL" => Some(("UEFA", "Conference League", 2, cm::INTL_CLUBS)),
+                "UEFA_SUPER_CUP" => Some(("UEFA", "Supertaça Europeia", 3, cm::INTL_CLUBS)),
+                "EURO" => Some(("UEFA", "Campeonato da Europa", 4, cm::INTL_NATIONAL)),
+                "FIFA_WORLD_CUP_EUROPE" => Some(("UEFA", "Qualificação Mundial", 5, cm::INTL_NATIONAL)),
+                "AFC_CHAMPIONS_LEAGUE" => Some(("AFC", "Liga dos Campeões da Ásia", 10, cm::INTL_CLUBS)),
+                "CHAMPIONS_CUP_ASIA" => Some(("AFC", "Champions Cup - Asia", 11, cm::INTL_CLUBS)),
+                "AFC_ASIA_CUP" => Some(("AFC", "Taça da Ásia", 12, cm::INTL_NATIONAL)),
+                "FIFA_WORLD_CUP_ASIA" => Some(("AFC", "Qualificação Mundial", 13, cm::INTL_NATIONAL)),
+                "COPA_LIBERTADORES" => Some(("CONMEBOL", "Copa Libertadores", 20, cm::INTL_CLUBS)),
+                "CHAMPIONS_CUP_SA" => Some(("CONMEBOL", "Champions Cup - SA", 21, cm::INTL_CLUBS)),
+                "COPA_AMERICA" => Some(("CONMEBOL", "Copa América", 22, cm::INTL_NATIONAL)),
+                "FIFA_WORLD_CUP_SAMERICA" => Some(("CONMEBOL", "Qualificação Mundial", 23, cm::INTL_NATIONAL)),
+                "CHAMPIONS_CUP_NA" => Some(("CONCACAF", "Champions Cup - NA", 30, cm::INTL_CLUBS)),
+                "FIFA_WORLD_CUP_NCAMERICA" => Some(("CONCACAF", "Qualificação Mundial", 31, cm::INTL_NATIONAL)),
+                "AFRICA_NATIONS_CUP" => Some(("CAF", "Taça das Nações Africanas", 40, cm::INTL_NATIONAL)),
+                "FIFA_WORLD_CUP_AFRICA" => Some(("CAF", "Qualificação Mundial", 41, cm::INTL_NATIONAL)),
+                "FIFA_CLUB_WORLD_CUP" => Some(("FIFA", "Mundial de Clubes", 50, cm::INTL_CLUBS)),
+                "FIFA_WORLD_CUP" => Some(("FIFA", "Campeonato do Mundo", 51, cm::INTL_NATIONAL)),
+                _ => None,
             };
+            let (name, group, order) = match intl { Some((c, n, o, g)) => (format!("{c} {n}"), g.to_string(), o), None => (name, group, order) };
             let code = entry.map(|e| e.code.clone());
             // a competition that already owns the ids (several Competition.bin rows can map to the same Sider code) leaves them alone
             if let Some(c) = &code { if !taken.insert(c.clone()) { ids.clear(); } }

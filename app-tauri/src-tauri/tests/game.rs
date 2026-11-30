@@ -359,8 +359,8 @@ fn competitions_catalog_and_apply() {
     assert!(cat.comps.iter().any(|c| c.id == 2 && !c.teams.is_empty()), "UCL has teams");
     let by = |id: u32| cat.comps.iter().find(|c| c.id == id).unwrap();
     for id in [2, 3, 9, 56, 130] { let c = by(id); println!("{id} {} | {} | {:?}", c.name, c.group, c.sider_ids); }
-    assert_eq!(by(2).name, "Liga dos Campeões");
-    assert_eq!(by(3).name, "Liga Europa");
+    assert_eq!(by(2).name, "UEFA Liga dos Campeões");
+    assert_eq!(by(3).name, "UEFA Liga Europa");
     assert!(by(3).sider_ids.contains(&5) && by(2).sider_ids.contains(&3));
     assert_eq!(by(56).name, "Copa Chile");
     assert!(by(9).sider_ids.contains(&17) && by(9).name == "Premier League");
