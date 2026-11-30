@@ -859,3 +859,6 @@ input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1; }
 .comp-pick-wide { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .comp-pick-wide .comp-prev { width: 100% !important; height: auto !important; aspect-ratio: 3 / 1; }
 .comp-pick-search { flex: 1; min-width: 0; margin: 0 12px; }
+.comp-leagues { overflow-x: hidden; }
+.comp-leagues .comp-search { width: 100%; box-sizing: border-box; flex-shrink: 0; margin: 0 0 6px; }
+.comp-leagues { width: 268px; }

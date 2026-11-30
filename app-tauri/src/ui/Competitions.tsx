@@ -62,8 +62,8 @@ export function Competitions(): JSX.Element {
 
   return (
     <div className="teams">
-      <aside className="leagues">
-        <input className="search" style={{ margin: '0 4px 6px' }} placeholder="Pesquisar competição…" value={q} onChange={(e) => setQ(e.target.value)} />
+      <aside className="leagues comp-leagues">
+        <input className="search comp-search" placeholder="Pesquisar competição…" value={q} onChange={(e) => setQ(e.target.value)} />
         {groups.map(({ g, l }) => {
           const single = l.length === 1
           const isOpen = q.trim() ? true : open_[g] ?? l.some((c) => c.id === sel)
