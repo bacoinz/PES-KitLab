@@ -350,6 +350,14 @@ fn competitions_catalog_and_apply() {
     let cat = real.comp_catalog(&ids).unwrap();
     println!("{} comps, {} stadiums, {} balls, {} scoreboards, has {:?}", cat.comps.len(), cat.stadiums.len(), cat.balls.len(), cat.scoreboards.len(), cat.has);
     assert!(cat.comps.iter().any(|c| c.id == 2 && !c.teams.is_empty()), "UCL has teams");
+    let by = |id: u32| cat.comps.iter().find(|c| c.id == id).unwrap();
+    for id in [2, 3, 9, 56, 130] { let c = by(id); println!("{id} {} | {} | {:?}", c.name, c.group, c.sider_ids); }
+    assert_eq!(by(2).name, "Liga dos Campeões");
+    assert_eq!(by(3).name, "Liga Europa");
+    assert!(by(3).sider_ids.contains(&5) && by(2).sider_ids.contains(&3));
+    assert_eq!(by(56).name, "Copa Chile");
+    assert!(by(9).sider_ids.contains(&17) && by(9).name == "Premier League");
+    assert!(by(45).name == "Jogos de preparação" && by(45).sider_ids.contains(&56));
     assert!(cat.stadiums.len() > 50 && cat.scoreboards.len() > 20 && !cat.balls.is_empty());
     assert!(real.comp_preview("stadium", &cat.stadiums[0].folder).unwrap().is_some());
 
@@ -386,6 +394,8 @@ fn competitions_catalog_and_apply() {
     let src_team = store.gi.read().unwrap().read("common/etc/pesdb/Team.bin").unwrap();
     let key = db::team_rows(&src_team).iter().find(|t| t.id == 108).unwrap().coach;
     store.comp_team_set(191, &serde_json::json!({ "name": "SL Benfica Teste", "abbr": "tst", "coachKey": key, "rivals": [108, 109] })).unwrap();
+    store.comp_team_set(191, &serde_json::json!({ "emblemPath": photo.to_string_lossy() })).unwrap();
+    assert!(sider.join("livecpk/KitCreator/common/render/symbol/flag/e_000191_r_ll.png").exists());
     store.comp_team_set(192, &serde_json::json!({ "coachName": "Treinador Novo", "coachPhotoPath": photo.to_string_lossy() })).unwrap();
     {
         let gi = store.gi.read().unwrap();
@@ -406,6 +416,7 @@ fn competitions_catalog_and_apply() {
     store.comps_reset_all().unwrap();
     for (m, b) in maps.iter().zip(&before) { assert_eq!(&norm(m), b, "{m} restored"); }
     assert!(!sider.join("livecpk/KitCreator/common/render/symbol/emblemLc/emb_0002_ll.png").exists());
+    assert!(!sider.join("livecpk/KitCreator/common/render/symbol/flag/e_000191_r_ll.png").exists());
     assert!(!sider.join("livecpk/KitCreator/common/etc/pesdb/Team.bin").exists() && !sider.join("livecpk/KitCreator/common/render/symbol/coach/coach_200192.png").exists());
     store.comp_unpack(&pack).unwrap();
     assert!(norm("scoreboards/map_competitions.txt").contains("2, UCL2"));

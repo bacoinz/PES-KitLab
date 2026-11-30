@@ -183,10 +183,23 @@ fn leagues_from_competitions(gi: &GameIndex, countries: &HashMap<u32, String>) -
     (by_team, by_name, continent)
 }
 
-/// Every competition of Competition.bin with the teams of CompetitionEntry.bin: (id, in-game name when a world file names it, file name, team ids).
-pub fn competition_members(gi: &GameIndex, countries: &HashMap<u32, String>) -> Vec<(u32, Option<String>, String, Vec<u32>)> {
+/// A competition of Competition.bin with the teams of CompetitionEntry.bin. `world_n` is the league number of an FL26 Mod Studio world
+/// file (`league <n> cid=<id>`): the Sider tournament id such a league plays under.
+pub struct CompMember { pub id: u32, pub file: String, pub teams: Vec<u32>, pub world_n: Option<u32>, pub world_name: Option<String>, pub world_country: Option<u32>, pub world_tier: u32 }
+
+pub fn competition_members(gi: &GameIndex) -> Vec<CompMember> {
     let (Some(comp), Some(ent)) = (gi.read("common/etc/pesdb/Competition.bin"), gi.read("common/etc/pesdb/CompetitionEntry.bin")) else { return vec![] };
-    let world = world_leagues(gi, countries);
+    let mut world_n: HashMap<u32, (u32, Option<String>, Option<u32>, u32)> = HashMap::new();
+    let (cid_re, n_re) = (Regex::new(r"cid=(\d+)").unwrap(), Regex::new(r"^league (\d+)").unwrap());
+    for r in &gi.paths.livecpk_roots {
+        let Some(txt) = read_text(&r.join("fl26world.txt")) else { continue };
+        for line in txt.lines() {
+            let (Some(n), Some(c)) = (n_re.captures(line), cid_re.captures(line)) else { continue };
+            let num = |k: &str| Regex::new(&format!(r"{k}=(\d+)")).unwrap().captures(line).and_then(|c| c[1].parse::<u32>().ok());
+            let name = Regex::new(r"name=(.+?)\s*$").unwrap().captures(line).map(|c| c[1].to_string());
+            if let (Ok(n), Ok(c)) = (n[1].parse::<u32>(), c[1].parse::<u32>()) { world_n.entry(c).or_insert((n, name, num("country"), num("tier").unwrap_or(1))); }
+        }
+    }
     let mut names: Vec<(u32, String)> = vec![];
     let mut o = 0;
     while o + 36 <= comp.len() {
@@ -201,12 +214,15 @@ pub fn competition_members(gi: &GameIndex, countries: &HashMap<u32, String>) -> 
         members.entry(ent[o + 8] as u32).or_default().push(u32::from_le_bytes(ent[o..o + 4].try_into().unwrap()));
         o += 12;
     }
-    names.into_iter().map(|(id, n)| {
-        let mut t = members.remove(&id).unwrap_or_default();
-        t.sort(); t.dedup();
-        (id, world.get(&id).map(|w| w.league.clone()), n, t)
+    names.into_iter().map(|(id, file)| {
+        let mut teams = members.remove(&id).unwrap_or_default();
+        teams.sort(); teams.dedup();
+        let w = world_n.get(&id).cloned();
+        CompMember { id, file, teams, world_n: w.as_ref().map(|w| w.0), world_name: w.as_ref().and_then(|w| w.1.clone()), world_country: w.as_ref().and_then(|w| w.2), world_tier: w.map(|w| w.3).unwrap_or(1) }
     }).collect()
 }
+
+pub fn country_name(key: &str) -> Option<&'static str> { country_key(key) }
 
 /// Collar of every game kit from UniformParameter.bin (records of 120 / 96 bytes listed in a table of (offset, size, id)
 /// triples that starts at byte 8; the kit file name `u0107p1` is at byte 40 and the collar model at byte 20, the

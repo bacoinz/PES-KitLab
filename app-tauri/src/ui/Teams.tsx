@@ -63,6 +63,9 @@ function KitThumb({ team, slot }: { team: TeamInfo; slot: string }): JSX.Element
   return <div ref={ref} className="kit-thumb" title={slot}>{src ? <img src={src} alt={slot} /> : <span className="muted">{slot}</span>}</div>
 }
 
+/** Drops the cached crest of a team (after the Competitions tab changed it). */
+export function forgetEmblem(id: number): void { emblemCache.delete(id) }
+
 /** Crest of a team; a referee set shows the badge of its competition instead (`badge` = competition code), or nothing when the game has none. */
 export function Emblem({ id, size = 40, badge }: { id: number; size?: number; badge?: string }): JSX.Element | null {
   const key = badge ? 'b:' + badge : id

@@ -21,7 +21,7 @@ use std::sync::RwLock;
 
 const OUR_ROOT_NAME: &str = "KitCreator";
 pub const REF_TEX: &str = "Asset\\model\\character\\uniform\\texture\\#windx11";
-const EMBLEM_VARIANTS: [(&str, u32); 9] = [("", 128), ("_l", 256), ("_ll", 512), ("_b", 128), ("_b_l", 256), ("_b_ll", 512), ("_w", 128), ("_w_l", 256), ("_w_ll", 512)];
+pub(crate) const EMBLEM_VARIANTS: [(&str, u32); 9] = [("", 128), ("_l", 256), ("_ll", 512), ("_b", 128), ("_b_l", 256), ("_b_ll", 512), ("_w", 128), ("_w_l", 256), ("_w_ll", 512)];
 
 pub fn safe_name(s: &str) -> String {
     let r: String = s.chars().map(|c| if "<>:\"/\\|?*#".contains(c) || (c as u32) < 0x20 { '_' } else { c }).collect();
@@ -597,7 +597,7 @@ impl Store {
         Ok(())
     }
 
-    fn write_emblem(&self, team_id: u32, emblem_dir: &Path) -> Result<()> {
+    pub(crate) fn write_emblem(&self, team_id: u32, emblem_dir: &Path) -> Result<()> {
         self.ensure_livecpk_root()?;
         let flag = self.our_livecpk()?.join("common/render/symbol/flag");
         fs::create_dir_all(&flag)?;

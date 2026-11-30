@@ -108,7 +108,7 @@ export interface KcApi {
   listCompGroups(): Promise<CompGroup[]>
   /** Competitions tab: catalogue, previews (PNG data URL), edits (stored in KitCreatorData and written to the Sider maps), share pack */
   compList(): Promise<CompCatalog>
-  compPreview(kind: 'stadium' | 'ball' | 'logo' | 'badge' | 'coach', key: string): Promise<string | null>
+  compPreview(kind: 'stadium' | 'ball' | 'logo' | 'badge' | 'coach' | 'emblem', key: string): Promise<string | null>
   compSet(id: number, patch: CompPatch): Promise<CompState>
   compTeamStadium(teamId: number, pick: StadiumPick | null): Promise<CompState>
   compTeamSet(teamId: number, patch: TeamPatch): Promise<CompState>
@@ -163,12 +163,12 @@ declare global {
 export interface StadiumPick { id: string; name: string; folder: string }
 export interface BallPick { id: string; name: string; folder: string }
 export interface CompAssign { stadium?: StadiumPick | null; scoreboard?: string | null; ball?: BallPick | null; logo?: boolean; badge?: boolean }
-export interface TeamEdit { name?: string | null; abbr?: string | null; coachKey?: number | null; coachName?: string | null; coachPhoto?: boolean; rivals?: number[] | null }
-export interface TeamPatch { name?: string | null; abbr?: string | null; coachKey?: number | null; coachName?: string | null; coachPhotoPath?: string | null; rivals?: number[] | null; reset?: boolean }
+export interface TeamEdit { emblem?: boolean; name?: string | null; abbr?: string | null; coachKey?: number | null; coachName?: string | null; coachPhoto?: boolean; rivals?: number[] | null }
+export interface TeamPatch { emblemPath?: string | null; name?: string | null; abbr?: string | null; coachKey?: number | null; coachName?: string | null; coachPhotoPath?: string | null; rivals?: number[] | null; reset?: boolean }
 export interface CompState { comps: Record<number, CompAssign>; teamStadiums: Record<number, StadiumPick>; teams: Record<number, TeamEdit> }
 export interface CompPatch { stadium?: StadiumPick | null; scoreboard?: string | null; ball?: BallPick | null; logoPath?: string | null; badgePath?: string | null; reset?: boolean }
 export interface CompCatalog {
-  comps: { id: number; name: string; fileName: string; teams: number[] }[]
+  comps: { id: number; name: string; fileName: string; teams: number[]; group: string; order: number; siderIds: number[]; now: [string, string, string] }[]
   stadiums: StadiumPick[]
   balls: (BallPick & { preview: boolean })[]
   scoreboards: string[]

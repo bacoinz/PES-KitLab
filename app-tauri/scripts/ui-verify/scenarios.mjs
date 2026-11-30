@@ -341,7 +341,7 @@ setV(q,'benfica'); await W(800); out.push('search benfica -> '+cards()); setV(q,
 const sels=document.querySelectorAll('.filters select, select'); out.push('filter selects '+sels.length)
 return out.join(' | ')`),
     step(`const out=[]; const nav=(re)=>Array.from(document.querySelectorAll('nav button')).find(b=>re.test(b.innerText))
-for(const [re,name] of [[/Gerador/,'bulk'],[/Analisador/,'analyzer'],[/Biblioteca/,'library'],[/Definições/,'settings'],[/Equipas/,'teams']]){ nav(re).click(); await W(1500)
+for(const [re,name] of [[/Gerador/,'bulk'],[/Analisador/,'analyzer'],[/Biblioteca/,'library'],[/Definições/,'settings'],[/^Kits$/,'teams']]){ nav(re).click(); await W(1500)
  const main=document.querySelector('main, .content, #root'); const txt=(main||document.body).innerText
  out.push(name+' view='+window.__kc.getState().view+' text '+txt.length+' buttons '+document.querySelectorAll('main button, .content button').length+' inputs '+document.querySelectorAll('main input, main select, .content input, .content select').length) }
 return out.join(' | ')`),
@@ -477,9 +477,10 @@ return out.join(' | ')`, 500),
   competitions: () => [
     step(`${OPEN}
 window.__kc.getState().setView('competitions'); await W(2500); const n=document.querySelectorAll('.leagues .league').length; return 'view '+window.__kc.getState().view+' comps '+n`, 1000),
-    step(`const out=[]; const cat=await window.kc.compList(); out.push('comps '+cat.comps.length+' stadiums '+cat.stadiums.length+' balls '+cat.balls.length+' sb '+cat.scoreboards.length+' has '+cat.has.length)
+    step(`const out=[]; const cat=await window.kc.compList(); out.push('sidebar '+Array.from(document.querySelectorAll('.leagues .league')).slice(0,3).map(x=>x.innerText.replace(/\s+/g,' ')).join(' / ')); out.push('comps '+cat.comps.length+' stadiums '+cat.stadiums.length+' balls '+cat.balls.length+' sb '+cat.scoreboards.length+' has '+cat.has.length)
 const ucl=cat.comps.find(c=>c.id===2); out.push('ucl teams '+(ucl&&ucl.teams.length))
-const b=Array.from(document.querySelectorAll('.leagues .league')).find(x=>/Liga dos Campe/.test(x.innerText)); if(b){b.click(); await W(700)}
+const head=Array.from(document.querySelectorAll('.leagues .league')).find(x=>/Internacionais Clubes/.test(x.innerText)); if(head){head.click(); await W(400)}; const b=Array.from(document.querySelectorAll('.leagues .league')).find(x=>/Liga dos Campe/.test(x.innerText)); if(b){b.click(); await W(700)}
+const ucl2=cat.comps.find(c=>c.id===2); out.push('ucl '+ucl2.name+' / '+ucl2.group+' ids '+ucl2.siderIds.slice(0,4)); const uel=cat.comps.find(c=>c.id===3); out.push('uel '+uel.name); out.push('c56 '+cat.comps.find(c=>c.id===56).name)
 out.push('panel '+!!document.querySelector('.comp-body')+' sections '+document.querySelectorAll('.comp-body .section, .comp-body details, .comp-body h3').length)
 const sb=cat.scoreboards[0]; const st=cat.stadiums[0]; const ball=cat.balls[0]
 let s=await window.kc.compSet(2,{scoreboard:sb,stadium:st,ball:{id:ball.id,name:ball.name,folder:ball.folder}}); out.push('set '+JSON.stringify(s.comps[2]).slice(0,120))
@@ -489,6 +490,8 @@ await window.kc.compTeamSet(191,{name:'SL Benfica UI',abbr:'uit',rivals:[108],co
 const c4=await window.kc.compList(); out.push('rivals '+JSON.stringify(c4.rivals[191])+' coach '+(c4.coaches.find(c=>c[0]===c4.teamCoach[191])||[])[1])
 await window.kc.compResetAll(); const c3=await window.kc.compList(); await window.__kc.getState().refreshTeams(); out.push('after reset '+Object.keys(c3.state.comps).length+' name '+window.__kc.getState().teams.find(t=>t.id===191).name)
 return out.join(' | ')`, 500),
+    step(`const h=Array.from(document.querySelectorAll('.leagues .league')).find(x=>/Inglaterra/.test(x.innerText)); if(h){h.click(); await W(400)}; const p=Array.from(document.querySelectorAll('.leagues .league.sub')).find(x=>/Premier/.test(x.innerText)); if(p){p.click(); await W(1200)}; const t=document.querySelector('.comp-team'); if(t){t.click(); await W(1500)}; return 'team panel '+!!document.querySelector('.comp-team-panel')`, 500),
+    { shot: 'competitions.png' },
     step(`return 'errors '+JSON.stringify(window.__errs)`),
     { quit: true }
   ],
@@ -704,7 +707,7 @@ return out.join(' | ')`, 500),
     step(`${OPEN}\n${LAYERS}\nreturn 'ready'`, 1500),
     step(`const miss=[]; const has=(sel,n=1,what=sel)=>{ if(document.querySelectorAll(sel).length<n) miss.push(what) }
 const text=(re,what,sel='button, [role=menuitem], label')=>{ if(!Array.from(document.querySelectorAll(sel)).some(x=>re.test(x.innerText||'')||re.test(x.title||''))) miss.push(what) }
-for(const n of ['Equipas','Editor','Gerador em massa','Analisador','Biblioteca','Definições']) text(new RegExp('^'+n+'$'),'nav '+n,'nav button')
+for(const n of ['Kits','Editor','Gerador em massa','Analisador','Biblioteca','Definições']) text(new RegExp('^'+n+'$'),'nav '+n,'nav button')
 has('.icon-tab',7,'.icon-tab x7'); has('.save-btn',1); has('.stage-bar .seg button',2,'.seg button x2'); has('.resize-handle'); has('.slot-tab'); has('.slot-add'); has('.panel-scroll'); has('.cam-buttons .icon-cam',3); has('.view-tools button',2); has('.viewport')
 const bar=()=>Array.from(document.querySelectorAll('.stage-bar button')); const pop=(re)=>bar().find(b=>re.test(b.innerText)||re.test(b.title))
 const closeAll=async()=>{document.body.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true})); await W(300)}

@@ -44,13 +44,25 @@ pub struct TeamEdit {
     pub coach_name: Option<String>,
     pub coach_photo: bool,
     pub rivals: Option<Vec<u32>>,
+    /// a club crest chosen here (written as the game's e_<id>_r*.png variants)
+    pub emblem: bool,
 }
 impl TeamEdit { fn is_empty(&self) -> bool { *self == TeamEdit::default() } }
 pub const CUSTOM_COACH: u32 = 200_000;
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-pub struct CompRow { pub id: u32, pub name: String, pub file_name: String, pub teams: Vec<u32> }
+pub struct CompRow {
+    /// Competition.bin id (the logo `emb_<id>` and the teams belong to it)
+    pub id: u32, pub name: String, pub file_name: String, pub teams: Vec<u32>,
+    /// sidebar group (a country, or one of the two international ones) and the order inside it
+    pub group: String, pub order: u32,
+    /// Sider tournament ids it plays under (the maps use these, not the Competition.bin id); empty when the Sider has no equivalent
+    pub sider_ids: Vec<u32>,
+    /// what the game uses now for it: stadium, scoreboard, ball (the game's own rows)
+    #[serde(default)]
+    pub now: [String; 3],
+}
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct StadiumRow { pub id: String, pub name: String, pub folder: String }
@@ -107,18 +119,67 @@ impl Store {
         Ok(kr.parent().unwrap_or(&kr).to_path_buf())
     }
 
-    // ------------------------------------------------------------ catalog
-    pub fn comp_catalog(&self, team_ids: &BTreeSet<u32>) -> Result<Catalog> {
+
+    /// Competitions of the game with the Sider ids they play under. The Sider's tournament ids are not Competition.bin's ids (Premier League is
+    /// 9 there and 17 in the Sider maps), so each one is matched through its Competition.bin name to the table of game/competitions.rs.
+    pub fn comp_table(&self, team_ids: &BTreeSet<u32>) -> Result<Vec<CompRow>> {
+        use crate::game::competitions as cm;
         let content = self.content_dir()?;
         let gi = self.gi.read().unwrap();
         let countries = gi.read("common/etc/pesdb/Country.bin").map(|d| crate::game::teams::parse_countries(&d)).unwrap_or_default();
         let known = crate::game::kitserver::comp_groups_known(&content);
-        let code_of = |id: u32| known.iter().find(|(_, v)| v.contains(&id)).map(|(k, _)| k.clone());
-        let mut comps: Vec<CompRow> = crate::game::teams::competition_members(&gi, &countries).into_iter().map(|(id, world, file, teams)| {
-            let name = world.or_else(|| code_of(id).map(|c| crate::game::competitions::label(&c))).unwrap_or_else(|| pretty(&file));
-            CompRow { id, name, file_name: file, teams: teams.into_iter().filter(|t| team_ids.contains(t)).collect() }
-        }).collect();
-        comps.push(CompRow { id: EXHIBITION, name: "Exibição (jogos amigáveis)".into(), file_name: "EXHIBITION".into(), teams: vec![] });
+        let static_ids: std::collections::HashSet<u32> = known.values().flatten().copied().collect();
+        let entries = cm::entries(&gi.paths.livecpk_roots, &countries, &static_ids);
+        let re = regex::Regex::new(r"^([A-Z]+)_D(\d)_(LEAGUE|CUP)$").unwrap();
+        let sc = regex::Regex::new(r"^([A-Z]+)_SUPER_CUP$").unwrap();
+        let mut taken: BTreeSet<String> = BTreeSet::new();
+        let mut out: Vec<CompRow> = vec![];
+        for m in crate::game::teams::competition_members(&gi) {
+            let by_country = |k: &str, kind: u8, tier: Option<u8>| {
+                let g = crate::game::teams::country_name(k)?;
+                // table entries only: the world ones are a letter and digits (w11, c3…)
+                let table = |kind: u8| entries.iter().find(|e| e.group == g && e.kind == kind && tier.map_or(true, |t| e.tier == t) && !e.code.chars().skip(1).all(|c| c.is_ascii_digit()));
+                // the table files some national cups under "league cup" (chlc = Copa Chile): take it when the country has no plain cup
+                table(kind).or_else(|| if kind == 1 { table(2) } else { None })
+            };
+            let entry = if let Some(n) = m.world_n { cm::find_entry(&entries, &format!("w{n}")) } else {
+                let f = m.file.as_str();
+                let fixed = match f {
+                    "UEFA_CHAMPIONS_LEAGUE" => Some("UCL"), "UEFA_EUROPE_LEAGUE" => Some("UEL"), "UEFA_SUPER_CUP" => Some("USC"), "COPA_LIBERTADORES" => Some("lib"),
+                    "AFC_CHAMPIONS_LEAGUE" => Some("ACL"), "FIFA_CLUB_WORLD_CUP" => Some("FCWC"), "EURO" => Some("Euro"), "COPA_AMERICA" => Some("CopaAmerica"),
+                    "AFC_ASIA_CUP" => Some("AFC"), "AFRICA_NATIONS_CUP" => Some("CAF"), "FIFA_WORLD_CUP" => Some("FWC"), "SPE_FRIENDLY_MATCH" => Some("FP"), _ => None,
+                };
+                if let Some(c) = fixed { cm::find_entry(&entries, c) }
+                else if let Some(c) = re.captures(f) { if &c[3] == "LEAGUE" { by_country(&c[1], 0, c[2].parse().ok()) } else { by_country(&c[1], 1, None) } }
+                else if let Some(c) = sc.captures(f) { by_country(&c[1], 3, None) }
+                else { None }
+            };
+            let (name, group, order, mut ids) = match entry {
+                Some(e) => {
+                    let mut ids = cm::find(&e.code).map(|c| crate::game::kitserver::comp_ids(&known, c.code)).unwrap_or_default();
+                    for x in &e.extra_ids { if !ids.contains(x) { ids.push(*x); } }
+                    (e.name.clone(), e.group.clone(), e.order(), ids)
+                }
+                None if m.world_n.is_some() => {
+                    let g = m.world_country.and_then(|c| countries.get(&c)).map(|c| match c.as_str() { "Holanda" => "Países Baixos".to_string(), "Estados Unidos" => "EUA".to_string(), c => c.to_string() }).unwrap_or_else(|| "Outras competições".into());
+                    (m.world_name.clone().unwrap_or_else(|| pretty(&m.file)), g, m.world_tier, vec![m.world_n.unwrap()])
+                }
+                None => (pretty(&m.file), "Outras competições".to_string(), 900, vec![]),
+            };
+            let code = entry.map(|e| e.code.clone());
+            // a competition that already owns the ids (several Competition.bin rows can map to the same Sider code) leaves them alone
+            if let Some(c) = &code { if !taken.insert(c.clone()) { ids.clear(); } }
+            out.push(CompRow { id: m.id, name, file_name: m.file, teams: m.teams.into_iter().filter(|t| team_ids.contains(t)).collect(), group, order, sider_ids: ids, now: Default::default() });
+        }
+        out.push(CompRow { id: EXHIBITION, name: "Exibição (jogos amigáveis)".into(), file_name: "EXHIBITION".into(), teams: vec![], group: cm::INTL_NATIONAL.into(), order: 99, sider_ids: vec![EXHIBITION], now: Default::default() });
+        Ok(out)
+    }
+
+    // ------------------------------------------------------------ catalog
+    pub fn comp_catalog(&self, team_ids: &BTreeSet<u32>) -> Result<Catalog> {
+        let content = self.content_dir()?;
+        let mut comps = self.comp_table(team_ids)?;
+        let gi = self.gi.read().unwrap();
         let stadiums = sm::list_stadiums(&content).into_iter().map(|s| StadiumRow { id: s.id, name: s.name, folder: s.folder }).collect();
         let balls = sm::list_balls(&content).into_iter().map(|b| BallRow { id: b.id, name: b.name, folder: b.folder, preview: b.preview.is_some() }).collect();
         let scoreboards = sm::list_scoreboards(&content);
@@ -134,6 +195,11 @@ impl Store {
         cur("scoreboards", "map_competitions.txt", &mut |id, rows| { current.scoreboards.insert(id, rows.iter().map(|r| r.split('|').nth(1).unwrap_or("").to_string()).collect::<Vec<_>>().join(" / ")); });
         cur("omb", "map_competitions.txt", &mut |id, rows| { current.balls.insert(id, rows.iter().map(|r| r.split('|').nth(2).unwrap_or("").to_string()).collect::<Vec<_>>().join(" / ")); });
         cur("stadiums", "map_teams.txt", &mut |id, rows| { current.team_stadiums.insert(id, rows.iter().map(|r| r.split('|').nth(2).unwrap_or("").to_string()).collect::<Vec<_>>().join(" / ")); });
+        for c in comps.iter_mut() {
+            let t = c.sider_ids.first().copied();
+            let get = |m: &BTreeMap<u32, String>| t.and_then(|t| m.get(&t).cloned()).unwrap_or_default();
+            c.now = [get(&current.stadiums), get(&current.scoreboards), get(&current.balls)];
+        }
         let coaches = gi.read("common/etc/pesdb/Coach.bin").map(|b| crate::game::pesdb::coach_rows(&b).into_iter().map(|c| (c.key, c.name)).collect()).unwrap_or_default();
         let team_coach = gi.read("common/etc/pesdb/Team.bin").map(|b| crate::game::pesdb::team_rows(&b).into_iter().map(|t| (t.id, t.coach)).collect()).unwrap_or_default();
         let rivals = gi.read("common/etc/pesdb/Derby.bin").map(|b| { let mut m: BTreeMap<u32, Vec<u32>> = BTreeMap::new(); for (a, c, _) in crate::game::pesdb::derby_pairs(&b) { m.entry(a).or_default().push(c); m.entry(c).or_default().push(a); } m }).unwrap_or_default();
@@ -152,6 +218,7 @@ impl Store {
                 Some(p) => { let d = decode_dds(&fs::read(&p)?)?; Some(png_url(&thumb_png(d.data, d.width, d.height, 256)?)) }
                 None => None,
             },
+            "emblem" => { let id: u32 = key.parse()?; let b = self.gi.read().unwrap().read(&crate::game::teams::emblem_path(id, "_l")).or_else(|| self.gi.read().unwrap().read(&crate::game::teams::emblem_path(id, ""))); b.map(|b| png_url(&b)) }
             "coach" => self.gi.read().unwrap().read(&format!("common/render/symbol/coach/coach_{}.png", key.parse::<u32>()?)).map(|b| png_url(&b)),
             "logo" => {
                 let id: u32 = key.parse()?;
@@ -165,7 +232,9 @@ impl Store {
                 let ours = self.comps_dir().join(format!("badge_{id}.png"));
                 if ours.exists() { return Ok(Some(png_url(&fs::read(ours)?))); }
                 let known = crate::game::kitserver::comp_groups_known(&content);
-                let Some(code) = known.iter().find(|(_, v)| v.contains(&id)).map(|(k, _)| k.clone()) else { return Ok(None) };
+                let table = self.comp_table(&BTreeSet::new())?;
+                let Some(t) = table.iter().find(|r| r.id == id).and_then(|r| r.sider_ids.first().copied()) else { return Ok(None) };
+                let Some(code) = known.iter().find(|(_, v)| v.contains(&t)).map(|(k, _)| k.clone()) else { return Ok(None) };
                 match fs::read(content.join("SleeveBadge").join(&code).join("badge").join("badge.ftex")) {
                     Ok(b) => { let d = decode_ftex(&b, 0)?; Some(png_url(&thumb_png(d.data, d.width, d.height, 256)?)) }
                     Err(_) => None,
@@ -227,12 +296,43 @@ impl Store {
                 None => { let _ = fs::remove_file(&dest); e.coach_photo = false; }
             }
         }
+        if let Some(v) = patch.get("emblemPath") {
+            fs::create_dir_all(self.comps_dir())?;
+            let dest = self.comps_dir().join(format!("emblem_{team_id}.png"));
+            match v.as_str() {
+                Some(p) => { let rgba = fit_square(Path::new(p), 512)?; fs::write(&dest, encode_png(&rgba, 512, 512)?)?; e.emblem = true; }
+                None => { let _ = fs::remove_file(&dest); e.emblem = false; self.remove_emblem_files(team_id); }
+            }
+        }
+        if patch["reset"].as_bool().unwrap_or(false) { self.remove_emblem_files(team_id); let _ = fs::remove_file(self.comps_dir().join(format!("emblem_{team_id}.png"))); }
         if let Some(v) = patch.get("rivals") { e.rivals = v.as_array().map(|a| a.iter().filter_map(|x| x.as_u64().map(|x| x as u32)).collect()); }
         if e.coach_photo && e.coach_name.is_none() { e.coach_photo = false; }
         if e.is_empty() { st.teams.remove(&team_id); }
         self.save_comp_state(&st)?;
         self.comps_apply(&st)?;
         Ok(st)
+    }
+
+    fn remove_emblem_files(&self, team_id: u32) {
+        if let Ok(lc) = self.our_livecpk() {
+            for (suf, _) in crate::store::EMBLEM_VARIANTS { let _ = fs::remove_file(lc.join(format!("common/render/symbol/flag/e_{team_id:06}_r{suf}.png"))); }
+        }
+    }
+
+    /// Writes the crests chosen here (sized PNGs, then the same writer the kit export uses).
+    fn apply_emblems(&self, st: &CompState) -> Result<()> {
+        for (id, e) in st.teams.iter().filter(|(_, e)| e.emblem) {
+            let src = image::open(self.comps_dir().join(format!("emblem_{id}.png")))?.to_rgba8();
+            let dir = self.comps_dir().join(format!("emblem_{id}_out"));
+            fs::create_dir_all(&dir)?;
+            for n in [128u32, 256, 512] {
+                let r = image::imageops::resize(&src, n, n, image::imageops::FilterType::Lanczos3);
+                fs::write(dir.join(format!("emblem_{n}.png")), encode_png(r.as_raw(), n, n)?)?;
+            }
+            let _ = e;
+            self.write_emblem(*id, &dir)?;
+        }
+        Ok(())
     }
 
     /// Source (never our copy) of a pesdb table.
@@ -304,12 +404,17 @@ impl Store {
     /// Rewrites every map section and file of ours from the saved choices.
     pub fn comps_apply(&self, st: &CompState) -> Result<()> {
         self.apply_pesdb(st)?;
+        self.apply_emblems(st)?;
         let content = self.content_dir()?;
         let ids = |f: &dyn Fn(&CompAssign) -> bool| -> BTreeSet<u32> { st.comps.iter().filter(|(_, a)| f(a)).map(|(i, _)| *i).collect() };
+        // the Sider maps use tournament ids: the ones of the competitions picked, and which Competition.bin id each belongs to
+        let table = self.comp_table(&BTreeSet::new())?;
+        let cid_of: BTreeMap<u32, u32> = table.iter().flat_map(|c| c.sider_ids.iter().map(move |t| (*t, c.id))).collect();
+        let sids = |f: &dyn Fn(&CompAssign) -> bool| -> BTreeSet<u32> { ids(f).iter().flat_map(|c| table.iter().find(|r| r.id == *c).map(|r| r.sider_ids.clone()).unwrap_or_default()).collect() };
         // stadiums (competitions + teams)
-        let want = ids(&|a| a.stadium.is_some());
+        let want = sids(&|a| a.stadium.is_some());
         self.write_map(&content.join("stadiums").join("map_competitions.txt"), "stadiums_map_competitions.txt", true, &want, &|id, base| {
-            let s = st.comps[&base].stadium.as_ref().unwrap();
+            let s = st.comps[&cid_of[&base]].stadium.as_ref().unwrap();
             format!("{id}, {}, {}, {}, , , ", s.id, sm::clean(&s.name), s.folder)
         })?;
         let want: BTreeSet<u32> = st.team_stadiums.keys().copied().collect();
@@ -318,28 +423,29 @@ impl Store {
             format!("{id}, {}, {}, {}", s.id, sm::clean(&s.name), s.folder)
         })?;
         // scoreboards, balls
-        let want = ids(&|a| a.scoreboard.is_some());
+        let want = sids(&|a| a.scoreboard.is_some());
         self.write_map(&content.join("scoreboards").join("map_competitions.txt"), "scoreboards_map_competitions.txt", true, &want, &|id, base| {
-            format!("{id}, {}", st.comps[&base].scoreboard.as_ref().unwrap())
+            format!("{id}, {}", st.comps[&cid_of[&base]].scoreboard.as_ref().unwrap())
         })?;
-        let want = ids(&|a| a.ball.is_some());
+        let want = sids(&|a| a.ball.is_some());
         self.write_map(&content.join("omb").join("map_competitions.txt"), "omb_map_competitions.txt", true, &want, &|id, base| {
-            let b = st.comps[&base].ball.as_ref().unwrap();
+            let b = st.comps[&cid_of[&base]].ball.as_ref().unwrap();
             format!("{id}, {}, {}, , , , ", b.id, b.folder)
         })?;
         // sleeve badges: content\SleeveBadge\KitCreator_<id>\badge\badge.ftex
-        let want = ids(&|a| a.badge);
+        let want_c = ids(&|a| a.badge);
+        let want = sids(&|a| a.badge);
         let sb = content.join("SleeveBadge");
         if sb.join("map.txt").exists() {
-            self.write_map(&sb.join("map.txt"), "SleeveBadge_map.txt", true, &want, &|id, base| format!("{id}, \"KitCreator_{base}\""))?;
+            self.write_map(&sb.join("map.txt"), "SleeveBadge_map.txt", true, &want, &|id, base| format!("{id}, \"KitCreator_{}\"", cid_of[&base]))?;
             if let Ok(rd) = fs::read_dir(&sb) {
                 for e in rd.flatten() {
                     let n = e.file_name().to_string_lossy().into_owned();
-                    if let Some(i) = n.strip_prefix("KitCreator_").and_then(|x| x.parse::<u32>().ok()) { if !want.contains(&i) { let _ = fs::remove_dir_all(e.path()); } }
+                    if let Some(i) = n.strip_prefix("KitCreator_").and_then(|x| x.parse::<u32>().ok()) { if !want_c.contains(&i) { let _ = fs::remove_dir_all(e.path()); } }
                 }
             }
             let fmt_dims = ["UCL", "eng1"].iter().find_map(|c| fs::read(sb.join(c).join("badge").join("badge.ftex")).ok().and_then(|b| ftex_info(&b).ok()));
-            for id in &want {
+            for id in &want_c {
                 let src = fs::read(self.comps_dir().join(format!("badge_{id}.png")))?;
                 let img = image::load_from_memory(&src)?.to_rgba8();
                 let (fmt, w, h) = fmt_dims.as_ref().map(|i| (i.format, i.width, i.height)).unwrap_or((TexFormat::Dxt5, 256, 256));
@@ -375,6 +481,7 @@ impl Store {
 
     /// Puts everything back as the game had it.
     pub fn comps_reset_all(&self) -> Result<()> {
+        for (id, e) in &self.comp_state().teams { if e.emblem { self.remove_emblem_files(*id); } }
         let st = CompState::default();
         self.comps_apply(&st)?;
         self.save_comp_state(&st)?;
@@ -390,7 +497,10 @@ impl Store {
             if a.logo { if let Ok(b) = fs::read(self.comps_dir().join(format!("logo_{id}.png"))) { files.push((format!("logo_{id}.png"), b)); } }
             if a.badge { if let Ok(b) = fs::read(self.comps_dir().join(format!("badge_{id}.png"))) { files.push((format!("badge_{id}.png"), b)); } }
         }
-        for (id, e) in &st.teams { if e.coach_photo { if let Ok(b) = fs::read(self.comps_dir().join(format!("coach_{id}.png"))) { files.push((format!("coach_{id}.png"), b)); } } }
+        for (id, e) in &st.teams {
+            if e.coach_photo { if let Ok(b) = fs::read(self.comps_dir().join(format!("coach_{id}.png"))) { files.push((format!("coach_{id}.png"), b)); } }
+            if e.emblem { if let Ok(b) = fs::read(self.comps_dir().join(format!("emblem_{id}.png"))) { files.push((format!("emblem_{id}.png"), b)); } }
+        }
         write_zip(&files)
     }
 
@@ -412,10 +522,11 @@ impl Store {
             }
         }
         for (id, e) in &inc.teams {
-            if !e.coach_photo { continue; }
-            let f = format!("coach_{id}.png");
-            let mut b = vec![];
-            if let Ok(mut zf) = z.by_name(&f) { zf.by_ref().take(16 << 20).read_to_end(&mut b)?; fs::write(self.comps_dir().join(&f), b)?; }
+            for (flag, f) in [(e.coach_photo, format!("coach_{id}.png")), (e.emblem, format!("emblem_{id}.png"))] {
+                if !flag { continue; }
+                let mut b = vec![];
+                if let Ok(mut zf) = z.by_name(&f) { zf.by_ref().take(16 << 20).read_to_end(&mut b)?; fs::write(self.comps_dir().join(&f), b)?; }
+            }
         }
         let content = self.content_dir()?;
         let have_st: BTreeSet<String> = sm::list_stadiums(&content).into_iter().map(|s| s.folder).collect();

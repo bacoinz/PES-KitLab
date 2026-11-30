@@ -845,3 +845,11 @@ input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1; }
 .comp-teams { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 6px; }
 .comp-team { display: flex; align-items: center; gap: 8px; background: var(--bg3); border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; cursor: pointer; color: var(--text); text-align: left; }
 .comp-team.active { border-color: var(--accent); }
+.comp-top { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; align-items: start; }
+.comp-team-panel { display: flex; flex-direction: column; gap: 10px; border-top: 1px solid var(--line); padding-top: 12px; }
+.comp-team-head { display: flex; align-items: center; gap: 8px; }
+.comp-team-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; align-items: start; }
+.comp-box { display: flex; flex-direction: column; gap: 6px; }
+.comp-coach { flex-direction: row; gap: 12px; align-items: flex-start; }
+.comp-colors { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; padding: 12px 14px; max-height: 64vh; overflow: auto; }
+.comp-colors-kit { display: flex; flex-direction: column; gap: 4px; }
