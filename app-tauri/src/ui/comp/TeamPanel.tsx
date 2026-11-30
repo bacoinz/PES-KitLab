@@ -70,9 +70,9 @@ export function TeamPanel({ cat, teamId, ver, busy, hasStadium, apply, stadium, 
   const [rq, setRq] = useState('')
   const [custom, setCustom] = useState('')
   const [pickSt, setPickSt] = useState(false)
-  const cfg = t.slots.find((s) => s.slot === 'p1')?.config
-  const cur1 = ed.color1 ?? cfg?.UniColor_Color1 ?? '#ffffff'
-  const cur2 = ed.color2 ?? cfg?.UniColor_Color2 ?? '#000000'
+  const gameCols = cat.teamColors[teamId]
+  const cur1 = ed.color1 ?? gameCols?.[0] ?? '#ffffff'
+  const cur2 = ed.color2 ?? gameCols?.[1] ?? '#000000'
   const [c1, setC1] = useState(cur1)
   const [c2, setC2] = useState(cur2)
   useEffect(() => { setC1(cur1); setC2(cur2) }, [teamId, cur1, cur2])

@@ -178,4 +178,5 @@ export interface CompCatalog {
   coaches: [number, string][]
   teamCoach: Record<number, number>
   rivals: Record<number, number[]>
+  teamColors: Record<number, [string, string]>
 }

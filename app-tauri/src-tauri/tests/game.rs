@@ -418,29 +418,23 @@ fn competitions_catalog_and_apply() {
     }
     assert!(sider.join("livecpk/KitCreator/common/render/symbol/coach/coach_200192.png").exists());
     assert!(store.comp_catalog(&(0..200000).collect(), &Default::default()).unwrap().coaches.iter().any(|c| c.0 == 200_192));
-    // team colours: UniColor_Color1/2 of the main kit's config.txt, put back on reset
-    let kdir = sider.join("content/kits/FakeColors/p1");
-    fs::create_dir_all(&kdir).unwrap();
-    fs::write(kdir.join("config.txt"), "ShirtModel=144
-UniColor_Color1=#111111 ; one
-").unwrap();
-    let mp = sider.join("content/kits/map.txt");
-    fs::write(&mp, format!("{}
-99999, \"FakeColors\"
-", fs::read_to_string(&mp).unwrap())).unwrap();
-    store.comp_team_set(99999, &serde_json::json!({ "color1": "#ff0000", "color2": "#00ff00" })).unwrap();
-    let cfg = fs::read_to_string(kdir.join("config.txt")).unwrap();
-    assert!(cfg.contains("UniColor_Color1=#ff0000") && cfg.contains("UniColor_Color2=#00ff00") && cfg.contains("; one"), "{cfg}");
-    store.comp_team_set(99999, &serde_json::json!({ "reset": true })).unwrap();
-    let cfg = fs::read_to_string(kdir.join("config.txt")).unwrap();
-    assert!(cfg.contains("UniColor_Color1=#111111") && cfg.contains("UniColor_Color2=#000000"), "{cfg}");
-    assert!(store.comp_team_set(98888, &serde_json::json!({ "color1": "#ff0000" })).is_err());
+    // team colours: first two colours of the main kit in a copy of UniformParameter.bin
+    let cols0 = store.comp_catalog(&(0..200000).collect(), &Default::default()).unwrap().team_colors;
+    assert_eq!(cols0[&191], ["#cf3030".to_string(), "#d7d7d7".to_string()], "Benfica red / white");
+    assert_eq!(cols0[&193], ["#1b603c".to_string(), "#d7d7d7".to_string()], "Sporting green / white");
+    store.comp_team_set(193, &serde_json::json!({ "color1": "#ff0000", "color2": "#00ff00" })).unwrap();
+    let after = store.comp_catalog(&(0..200000).collect(), &Default::default()).unwrap().team_colors;
+    assert_eq!(after[&193], ["#ff0000".to_string(), "#00ff00".to_string()]);
+    assert_eq!(after[&191], cols0[&191]);
+    store.comp_team_set(193, &serde_json::json!({ "reset": true })).unwrap();
+    assert_eq!(store.comp_catalog(&(0..200000).collect(), &Default::default()).unwrap().team_colors[&193], cols0[&193]);
     // pack round trip
     let pack = store.comp_pack().unwrap();
     store.comps_reset_all().unwrap();
     for (m, b) in maps.iter().zip(&before) { assert_eq!(&norm(m), b, "{m} restored"); }
     assert!(!sider.join("livecpk/KitCreator/common/render/symbol/emblemLc/emb_0002_ll.png").exists());
     assert!(!sider.join("livecpk/KitCreator/common/render/symbol/flag/e_000191_r_ll.png").exists());
+    assert!(!sider.join("livecpk/KitCreator/common/character0/model/character/uniform/team/UniformParameter.bin").exists());
     assert!(!sider.join("livecpk/KitCreator/common/etc/pesdb/Team.bin").exists() && !sider.join("livecpk/KitCreator/common/render/symbol/coach/coach_200192.png").exists());
     store.comp_unpack(&pack).unwrap();
     assert!(norm("scoreboards/map_competitions.txt").contains("2, UCL2"));

@@ -97,6 +97,41 @@ pub fn set_rivals(raw: &mut Vec<u8>, team: u32, rivals: &[u32]) {
     *raw = out;
 }
 
+/// UniformParameter.bin: a table of (offset, size, id) triples from byte 8 lists the kit rows; a row has the kit name (`u0193p1`) at byte 40
+/// and the kit's colours as RGB bytes from byte 4: the first two are the team's two colours in the game's team editor (checked on
+/// Benfica red/white, Sporting green/white, Juventus white/black, Barcelona garnet/blue).
+fn uniform_rows(b: &[u8]) -> Vec<(usize, usize)> {
+    let rd = |o: usize| b.get(o..o + 4).map(|x| u32::from_le_bytes(x.try_into().unwrap()) as usize);
+    let (mut i, mut start, mut out) = (0, b.len(), vec![]);
+    while 8 + i * 12 + 12 <= start {
+        let (Some(o), Some(s)) = (rd(8 + i * 12), rd(12 + i * 12)) else { break };
+        if s == 0 || s > 200 || o + s > b.len() { break; }
+        start = start.min(o);
+        out.push((o, s));
+        i += 1;
+    }
+    out
+}
+fn uniform_row(b: &[u8], kit: &str) -> Option<(usize, usize)> {
+    uniform_rows(b).into_iter().find(|&(o, s)| s > 48 && b[o + 40..o + s.min(56)].split(|&c| c == 0).next().map(|n| n == kit.as_bytes()).unwrap_or(false))
+}
+pub fn uniform_colors(b: &[u8], kit: &str) -> Option<([u8; 3], [u8; 3])> {
+    let (o, _) = uniform_row(b, kit)?;
+    Some((b[o + 4..o + 7].try_into().ok()?, b[o + 7..o + 10].try_into().ok()?))
+}
+pub fn set_uniform_colors(b: &mut [u8], kit: &str, c1: Option<[u8; 3]>, c2: Option<[u8; 3]>) -> bool {
+    let Some((o, _)) = uniform_row(b, kit) else { return false };
+    if let Some(c) = c1 { b[o + 4..o + 7].copy_from_slice(&c); }
+    if let Some(c) = c2 { b[o + 7..o + 10].copy_from_slice(&c); }
+    true
+}
+pub fn hex_rgb(h: &str) -> Option<[u8; 3]> {
+    let h = h.trim().trim_start_matches('#');
+    if h.len() != 6 { return None; }
+    Some([u8::from_str_radix(&h[0..2], 16).ok()?, u8::from_str_radix(&h[2..4], 16).ok()?, u8::from_str_radix(&h[4..6], 16).ok()?])
+}
+pub fn rgb_hex(c: [u8; 3]) -> String { format!("#{:02x}{:02x}{:02x}", c[0], c[1], c[2]) }
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -121,6 +156,19 @@ mod tests {
         let long = "é".repeat(60);
         set_team(&mut raw, 1, Some(&long), None, None);
         assert!(team_rows(&raw)[0].name.chars().all(|c| c == 'é') && raw[NAME_OFF + NAME_LEN - 1] == 0);
+    }
+    #[test]
+    fn uniform_colours() {
+        let mut b = vec![0u8; 8 + 12 + 120];
+        let (o, sz) = (20usize, 120usize);
+        b[8..12].copy_from_slice(&(o as u32).to_le_bytes());
+        b[12..16].copy_from_slice(&(sz as u32).to_le_bytes());
+        b[o + 4..o + 10].copy_from_slice(&[1, 2, 3, 4, 5, 6]);
+        b[o + 40..o + 47].copy_from_slice(b"u0193p1");
+        assert_eq!(uniform_colors(&b, "u0193p1"), Some(([1, 2, 3], [4, 5, 6])));
+        assert!(set_uniform_colors(&mut b, "u0193p1", hex_rgb("#ff0000"), None) && !set_uniform_colors(&mut b, "u0001p1", None, None));
+        assert_eq!(uniform_colors(&b, "u0193p1"), Some(([255, 0, 0], [4, 5, 6])));
+        assert_eq!(rgb_hex([255, 0, 16]), "#ff0010");
     }
     #[test]
     fn wesys_roundtrip() {
