@@ -51,14 +51,15 @@ export function useKitRender({ kit, project, notify, mode, showNames, showFabric
 
   // the competition badge of the kit (SleeveBadge\<competition>), drawn on the sleeves of the preview where config.txt puts it
   const [badge, setBadge] = useState<OffscreenCanvas | undefined>(undefined)
-  const comp = kit?.competition
+  const comp = kit?.competition, teamId = project?.teamId
   useEffect(() => {
     setBadge(undefined)
-    if (!comp) return
+    if (!comp && (teamId === undefined || teamId < 0)) return
     let alive = true
-    window.kc.readCompBadge(comp).then((img) => { if (alive && img) setBadge(rgbaToCanvas(img)) }).catch(() => undefined)
+    // the kit's own competition, else the one the team plays in
+    ;(comp ? Promise.resolve(comp) : window.kc.teamBadge(teamId!)).then((code) => (code ? window.kc.readCompBadge(code) : null)).then((img) => { if (alive && img) setBadge(rgbaToCanvas(img)) }).catch(() => undefined)
     return () => { alive = false }
-  }, [comp])
+  }, [comp, teamId])
 
   // preview name / numbers: a transparent overlay, rebuilt only when they change
   const ovSeq = useRef(0)

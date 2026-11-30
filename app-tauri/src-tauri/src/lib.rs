@@ -743,6 +743,24 @@ async fn read_comp_badge(app: AppHandle, code: String) -> R<Response> {
         Ok(rgba_response(img.width, img.height, img.data))
     }).await
 }
+/// The sleeve badge folder of the competition a team plays in: its country's league in the SleeveBadge table (first division = the league entry,
+/// second = the one ending in 2), only when the game has the badge file. None for lower divisions and teams without a league.
+#[tauri::command]
+async fn team_badge(app: AppHandle, team_id: u32) -> R<Option<String>> {
+    blocking(move || {
+        let st = app.state::<AppState>();
+        let found = { let g = st.teams.lock().unwrap(); g.iter().find(|t| t.id == team_id).cloned() };
+        let Some(t) = found else { return Ok(None) };
+        let Some(tier) = t.tier else { return Ok(None) };
+        let comps = || crate::game::competitions::COMPS.iter().filter(|c| c.group == t.country);
+        let code = match tier { 1 => comps().next(), 2 => comps().find(|c| c.code.ends_with('2')), _ => None };
+        let Some(code) = code.map(|c| c.code) else { return Ok(None) };
+        let gi = st.gi().map_err(e2s)?;
+        let Some(kr) = gi.read().unwrap().paths.kits_root.clone() else { return Ok(None) };
+        let ok = kr.parent().unwrap_or(&kr).join("SleeveBadge").join(code).join("badge").join("badge.ftex").exists();
+        Ok(ok.then(|| code.to_string()))
+    }).await
+}
 #[tauri::command]
 async fn map_folders(app: AppHandle, maps: Vec<FolderMap>) -> R<Vec<String>> {
     blocking(move || Ok(app.state::<AppState>().store()?.map_folders(&maps))).await
@@ -985,7 +1003,7 @@ pub fn run() {
             get_settings, get_version, check_update, install_update, save_settings, pick_folder, export_kitserver, pick_files, save_file, open_game, list_teams, read_kit_texture,
             read_emblem, read_model, list_collars, list_number_sets, read_file, list_fonts, user_font_files, decode_image_file, fetch_url, list_library, list_textures, export_team,
             restore_original, list_snapshots, save_snapshot, rename_snapshot, delete_snapshot, activate_snapshot, load_snapshot_project,
-            export_snapshot_zip, list_stored_teams, read_stored_kit, remap_teams, list_map_lines, list_kit_folders, read_comp_badge, read_referee_folder, list_comp_groups, check_kits, read_folder_kit, map_folders, backup_original_zip, open_path, save_draft, load_draft, delete_draft, list_drafts, launch_game, save_user_template, export_kitlab, read_kitlab, analyze_texture, vectorize_mask, list_user_templates, delete_user_template, save_user_layers, list_user_layers, delete_user_layers, list_template_images, template_dir_path, screen_pixel, licence_hint,
+            export_snapshot_zip, list_stored_teams, read_stored_kit, remap_teams, list_map_lines, list_kit_folders, read_comp_badge, team_badge, read_referee_folder, list_comp_groups, check_kits, read_folder_kit, map_folders, backup_original_zip, open_path, save_draft, load_draft, delete_draft, list_drafts, launch_game, save_user_template, export_kitlab, read_kitlab, analyze_texture, vectorize_mask, list_user_templates, delete_user_template, save_user_layers, list_user_layers, delete_user_layers, list_template_images, template_dir_path, screen_pixel, licence_hint,
             script_result
         ])
         .setup(|app| {
