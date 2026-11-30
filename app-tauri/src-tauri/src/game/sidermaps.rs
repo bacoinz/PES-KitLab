@@ -262,6 +262,21 @@ pub fn stadium_teams(content: &Path) -> std::collections::HashMap<String, Vec<u3
     out
 }
 
+/// The badge file of a SleeveBadge folder: most hold `badge.ftex`, some (mls, bel, tur, KSA) only `badge-left.ftex` / `badge-right.ftex`.
+pub fn badge_file(folder: &Path) -> Option<PathBuf> {
+    ["badge.ftex", "badge-left.ftex", "badge-right.ftex"].iter().map(|n| folder.join("badge").join(n)).find(|p| p.exists())
+}
+
+/// SleeveBadge folder of a Sider tournament id (map.txt, last row wins).
+pub fn badge_folder(content: &Path, tid: u32) -> Option<String> {
+    let text = read_or_empty(&content.join("SleeveBadge").join("map.txt"));
+    text.lines().filter_map(|l| {
+        let l = l.split('#').next()?;
+        let (a, b) = l.split_once(',')?;
+        (a.trim().trim_start_matches('\u{feff}').parse::<u32>().ok()? == tid).then(|| b.trim().trim_matches('"').to_string())
+    }).last()
+}
+
 pub fn read_or_empty(p: &Path) -> String { read_text(p).unwrap_or_default() }
 
 #[cfg(test)]

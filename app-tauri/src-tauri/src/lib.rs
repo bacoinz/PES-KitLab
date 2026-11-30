@@ -738,7 +738,7 @@ async fn read_comp_badge(app: AppHandle, code: String) -> R<Response> {
     blocking(move || {
         if code.is_empty() || !code.chars().all(|c| c.is_alphanumeric() || c == '_' || c == '-') { return Ok(Response::new(vec![])); }
         let Some(kr) = app.state::<AppState>().gi().ok().and_then(|g| g.read().unwrap().paths.kits_root.clone()) else { return Ok(Response::new(vec![])) };
-        let p = kr.parent().unwrap_or(&kr).join("SleeveBadge").join(&code).join("badge").join("badge.ftex");
+        let Some(p) = crate::game::sidermaps::badge_file(&kr.parent().unwrap_or(&kr).join("SleeveBadge").join(&code)) else { return Ok(Response::new(vec![])) };
         let Some(b) = std::fs::read(&p).ok() else { return Ok(Response::new(vec![])) };
         let img = decode_ftex(&b, 0).map_err(e2s)?;
         Ok(rgba_response(img.width, img.height, img.data))
@@ -758,7 +758,7 @@ async fn team_badge(app: AppHandle, team_id: u32) -> R<Option<String>> {
         let Some(code) = code.map(|c| c.code) else { return Ok(None) };
         let gi = st.gi().map_err(e2s)?;
         let Some(kr) = gi.read().unwrap().paths.kits_root.clone() else { return Ok(None) };
-        let ok = kr.parent().unwrap_or(&kr).join("SleeveBadge").join(code).join("badge").join("badge.ftex").exists();
+        let ok = crate::game::sidermaps::badge_file(&kr.parent().unwrap_or(&kr).join("SleeveBadge").join(code)).is_some();
         Ok(ok.then(|| code.to_string()))
     }).await
 }
@@ -784,7 +784,7 @@ async fn list_badge_comps(app: AppHandle, team_id: u32) -> R<Vec<BadgeComp>> {
             match code { "UCL" | "UEL" | "USC" => Some(EUROPE), "lib" => Some(SOUTH), "ACL" => Some(ASIA_OCEANIA), _ => None }
         };
         Ok(COMPS.iter()
-            .filter(|c| base.join(c.code).join("badge").join("badge.ftex").exists())
+            .filter(|c| crate::game::sidermaps::badge_file(&base.join(c.code)).is_some())
             .filter(|c| match c.group {
                 g if g == INTL_NATIONAL => national,
                 g if g == INTL_CLUBS => of(c.code).map_or(true, |k| cont.map_or(true, |x| x == k)),

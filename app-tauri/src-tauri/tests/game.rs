@@ -366,6 +366,8 @@ fn competitions_catalog_and_apply() {
     assert!(by(9).sider_ids.contains(&17) && by(9).name == "Premier League");
     assert!(by(45).name == "Jogos de preparação" && by(45).sider_ids.contains(&56));
     assert!(cat.stadiums.len() > 50 && cat.scoreboards.len() > 20 && !cat.balls.is_empty());
+    for id in [40u32, 111, 119, 139, 29, 130] { assert!(real.comp_preview("logo", &id.to_string()).unwrap().is_some(), "logo {id}"); }
+    for id in [40u32, 111, 119, 139, 2, 9] { assert!(real.comp_preview("badge", &id.to_string()).unwrap().is_some(), "badge {id}"); }
     assert!(real.comp_preview("stadium", &cat.stadiums[0].folder).unwrap().is_some());
 
     // scratch copy: pick things, check the maps, reset, maps are as before

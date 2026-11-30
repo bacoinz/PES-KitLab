@@ -289,20 +289,20 @@ impl Store {
                 let id: u32 = key.parse()?;
                 let ours = self.comps_dir().join(format!("logo_{id}.png"));
                 if ours.exists() { Some(png_url(&fs::read(ours)?)) } else {
-                    self.gi.read().unwrap().read(&format!("common/render/symbol/emblemLc/emb_{id:04}_l.png")).map(|b| png_url(&b))
+                    let g = self.gi.read().unwrap();
+                    ["_ll", "_l", "_b_ll", "_b_l", "_w_ll", "_w_l"].iter().find_map(|s| g.read(&format!("common/render/symbol/emblemLc/emb_{id:04}{s}.png"))).map(|b| png_url(&b))
                 }
             }
             "badge" => {
                 let id: u32 = key.parse()?;
                 let ours = self.comps_dir().join(format!("badge_{id}.png"));
                 if ours.exists() { return Ok(Some(png_url(&fs::read(ours)?))); }
-                let known = crate::game::kitserver::comp_groups_known(&content);
                 let table = self.comp_table(&BTreeSet::new())?;
-                let Some(t) = table.iter().find(|r| r.id == id).and_then(|r| r.sider_ids.first().copied()) else { return Ok(None) };
-                let Some(code) = known.iter().find(|(_, v)| v.contains(&t)).map(|(k, _)| k.clone()) else { return Ok(None) };
-                match fs::read(content.join("SleeveBadge").join(&code).join("badge").join("badge.ftex")) {
-                    Ok(b) => { let d = decode_ftex(&b, 0)?; Some(png_url(&thumb_png(d.data, d.width, d.height, 256)?)) }
-                    Err(_) => None,
+                let Some(row) = table.iter().find(|r| r.id == id) else { return Ok(None) };
+                let file = row.sider_ids.iter().find_map(|t| sm::badge_folder(&content, *t).and_then(|f| sm::badge_file(&content.join("SleeveBadge").join(f))));
+                match file.and_then(|f| fs::read(f).ok()) {
+                    Some(b) => { let d = decode_ftex(&b, 0)?; Some(png_url(&thumb_png(d.data, d.width, d.height, 256)?)) }
+                    None => None,
                 }
             }
             _ => None,
