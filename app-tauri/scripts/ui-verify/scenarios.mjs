@@ -504,6 +504,34 @@ return 'pause screens '+btns.length+' first '+btns[0]+' | crest switch '+crest+'
   ],
   // Scoreboards tab, editing: copies ARG to KitCreator_uitest (the runner's caller deletes it afterwards), moves a plate, recolours it, edits a shape,
   // checks the game's own pack refuses writes, then looks for the editors in the UI. Nothing of the game's own packs changes.
+  // "Cenários do jogo": every scenario and view draws its layers over the game screenshot; shots of the live game, the pause menu and the line-up
+  scoreboardScenarios: () => [
+    step(`${OPEN}
+window.__kc.getState().setView('scoreboards'); await W(2500)
+const b=Array.from(document.querySelectorAll('.leagues .league')).find(x=>x.title==='ARG'); b.click()
+await until(()=>!!document.querySelector('.sb-scene')&&document.querySelector('.sb-scene').naturalWidth>0,60000); await W(500)
+const tb=Array.from(document.querySelectorAll('button')).find(x=>x.textContent.includes('Cenários do jogo')); tb.click(); await W(500)
+const btn=(t)=>Array.from(document.querySelectorAll('.sb-files button')).filter(x=>x.textContent.trim()===t).pop()
+const out=[]
+for(const sc of ['Jogo','Marcador depois do golo','Entrada em campo','Menu de pausa','Penáltis','Resultado final','Plano de jogo']){
+  const bb=btn(sc); if(!bb){ out.push(sc+' MISSING'); continue } bb.click(); await W(600)
+  out.push(sc+' layers '+document.querySelectorAll('.sb-sc-layer').length)
+}
+return out.join(' | ')`, 500),
+    step(`const btn=(t)=>Array.from(document.querySelectorAll('.sb-files button')).filter(x=>x.textContent.trim()===t).pop()
+btn('Jogo').click(); await until(()=>document.querySelectorAll('.sb-sc-layer').length>=1,30000); await W(1200); return 'jogo layers '+document.querySelectorAll('.sb-sc-layer').length+' shot '+!!document.querySelector('.sb-sc-shot')`, 500),
+    { wait: 300, shot: 'scenario-game.png' },
+    step(`const btn=(t)=>Array.from(document.querySelectorAll('.sb-files button')).filter(x=>x.textContent.trim()===t).pop()
+btn('Menu de pausa').click(); await until(()=>document.querySelectorAll('.sb-sc-layer').length>=3,60000); await W(1500); return 'pausa layers '+document.querySelectorAll('.sb-sc-layer').length`, 500),
+    { wait: 300, shot: 'scenario-pause.png' },
+    step(`const btn=(t)=>Array.from(document.querySelectorAll('.sb-files button')).filter(x=>x.textContent.trim()===t).pop()
+btn('Entrada em campo').click(); await W(500); const lh=btn('Formação (casa)'); lh.click(); await until(()=>document.querySelectorAll('.sb-sc-layer').length>=1,60000); await W(1500)
+const hide=Array.from(document.querySelectorAll('label')).find(x=>x.textContent.includes('Mostrar a imagem do jogo')).querySelector('input'); hide.click(); await W(400)
+return 'formacao layers '+document.querySelectorAll('.sb-sc-layer').length+' shot hidden '+!document.querySelector('.sb-sc-shot')`, 500),
+    { wait: 300, shot: 'scenario-formation-noshot.png' },
+    step(`return 'errors '+JSON.stringify(window.__errs)`),
+    { quit: true }
+  ],
   scoreboardEdit: () => [
     step(`${OPEN}\nwindow.__kc.getState().setView('scoreboards'); await W(1500); return 'view '+window.__kc.getState().view`, 500),
     step(`const out=[]; const own='KitCreator_uitest'; const rel='licence/game2dPes.bin'

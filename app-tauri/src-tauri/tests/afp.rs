@@ -310,7 +310,7 @@ fn dump_arg_scenes() {
         for s in &all {
             let r = render_scenes(a, &[s], &cfg, &others).unwrap();
             save(&s.name, &r);
-            println!("{} {}x{} missing {:?}", s.name, r.image.width, r.image.height, r.missing);
+            println!("{} {} {}x{} origin {:.1},{:.1} missing {:?}", rels[idx], s.name, r.image.width, r.image.height, r.origin.0, r.origin.1, r.missing);
         }
         // the pause menu is composed from three scenes
         if let (Some(i), Some(p), Some(b)) = (all.iter().find(|s| s.name == "pauseMenuInfo"), all.iter().find(|s| s.name == "pauseMenu_teamRecord"), all.iter().find(|s| s.name == "pauseMenuSelect4")) {

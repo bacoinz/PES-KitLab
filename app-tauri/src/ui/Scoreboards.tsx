@@ -11,6 +11,7 @@ import { askPrompt } from './dialogs'
 import { Section } from './common'
 import { PlateDrag, PlateEditor, ShapeEditor } from './ScoreboardEdit'
 import { SceneView } from './ScoreboardScene'
+import { ScenarioView } from './ScoreboardScenarios'
 import { fileName } from './sbNames'
 
 const OWN = 'KitCreator_'
@@ -35,7 +36,7 @@ export function Scoreboards(): JSX.Element {
   const [img, setImg] = useState<string | null>(null)
   const [selUv, setSelUv] = useState<number | null>(null)
   const [showUvs, setShowUvs] = useState(true)
-  const [mode, setMode] = useState<'cena' | 'textura'>('cena')
+  const [mode, setMode] = useState<'cena' | 'cenario' | 'textura'>('cena')
   const [shapeSel, setShapeSel] = useState<number | null>(null)
   const [draft, setDraft] = useState<[number, number, number, number] | null>(null) // rectangle being typed for the selected plate
   const [busy, setBusy] = useState(false)
@@ -255,11 +256,13 @@ export function Scoreboards(): JSX.Element {
             {insp && insp.scenes.length > 0 && insp.textures.length > 0 && (
               <div className="sb-files">
                 <button className={'btn small' + (mode === 'cena' ? ' primary' : ' ghost')} onClick={() => setMode('cena')}>Ecrãs</button>
+                <button className={'btn small' + (mode === 'cenario' ? ' primary' : ' ghost')} onClick={() => setMode('cenario')}>Cenários do jogo</button>
                 <button className={'btn small' + (mode === 'textura' ? ' primary' : ' ghost')} onClick={() => setMode('textura')}>Texturas e placas</button>
               </div>
             )}
             {insp && mode === 'cena' && insp.scenes.length > 0 && folder && rel && <SceneView folder={folder} rel={rel} scenes={insp.scenes} />}
-            {insp && (mode === 'textura' || !insp.scenes.length) && insp.textures.length > 0 && (
+            {mode === 'cenario' && folder && <ScenarioView folder={folder} />}
+            {insp && mode !== 'cenario' && (mode === 'textura' || !insp.scenes.length) && insp.textures.length > 0 && (
               <div className="sb-files">
                 {insp.textures.map((x) => (
                   <button key={x.index} className={'btn small' + (tex === x.index ? ' primary' : ' ghost')} onClick={() => { setTex(x.index); setSelUv(null) }}>
@@ -269,7 +272,7 @@ export function Scoreboards(): JSX.Element {
                 <label className="small muted" style={{ marginLeft: 'auto' }}><input type="checkbox" checked={showUvs} onChange={(e) => setShowUvs(e.target.checked)} /> Mostrar placas</label>
               </div>
             )}
-            {(mode === 'textura' || !insp?.scenes.length) && <div className="sb-stage">
+            {(mode === 'textura' || (mode !== 'cenario' && !insp?.scenes.length)) && <div className="sb-stage">
               <div className="sb-view checker-bg">
                 {t && (
                   <div className="sb-frame" style={{ aspectRatio: `${t.width} / ${t.height}` }}>

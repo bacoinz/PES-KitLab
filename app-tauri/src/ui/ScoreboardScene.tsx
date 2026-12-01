@@ -21,6 +21,36 @@ function withComposed(scenes: SbScene[]): SbScene[] {
   return [...comp, ...scenes]
 }
 
+/** Sample texts for the named boxes of a rendered scene: the instances that are visible use the list of their name in order; a box already used by another instance is skipped. */
+export function sceneTexts(view: SbSceneView | null): { b: SbSceneView['boxes'][number]; text: string }[] {
+  if (!view) return []
+  const count = new Map<string, number>(), used = new Set<string>()
+  return view.boxes.flatMap((b) => {
+    const key = `${b.scene}:${b.name}`
+    const list = SAMPLE[key] ?? SAMPLE[b.name]
+    if (!list) return []
+    const k = count.get(key) ?? 0
+    count.set(key, k + 1)
+    const at = [b.x, b.y, b.w, b.h].map(Math.round).join(',')
+    if (used.has(at)) return []
+    used.add(at)
+    return [{ b, text: list[k % list.length] }]
+  })
+}
+
+/** The texts over the image of a scene: positioned in percent of the image, sized with the width of the box that holds it (`.sb-scenebox`). */
+export function TextLayer({ view, texts }: { view: SbSceneView; texts: ReturnType<typeof sceneTexts> }): JSX.Element {
+  return (
+    <>
+      {texts.map(({ b, text }, i) => (
+        <span key={i} className={'sb-txt' + (DARK.has(b.name) ? ' dark' : '') + (STYLE[b.name]?.left ? ' left' : '')}
+          style={{ left: `${((view.originX + b.x * view.scale) / view.width) * 100}%`, top: `${((view.originY + b.y * view.scale) / view.height) * 100}%`, width: `${((b.w * view.scale) / view.width) * 100}%`, height: `${((b.h * view.scale) / view.height) * 100}%`,
+                   fontSize: `${(((b.h * 0.56 * view.scale) / view.width) * 100).toFixed(3)}cqw`, lineHeight: 1.15, color: STYLE[b.name]?.color }}>{text}</span>
+      ))}
+    </>
+  )
+}
+
 export function SceneView({ folder, rel, scenes: raw }: { folder: string; rel: string; scenes: SbScene[] }): JSX.Element {
   const { notify, teams } = useApp()
   const scenes = useMemo(() => withComposed(raw), [raw])
@@ -54,22 +84,7 @@ export function SceneView({ folder, rel, scenes: raw }: { folder: string; rel: s
   }, [folder, rel, scene, key, withCrests, sample])
 
   const slots = view ? [...new Set(view.slots.map((s) => s.name))] : []
-  // sample texts: the instances that are visible use the list of their name in order; a box already used by another instance is skipped
-  const texts = useMemo(() => {
-    if (!view) return []
-    const count = new Map<string, number>(), used = new Set<string>()
-    return view.boxes.flatMap((b) => {
-      const key = `${b.scene}:${b.name}`
-      const list = SAMPLE[key] ?? SAMPLE[b.name]
-      if (!list) return []
-      const k = count.get(key) ?? 0
-      count.set(key, k + 1)
-      const at = [b.x, b.y, b.w, b.h].map(Math.round).join(',')
-      if (used.has(at)) return []
-      used.add(at)
-      return [{ b, text: list[k % list.length] }]
-    })
-  }, [view])
+  const texts = useMemo(() => sceneTexts(view), [view])
   return (
     <>
       <div className="sb-files">
@@ -82,11 +97,7 @@ export function SceneView({ folder, rel, scenes: raw }: { folder: string; rel: s
           {view ? (
             <div className="sb-scenebox" style={{ width: view.width, opacity: loading ? 0.6 : 1 }}>
               <img className="sb-scene" src={view.image} alt="" draggable={false} />
-              {withText && texts.map(({ b, text }, i) => (
-                <span key={i} className={'sb-txt' + (DARK.has(b.name) ? ' dark' : '') + (STYLE[b.name]?.left ? ' left' : '')}
-                  style={{ left: `${((view.originX + b.x * view.scale) / view.width) * 100}%`, top: `${((view.originY + b.y * view.scale) / view.height) * 100}%`, width: `${((b.w * view.scale) / view.width) * 100}%`, height: `${((b.h * view.scale) / view.height) * 100}%`,
-                           fontSize: `${(((b.h * 0.56 * view.scale) / view.width) * 100).toFixed(3)}cqw`, lineHeight: 1.15, color: STYLE[b.name]?.color }}>{text}</span>
-              ))}
+              {withText && view && <TextLayer view={view} texts={texts} />}
             </div>
           ) : <div className="muted sb-wait">A carregar…</div>}
         </div>

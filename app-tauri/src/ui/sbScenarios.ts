@@ -1,0 +1,115 @@
+/**
+ * The in-match screens of the "Cenários" mode: each view is a screenshot of the game (public/scenarios, 1920×1080) and the screen
+ * elements of the pack with the stage position (px of the 1920×1080 screen) where the game puts the scene's origin. The positions were
+ * measured against the screenshots; the pause menu, line-ups, kick-off card, results and the other full-screen scenes sit at 0,0.
+ */
+export interface ScLayer {
+  id: string
+  label: string
+  file: string // file of the pack, relative to common/menu
+  scene: string
+  x: number
+  y: number
+  on?: boolean // default: on
+  exclusive?: string // layers of the same group are shown one at a time
+  pick?: string[] | '*' // state groups of the scene the user can choose ('*' = all)
+  states?: Record<string, string>
+}
+export interface ScView { id: string; name: string; shot: string; layers: ScLayer[]; note?: string }
+export interface Scenario { id: string; name: string; views: ScView[] }
+
+const G2D = 'general/game2d.bin'
+const PES = 'licence/game2dPes.bin'
+const ENTER = 'licence/game2dPesEnter.bin'
+const PAUSE = 'general/pauseMenu.bin'
+const shot = (n: string): string => `scenarios/${n}.jpg`
+
+/** Notice under the live scoreboard (card, goal, substitution, stats): the game shows one at a time. */
+const indicator = (): ScLayer[] => [
+  { id: 'card', label: 'Cartão', file: PES, scene: 'game2d_card', x: 99, y: 140, exclusive: 'ind', pick: '*' },
+  { id: 'goal', label: 'Golo', file: PES, scene: 'game2d_goal', x: 99, y: 140, on: false, exclusive: 'ind', pick: '*' },
+  { id: 'sub', label: 'Substituição', file: PES, scene: 'game2d_memberChange', x: 99, y: 140, on: false, exclusive: 'ind', pick: '*' },
+  { id: 'stats', label: 'Estatísticas', file: PES, scene: 'game2d_stats', x: 99, y: 140, on: false, exclusive: 'ind', pick: '*' },
+]
+const plates = (): ScLayer[] => [
+  { id: 'plateL', label: 'Jogador (esquerda)', file: G2D, scene: 'game2d_namePlateLeft', x: 101, y: 886 },
+  { id: 'plateR', label: 'Jogador (direita)', file: G2D, scene: 'game2d_namePlateRight', x: 1222, y: 886 },
+  { id: 'rader', label: 'Radar', file: G2D, scene: 'game2d_rader', x: 825, y: 810 },
+]
+const pausePage = (scene: string, label: string): ScLayer[] => [
+  { id: 'info', label: 'Cabeçalho (equipas e resultado)', file: PAUSE, scene: 'pauseMenuInfo', x: 0, y: 0, pick: '*' },
+  { id: 'page', label: label, file: PAUSE, scene: scene, x: 0, y: 0 },
+  { id: 'sel', label: 'Botões do menu', file: PAUSE, scene: 'pauseMenuSelect4', x: 0, y: 0, pick: '*' },
+]
+
+export const SCENARIOS: Scenario[] = [
+  {
+    id: 'game', name: 'Jogo',
+    views: [{
+      id: 'live', name: 'Marcador e avisos', shot: shot('game-live'),
+      layers: [
+        { id: 'score', label: 'Marcador', file: PES, scene: 'game2d_score', x: 95, y: 50, pick: '*' },
+        ...indicator(),
+        ...plates().map((l) => ({ ...l, on: false })),
+      ],
+      note: 'O logo da TV (canto superior direito) não é uma peça do pack: vem do servidor de scoreboards.',
+    }],
+  },
+  {
+    id: 'goal', name: 'Marcador depois do golo',
+    views: [{ id: 'goal', name: 'Barra do golo', shot: shot('goal-bar'), layers: [{ id: 'bar', label: 'Barra', file: PES, scene: 'game2d_scoreDemo', x: 192, y: 806, pick: '*' }] }],
+  },
+  {
+    id: 'enter', name: 'Entrada em campo',
+    views: [
+      { id: 'home', name: 'Formação (casa)', shot: shot('formation-home'), layers: [{ id: 'form', label: 'Formação e suplentes', file: ENTER, scene: 'game2d_memberFormation', x: 0, y: 0, pick: '*' }] },
+      { id: 'away', name: 'Formação (fora)', shot: shot('formation-away'), layers: [{ id: 'form', label: 'Formação e suplentes', file: ENTER, scene: 'game2d_memberFormation', x: 0, y: 0, pick: '*' }] },
+      {
+        id: 'ref', name: 'Cartão do árbitro', shot: shot('referee'),
+        layers: [{ id: 'ref', label: 'Árbitro e assistentes', file: ENTER, scene: 'game2d_commentary', x: -664, y: 729 }],
+        note: 'Posição aproximada (alinhada pelos textos): o painel do árbitro não tem cor de fundo na pré-visualização.',
+      },
+      { id: 'start', name: 'Início do jogo', shot: shot('match-card'), layers: [{ id: 'card', label: 'Cartão das equipas', file: ENTER, scene: 'game2d_matchCard', x: 0, y: 0, pick: '*' }] },
+    ],
+  },
+  {
+    id: 'pause', name: 'Menu de pausa',
+    views: [
+      { id: 'team', name: 'Estatísticas das equipas', shot: shot('pause-stats'), layers: pausePage('pauseMenu_teamRecord', 'Estatísticas das equipas') },
+      { id: 'attack', name: 'Áreas de ataque', shot: shot('pause-attack'), layers: pausePage('pauseMenu_attackingArea', 'Áreas de ataque') },
+      { id: 'ball', name: 'Áreas de roubo de bola', shot: shot('pause-ball'), layers: pausePage('pauseMenu_ballWinning', 'Áreas de roubo de bola') },
+      { id: 'players', name: 'Estatísticas dos jogadores', shot: shot('pause-stats'), layers: pausePage('pauseMenu_playerStats', 'Estatísticas dos jogadores'), note: 'Sem imagem do jogo desta página: o fundo é o das estatísticas das equipas.' },
+      { id: 'time', name: 'Cronologia', shot: shot('pause-stats'), layers: pausePage('pauseMenu_timeline', 'Cronologia'), note: 'Sem imagem do jogo desta página: o fundo é o das estatísticas das equipas.' },
+      { id: 'roll', name: 'Rotação de controlo', shot: shot('pause-stats'), layers: pausePage('pauseMenu_rollControll', 'Rotação de controlo'), note: 'Sem imagem do jogo desta página: o fundo é o das estatísticas das equipas.' },
+    ],
+  },
+  {
+    id: 'pk', name: 'Penáltis',
+    views: [{ id: 'pk', name: 'Marcador de penáltis', shot: shot('penalties'), layers: [{ id: 'pk', label: 'Marcador de penáltis', file: 'licence/game2dPesPk.bin', scene: 'game2d_pkScore', x: 188, y: 830, pick: '*' }] }],
+  },
+  {
+    id: 'result', name: 'Resultado final',
+    views: [
+      { id: 'stats', name: 'Estatísticas do jogo', shot: shot('result-stats'), layers: [{ id: 'res', label: 'Estatísticas', file: 'licence/resultTeamRecordPes.bin', scene: 'resultTeamRecordPes', x: 0, y: 0, pick: '*' }] },
+      {
+        id: 'final', name: 'Fim do jogo', shot: shot('result-final'),
+        layers: [
+          { id: 'info', label: 'Cabeçalho (equipas e resultado)', file: PAUSE, scene: 'pauseMenuInfo', x: 0, y: 0, pick: '*' },
+          { id: 'page', label: 'Pontuações dos jogadores', file: PAUSE, scene: 'pauseMenu_playerStats', x: 0, y: 0 },
+          { id: 'sel', label: 'Botões do menu', file: PAUSE, scene: 'pauseMenuSelect4', x: 0, y: 0, pick: '*' },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'plan', name: 'Plano de jogo',
+    views: [{
+      id: 'plan', name: 'Táticas e jogadores', shot: shot('game-plan'),
+      layers: [
+        { id: 'tacL', label: 'Tática (esquerda)', file: G2D, scene: 'game2d_attackDefenceLevelLeft', x: 262, y: 870, pick: '*' },
+        { id: 'tacR', label: 'Tática (direita)', file: G2D, scene: 'game2d_attackDefenceLevelRight', x: 1230, y: 873, pick: '*' },
+        ...plates(),
+      ],
+    }],
+  },
+]

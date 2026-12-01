@@ -911,3 +911,11 @@ input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1; }
 .sb-h-sw { left: 0; top: 100%; cursor: nesw-resize; } .sb-h-w { left: 0; top: 50%; cursor: ew-resize; }
 .sb-pack-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 0 8px 6px; }
 .sb-variantbar, .sb-variantform { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 6px; }
+.sb-sc-stage { position: relative; width: 100%; overflow: hidden; background: #0b1218; container-type: inline-size; }
+.sb-sc-shot { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.sb-sc-layer { position: absolute; container-type: inline-size; pointer-events: none; }
+.sb-sc-layer .sb-scene { margin: 0; width: 100%; max-width: none; }
+.sb-layers { display: flex; flex-direction: column; gap: 4px; }
+.sb-layer { display: flex; flex-direction: column; gap: 2px; }
+.sb-opacity { display: flex; gap: 8px; align-items: center; }
+
