@@ -460,3 +460,28 @@ fn import_finds_pack_root_in_folder_and_zip() {
     assert!(kitcreator_lib::sb::find_pack_root(&tmp.join("p.zip").parent().unwrap().join("nada"), 3).is_none());
     let _ = fs::remove_dir_all(&tmp);
 }
+
+#[test]
+fn replace_a8_mask_roundtrip() {
+    fn walk(d: &Path, out: &mut Vec<PathBuf>) {
+        let Ok(rd) = fs::read_dir(d) else { return };
+        for e in rd.flatten() { let p = e.path(); if p.is_dir() { walk(&p, out) } else if p.extension().is_some_and(|x| x == "bin") { out.push(p) } }
+    }
+    let mut files = vec![];
+    walk(&pack("ARG").join("common/menu"), &mut files);
+    let mut tried = 0;
+    for p in files {
+        let Ok(b) = fs::read(&p) else { continue };
+        let Ok(mut a) = Afp::parse(&b) else { continue };
+        let Ok(ts) = a.textures() else { continue };
+        let Some(t) = ts.iter().find(|t| t.format == kitcreator_lib::game::afp::FMT_A8) else { continue };
+        let mut img = a.decode_texture(t.index).unwrap();
+        for (i, px) in img.data.chunks_exact_mut(4).enumerate() { px[3] = (i % 251) as u8; }
+        if a.replace_texture(t.index, &img.data).is_err() { continue } // layouts the writer refuses (tables after the textures) are skipped
+        let r = Afp::parse(&a.to_file().unwrap()).unwrap();
+        assert_eq!(r.decode_texture(t.index).unwrap().data, img.data, "{}", p.display());
+        tried += 1;
+        if tried == 3 { break }
+    }
+    println!("A8 textures rewritten: {tried}");
+}

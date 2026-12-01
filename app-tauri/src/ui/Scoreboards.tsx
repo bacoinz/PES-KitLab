@@ -163,7 +163,7 @@ export function Scoreboards(): JSX.Element {
           <div className="grow" />
           {folder && !own && <button className="btn small" disabled={busy} title="Copia o pack para content\scoreboards\KitCreator_… para o poderes alterar" onClick={() => void makeCopy()}>Criar cópia editável…</button>}
           {t && <button className="btn small" disabled={busy} onClick={() => void exportPng()}>Exportar textura…</button>}
-          {t && own && <button className="btn small primary" disabled={busy || !t.editable} title={t.editable ? `PNG de ${t.width}×${t.height} px` : 'Máscara de 8 bits: ainda só leitura'} onClick={() => void replace()}>Substituir textura…</button>}
+          {t && own && <button className="btn small primary" disabled={busy || !t.editable} title={t.format === 'A8' ? 'Máscara de 8 bits: usa a transparência do PNG (ou o brilho, se for opaco)' : `PNG de ${t.width}×${t.height} px`} onClick={() => void replace()}>Substituir textura…</button>}
         </div>
         {!folder && <div className="comp-body"><div className="muted">Escolhe um pack à esquerda para ver as texturas e as placas do scoreboard, do menu de pausa e das formações.</div></div>}
         {folder && (
@@ -205,7 +205,7 @@ export function Scoreboards(): JSX.Element {
                           onClick={() => { setSelUv(u.index === selUv ? null : u.index); setShapeSel(null) }} />
                       )
                     })}
-                    {showUvs && own && t.editable && sel && folder && (
+                    {showUvs && own && t.format === 'ARGB' && sel && folder && (
                       <PlateDrag rect={draft ?? [sel.x1, sel.y1, sel.x2, sel.y2]} w={t.width} h={t.height} onDraft={setDraft} />
                     )}
                   </div>
@@ -222,7 +222,7 @@ export function Scoreboards(): JSX.Element {
                     {!uvs.length && <span className="muted small">Esta textura não tem placas nomeadas.</span>}
                   </div>
                 </Section>
-                {sel && folder && rel && t && <PlateEditor folder={folder} rel={rel} own={own} editable={t.editable} uv={sel} draft={draft} onDraft={setDraft} onChanged={reloadInsp} />}
+                {sel && folder && rel && t && <PlateEditor folder={folder} rel={rel} own={own} editable={t.format === 'ARGB'} uv={sel} draft={draft} onDraft={setDraft} onChanged={reloadInsp} />}
                 {insp && insp.shapes.length > 0 && (
                   <Section title={`Shapes (${insp.shapes.length})`}>
                     <div className="sb-uvlist">

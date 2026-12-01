@@ -14,7 +14,7 @@ const num = (v: string): number => (v.trim() === '' || Number.isNaN(Number(v)) ?
 
 function Hint({ own, editable = true }: { own: boolean; editable?: boolean }): JSX.Element | null {
   if (!own) return <div className="muted small">Cria uma cópia editável (botão em cima) para poderes alterar.</div>
-  if (!editable) return <div className="muted small">Esta textura é uma máscara de 8 bits: ainda só leitura.</div>
+  if (!editable) return <div className="muted small">Esta textura é uma máscara de 8 bits: aqui só se altera a textura inteira (Substituir textura…).</div>
   return null
 }
 

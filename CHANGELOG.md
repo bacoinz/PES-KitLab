@@ -4,6 +4,7 @@ All notable changes to PES KitLab. Newest first. Format based on [Keep a Changel
 
 ## [Unreleased]
 ### Added
+- **Scoreboards tab, 8-bit masks**: **Replace texture…** now also works on 8-bit (A8) mask textures of your own packs: the mask takes the PNG's transparency, or its brightness when the PNG is fully opaque (export gives white with the mask as transparency, so it round-trips). Colour tools stay on 32-bit textures.
 - **Scoreboards tab, drag to edit plates**: on a pack of your own, the selected plate is a box on the texture that you drag to move and pull by its corners or edges to resize (steps of 0.5 px, kept inside the texture). The x1/y1/x2/y2 fields follow the drag; **Apply** writes it, **Reset** undoes it.
 - **Scoreboards tab, new and imported scoreboards**: **New…** creates your own scoreboard (`KitCreator_<name>`) as an editable copy of the open pack, and **Import folder…** / **Import .zip…** bring in a scoreboard made by someone else (the pack is found even inside an extra folder level; it must contain `common/menu/general/game2d.bin`). Imported and new packs can be picked in Competitions › Scoreboard.
 - **Scoreboards tab, more screens**: sample texts for the game plan banners (plan and formation), game speed, penalty taker selection (header, players, positions, ratings) and the set-piece display.

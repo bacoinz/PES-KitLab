@@ -147,8 +147,8 @@ pub fn lzss_encode(data: &[u8]) -> Vec<u8> {
 #[derive(Clone, Debug)]
 pub struct TexInfo { pub index: usize, pub name: String, pub width: u32, pub height: u32, pub format: u32 }
 impl TexInfo {
-    /// Only 32-bit ARGB textures can be replaced; 8-bit masks are read-only for now.
-    pub fn editable(&self) -> bool { self.format == FMT_ARGB }
+    /// 32-bit ARGB textures and 8-bit masks (A8) can be replaced.
+    pub fn editable(&self) -> bool { self.format == FMT_ARGB || self.format == FMT_A8 }
 }
 #[derive(Clone, Debug)]
 pub struct Uv { pub index: usize, pub tex: u16, pub x1: f32, pub y1: f32, pub x2: f32, pub y2: f32, pub name: Option<String> }
@@ -318,13 +318,22 @@ impl Afp {
         Ok(Rgba { width: w as u32, height: h as u32, data })
     }
 
-    /// Replaces the pixels of an ARGB texture (same size). The blob is recompressed and every offset after it is shifted.
+    /// Replaces the pixels of an ARGB or A8 texture (same size; RGBA in). An A8 mask takes the alpha of the image, or its brightness when the
+    /// image is fully opaque. The blob is recompressed and every offset after it is shifted.
     pub fn replace_texture(&mut self, i: usize, rgba: &[u8]) -> Result<()> {
         let mut raw = self.tex_raw(i, None)?;
         let (w, h, fmt) = (be16(&raw, 0x10)? as usize, be16(&raw, 0x12)? as usize, be32(&raw, 0x14)?);
-        if fmt != FMT_ARGB { bail!("só texturas ARGB podem ser substituídas"); }
+        if fmt != FMT_ARGB && fmt != FMT_A8 { bail!("só texturas ARGB e A8 podem ser substituídas"); }
         if rgba.len() != w * h * 4 { bail!("a imagem tem de ter {w}x{h}"); }
-        for (o, s) in raw[TXDT_HEAD..].chunks_exact_mut(4).zip(rgba.chunks_exact(4)) { o.copy_from_slice(&[s[3], s[0], s[1], s[2]]); }
+        if fmt == FMT_ARGB {
+            for (o, s) in raw[TXDT_HEAD..].chunks_exact_mut(4).zip(rgba.chunks_exact(4)) { o.copy_from_slice(&[s[3], s[0], s[1], s[2]]); }
+        } else {
+            if raw.len() < TXDT_HEAD + w * h { bail!("textura {i}: pixels em falta"); }
+            let opaque = rgba.chunks_exact(4).all(|s| s[3] == 255);
+            for (o, s) in raw[TXDT_HEAD..].iter_mut().zip(rgba.chunks_exact(4)) {
+                *o = if opaque { ((s[0] as u32 * 299 + s[1] as u32 * 587 + s[2] as u32 * 114) / 1000) as u8 } else { s[3] };
+            }
+        }
         let (b, usz, old_csz) = self.tex_blob(i)?;
         let stored = old_csz == 0; // keep the way the pack stores it
         let old_len = 8 + if stored { usz } else { old_csz };

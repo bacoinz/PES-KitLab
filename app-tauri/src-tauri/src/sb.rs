@@ -288,7 +288,7 @@ impl Store {
         self.sb_edit(folder, rel, |a| {
             let u = a.uvs()?.into_iter().find(|u| u.index == uv).ok_or_else(|| anyhow!("placa {uv} não existe"))?;
             let i = u.tex as usize;
-            if !a.textures()?.get(i).is_some_and(|t| t.editable()) { bail!("esta textura (máscara de 8 bits) ainda não se pode alterar"); }
+            if !a.textures()?.get(i).is_some_and(|t| t.format == FMT_ARGB) { bail!("as cores só se alteram em texturas de 32 bits (esta é uma máscara de 8 bits)"); }
             let mut t = a.decode_texture(i)?;
             let n = t.recolor((u.x1, u.y1, u.x2, u.y2), from, to, tol);
             if n > 0 { a.replace_texture(i, &t.data)?; }
@@ -311,7 +311,7 @@ impl Store {
         if !folder.starts_with(OWN_PREFIX) { bail!("só os packs criados pela app (KitCreator_…) se podem alterar; cria uma cópia primeiro"); }
         let (f, mut a) = self.sb_afp(folder, rel)?;
         let t = a.textures()?.into_iter().find(|t| t.index == index).ok_or_else(|| anyhow!("textura {index} não existe"))?;
-        if !t.editable() { bail!("esta textura (máscara de 8 bits) ainda não se pode substituir"); }
+        if !t.editable() { bail!("formato de textura não suportado"); }
         let img = image::open(png)?.to_rgba8();
         if (img.width(), img.height()) != (t.width, t.height) { bail!("a imagem tem de ter {}×{} px (tem {}×{})", t.width, t.height, img.width(), img.height()); }
         a.replace_texture(index, img.as_raw())?;
