@@ -13,6 +13,9 @@ use std::path::{Component, Path, PathBuf};
 
 pub const OWN_PREFIX: &str = "KitCreator_";
 /// The icons of the pause menu buttons, left to right (the game loads each from `general\matchMenuIcon_tex\matchMenuIcon_<name>.bin`).
+/// Instances of the scenes where the game draws the crest of the home / away team.
+const HOME_EMBLEMS: &[&str] = &["emblem_home", "emblem_left", "emblem", "teamEmblem", "groupTeamEmblem"];
+const AWAY_EMBLEMS: &[&str] = &["emblem_away", "emblem_right"];
 const PAUSE_ICONS: [&str; 8] = ["sideSetting", "operationList", "gamePlan", "replay", "cameraSetting", "generalSetting", "toTeamSelect", "toTopmenu"];
 
 #[derive(Serialize)]
@@ -121,7 +124,7 @@ impl Store {
     }
 
     /// A scene (one screen element) drawn from the pack, in the given states (instance name -> frame label).
-    pub fn sb_scene(&self, folder: &str, rel: &str, scene: &str, states: HashMap<String, String>) -> Result<SbSceneView> {
+    pub fn sb_scene(&self, folder: &str, rel: &str, scene: &str, states: HashMap<String, String>, emblems: Option<(u32, u32)>) -> Result<SbSceneView> {
         let menu = self.sb_pack_dir(folder)?.join("common").join("menu");
         let (path, afp) = self.sb_afp(folder, rel)?;
         // the other files of the pack share their images (logos, pieces named cmn*, hudTexPes_*...)
@@ -139,10 +142,24 @@ impl Store {
             let icons: Vec<Arc<Rgba>> = PAUSE_ICONS.iter().filter_map(|n| self.menu_icon(&menu, n)).collect();
             cfg.fills.insert("loaderTex".into(), icons);
         }
+        // sample crests of two teams of the game in the boxes where the game puts the teams' crests
+        if let Some((home, away)) = emblems {
+            for (names, id) in [(HOME_EMBLEMS, home), (AWAY_EMBLEMS, away)] {
+                if let Some(c) = self.crest(id) { for n in names { cfg.fills.insert((*n).to_string(), vec![c.clone(); 24]); } }
+            }
+        }
         let r = render_scenes(&afp, &sel, &cfg, &refs)?;
         let png = encode_png(&r.image.data, r.image.width, r.image.height)?;
         Ok(SbSceneView { image: format!("data:image/png;base64,{}", b64(&png)), width: r.image.width, height: r.image.height, origin_x: r.origin.0, origin_y: r.origin.1, scale: r.scale,
                          missing: r.missing, groups: r.groups, slots: r.slots, boxes: r.boxes })
+    }
+
+    /// The crest of a team of the game (its biggest emblem file), decoded.
+    fn crest(&self, id: u32) -> Option<Arc<Rgba>> {
+        let g = self.gi.read().ok()?;
+        let b = crate::game::teams::EMBLEM_SUFFIXES.iter().find_map(|s| g.read(&crate::game::teams::emblem_path(id, s)))?;
+        let img = image::load_from_memory(&b).ok()?.to_rgba8();
+        Some(Arc::new(Rgba { width: img.width(), height: img.height(), data: img.into_raw() }))
     }
 
     /// A menu icon: the pack's own file, else the same icon of another pack (a pack without it makes the game use its default one).

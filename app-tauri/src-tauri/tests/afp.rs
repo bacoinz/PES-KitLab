@@ -293,6 +293,23 @@ fn dump_arg_scenes() {
                 Afp::parse(&f).ok()?.decode_texture(0).ok().map(std::sync::Arc::new)
             }).collect();
             cfg.fills.insert("loaderTex".into(), icons);
+            // crests of two teams of the game (when the install is there)
+            let out_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("target").join("testout");
+            fs::create_dir_all(&out_dir).unwrap();
+            if let Ok(gi) = kitcreator_lib::game::index::GameIndex::build(Path::new(GAME), &out_dir.join("index.json"), &|_| {}) {
+                if let Ok(teams) = kitcreator_lib::game::teams::load_teams(&gi) {
+                    let crest = |needle: &str| -> Option<std::sync::Arc<kitcreator_lib::game::afp::Rgba>> {
+                        let id = teams.iter().find(|t| t.name.to_lowercase().contains(needle))?.id;
+                        let b = kitcreator_lib::game::teams::EMBLEM_SUFFIXES.iter().find_map(|s| gi.read(&kitcreator_lib::game::teams::emblem_path(id, s)))?;
+                        let im = image::load_from_memory(&b).ok()?.to_rgba8();
+                        Some(std::sync::Arc::new(kitcreator_lib::game::afp::Rgba { width: im.width(), height: im.height(), data: im.into_raw() }))
+                    };
+                    if let (Some(h), Some(w)) = (crest("anderlecht"), crest("aarhus")) {
+                        for n in ["emblem_home", "emblem_left", "emblem", "teamEmblem", "groupTeamEmblem"] { cfg.fills.insert(n.into(), vec![h.clone(); 24]); }
+                        for n in ["emblem_away", "emblem_right"] { cfg.fills.insert(n.into(), vec![w.clone(); 24]); }
+                    }
+                }
+            }
             let r = kitcreator_lib::game::ap2::render_scenes(a, &[i, p, b], &cfg, &others).unwrap();
             let png = kitcreator_lib::store::encode_png(&r.image.data, r.image.width, r.image.height).unwrap();
             fs::write(Path::new(&dir).join("pause_full.png"), png).unwrap();
@@ -357,4 +374,27 @@ fn slot_fills_follow_the_visible_instances() {
     let first = |c: &[u8; 3]| r.image.data.chunks_exact(4).position(|p| near(p, c)).unwrap() % r.image.width as usize;
     let xs: Vec<usize> = cols[..5].iter().map(first).collect();
     assert!(xs.windows(2).all(|w| w[0] < w[1]), "left to right: {xs:?}");
+}
+
+#[test]
+fn crest_fills_cover_their_boxes() {
+    use kitcreator_lib::game::afp::Rgba;
+    use kitcreator_lib::game::ap2::{render_scenes, RenderCfg};
+    use std::sync::Arc;
+    let base = pack("ARG").join("common/menu");
+    let Ok(f) = fs::read(base.join("general/pauseMenu.bin")) else { return };
+    let a = Afp::parse(&f).unwrap();
+    let all = a.scenes().unwrap();
+    let info = all.iter().find(|s| s.name == "pauseMenuInfo").unwrap();
+    let solid = |c: [u8; 3]| Arc::new(Rgba { width: 64, height: 64, data: (0..64 * 64).flat_map(|_| [c[0], c[1], c[2], 255]).collect() });
+    let mut cfg = RenderCfg { scale: 1.0, ..Default::default() };
+    cfg.fills.insert("emblem_home".into(), vec![solid([250, 20, 20])]);
+    cfg.fills.insert("emblem_away".into(), vec![solid([20, 250, 20])]);
+    let r = render_scenes(&a, &[info], &cfg, &[]).unwrap();
+    let count = |c: [u8; 3]| r.image.data.chunks_exact(4).filter(|p| p[3] > 200 && (0..3).all(|k| p[k].abs_diff(c[k]) <= 4)).count();
+    let boxes: Vec<_> = r.boxes.iter().filter(|b| b.name == "emblem_home" || b.name == "emblem_away").collect();
+    assert_eq!(boxes.len(), 2, "{boxes:?}");
+    // each crest covers (almost all of) its own box
+    let area = (boxes[0].w * boxes[0].h) as usize;
+    assert!(count([250, 20, 20]) > area * 8 / 10 && count([20, 250, 20]) > area * 8 / 10, "red {} green {} area {area}", count([250, 20, 20]), count([20, 250, 20]));
 }

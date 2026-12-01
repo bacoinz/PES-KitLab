@@ -497,7 +497,8 @@ return 'selected '+on+' | enter scenes '+names+' | enter textures '+Array.from(d
 await until(()=>!!document.querySelector('.sb-scene')&&document.querySelectorAll('.sb-files')[2]&&/completo/.test(document.querySelectorAll('.sb-files')[2].textContent),60000); await until(()=>document.querySelector('.sb-scene').naturalWidth>0,60000); await W(800)
 const btns=Array.from(document.querySelectorAll('.sb-files')[2].querySelectorAll('button')).map(x=>x.textContent)
 const tx=Array.from(document.querySelectorAll('.sb-txt')).map(x=>x.textContent)
-return 'pause screens '+btns.length+' first '+btns[0]+' | texts '+tx.length+' ['+tx.slice(0,6).join(', ')+'] | image '+document.querySelector('.sb-scene').naturalWidth+'x'+document.querySelector('.sb-scene').naturalHeight+' | states '+Array.from(document.querySelectorAll('.sb-state')).map(x=>x.textContent.split(' ')[0]).join(',')`, 500),
+const crest=Array.from(document.querySelectorAll('label')).some(x=>/Emblemas de exemplo/.test(x.textContent))
+return 'pause screens '+btns.length+' first '+btns[0]+' | crest switch '+crest+' | texts '+tx.length+' ['+tx.slice(0,6).join(', ')+'] | image '+document.querySelector('.sb-scene').naturalWidth+'x'+document.querySelector('.sb-scene').naturalHeight+' | states '+Array.from(document.querySelectorAll('.sb-state')).map(x=>x.textContent.split(' ')[0]).join(',')`, 500),
     step(`return 'errors '+JSON.stringify(window.__errs)`),
     { quit: true }
   ],

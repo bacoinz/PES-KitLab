@@ -52,8 +52,8 @@ pub struct StateGroup { pub target: String, pub labels: Vec<String>, pub current
 #[derive(Default, Clone, Debug)]
 pub struct RenderCfg { /// instance name (without the `_N` suffix) -> label to show
     pub states: HashMap<String, String>, pub scale: f32,
-    /// instance name -> images the game puts there (menu icons...), used in order by the visible instances; each one fills the
-    /// 100x100 guide of the slot
+    /// instance name -> images the game puts there (menu icons, crests...), used in order by the visible instances; each one is
+    /// stretched over the box of the guides of its slot
     pub fills: HashMap<String, Vec<Arc<Rgba>>> }
 
 #[derive(Clone, Debug, serde::Serialize)]
@@ -70,7 +70,7 @@ struct Place { f1: u32, depth: u16, src: Option<u16>, name: Option<u16>, mat: Ma
 
 struct Obj { src: Option<u16>, mat: Mat, mult: [f32; 4], name: Option<String> }
 
-enum Kind { Image(String), Shape(u16), Raw(Arc<Rgba>) }
+enum Kind { Image(String), Shape(u16), Fill(Arc<Rgba>) }
 struct Item { kind: Kind, m: Mat, mult: [f32; 4], /** nearest named instance */ inst: Option<usize> }
 
 fn base_name(s: &str) -> String {
@@ -252,18 +252,17 @@ impl Scene {
             let inst = o.name.as_deref().map(base_name);
             if let Some(n) = &inst { slots.push(Slot { name: n.clone(), x: mm[4], y: mm[5] }); }
             let my_inst = if let Some(n) = &inst { insts.push((n.clone(), cur_inst)); Some(insts.len() - 1) } else { cur_inst };
-            // a slot the game fills with its own image: the visible ones take the images in order
-            if let Some(list) = inst.as_ref().and_then(|n| cfg.fills.get(n)) {
-                if mu[3] > 0.01 {
-                    let k = fill_idx.entry(inst.clone().unwrap()).or_default();
-                    if let Some(img) = list.get(*k) { out.push(Item { kind: Kind::Raw(img.clone()), m: mm, mult: mu, inst: my_inst }); }
-                    *k += 1;
-                }
-                continue;
-            }
+            // a slot the game fills with its own image: the visible instances take the images in order, drawn over their guides
+            let fill = inst.as_ref().filter(|_| mu[3] > 0.01).and_then(|n| cfg.fills.get(n).map(|l| (n.clone(), l))).and_then(|(n, l)| {
+                let k = fill_idx.entry(n).or_default();
+                let i = *k;
+                *k += 1;
+                l.get(i).cloned()
+            });
             if let Some(b) = self.sprites.get(&src) { self.collect(b, &mm, &mu, inst.as_deref(), cfg, out, groups, slots, fill_idx, insts, my_inst, depth + 1)?; }
             else if let Some(img) = self.images.get(&src) { out.push(Item { kind: Kind::Image(img.clone()), m: mm, mult: mu, inst: my_inst }); }
             else if self.shapes.contains(&src) { out.push(Item { kind: Kind::Shape(src), m: mm, mult: mu, inst: my_inst }); }
+            if let Some(img) = fill { out.push(Item { kind: Kind::Fill(img), m: mm, mult: mu, inst: my_inst }); }
         }
         Ok(())
     }
@@ -334,7 +333,13 @@ pub fn render_scenes(afp: &Afp, scenes: &[&Scene], cfg: &RenderCfg, extra: &[&Af
                 let Some(&r) = regions.get(&norm(key)) else { if !missing.contains(key) { missing.push(key.clone()); } continue };
                 draws.push(D::Img(Draw { r, m: it.m, mult: it.mult }));
             }
-            Kind::Raw(img) => draws.push(D::Raw(img.clone(), it.m, it.mult)),
+            Kind::Fill(img) => {
+                // stretched over the box of the guides of its instance (they come earlier in the list)
+                let Some(b) = it.inst.and_then(|i| bbox[i]) else { continue };
+                let (w, h) = (b[2] - b[0], b[3] - b[1]);
+                if w < 1.0 || h < 1.0 || img.width < 1 || img.height < 1 { continue; }
+                draws.push(D::Raw(img.clone(), [w / img.width as f32, 0.0, 0.0, h / img.height as f32, b[0], b[1]], it.mult));
+            }
             Kind::Shape(id) => {
                 let Some((v, c)) = geo.get(&(scenes[si].name.clone(), *id)) else { continue };
                 if v.len() != 4 { continue; } // only the rectangles are guides; the other shapes are triangle lists
@@ -364,7 +369,7 @@ pub fn render_scenes(afp: &Afp, scenes: &[&Scene], cfg: &RenderCfg, extra: &[&Af
             D::Raw(img, m, mu) => {
                 let (w, h) = (img.width as f32, img.height as f32);
                 if w < 1.0 || h < 1.0 { continue; }
-                (img.as_ref(), 0.0, 0.0, w, h, mat_mul(m, &[100.0 / w, 0.0, 0.0, 100.0 / h, 0.0, 0.0]), *mu)
+                (img.as_ref(), 0.0, 0.0, w, h, *m, *mu)
             }
             D::Guide(pts, col) => {
                 // 1 px outline (the shape's outline is its convex hull order: vertices 0,1,3,2 for a quad, so connect by nearest ring instead)

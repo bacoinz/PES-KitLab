@@ -22,13 +22,21 @@ function withComposed(scenes: SbScene[]): SbScene[] {
 }
 
 export function SceneView({ folder, rel, scenes: raw }: { folder: string; rel: string; scenes: SbScene[] }): JSX.Element {
-  const { notify } = useApp()
+  const { notify, teams } = useApp()
   const scenes = useMemo(() => withComposed(raw), [raw])
+  // two teams of the game whose crests stand in for the home and away crests (the teams of the reference match when they exist)
+  const sample = useMemo<[number, number] | null>(() => {
+    const real = teams.filter((t) => t.id < 990000)
+    const home = real.find((t) => /anderlecht/i.test(t.name)) ?? real[0]
+    const away = real.find((t) => /aarhus/i.test(t.name)) ?? real[1]
+    return home && away ? [home.id, away.id] : null
+  }, [teams])
   const [scene, setScene] = useState<string>(scenes[0]?.name ?? '')
   const [states, setStates] = useState<Record<string, string>>({})
   const [view, setView] = useState<SbSceneView | null>(null)
   const [loading, setLoading] = useState(false)
   const [withText, setWithText] = useState(true)
+  const [withCrests, setWithCrests] = useState(true)
   const seq = useRef(0)
 
   useEffect(() => { setScene(scenes[0]?.name ?? ''); setStates({}); setView(null) }, [folder, rel, scenes])
@@ -39,11 +47,11 @@ export function SceneView({ folder, rel, scenes: raw }: { folder: string; rel: s
     if (!scene || !scenes.some((s) => s.name === scene)) return
     const my = ++seq.current
     setLoading(true)
-    window.kc.sbScene(folder, rel, scene, states)
+    window.kc.sbScene(folder, rel, scene, states, withCrests ? sample : null)
       .then((v) => { if (seq.current === my) { setView(v); setLoading(false) } })
       .catch((e) => { if (seq.current === my) { setLoading(false); notify('err', String((e as Error)?.message ?? e)) } })
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [folder, rel, scene, key])
+  }, [folder, rel, scene, key, withCrests, sample])
 
   const slots = view ? [...new Set(view.slots.map((s) => s.name))] : []
   // sample texts: the instances that are visible use the list of their name in order; a box already used by another instance is skipped
@@ -84,6 +92,7 @@ export function SceneView({ folder, rel, scenes: raw }: { folder: string; rel: s
         </div>
         <div className="sb-side">
           <label className="small muted"><input type="checkbox" checked={withText} onChange={(e) => setWithText(e.target.checked)} /> Texto de exemplo</label>
+          <label className="small muted"><input type="checkbox" checked={withCrests} disabled={!sample} onChange={(e) => setWithCrests(e.target.checked)} /> Emblemas de exemplo</label>
           <div className="muted small">Pré-visualização aproximada: os textos, emblemas e animações são desenhados pelo jogo. As caixas finas são as guias do que o jogo preenche.</div>
           {view && view.groups.length > 0 && (
             <Section title="Estado de cada parte">
