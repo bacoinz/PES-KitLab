@@ -1,0 +1,376 @@
+//! AP2 scenes (Konami "AFP" animation data, SWF-like) inside the scoreboard `.bin` files: one scene per screen element
+//! (`game2d_score`, `game2d_card`, `pauseMenu_teamRecord`...). A scene is a tree of sprites; every sprite has a timeline of frames
+//! (each frame is a range of tags: place / remove objects) and named frame labels that the game jumps to (`show`, `on`, `hide`...).
+//! The display list at frame N is the result of applying every frame from 0 to N, as in Flash. Everything is big-endian.
+//! Tag ids are the public documentation's +1 (this AP2 version): 0x79 sprite, 0x7F place object, 0x80 remove, 0x83 image, 0x84 shape.
+//! Positions are twips (1/20 px). Only images are drawn; shapes, texts and the bytecode are not interpreted.
+use super::afp::{Afp, Rgba};
+use anyhow::{anyhow, bail, Result};
+use std::collections::{BTreeMap, HashMap, HashSet};
+
+const MAGIC: [u8; 4] = [0xc1, 0xd0, 0xb2, 0x0b];
+const T_SPRITE: u32 = 0x79;
+const T_PLACE: u32 = 0x7F;
+const T_REMOVE: u32 = 0x80;
+const T_IMAGE: u32 = 0x83;
+const T_SHAPE: u32 = 0x84;
+const MAX_DEPTH: usize = 12; // nesting guard
+
+fn u32_(m: &[u8], o: usize) -> Result<u32> { m.get(o..o + 4).map(|b| u32::from_be_bytes(b.try_into().unwrap())).ok_or_else(|| anyhow!("cena truncada")) }
+fn u16_(m: &[u8], o: usize) -> Result<u16> { m.get(o..o + 2).map(|b| u16::from_be_bytes(b.try_into().unwrap())).ok_or_else(|| anyhow!("cena truncada")) }
+fn i32_(m: &[u8], o: usize) -> Result<i32> { Ok(u32_(m, o)? as i32) }
+fn i16_(m: &[u8], o: usize) -> Result<i16> { Ok(u16_(m, o)? as i16) }
+
+type Mat = [f32; 6]; // a b c d tx ty: X = a*x + c*y + tx, Y = b*x + d*y + ty
+const IDENTITY: Mat = [1.0, 0.0, 0.0, 1.0, 0.0, 0.0];
+fn mat_mul(m: &Mat, n: &Mat) -> Mat {
+    [m[0] * n[0] + m[2] * n[1], m[1] * n[0] + m[3] * n[1], m[0] * n[2] + m[2] * n[3], m[1] * n[2] + m[3] * n[3],
+     m[0] * n[4] + m[2] * n[5] + m[4], m[1] * n[4] + m[3] * n[5] + m[5]]
+}
+
+struct Tag { ty: u32, off: usize }
+struct Block { frames: Vec<(usize, usize)>, tags: Vec<Tag>, labels: Vec<(usize, String)> }
+
+pub struct Scene {
+    m: Vec<u8>,
+    strings: Vec<u8>,
+    pub name: String,
+    /// left, top, right, bottom of the stage in px
+    pub bounds: [i32; 4],
+    pub fps: f32,
+    root: Block,
+    sprites: HashMap<u16, Block>,
+    images: HashMap<u16, String>,
+    shapes: HashSet<u16>,
+}
+
+/// A group of states the game switches between: the instance name of a sprite and its frame labels.
+#[derive(Clone, Debug, serde::Serialize)]
+pub struct StateGroup { pub target: String, pub labels: Vec<String>, pub current: String }
+
+#[derive(Default, Clone, Debug)]
+pub struct RenderCfg { /// instance name (without the `_N` suffix) -> label to show
+    pub states: HashMap<String, String>, pub scale: f32 }
+
+#[derive(Clone, Debug, serde::Serialize)]
+pub struct Slot { pub name: String, pub x: f32, pub y: f32 }
+
+pub struct SceneRender { pub image: Rgba, /// where the scene's (0,0) is inside the image, in image px
+    pub origin: (f32, f32), pub scale: f32, pub missing: Vec<String>, pub groups: Vec<StateGroup>, pub slots: Vec<Slot> }
+
+struct Place { f1: u32, depth: u16, src: Option<u16>, name: Option<u16>, mat: Mat, mult: Option<[f32; 4]> }
+
+struct Obj { src: Option<u16>, mat: Mat, mult: [f32; 4], name: Option<String> }
+
+enum Kind { Image(String), Shape(u16) }
+struct Item { kind: Kind, m: Mat, mult: [f32; 4] }
+
+fn base_name(s: &str) -> String {
+    let n = s.rsplit('.').next().unwrap_or(s);
+    match n.rsplit_once('_') { Some((a, b)) if !a.is_empty() && b.chars().all(|c| c.is_ascii_digit()) => a.to_string(), _ => n.to_string() }
+}
+
+impl Scene {
+    pub fn parse(m: &[u8]) -> Result<Scene> {
+        if m.get(..4) != Some(&MAGIC) { bail!("não é uma cena AP2"); }
+        let flags = u32_(m, 12)?;
+        let bounds = [u16_(m, 16)? as i32, u16_(m, 20)? as i32, u16_(m, 18)? as i32, u16_(m, 22)? as i32];
+        let fps = if flags & 2 != 0 { i32_(m, 24)? as f32 / 1024.0 } else { f32::from_bits(u32_(m, 24)?) };
+        let (tags_base, st, ss) = (u32_(m, 36)? as usize, u32_(m, 48)? as usize, u32_(m, 52)? as usize);
+        // the string table is shifted: plain[i] = (byte - 0x80 - i) mod 256
+        let raw = m.get(st..st + ss).ok_or_else(|| anyhow!("cena truncada"))?;
+        let strings: Vec<u8> = raw.iter().enumerate().map(|(i, &b)| b.wrapping_sub(0x80).wrapping_sub(i as u8)).collect();
+        let mut s = Scene { m: m.to_vec(), strings, name: String::new(), bounds, fps, root: Block { frames: vec![], tags: vec![], labels: vec![] },
+                            sprites: HashMap::new(), images: HashMap::new(), shapes: HashSet::new() };
+        s.name = s.string(u16_(m, 10)? as usize).to_string();
+        s.root = s.block(tags_base)?;
+        let mut sprites = HashMap::new();
+        let (mut images, mut shapes) = (HashMap::new(), HashSet::new());
+        s.index(&s.root, &mut sprites, &mut images, &mut shapes, 0)?;
+        s.sprites = sprites;
+        s.images = images;
+        s.shapes = shapes;
+        Ok(s)
+    }
+
+    fn string(&self, off: usize) -> String {
+        let Some(t) = self.strings.get(off..) else { return String::new() };
+        let e = t.iter().position(|&b| b == 0).unwrap_or(t.len());
+        String::from_utf8_lossy(&t[..e]).into_owned()
+    }
+
+    fn block(&self, base: usize) -> Result<Block> {
+        let m = &self.m;
+        let (lc, fc, tc) = (u16_(m, base + 2)? as usize, u32_(m, base + 4)? as usize, u32_(m, base + 8)? as usize);
+        let (lo, fo, to) = (u32_(m, base + 12)? as usize, u32_(m, base + 16)? as usize, u32_(m, base + 20)? as usize);
+        if fc > 4096 || tc > 65536 || lc > 4096 { bail!("bloco inválido"); }
+        let mut frames = Vec::with_capacity(fc);
+        for i in 0..fc { let v = u32_(m, base + fo + 4 * i)?; frames.push(((v & 0xFFFFF) as usize, ((v >> 20) & 0xFFF) as usize)); }
+        let mut tags = Vec::with_capacity(tc);
+        let mut p = base + to;
+        for _ in 0..tc {
+            let h = u32_(m, p)?;
+            tags.push(Tag { ty: h >> 22, off: p + 4 });
+            p += 4 + (h & 0x3FFFFF) as usize;
+        }
+        let mut labels = Vec::with_capacity(lc);
+        for i in 0..lc { labels.push((u16_(m, base + lo + 4 * i)? as usize, self.string(u16_(m, base + lo + 4 * i + 2)? as usize))); }
+        Ok(Block { frames, tags, labels })
+    }
+
+    fn index(&self, blk: &Block, sprites: &mut HashMap<u16, Block>, images: &mut HashMap<u16, String>, shapes: &mut HashSet<u16>, depth: usize) -> Result<()> {
+        if depth > MAX_DEPTH { bail!("sprites aninhados demais"); }
+        for t in &blk.tags {
+            match t.ty {
+                T_IMAGE => { images.insert(u16_(&self.m, t.off + 4)?, self.string(u16_(&self.m, t.off + 6)? as usize)); }
+                T_SHAPE => { shapes.insert(u16_(&self.m, t.off + 2)?); }
+                T_SPRITE => {
+                    let (flags, id) = (u16_(&self.m, t.off)?, u16_(&self.m, t.off + 2)?);
+                    let sub = if flags & 1 != 0 { u32_(&self.m, t.off + 4)? as usize } else { 8 };
+                    let b = self.block(t.off + sub)?;
+                    self.index(&b, sprites, images, shapes, depth + 1)?;
+                    sprites.insert(id, b);
+                }
+                _ => {}
+            }
+        }
+        Ok(())
+    }
+
+    fn place(&self, t: &Tag) -> Result<Place> {
+        let m = &self.m;
+        let off = t.off;
+        let f1 = u32_(m, off)?;
+        let (depth, _oid) = (u16_(m, off + 4)?, u16_(m, off + 6)?);
+        let mut p = off + 8;
+        let f2 = if f1 & 0x8000_0000 != 0 { let v = u32_(m, p)?; p += 4; v } else { 0 };
+        let mut src = None;
+        let mut name = None;
+        if f1 & 0x2 != 0 { src = Some(u16_(m, p)?); p += 2; }
+        if f1 & 0x10 != 0 { p += 2; }
+        if f1 & 0x20 != 0 { name = Some(u16_(m, p)?); p += 2; }
+        if f1 & 0x40 != 0 { p += 2; }
+        if f1 & 0x20000 != 0 { p += 1; }
+        p = off + ((p - off + 3) & !3);
+        let (mut a, mut d, mut b, mut c, mut tx, mut ty) = (1.0f32, 1.0f32, 0.0f32, 0.0f32, 0.0f32, 0.0f32);
+        if f1 & 0x100 != 0 { a = i32_(m, p)? as f32 / 1024.0; d = i32_(m, p + 4)? as f32 / 1024.0; p += 8; }
+        if f1 & 0x200 != 0 { b = i32_(m, p)? as f32 / 1024.0; c = i32_(m, p + 4)? as f32 / 1024.0; p += 8; }
+        if f1 & 0x400 != 0 { tx = i32_(m, p)? as f32 / 20.0; ty = i32_(m, p + 4)? as f32 / 20.0; p += 8; }
+        if f1 & 0x800 != 0 { p += 8; }
+        if f1 & 0x1000 != 0 { p += 8; }
+        let mut mult = None;
+        if f1 & 0x2000 != 0 { // r, g, b, a in byte order (the fades go ff ff ff 00 -> ff ff ff e5)
+            let q = m.get(p..p + 4).ok_or_else(|| anyhow!("cena truncada"))?;
+            mult = Some([q[0] as f32 / 255.0, q[1] as f32 / 255.0, q[2] as f32 / 255.0, q[3] as f32 / 255.0]);
+            p += 4;
+        }
+        if f1 & 0x4000 != 0 { p += 4; }
+        if f1 & 0x1000000 != 0 { p += 8; }
+        if f2 & 0x2 != 0 { p += 4; }
+        if f1 & 0x40000 != 0 { a = i16_(m, p)? as f32 / 32768.0; d = i16_(m, p + 2)? as f32 / 32768.0; p += 4; }
+        if f1 & 0x80000 != 0 { b = i16_(m, p)? as f32 / 32768.0; c = i16_(m, p + 2)? as f32 / 32768.0; }
+        Ok(Place { f1, depth, src, name, mat: [a, b, c, d, tx, ty], mult })
+    }
+
+    /// Frame to show for a sprite: the user's choice (by instance name) or a steady state: `on`, else the end of the first `show`
+    /// animation, else the last frame of a label-less timeline.
+    fn frame_for(&self, blk: &Block, name: Option<&str>, cfg: &RenderCfg) -> usize {
+        let n = blk.frames.len();
+        if n == 0 { return 0; }
+        if let Some(want) = name.and_then(|x| cfg.states.get(x)) {
+            if let Some((f, _)) = blk.labels.iter().find(|(_, l)| l == want) { return (*f).min(n - 1); }
+        }
+        if blk.labels.is_empty() { return n - 1; }
+        if let Some((f, _)) = blk.labels.iter().find(|(_, l)| l == "on" || l.ends_with("_on")) { return (*f).min(n - 1); }
+        if let Some(k) = blk.labels.iter().position(|(_, l)| l.contains("show")) {
+            return blk.labels.get(k + 1).map_or(n - 1, |(f, _)| f.saturating_sub(1)).min(n - 1);
+        }
+        0
+    }
+
+    fn display_list(&self, blk: &Block, upto: usize) -> Result<BTreeMap<u16, Obj>> {
+        let mut dl: BTreeMap<u16, Obj> = BTreeMap::new();
+        for &(start, count) in blk.frames.iter().take(upto + 1) {
+            for k in start..start + count {
+                let Some(t) = blk.tags.get(k) else { continue };
+                match t.ty {
+                    T_PLACE => {
+                        let p = self.place(t)?;
+                        let moved = p.f1 & (0x100 | 0x200 | 0x400 | 0x40000 | 0x80000) != 0;
+                        if p.f1 & 1 != 0 && dl.contains_key(&p.depth) {
+                            let o = dl.get_mut(&p.depth).unwrap();
+                            if p.src.is_some() { o.src = p.src; }
+                            if moved { o.mat = p.mat; }
+                            if let Some(c) = p.mult { o.mult = c; }
+                        } else {
+                            dl.insert(p.depth, Obj { src: p.src, mat: p.mat, mult: p.mult.unwrap_or([1.0; 4]), name: p.name.map(|n| self.string(n as usize)) });
+                        }
+                    }
+                    T_REMOVE => { dl.remove(&u16_(&self.m, t.off + 2)?); }
+                    _ => {}
+                }
+            }
+        }
+        Ok(dl)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn collect(&self, blk: &Block, m: &Mat, mult: &[f32; 4], name: Option<&str>, cfg: &RenderCfg, out: &mut Vec<Item>, groups: &mut Vec<StateGroup>, slots: &mut Vec<Slot>, depth: usize) -> Result<()> {
+        if depth > MAX_DEPTH { return Ok(()); }
+        let cur = self.frame_for(blk, name, cfg);
+        if let (Some(n), false) = (name, blk.labels.is_empty()) {
+            if !groups.iter().any(|g| g.target == n) {
+                let label = blk.labels.iter().filter(|(f, _)| *f <= cur).last().map(|(_, l)| l.clone()).unwrap_or_default();
+                groups.push(StateGroup { target: n.to_string(), labels: blk.labels.iter().map(|(_, l)| l.clone()).collect(), current: label });
+            }
+        }
+        for (_, o) in self.display_list(blk, cur)? {
+            let Some(src) = o.src else { continue };
+            let mm = mat_mul(m, &o.mat);
+            let mu = [mult[0] * o.mult[0], mult[1] * o.mult[1], mult[2] * o.mult[2], mult[3] * o.mult[3]];
+            let inst = o.name.as_deref().map(base_name);
+            if let Some(n) = &inst { slots.push(Slot { name: n.clone(), x: mm[4], y: mm[5] }); }
+            if let Some(b) = self.sprites.get(&src) { self.collect(b, &mm, &mu, inst.as_deref(), cfg, out, groups, slots, depth + 1)?; }
+            else if let Some(img) = self.images.get(&src) { out.push(Item { kind: Kind::Image(img.clone()), m: mm, mult: mu }); }
+            else if self.shapes.contains(&src) { out.push(Item { kind: Kind::Shape(src), m: mm, mult: mu }); }
+        }
+        Ok(())
+    }
+}
+
+fn norm(s: &str) -> String { s.replace('-', "_") }
+
+/// Draws a scene. Images are looked up by name in the scene's own file first and then in `extra` (the other files of the pack: the game
+/// loads them all, and shared pieces such as `hudTexPes_*` or `cmn*` live in `licenceTexturePes` / `game2d`).
+pub fn render_scene(afp: &Afp, scene: &Scene, cfg: &RenderCfg, extra: &[&Afp]) -> Result<SceneRender> {
+    let scale = if cfg.scale > 0.0 { cfg.scale } else { 1.0 };
+    let (mut items, mut groups, mut slots) = (vec![], vec![], vec![]);
+    scene.collect(&scene.root, &IDENTITY, &[1.0; 4], None, cfg, &mut items, &mut groups, &mut slots, 0)?;
+
+    // name -> (file, texture, x1, y1, x2, y2); file 0 is the scene's own, then the extras in order (first definition wins)
+    let files: Vec<&Afp> = std::iter::once(afp).chain(extra.iter().copied()).collect();
+    let mut regions: HashMap<String, (usize, usize, f32, f32, f32, f32)> = HashMap::new();
+    for (fi, f) in files.iter().enumerate() {
+        for u in f.uvs().unwrap_or_default() {
+            if let Some(n) = u.name { regions.entry(norm(&n)).or_insert((fi, u.tex as usize, u.x1, u.y1, u.x2, u.y2)); }
+        }
+    }
+    let mut tex: HashMap<(usize, usize), Option<Rgba>> = HashMap::new();
+    let mut missing: Vec<String> = vec![];
+    // resolve + bounding box of everything that will be drawn
+    // guide shapes: vertices and colour of `<scene>_shape<id>`
+    let mut geo: HashMap<u16, (Vec<(f32, f32)>, [u8; 4])> = HashMap::new();
+    for sh in afp.shapes().unwrap_or_default() {
+        if let Some(id) = sh.name.strip_prefix(&format!("{}_shape", scene.name)).and_then(|x| x.parse::<u16>().ok()) { geo.insert(id, (sh.vertices, sh.color)); }
+    }
+    struct Draw { r: (usize, usize, f32, f32, f32, f32), m: Mat, mult: [f32; 4] }
+    enum D { Img(Draw), Guide(Vec<(f32, f32)>, [f32; 4]) }
+    let mut draws: Vec<D> = vec![];
+    for it in &items {
+        match &it.kind {
+            Kind::Image(key) => {
+                if key.contains("waves") { continue; } // decorative sweep animation: meaningless as a still
+                let Some(&r) = regions.get(&norm(key)) else { if !missing.contains(key) { missing.push(key.clone()); } continue };
+                draws.push(D::Img(Draw { r, m: it.m, mult: it.mult }));
+            }
+            Kind::Shape(id) => {
+                let Some((v, c)) = geo.get(id) else { continue };
+                if v.len() != 4 { continue; } // only the rectangles are guides; the other shapes are triangle lists
+                let pts: Vec<(f32, f32)> = v.iter().map(|&(x, y)| (it.m[0] * x + it.m[2] * y + it.m[4], it.m[1] * x + it.m[3] * y + it.m[5])).collect();
+                // guide colour: opaque grey markers are drawn light, the rest as they are
+                let col = if c[3] == 0 { [0.75, 0.75, 0.75, 0.55] } else { [c[0] as f32 / 255.0, c[1] as f32 / 255.0, c[2] as f32 / 255.0, 0.9] };
+                draws.push(D::Guide(pts, col));
+            }
+        }
+    }
+    // the stage plus a margin (some pieces, like the clock plate, hang outside it; others are parked far away and stay out)
+    let [bl, bt, br, bb] = scene.bounds;
+    let (mw, mh) = (((br - bl) as f32 * 0.3).clamp(60.0, 150.0), ((bb - bt) as f32 * 0.3).clamp(60.0, 150.0));
+    let (x0, y0) = (bl as f32 - mw, bt as f32 - mh);
+    let (cw, ch) = ((((br - bl) as f32 + 2.0 * mw) * scale).ceil() as usize, (((bb - bt) as f32 + 2.0 * mh) * scale).ceil() as usize);
+    let (cw, ch) = (cw.clamp(1, 4096), ch.clamp(1, 4096));
+    let mut canvas = vec![0f32; cw * ch * 4]; // premultiplied RGBA 0..1
+
+    for dr in &draws {
+        let d = match dr {
+            D::Img(d) => d,
+            D::Guide(pts, col) => {
+                // 1 px outline (the shape's outline is its convex hull order: vertices 0,1,3,2 for a quad, so connect by nearest ring instead)
+                let n = pts.len();
+                let ring: Vec<usize> = if n == 4 { vec![0, 1, 3, 2] } else { (0..n).collect() };
+                for k in 0..ring.len() {
+                    let (a, b) = (pts[ring[k]], pts[ring[(k + 1) % ring.len()]]);
+                    let (ax, ay, bx, by) = ((a.0 - x0) * scale, (a.1 - y0) * scale, (b.0 - x0) * scale, (b.1 - y0) * scale);
+                    let steps = ((bx - ax).abs().max((by - ay).abs()).ceil() as usize).clamp(1, 8192);
+                    for s in 0..=steps {
+                        let t = s as f32 / steps as f32;
+                        let (px, py) = ((ax + (bx - ax) * t).round() as i64, (ay + (by - ay) * t).round() as i64);
+                        if px < 0 || py < 0 || px >= cw as i64 || py >= ch as i64 { continue; }
+                        let o = (py as usize * cw + px as usize) * 4;
+                        let kk = 1.0 - col[3];
+                        for j in 0..3 { canvas[o + j] = col[j] * col[3] + canvas[o + j] * kk; }
+                        canvas[o + 3] = col[3] + canvas[o + 3] * kk;
+                    }
+                }
+                continue;
+            }
+        };
+        let key = (d.r.0, d.r.1);
+        if !tex.contains_key(&key) { tex.insert(key, files[d.r.0].decode_texture(d.r.1).ok()); }
+        let Some(Some(t)) = tex.get(&key) else { continue };
+        let (rx, ry, rw, rh) = (d.r.2, d.r.3, d.r.4 - d.r.2, d.r.5 - d.r.3);
+        if rw <= 0.0 || rh <= 0.0 { continue; }
+        let [a, b, c, dd, tx, ty] = d.m;
+        let det = a * dd - b * c;
+        if det.abs() < 1e-9 { continue; }
+        let (ia, ib, ic, id) = (dd / det, -b / det, -c / det, a / det);
+        // pixel range covered by the transformed rectangle
+        let corners = [(0.0, 0.0), (rw, 0.0), (0.0, rh), (rw, rh)].map(|(cx, cy)| ((a * cx + c * cy + tx - x0) * scale, (b * cx + dd * cy + ty - y0) * scale));
+        let (px0, px1) = (corners.iter().map(|p| p.0).fold(f32::MAX, f32::min).floor().max(0.0) as usize, (corners.iter().map(|p| p.0).fold(f32::MIN, f32::max).ceil().max(0.0) as usize).min(cw));
+        let (py0, py1) = (corners.iter().map(|p| p.1).fold(f32::MAX, f32::min).floor().max(0.0) as usize, (corners.iter().map(|p| p.1).fold(f32::MIN, f32::max).ceil().max(0.0) as usize).min(ch));
+        let tw = t.width as usize;
+        let sample = |u: f32, v: f32| -> [f32; 4] {
+            // bilinear inside the region, premultiplied
+            let (u, v) = (u.clamp(0.0, rw - 1.0), v.clamp(0.0, rh - 1.0));
+            let (iu, iv) = (u.floor(), v.floor());
+            let (fu, fv) = (u - iu, v - iv);
+            let at = |x: f32, y: f32| -> [f32; 4] {
+                let (xx, yy) = (((rx + x.min(rw - 1.0)) as usize).min(tw - 1), ((ry + y.min(rh - 1.0)) as usize).min(t.height as usize - 1));
+                let p = &t.data[(yy * tw + xx) * 4..(yy * tw + xx) * 4 + 4];
+                let al = p[3] as f32 / 255.0;
+                [p[0] as f32 / 255.0 * al, p[1] as f32 / 255.0 * al, p[2] as f32 / 255.0 * al, al]
+            };
+            let (p00, p10, p01, p11) = (at(iu, iv), at(iu + 1.0, iv), at(iu, iv + 1.0), at(iu + 1.0, iv + 1.0));
+            let mut o = [0.0; 4];
+            for k in 0..4 { o[k] = (p00[k] * (1.0 - fu) + p10[k] * fu) * (1.0 - fv) + (p01[k] * (1.0 - fu) + p11[k] * fu) * fv; }
+            o
+        };
+        for py in py0..py1 {
+            for px in px0..px1 {
+                let (wx, wy) = ((px as f32 + 0.5) / scale + x0 - tx, (py as f32 + 0.5) / scale + y0 - ty);
+                let (u, v) = (ia * wx + ic * wy, ib * wx + id * wy);
+                if u < 0.0 || v < 0.0 || u >= rw || v >= rh { continue; }
+                let s = sample(u - 0.5, v - 0.5);
+                let m = d.mult;
+                let src = [s[0] * m[0] * m[3], s[1] * m[1] * m[3], s[2] * m[2] * m[3], s[3] * m[3]];
+                if src[3] <= 0.0 { continue; }
+                let o = (py * cw + px) * 4;
+                let k = 1.0 - src[3];
+                for j in 0..4 { canvas[o + j] = src[j] + canvas[o + j] * k; }
+            }
+        }
+    }
+    let mut data = vec![0u8; cw * ch * 4];
+    for (i, px) in canvas.chunks_exact(4).enumerate() {
+        let a = px[3];
+        if a > 0.0 { for j in 0..3 { data[i * 4 + j] = ((px[j] / a).clamp(0.0, 1.0) * 255.0 + 0.5) as u8; } data[i * 4 + 3] = (a.clamp(0.0, 1.0) * 255.0 + 0.5) as u8; }
+    }
+    Ok(SceneRender { image: Rgba { width: cw as u32, height: ch as u32, data }, origin: (-x0 * scale, -y0 * scale), scale, missing, groups, slots })
+}
+
+impl Afp {
+    /// Every scene of the file, parsed (names, stage sizes, states).
+    pub fn scenes(&self) -> Result<Vec<Scene>> {
+        self.scene_blocks()?.into_iter().map(|(_, off, len)| Scene::parse(self.raw.get(off..off + len).ok_or_else(|| anyhow!("cena truncada"))?)).collect()
+    }
+}

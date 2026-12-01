@@ -192,3 +192,90 @@ fn real_plate_colours() {
     assert!(cols.iter().any(|(c, _)| *c == [0, 0, 0]), "{cols:?}");
     assert!(cols.iter().any(|(c, _)| c[0] < 60 && c[1] > 240 && c[2] > 220), "{cols:?}");
 }
+
+#[test]
+fn scenes_parse_and_render() {
+    use kitcreator_lib::game::ap2::RenderCfg;
+    let Some(f) = read("ARG", "licence/game2dPes.bin") else { return };
+    let a = Afp::parse(&f).unwrap();
+    let scenes = a.scenes().unwrap();
+    let names: Vec<&str> = scenes.iter().map(|s| s.name.as_str()).collect();
+    for n in ["game2d_card", "game2d_goal", "game2d_score", "game2d_scoreDemo", "game2d_player", "game2d_stats"] { assert!(names.contains(&n), "{names:?}"); }
+    let score = scenes.iter().find(|s| s.name == "game2d_score").unwrap();
+    assert_eq!(score.bounds, [0, 0, 480, 129]);
+    assert_eq!(score.fps, 60.0);
+    let mut cfg = RenderCfg { scale: 2.0, ..Default::default() };
+    let r = kitcreator_lib::game::ap2::render_scene(&a, score, &cfg, &[]).unwrap();
+    assert!(r.image.width >= 960 && r.image.height >= 258, "{}x{}", r.image.width, r.image.height);
+    let px = |p: &[u8]| (p[3] > 60, p[0], p[1], p[2]); // the bar is drawn translucent, as in the game
+    // the cyan score boxes and the black name boxes of the bar are drawn
+    assert!(r.image.data.chunks_exact(4).any(|p| { let (o, r, g, b) = px(p); o && r < 80 && g > 230 && b > 210 }));
+    assert!(r.image.data.chunks_exact(4).any(|p| { let (o, r, g, b) = px(p); o && r < 10 && g < 10 && b < 10 }));
+    // the game switches states by label: the main group of the bar has them
+    let main = r.groups.iter().find(|g| g.target == "mainGroup").expect("mainGroup states");
+    for l in ["show_kickOff", "on", "hide", "off", "shortHide", "show"] { assert!(main.labels.iter().any(|x| x == l), "{:?}", main.labels); }
+    assert!(r.slots.iter().any(|s| s.name == "teamNameHome") && r.slots.iter().any(|s| s.name == "teamScore_home"));
+    // asking for another state is accepted
+    cfg.states.insert("mainGroup".into(), "show".into());
+    assert!(kitcreator_lib::game::ap2::render_scene(&a, score, &cfg, &[]).is_ok());
+}
+
+#[test]
+fn every_scene_of_every_pack_parses() {
+    let base = Path::new(GAME).join("SiderAddons/content/scoreboards");
+    if !base.exists() { return; }
+    fn walk(d: &Path, out: &mut Vec<PathBuf>) {
+        for e in fs::read_dir(d).unwrap().flatten() {
+            let p = e.path();
+            if p.is_dir() { walk(&p, out) } else if p.extension().is_some_and(|x| x == "bin") { out.push(p) }
+        }
+    }
+    let mut files = vec![];
+    walk(&base, &mut files);
+    let (mut n, mut bad) = (0, vec![]);
+    for p in &files {
+        let Ok(b) = fs::read(p) else { continue };
+        let Ok(a) = Afp::parse(&b) else { continue };
+        match a.scenes() { Ok(s) => n += s.len(), Err(e) => bad.push(format!("{}: {e}", p.display())) }
+    }
+    println!("{n} scenes in {} files, {} problems", files.len(), bad.len());
+    for b in bad.iter().take(10) { println!("  {b}"); }
+    assert!(bad.is_empty());
+}
+
+#[test]
+fn every_arg_scene_renders() {
+    use kitcreator_lib::game::ap2::RenderCfg;
+    let base = pack("ARG").join("common/menu");
+    if !base.exists() { return; }
+    let mut n = 0;
+    for rel in ["general/game2d.bin", "general/pauseMenu.bin", "licence/game2dPes.bin", "licence/game2dPesEnter.bin", "licence/game2dPesPk.bin", "licence/resultTeamRecordPes.bin"] {
+        let a = Afp::parse(&fs::read(base.join(rel)).unwrap()).unwrap();
+        for s in a.scenes().unwrap() {
+            let r = kitcreator_lib::game::ap2::render_scene(&a, &s, &RenderCfg { scale: 1.0, ..Default::default() }, &[]).unwrap_or_else(|e| panic!("{rel} {}: {e}", s.name));
+            assert!(r.image.width > 0 && r.image.data.len() == (r.image.width * r.image.height * 4) as usize);
+            n += 1;
+        }
+    }
+    assert!(n >= 25, "rendered {n} scenes");
+}
+
+/// `KC_DUMP=<folder> cargo test ... dump_arg_scenes` writes every scene of ARG as a PNG (to look at them); does nothing without KC_DUMP.
+#[test]
+fn dump_arg_scenes() {
+    use kitcreator_lib::game::ap2::RenderCfg;
+    let Some(dir) = std::env::var_os("KC_DUMP") else { return };
+    let base = pack(&std::env::var("KC_PACK").unwrap_or("ARG".into())).join("common/menu");
+    fs::create_dir_all(&dir).unwrap();
+    let rels = ["general/game2d.bin", "general/pauseMenu.bin", "licence/game2dPes.bin", "licence/game2dPesEnter.bin", "licence/game2dPesPk.bin", "licence/resultTeamRecordPes.bin", "licence/licenceTexturePes.bin"];
+    let afps: Vec<Afp> = rels.iter().filter_map(|r| fs::read(base.join(r)).ok().and_then(|b| Afp::parse(&b).ok())).collect();
+    for (i, a) in afps.iter().enumerate() {
+        let others: Vec<&Afp> = afps.iter().enumerate().filter(|(j, _)| *j != i).map(|(_, x)| x).collect();
+        for s in a.scenes().unwrap() {
+            let r = kitcreator_lib::game::ap2::render_scene(a, &s, &RenderCfg { scale: 1.0, ..Default::default() }, &others).unwrap();
+            let png = kitcreator_lib::store::encode_png(&r.image.data, r.image.width, r.image.height).unwrap();
+            fs::write(Path::new(&dir).join(format!("{}.png", s.name)), png).unwrap();
+            println!("{} {}x{} missing {:?}", s.name, r.image.width, r.image.height, r.missing);
+        }
+    }
+}

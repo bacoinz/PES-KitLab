@@ -894,3 +894,8 @@ input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1; }
 .sb-color input[type='color'] { width: 34px; height: 26px; padding: 0; border: 1px solid var(--line); border-radius: var(--r-sm); background: none; }
 .sb-verts { display: flex; flex-direction: column; gap: 4px; }
 .sb-vert { display: grid; grid-template-columns: 18px 1fr 1fr; gap: 6px; align-items: center; }
+.sb-scene { display: block; max-width: 100%; height: auto; margin: 0 auto; transition: opacity .15s var(--ease-out); }
+.sb-states { display: flex; flex-direction: column; gap: 6px; }
+.sb-state { display: flex; gap: 8px; align-items: center; }
+.sb-state select { max-width: 150px; }
+.sb-slotlist { line-height: 1.5; word-break: break-word; }

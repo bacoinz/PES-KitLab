@@ -10,9 +10,10 @@ import { useApp } from '../state'
 import { askPrompt } from './dialogs'
 import { Section } from './common'
 import { PlateEditor, ShapeEditor } from './ScoreboardEdit'
+import { SceneView } from './ScoreboardScene'
+import { fileName } from './sbNames'
 
 const OWN = 'KitCreator_'
-const fileLabel = (rel: string): string => rel.split('/').slice(-2).join('/').replace(/\.bin$/, '')
 
 export function Scoreboards(): JSX.Element {
   const { notify } = useApp()
@@ -26,6 +27,7 @@ export function Scoreboards(): JSX.Element {
   const [img, setImg] = useState<string | null>(null)
   const [selUv, setSelUv] = useState<number | null>(null)
   const [showUvs, setShowUvs] = useState(true)
+  const [mode, setMode] = useState<'cena' | 'textura'>('cena')
   const [shapeSel, setShapeSel] = useState<number | null>(null)
   const [draft, setDraft] = useState<[number, number, number, number] | null>(null) // rectangle being typed for the selected plate
   const [busy, setBusy] = useState(false)
@@ -53,6 +55,7 @@ export function Scoreboards(): JSX.Element {
     window.kc.sbInspect(folder, rel).then((i) => {
       if (!live) return
       setInsp(i)
+      setMode(i.scenes.length ? 'cena' : 'textura')
       // open the biggest texture first: it is the one with the plates
       setTex(i.textures.reduce((b, x, k) => (x.width * x.height > i.textures[b].width * i.textures[b].height ? k : b), 0))
     }).catch((e) => { if (live) err(e) })
@@ -143,11 +146,18 @@ export function Scoreboards(): JSX.Element {
             <div className="sb-files">
               {files.map((f) => (
                 <button key={f.rel} className={'btn small' + (rel === f.rel ? ' primary' : ' ghost')} title={`${f.rel} · ${(f.size / 1048576).toFixed(1)} MB`} onClick={() => setRel(f.rel)}>
-                  {fileLabel(f.rel)}{f.textures ? ` · ${f.textures}` : ''}
+                  {fileName(f.rel)}
                 </button>
               ))}
             </div>
-            {insp && insp.textures.length > 0 && (
+            {insp && insp.scenes.length > 0 && insp.textures.length > 0 && (
+              <div className="sb-files">
+                <button className={'btn small' + (mode === 'cena' ? ' primary' : ' ghost')} onClick={() => setMode('cena')}>Ecrãs</button>
+                <button className={'btn small' + (mode === 'textura' ? ' primary' : ' ghost')} onClick={() => setMode('textura')}>Texturas e placas</button>
+              </div>
+            )}
+            {insp && mode === 'cena' && insp.scenes.length > 0 && folder && rel && <SceneView folder={folder} rel={rel} scenes={insp.scenes} />}
+            {insp && (mode === 'textura' || !insp.scenes.length) && insp.textures.length > 0 && (
               <div className="sb-files">
                 {insp.textures.map((x) => (
                   <button key={x.index} className={'btn small' + (tex === x.index ? ' primary' : ' ghost')} onClick={() => { setTex(x.index); setSelUv(null) }}>
@@ -157,7 +167,7 @@ export function Scoreboards(): JSX.Element {
                 <label className="small muted" style={{ marginLeft: 'auto' }}><input type="checkbox" checked={showUvs} onChange={(e) => setShowUvs(e.target.checked)} /> Mostrar placas</label>
               </div>
             )}
-            <div className="sb-stage">
+            {(mode === 'textura' || !insp?.scenes.length) && <div className="sb-stage">
               <div className="sb-view checker-bg">
                 {t && (
                   <div className="sb-frame" style={{ aspectRatio: `${t.width} / ${t.height}` }}>
@@ -198,7 +208,7 @@ export function Scoreboards(): JSX.Element {
                 )}
                 {shape && folder && rel && <ShapeEditor folder={folder} rel={rel} own={own} shape={shape} onChanged={reloadInsp} />}
               </div>
-            </div>
+            </div>}
           </div>
         )}
       </section>

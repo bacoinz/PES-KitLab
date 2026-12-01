@@ -133,6 +133,7 @@ export const kc: KcApi & { launchGame(): Promise<string> } = {
   sbRecolor: (folder, rel, uv, from, to, tol) => call('sb_recolor', { folder, rel, uv, from, to, tol }),
   sbSetUv: (folder, rel, uv, rect) => call('sb_set_uv', { folder, rel, uv, rect }),
   sbSetShape: (folder, rel, index, vertices) => call('sb_set_shape', { folder, rel, index, vertices }),
+  sbScene: (folder, rel, scene, states) => call('sb_scene', { folder, rel, scene, states }),
   readCompBadge: async (code) => rgba(await call<ArrayBuffer>('read_comp_badge', { code })),
   teamBadge: (teamId) => call('team_badge', { teamId }),
   listBadgeComps: (teamId) => call('list_badge_comps', { teamId }),

@@ -1,9 +1,11 @@
 //! Scoreboards tab: looks inside the packs of `content\scoreboards` (AFP files: textures, named UV plates, shapes), previews their
 //! textures and replaces them in the app's own copies (`content\scoreboards\KitCreator_*`). The game's packs are never written.
 use crate::game::afp::{Afp, FMT_A8, FMT_ARGB};
+use crate::game::ap2::{render_scene, RenderCfg, Slot, StateGroup};
 use crate::store::{b64, encode_png, Store};
 use anyhow::{anyhow, bail, Result};
 use serde::Serialize;
+use std::collections::HashMap;
 use std::fs;
 use std::path::{Component, Path, PathBuf};
 
@@ -26,7 +28,14 @@ pub struct SbShape { pub index: usize, pub name: String, pub vertices: Vec<(f32,
 pub struct SbColor { pub rgb: [u8; 3], pub count: u32 }
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-pub struct SbInspect { pub textures: Vec<SbTex>, pub uvs: Vec<SbUv>, pub shapes: Vec<SbShape> }
+pub struct SbInspect { pub textures: Vec<SbTex>, pub uvs: Vec<SbUv>, pub shapes: Vec<SbShape>, pub scenes: Vec<SbScene> }
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SbScene { pub name: String, pub width: i32, pub height: i32 }
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SbSceneView { pub image: String, pub width: u32, pub height: u32, pub origin_x: f32, pub origin_y: f32, pub scale: f32,
+    pub missing: Vec<String>, pub groups: Vec<StateGroup>, pub slots: Vec<Slot> }
 
 /// `a\b` or `a/b` under `base`, refusing anything that could leave it.
 fn safe_join(base: &Path, rel: &str) -> Result<PathBuf> {
@@ -94,6 +103,7 @@ impl Store {
             }).collect(),
             uvs: a.uvs()?.into_iter().map(|u| SbUv { index: u.index, tex: u.tex, x1: u.x1, y1: u.y1, x2: u.x2, y2: u.y2, name: u.name }).collect(),
             shapes: a.shapes()?.into_iter().map(|s| SbShape { index: s.index, name: s.name, vertices: s.vertices }).collect(),
+            scenes: a.scenes().unwrap_or_default().into_iter().map(|s| SbScene { width: s.bounds[2] - s.bounds[0], height: s.bounds[3] - s.bounds[1], name: s.name }).collect(),
         })
     }
 
@@ -104,6 +114,23 @@ impl Store {
         let img = image::RgbaImage::from_raw(t.width, t.height, t.data).ok_or_else(|| anyhow!("imagem inválida"))?;
         let img = if t.width > max { image::imageops::resize(&img, max, (t.height * max / t.width).max(1), image::imageops::FilterType::Triangle) } else { img };
         Ok(format!("data:image/png;base64,{}", b64(&encode_png(img.as_raw(), img.width(), img.height())?)))
+    }
+
+    /// A scene (one screen element) drawn from the pack, in the given states (instance name -> frame label).
+    pub fn sb_scene(&self, folder: &str, rel: &str, scene: &str, states: HashMap<String, String>) -> Result<SbSceneView> {
+        let menu = self.sb_pack_dir(folder)?.join("common").join("menu");
+        let (path, afp) = self.sb_afp(folder, rel)?;
+        // the other files of the pack share their images (logos, pieces named cmn*, hudTexPes_*...)
+        let mut files = vec![];
+        walk_bins(&menu, &menu, &mut files);
+        let others: Vec<Afp> = files.iter().filter(|p| **p != path).filter_map(|p| fs::read(p).ok().and_then(|b| Afp::parse(&b).ok())).filter(|a| a.texture_count() > 0).collect();
+        let refs: Vec<&Afp> = others.iter().collect();
+        let sc = afp.scenes()?.into_iter().find(|s| s.name == scene).ok_or_else(|| anyhow!("cena {scene} não existe"))?;
+        let w = (sc.bounds[2] - sc.bounds[0]).max(1) as f32;
+        let r = render_scene(&afp, &sc, &RenderCfg { states, scale: (1400.0 / w).clamp(1.0, 3.0) }, &refs)?;
+        let png = encode_png(&r.image.data, r.image.width, r.image.height)?;
+        Ok(SbSceneView { image: format!("data:image/png;base64,{}", b64(&png)), width: r.image.width, height: r.image.height, origin_x: r.origin.0, origin_y: r.origin.1, scale: r.scale,
+                         missing: r.missing, groups: r.groups, slots: r.slots })
     }
 
     /// Copies a pack to `KitCreator_<name>` (all its files) so it can be edited; returns the new folder.

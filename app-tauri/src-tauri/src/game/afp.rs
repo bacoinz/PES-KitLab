@@ -18,6 +18,8 @@ const H_UV: usize = 6;
 const H_NAMP_UV: usize = 7;
 const H_NUM_SHAPE: usize = 18;
 const H_SHAPE: usize = 19;
+pub(crate) const H_NUM_SCENE: usize = 15;
+pub(crate) const H_SCENE: usize = 16;
 /// offset words that must lie before the texture blobs for `replace_texture` to be safe
 const H_OFFSETS: &[usize] = &[3, 4, 6, 7, 9, 10, 12, 13, 14, 16, 17, 19, 20, 21, 22];
 
@@ -151,7 +153,8 @@ impl TexInfo {
 #[derive(Clone, Debug)]
 pub struct Uv { pub index: usize, pub tex: u16, pub x1: f32, pub y1: f32, pub x2: f32, pub y2: f32, pub name: Option<String> }
 #[derive(Clone, Debug)]
-pub struct Shape { pub index: usize, pub name: String, pub vertices: Vec<(f32, f32)> }
+pub struct Shape { pub index: usize, pub name: String, pub vertices: Vec<(f32, f32)>, /// RGBA after the vertex list (grey = guide, green = texture slot, red = area marker); [0; 4] when unknown
+    pub color: [u8; 4] }
 pub struct Rgba { pub width: u32, pub height: u32, pub data: Vec<u8> }
 
 impl Rgba {
@@ -209,10 +212,10 @@ impl Rgba {
 pub struct Afp {
     /// the 8 first bytes of the WESYS header, kept to write the file back the same way (None = the file was not WESYS)
     wes: Option<[u8; 8]>,
-    raw: Vec<u8>,
-    apk: usize,
+    pub(crate) raw: Vec<u8>,
+    pub(crate) apk: usize,
     part: usize,
-    h: [u32; 23],
+    pub(crate) h: [u32; 23],
 }
 
 impl Afp {
@@ -399,6 +402,16 @@ impl Afp {
         Ok(())
     }
 
+    // ---------------------------------------------------------------- scenes (AP2 animation data, see ap2.rs)
+    /// (name, start in `raw`, length) of every scene.
+    pub fn scene_blocks(&self) -> Result<Vec<(String, usize, usize)>> {
+        let o = self.apk + self.h[H_SCENE] as usize;
+        (0..self.h[H_NUM_SCENE] as usize).map(|i| {
+            let (nof, len, dof) = (be32(&self.raw, o + 12 * i)?, be32(&self.raw, o + 12 * i + 4)? as usize, be32(&self.raw, o + 12 * i + 8)? as usize);
+            Ok((self.cstr(nof), self.apk + dof, len))
+        }).collect()
+    }
+
     // ---------------------------------------------------------------- shapes
     fn shape_rec(&self, i: usize) -> Result<(u32, usize, usize)> {
         if i >= self.h[H_NUM_SHAPE] as usize { bail!("shape {i} não existe"); }
@@ -410,6 +423,7 @@ impl Afp {
         (0..self.h[H_NUM_SHAPE] as usize).map(|i| {
             let (nof, len, d) = self.shape_rec(i)?;
             let mut vertices = vec![];
+            let mut color = [0u8; 4];
             if self.raw.get(d..d + 4) == Some(b"GE2D") && len >= 0x34 {
                 let n = be16(&self.raw, d + 0x14)? as usize;
                 if 0x34 + n * 8 <= len {
@@ -417,9 +431,10 @@ impl Afp {
                         let o = d + 0x34 + 8 * k;
                         vertices.push((f32::from_bits(be32(&self.raw, o)?), f32::from_bits(be32(&self.raw, o + 4)?)));
                     }
+                    if let Some(c) = self.raw.get(d + 0x34 + n * 8 + 8..d + 0x34 + n * 8 + 12) { color.copy_from_slice(c); }
                 }
             }
-            Ok(Shape { index: i, name: self.cstr(nof), vertices })
+            Ok(Shape { index: i, name: self.cstr(nof), vertices, color })
         }).collect()
     }
 

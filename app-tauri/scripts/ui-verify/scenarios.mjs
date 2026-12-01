@@ -478,14 +478,20 @@ return out.join(' | ')`, 500),
     step(`${OPEN}
 window.__kc.getState().setView('scoreboards'); await W(2500); const n=document.querySelectorAll('.leagues .league').length; return 'view '+window.__kc.getState().view+' packs '+n`, 1000),
     step(`const b=Array.from(document.querySelectorAll('.leagues .league')).find(x=>x.title==='ARG'); if(!b) return 'no ARG pack'; b.click()
+await until(()=>!!document.querySelector('.sb-scene')&&document.querySelector('.sb-scene').naturalWidth>0,60000); await W(500)
+const sc='scene '+document.querySelector('.sb-scene').naturalWidth+'x'+document.querySelector('.sb-scene').naturalHeight+' states '+document.querySelectorAll('.sb-state').length+' scenes '+(document.querySelectorAll('.sb-files')[2]?document.querySelectorAll('.sb-files')[2].querySelectorAll('button').length:0)
+const tb=Array.from(document.querySelectorAll('button')).find(x=>x.textContent.includes('Texturas e placas')); tb.click()
 await until(()=>document.querySelectorAll('.sb-uv').length>0&&!!document.querySelector('.sb-frame img'),60000); await W(800)
-const files=Array.from(document.querySelectorAll('.sb-files')[0].querySelectorAll('button')).map(x=>x.textContent); const texs=Array.from(document.querySelectorAll('.sb-files')[1].querySelectorAll('button')).map(x=>x.textContent)
+const files=Array.from(document.querySelectorAll('.sb-files')[0].querySelectorAll('button')).map(x=>x.textContent); const texs=Array.from(Array.from(document.querySelectorAll('.sb-files')).pop().querySelectorAll('button')).map(x=>x.textContent)
 const rows=Array.from(document.querySelectorAll('.sb-uvrow')).map(x=>x.textContent); const img=document.querySelector('.sb-frame img')
-return 'files '+files.length+' ['+files.join(', ')+'] | textures '+texs.join(' ; ')+' | uvs '+document.querySelectorAll('.sb-uv').length+' | plateMain '+rows.some(r=>/score-plateMain/.test(r))+' | img '+img.naturalWidth+'x'+img.naturalHeight+' | copy button '+!!Array.from(document.querySelectorAll('button')).find(x=>/Criar cópia/.test(x.innerText))+' | replace button '+!!Array.from(document.querySelectorAll('button')).find(x=>/Substituir textura/.test(x.innerText))`, 500),
+return sc+' | files '+files.length+' ['+files.join(', ')+'] | textures '+texs.join(' ; ')+' | uvs '+document.querySelectorAll('.sb-uv').length+' | plateMain '+rows.some(r=>/score-plateMain/.test(r))+' | img '+img.naturalWidth+'x'+img.naturalHeight+' | copy button '+!!Array.from(document.querySelectorAll('button')).find(x=>/Criar cópia/.test(x.innerText))+' | replace button '+!!Array.from(document.querySelectorAll('button')).find(x=>/Substituir textura/.test(x.innerText))`, 500),
     { shot: 'scoreboards-tab.png' },
-    step(`const r=Array.from(document.querySelectorAll('.sb-uvrow')).find(x=>/score-plateMain/.test(x.innerText)); r.click(); await W(500); const on=document.querySelectorAll('.sb-uv.on').length; const b=Array.from(document.querySelectorAll('.sb-files')[0].querySelectorAll('button')).find(x=>/game2dPesEnter/.test(x.innerText)); b.click()
-await until(()=>document.querySelectorAll('.sb-files')[1]&&document.querySelectorAll('.sb-files')[1].querySelectorAll('button').length>=6,60000); await until(()=>!!document.querySelector('.sb-frame img'),60000); await W(800)
-return 'selected '+on+' | enter textures '+document.querySelectorAll('.sb-files')[1].querySelectorAll('button').length+' | uvs '+document.querySelectorAll('.sb-uv').length`, 500),
+    step(`const r=Array.from(document.querySelectorAll('.sb-uvrow')).find(x=>/score-plateMain/.test(x.innerText)); r.click(); await W(500); const on=document.querySelectorAll('.sb-uv.on').length; const b=Array.from(document.querySelectorAll('.sb-files')[0].querySelectorAll('button')).find(x=>/game2dPesEnter/.test(x.title)); b.click()
+await until(()=>!!document.querySelector('.sb-scene'),60000); await W(800)
+const names=Array.from(document.querySelectorAll('.sb-files')[2].querySelectorAll('button')).map(x=>x.textContent).join(' / ')
+const tb=Array.from(document.querySelectorAll('button')).find(x=>x.textContent.includes('Texturas e placas')); tb.click()
+await until(()=>Array.from(document.querySelectorAll('.sb-files')).pop().querySelectorAll('button').length>=6,60000); await until(()=>!!document.querySelector('.sb-frame img'),60000); await W(800)
+return 'selected '+on+' | enter scenes '+names+' | enter textures '+Array.from(document.querySelectorAll('.sb-files')).pop().querySelectorAll('button').length+' | uvs '+document.querySelectorAll('.sb-uv').length`, 500),
     { shot: 'scoreboards-enter.png' },
     step(`return 'errors '+JSON.stringify(window.__errs)`),
     { quit: true }
@@ -508,13 +514,17 @@ let refused2='NOT refused'; try{ await window.kc.sbRecolor('ARG',rel,u0.index,[0
 return out.join(' | ')`, 500),
     step(`window.__kc.getState().setView('teams'); await W(800); window.__kc.getState().setView('scoreboards'); await W(2500)
 const b=Array.from(document.querySelectorAll('.leagues .league')).find(x=>x.title==='KitCreator_uitest'); if(!b) return 'own pack not listed'; b.click()
+await until(()=>!!document.querySelector('.sb-scene'),60000); await W(500)
+const tb=Array.from(document.querySelectorAll('button')).find(x=>x.textContent.includes('Texturas e placas')); tb.click()
 await until(()=>document.querySelectorAll('.sb-uvrow').length>0&&!!document.querySelector('.sb-frame img'),60000); await W(600)
 const r=Array.from(document.querySelectorAll('.sb-uvrow')).find(x=>x.textContent.includes('score-plateMain')); r.click(); await until(()=>document.querySelectorAll('.sb-edit-grid input').length===4,10000); await W(1200)
 const ins=Array.from(document.querySelectorAll('.sb-edit-grid input')); const sw=document.querySelectorAll('.sb-color').length
 const out=['plate inputs '+ins.length+' enabled '+ins.every(i=>!i.disabled)+' values '+ins.map(i=>i.value).join(',')+' colours '+sw]
 const sr=Array.from(document.querySelectorAll('.sb-uvrow')).find(x=>x.textContent.includes('card_shape8')); sr.click(); await until(()=>document.querySelectorAll('.sb-vert').length>0,10000)
 out.push('shape vertices '+document.querySelectorAll('.sb-vert').length)
-const g=Array.from(document.querySelectorAll('.leagues .league')).find(x=>x.title==='ARG'); g.click(); await until(()=>document.querySelectorAll('.sb-uvrow').length>0&&!!document.querySelector('.sb-frame img'),60000); await W(600)
+const g=Array.from(document.querySelectorAll('.leagues .league')).find(x=>x.title==='ARG'); g.click(); await until(()=>!!document.querySelector('.sb-scene'),60000); await W(500)
+const tb2=Array.from(document.querySelectorAll('button')).find(x=>x.textContent.includes('Texturas e placas')); tb2.click()
+await until(()=>document.querySelectorAll('.sb-uvrow').length>0&&!!document.querySelector('.sb-frame img'),60000); await W(600)
 const r2=Array.from(document.querySelectorAll('.sb-uvrow')).find(x=>x.textContent.includes('score-plateMain')); r2.click(); await until(()=>document.querySelectorAll('.sb-edit-grid input').length===4,10000); await W(800)
 const ins2=Array.from(document.querySelectorAll('.sb-edit-grid input')); out.push('game pack inputs disabled '+ins2.every(i=>i.disabled))
 return out.join(' | ')`, 500),

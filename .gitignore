@@ -23,3 +23,5 @@ RefKitServer Vol-10/
 # third-party scoreboard tools (reference only, not part of the app)
 CPGE V0.7.1/
 HexX/
+# gameplay recordings used as reference for the scoreboard previews
+*.mp4
