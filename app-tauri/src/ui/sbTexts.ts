@@ -6,6 +6,7 @@ const STATS = ['Posse de bola', 'Remates (à baliza)', 'Faltas (foras de jogo)',
 const HOME = ['68%', '1 (0)', '2 (0)', '0', '1', '16 (14)', '1', '0', '0', '0']
 const AWAY = ['32%', '0 (0)', '1 (0)', '0', '2', '6 (5)', '0', '0', '0', '0']
 const PLAYERS = ['E. Martínez', 'T. Mings', 'E. Konsa', 'M. Cash', 'M. Targett', 'D. Luiz', 'R. Barkley', 'J. McGinn', 'J. Grealish', 'O. Watkins', 'Trézéguet']
+const SUBS = ['32  Justin Heekeren', '33  Mattis Seghers', '66  Michiel Haentjens', '3  Lucas Hey', '27  Léo Pétrot', '2  Zoumana Keita', '50  Kaïs Barry', '6  Ludwig Augustinsson', '7  Ilay Camara']
 const BUTTONS = ['Escolher Lados', 'Ajuda', 'Plano de Jogo', 'Repetição', 'Definições da Câmara', 'Definições de Sistema', 'Selecionar Equipa', 'Menu Principal']
 
 export const SAMPLE: Record<string, string[]> = {
@@ -31,7 +32,10 @@ export const SAMPLE: Record<string, string[]> = {
   'game2d_pkScore:teamName_left': ['Cercle Brugge'], 'game2d_pkScore:teamName_right': ['Beijing Guoan'],
   'game2d_pkScore:score_left': ['0'], 'game2d_pkScore:score_right': ['0'],
   // lineup
-  groupTeamName: ['RSC Anderlecht'], c_member: PLAYERS,
+  groupTeamName: ['RSC Anderlecht'], c_member: SUBS,
+  // referee card
+  commentary_item: ['Árbitro', 'Assistente 1'], commentary_value: ['Facundo Tello', 'Julio Fernández'],
+  coverage_item: ['Assistente 2', '4º Árbitro'], coverage_value: ['Pablo González', 'Ariel Penel'],
   // results
   'resultTeamRecordPes:teamName_left': ['Cercle Brugge'], 'resultTeamRecordPes:teamName_right': ['Beijing Guoan'],
   'resultTeamRecordPes:itemName': STATS, valueHome: HOME, valueAway: AWAY, valueHome_score: ['0'], valueAway_score: ['0'],
@@ -46,3 +50,9 @@ export const SAMPLE: Record<string, string[]> = {
 
 /** Dark text goes on the light button plates. */
 export const DARK = new Set(['itemName'])
+
+/** Text that is not centred white (from the game's own screens): the lineup's substitutes are left-aligned cyan, the team name is dark on its cyan bar. */
+export const STYLE: Record<string, { left?: boolean; color?: string }> = {
+  c_member: { left: true, color: '#38e8d8' },
+  groupTeamName: { left: true, color: '#0b1d2a' },
+}

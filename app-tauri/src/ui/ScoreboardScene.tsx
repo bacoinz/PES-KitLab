@@ -9,7 +9,7 @@ import type { SbScene, SbSceneView } from '@shared/ipc'
 import { useApp } from '../state'
 import { Section } from './common'
 import { sceneName, stateName } from './sbNames'
-import { DARK, SAMPLE } from './sbTexts'
+import { DARK, SAMPLE, STYLE } from './sbTexts'
 
 /** The game composes the pause menu from three scenes: the info panel, one page and the row of buttons. */
 const PAUSE_PAGES = ['pauseMenu_teamRecord', 'pauseMenu_attackingArea', 'pauseMenu_ballWinning', 'pauseMenu_playerStats', 'pauseMenu_timeline', 'pauseMenu_rollControll']
@@ -83,9 +83,9 @@ export function SceneView({ folder, rel, scenes: raw }: { folder: string; rel: s
             <div className="sb-scenebox" style={{ width: view.width, opacity: loading ? 0.6 : 1 }}>
               <img className="sb-scene" src={view.image} alt="" draggable={false} />
               {withText && texts.map(({ b, text }, i) => (
-                <span key={i} className={'sb-txt' + (DARK.has(b.name) ? ' dark' : '')}
+                <span key={i} className={'sb-txt' + (DARK.has(b.name) ? ' dark' : '') + (STYLE[b.name]?.left ? ' left' : '')}
                   style={{ left: `${((view.originX + b.x * view.scale) / view.width) * 100}%`, top: `${((view.originY + b.y * view.scale) / view.height) * 100}%`, width: `${((b.w * view.scale) / view.width) * 100}%`, height: `${((b.h * view.scale) / view.height) * 100}%`,
-                           fontSize: `${(((b.h * 0.56 * view.scale) / view.width) * 100).toFixed(3)}cqw`, lineHeight: 1.15 }}>{text}</span>
+                           fontSize: `${(((b.h * 0.56 * view.scale) / view.width) * 100).toFixed(3)}cqw`, lineHeight: 1.15, color: STYLE[b.name]?.color }}>{text}</span>
               ))}
             </div>
           ) : <div className="muted sb-wait">A carregar…</div>}

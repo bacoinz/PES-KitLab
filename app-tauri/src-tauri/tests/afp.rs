@@ -263,61 +263,59 @@ fn every_arg_scene_renders() {
 /// `KC_DUMP=<folder> cargo test ... dump_arg_scenes` writes every scene of ARG as a PNG (to look at them); does nothing without KC_DUMP.
 #[test]
 fn dump_arg_scenes() {
-    use kitcreator_lib::game::ap2::RenderCfg;
+    use kitcreator_lib::game::afp::Rgba;
+    use kitcreator_lib::game::ap2::{render_scenes, RenderCfg};
+    use std::sync::Arc;
     let Some(dir) = std::env::var_os("KC_DUMP") else { return };
     let base = pack(&std::env::var("KC_PACK").unwrap_or("ARG".into())).join("common/menu");
     fs::create_dir_all(&dir).unwrap();
     let rels = ["general/game2d.bin", "general/pauseMenu.bin", "licence/game2dPes.bin", "licence/game2dPesEnter.bin", "licence/game2dPesPk.bin", "licence/resultTeamRecordPes.bin", "licence/licenceTexturePes.bin"];
     let afps: Vec<Afp> = rels.iter().filter_map(|r| fs::read(base.join(r)).ok().and_then(|b| Afp::parse(&b).ok())).collect();
+    // what the app puts in the slots the game fills: silhouettes, two crests, the pause menu icons
+    let mut cfg = RenderCfg { scale: 1.0, ..Default::default() };
+    let sil = kitcreator_lib::store::Store::silhouette();
+    for n in ["playerImage", "avatar"] { cfg.fills.insert(n.into(), vec![sil.clone(); 24]); }
+    let icons: Vec<Arc<Rgba>> = ["sideSetting", "operationList", "gamePlan", "replay", "cameraSetting", "generalSetting", "toTeamSelect", "toTopmenu"].iter().filter_map(|n| {
+        let rel = format!("general/matchMenuIcon_tex/matchMenuIcon_{n}.bin");
+        let f = fs::read(base.join(&rel)).or_else(|_| fs::read(pack("ENG2").join("common/menu").join(&rel))).ok()?;
+        Afp::parse(&f).ok()?.decode_texture(0).ok().map(Arc::new)
+    }).collect();
+    cfg.fills.insert("loaderTex".into(), icons);
+    let out_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("target").join("testout");
+    fs::create_dir_all(&out_dir).unwrap();
+    if let Ok(gi) = kitcreator_lib::game::index::GameIndex::build(Path::new(GAME), &out_dir.join("index.json"), &|_| {}) {
+        if let Ok(teams) = kitcreator_lib::game::teams::load_teams(&gi) {
+            let crest = |needle: &str| -> Option<Arc<Rgba>> {
+                let id = teams.iter().find(|t| t.name.to_lowercase().contains(needle))?.id;
+                let b = kitcreator_lib::game::teams::EMBLEM_SUFFIXES.iter().find_map(|s| gi.read(&kitcreator_lib::game::teams::emblem_path(id, s)))?;
+                let im = image::load_from_memory(&b).ok()?.to_rgba8();
+                Some(Arc::new(Rgba { width: im.width(), height: im.height(), data: im.into_raw() }))
+            };
+            if let (Some(h), Some(w)) = (crest("anderlecht"), crest("aarhus")) {
+                for n in ["emblem_home", "emblem_left", "emblem", "teamEmblem", "groupTeamEmblem"] { cfg.fills.insert(n.into(), vec![h.clone(); 24]); }
+                for n in ["emblem_away", "emblem_right"] { cfg.fills.insert(n.into(), vec![w.clone(); 24]); }
+            }
+        }
+    }
+    let save = |name: &str, r: &kitcreator_lib::game::ap2::SceneRender| {
+        let png = kitcreator_lib::store::encode_png(&r.image.data, r.image.width, r.image.height).unwrap();
+        fs::write(Path::new(&dir).join(format!("{name}.png")), png).unwrap();
+        let lines: String = r.boxes.iter().map(|b| format!("{}|{}|{:.1}|{:.1}|{:.1}|{:.1}|{:.1}|{:.1}
+", b.scene, b.name, b.x, b.y, b.w, b.h, r.origin.0, r.origin.1)).collect();
+        fs::write(Path::new(&dir).join(format!("{name}.boxes.txt")), lines).unwrap();
+    };
     for (idx, a) in afps.iter().enumerate() {
-        let i = idx;
-        let others: Vec<&Afp> = afps.iter().enumerate().filter(|(j, _)| *j != i).map(|(_, x)| x).collect();
-        for s in a.scenes().unwrap() {
-            let mut scfg = RenderCfg { scale: 1.0, ..Default::default() };
-            let sil = kitcreator_lib::store::Store::silhouette();
-            for n in ["playerImage", "avatar"] { scfg.fills.insert(n.into(), vec![sil.clone(); 24]); }
-            let r = kitcreator_lib::game::ap2::render_scene(a, &s, &scfg, &others).unwrap();
-            let png = kitcreator_lib::store::encode_png(&r.image.data, r.image.width, r.image.height).unwrap();
-            fs::write(Path::new(&dir).join(format!("{}.png", s.name)), png).unwrap();
+        let others: Vec<&Afp> = afps.iter().enumerate().filter(|(j, _)| *j != idx).map(|(_, x)| x).collect();
+        let all = a.scenes().unwrap();
+        for s in &all {
+            let r = render_scenes(a, &[s], &cfg, &others).unwrap();
+            save(&s.name, &r);
             println!("{} {}x{} missing {:?}", s.name, r.image.width, r.image.height, r.missing);
-            let mut cnt: std::collections::BTreeMap<String, (usize, f32, f32)> = Default::default();
-            for b in &r.boxes { let e = cnt.entry(b.name.clone()).or_insert((0, b.w, b.h)); e.0 += 1; }
-            println!("BOXES {} {}", s.name, cnt.iter().map(|(k, v)| format!("{k}x{}[{:.0}x{:.0}]", v.0, v.1, v.2)).collect::<Vec<_>>().join(" "));
         }
         // the pause menu is composed from three scenes
-        let all = a.scenes().unwrap();
         if let (Some(i), Some(p), Some(b)) = (all.iter().find(|s| s.name == "pauseMenuInfo"), all.iter().find(|s| s.name == "pauseMenu_teamRecord"), all.iter().find(|s| s.name == "pauseMenuSelect4")) {
-            let others: Vec<&Afp> = afps.iter().enumerate().filter(|(j, _)| *j != idx).map(|(_, x)| x).collect();
-            // the pack's own icons, else the ones of ENG2 (a complete pack)
-            let mut cfg = RenderCfg { scale: 1.0, ..Default::default() };
-            let icons: Vec<std::sync::Arc<kitcreator_lib::game::afp::Rgba>> = ["sideSetting", "operationList", "gamePlan", "replay", "cameraSetting", "generalSetting", "toTeamSelect", "toTopmenu"].iter().filter_map(|n| {
-                let rel = format!("general/matchMenuIcon_tex/matchMenuIcon_{n}.bin");
-                let f = fs::read(base.join(&rel)).or_else(|_| fs::read(pack("ENG2").join("common/menu").join(&rel))).ok()?;
-                Afp::parse(&f).ok()?.decode_texture(0).ok().map(std::sync::Arc::new)
-            }).collect();
-            cfg.fills.insert("loaderTex".into(), icons);
-            // crests of two teams of the game (when the install is there)
-            let out_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("target").join("testout");
-            fs::create_dir_all(&out_dir).unwrap();
-            if let Ok(gi) = kitcreator_lib::game::index::GameIndex::build(Path::new(GAME), &out_dir.join("index.json"), &|_| {}) {
-                if let Ok(teams) = kitcreator_lib::game::teams::load_teams(&gi) {
-                    let crest = |needle: &str| -> Option<std::sync::Arc<kitcreator_lib::game::afp::Rgba>> {
-                        let id = teams.iter().find(|t| t.name.to_lowercase().contains(needle))?.id;
-                        let b = kitcreator_lib::game::teams::EMBLEM_SUFFIXES.iter().find_map(|s| gi.read(&kitcreator_lib::game::teams::emblem_path(id, s)))?;
-                        let im = image::load_from_memory(&b).ok()?.to_rgba8();
-                        Some(std::sync::Arc::new(kitcreator_lib::game::afp::Rgba { width: im.width(), height: im.height(), data: im.into_raw() }))
-                    };
-                    if let (Some(h), Some(w)) = (crest("anderlecht"), crest("aarhus")) {
-                        for n in ["emblem_home", "emblem_left", "emblem", "teamEmblem", "groupTeamEmblem"] { cfg.fills.insert(n.into(), vec![h.clone(); 24]); }
-                        for n in ["emblem_away", "emblem_right"] { cfg.fills.insert(n.into(), vec![w.clone(); 24]); }
-                    }
-                }
-            }
-            let r = kitcreator_lib::game::ap2::render_scenes(a, &[i, p, b], &cfg, &others).unwrap();
-            let png = kitcreator_lib::store::encode_png(&r.image.data, r.image.width, r.image.height).unwrap();
-            fs::write(Path::new(&dir).join("pause_full.png"), png).unwrap();
-            println!("SELECT4 groups {:?}", r.groups.iter().map(|g| format!("{}={}", g.target, g.current)).collect::<Vec<_>>());
-            println!("SELECT4 slots {:?}", r.slots.iter().map(|s| format!("{}@{:.0},{:.0}", s.name, s.x, s.y)).collect::<Vec<_>>());
+            let r = render_scenes(a, &[i, p, b], &cfg, &others).unwrap();
+            save("pause_full", &r);
         }
     }
 }
