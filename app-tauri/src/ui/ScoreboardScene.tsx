@@ -4,14 +4,25 @@
  * Texts, crests and the animations themselves are drawn by the game, so they are not in the picture; the thin boxes are the guides
  * of the texts and images the game fills in.
  */
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { SbScene, SbSceneView } from '@shared/ipc'
 import { useApp } from '../state'
 import { Section } from './common'
 import { sceneName, stateName } from './sbNames'
 
-export function SceneView({ folder, rel, scenes }: { folder: string; rel: string; scenes: SbScene[] }): JSX.Element {
+/** The game composes the pause menu from three scenes: the info panel, one page and the row of buttons. */
+const PAUSE_PAGES = ['pauseMenu_teamRecord', 'pauseMenu_attackingArea', 'pauseMenu_ballWinning', 'pauseMenu_playerStats', 'pauseMenu_timeline', 'pauseMenu_rollControll']
+function withComposed(scenes: SbScene[]): SbScene[] {
+  const has = (n: string): SbScene | undefined => scenes.find((s) => s.name === n)
+  const info = has('pauseMenuInfo'), row = has('pauseMenuSelect4')
+  if (!info || !row) return scenes
+  const comp = PAUSE_PAGES.filter(has).map((p) => ({ name: `pauseMenuInfo+${p}+pauseMenuSelect4`, width: info.width, height: info.height }))
+  return [...comp, ...scenes]
+}
+
+export function SceneView({ folder, rel, scenes: raw }: { folder: string; rel: string; scenes: SbScene[] }): JSX.Element {
   const { notify } = useApp()
+  const scenes = useMemo(() => withComposed(raw), [raw])
   const [scene, setScene] = useState<string>(scenes[0]?.name ?? '')
   const [states, setStates] = useState<Record<string, string>>({})
   const [view, setView] = useState<SbSceneView | null>(null)

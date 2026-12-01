@@ -493,6 +493,10 @@ const tb=Array.from(document.querySelectorAll('button')).find(x=>x.textContent.i
 await until(()=>Array.from(document.querySelectorAll('.sb-files')).pop().querySelectorAll('button').length>=6,60000); await until(()=>!!document.querySelector('.sb-frame img'),60000); await W(800)
 return 'selected '+on+' | enter scenes '+names+' | enter textures '+Array.from(document.querySelectorAll('.sb-files')).pop().querySelectorAll('button').length+' | uvs '+document.querySelectorAll('.sb-uv').length`, 500),
     { shot: 'scoreboards-enter.png' },
+    step(`const f=Array.from(document.querySelectorAll('.sb-files')[0].querySelectorAll('button')).find(x=>/general[/]pauseMenu[.]bin/.test(x.title)); f.click()
+await until(()=>!!document.querySelector('.sb-scene')&&document.querySelectorAll('.sb-files')[2]&&/completo/.test(document.querySelectorAll('.sb-files')[2].textContent),60000); await until(()=>document.querySelector('.sb-scene').naturalWidth>0,60000); await W(800)
+const btns=Array.from(document.querySelectorAll('.sb-files')[2].querySelectorAll('button')).map(x=>x.textContent)
+return 'pause screens '+btns.length+' first '+btns[0]+' | image '+document.querySelector('.sb-scene').naturalWidth+'x'+document.querySelector('.sb-scene').naturalHeight+' | states '+Array.from(document.querySelectorAll('.sb-state')).map(x=>x.textContent.split(' ')[0]).join(',')`, 500),
     step(`return 'errors '+JSON.stringify(window.__errs)`),
     { quit: true }
   ],

@@ -1,7 +1,7 @@
 //! Scoreboards tab: looks inside the packs of `content\scoreboards` (AFP files: textures, named UV plates, shapes), previews their
 //! textures and replaces them in the app's own copies (`content\scoreboards\KitCreator_*`). The game's packs are never written.
 use crate::game::afp::{Afp, FMT_A8, FMT_ARGB};
-use crate::game::ap2::{render_scene, RenderCfg, Slot, StateGroup};
+use crate::game::ap2::{render_scenes, RenderCfg, Scene, Slot, StateGroup};
 use crate::store::{b64, encode_png, Store};
 use anyhow::{anyhow, bail, Result};
 use serde::Serialize;
@@ -125,9 +125,12 @@ impl Store {
         walk_bins(&menu, &menu, &mut files);
         let others: Vec<Afp> = files.iter().filter(|p| **p != path).filter_map(|p| fs::read(p).ok().and_then(|b| Afp::parse(&b).ok())).filter(|a| a.texture_count() > 0).collect();
         let refs: Vec<&Afp> = others.iter().collect();
-        let sc = afp.scenes()?.into_iter().find(|s| s.name == scene).ok_or_else(|| anyhow!("cena {scene} não existe"))?;
-        let w = (sc.bounds[2] - sc.bounds[0]).max(1) as f32;
-        let r = render_scene(&afp, &sc, &RenderCfg { states, scale: (1400.0 / w).clamp(1.0, 3.0) }, &refs)?;
+        // `a+b+c`: several scenes of the file stacked (the game composes some screens that way)
+        let all = afp.scenes()?;
+        let mut sel: Vec<&Scene> = vec![];
+        for n in scene.split('+') { sel.push(all.iter().find(|s| s.name == n).ok_or_else(|| anyhow!("cena {n} não existe"))?); }
+        let w = (sel[0].bounds[2] - sel[0].bounds[0]).max(1) as f32;
+        let r = render_scenes(&afp, &sel, &RenderCfg { states, scale: (1400.0 / w).clamp(1.0, 3.0) }, &refs)?;
         let png = encode_png(&r.image.data, r.image.width, r.image.height)?;
         Ok(SbSceneView { image: format!("data:image/png;base64,{}", b64(&png)), width: r.image.width, height: r.image.height, origin_x: r.origin.0, origin_y: r.origin.1, scale: r.scale,
                          missing: r.missing, groups: r.groups, slots: r.slots })

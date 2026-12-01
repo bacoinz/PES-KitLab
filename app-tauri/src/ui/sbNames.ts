@@ -52,5 +52,6 @@ export function fileName(rel: string): string {
   if (m) return 'Ícone: ' + (ICONS[m[1]] ?? m[1])
   return k.split('/').slice(-1)[0]
 }
-export const sceneName = (n: string): string => SCENES[n] ?? n
+/** `a+b+c` is a screen the game composes from several scenes (the pause menu); it is named after its page. */
+export const sceneName = (n: string): string => (n.includes('+') ? `${SCENES[n.split('+')[1]] ?? n} (completo)` : SCENES[n] ?? n)
 export const stateName = (l: string): string => STATES[l] ?? STATES[l.replace(/^.*_(?=show|on|hide|off|shortHide)/, '')] ?? l

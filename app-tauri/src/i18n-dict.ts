@@ -1765,4 +1765,10 @@ export const DICT: Record<string, [string, string]> = {
   'a aparecer': ['fading in', 'apareciendo'],
   'a desaparecer': ['fading out', 'desapareciendo'],
   'invisível': ['invisible', 'invisible'],
+  'Pausa: estatísticas das equipas (completo)': ['Pause: team stats (full)', 'Pausa: estadísticas de los equipos (completa)'],
+  'Pausa: áreas de ataque (completo)': ['Pause: attacking areas (full)', 'Pausa: zonas de ataque (completa)'],
+  'Pausa: áreas de roubo de bola (completo)': ['Pause: ball-winning areas (full)', 'Pausa: zonas de recuperación (completa)'],
+  'Pausa: estatísticas dos jogadores (completo)': ['Pause: player stats (full)', 'Pausa: estadísticas de los jugadores (completa)'],
+  'Pausa: linha do tempo (completo)': ['Pause: timeline (full)', 'Pausa: línea de tiempo (completa)'],
+  'Pausa: controlo de funções (completo)': ['Pause: role control (full)', 'Pausa: control de funciones (completa)'],
 }

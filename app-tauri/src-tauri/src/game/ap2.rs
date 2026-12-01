@@ -169,6 +169,8 @@ impl Scene {
         if f2 & 0x2 != 0 { p += 4; }
         if f1 & 0x40000 != 0 { a = i16_(m, p)? as f32 / 32768.0; d = i16_(m, p + 2)? as f32 / 32768.0; p += 4; }
         if f1 & 0x80000 != 0 { b = i16_(m, p)? as f32 / 32768.0; c = i16_(m, p + 2)? as f32 / 32768.0; }
+        // "use colour" with no colour data resets it to opaque white (it is how a part is shown again after a fade-out)
+        if f1 & 0x8 != 0 && mult.is_none() && f1 & (0x800 | 0x1000 | 0x2000 | 0x4000) == 0 { mult = Some([1.0; 4]); }
         Ok(Place { f1, depth, src, name, mat: [a, b, c, d, tx, ty], mult })
     }
 
@@ -181,9 +183,20 @@ impl Scene {
             if let Some((f, _)) = blk.labels.iter().find(|(_, l)| l == want) { return (*f).min(n - 1); }
         }
         if blk.labels.is_empty() { return n - 1; }
-        if let Some((f, _)) = blk.labels.iter().find(|(_, l)| l == "on" || l.ends_with("_on")) { return (*f).min(n - 1); }
+        let find = |pred: &dyn Fn(&str) -> bool| blk.labels.iter().find(|(_, l)| pred(l)).map(|(f, _)| (*f).min(n - 1));
+        if let Some(f) = find(&|l| l == "ready_off") { return f; } // `ready_on` hides the buttons and shows the "ready" banner
+        if let Some(f) = find(&|l| l == "on" || l.ends_with("_on")) { return f; }
+        if let Some(f) = find(&|l| l == "cursorOut") { return f; } // buttons: idle
+        if let Some(f) = find(&|l| l.ends_with("_stop")) { return f; }
+        // lists of buttons: the largest fixed number of items (`more` leaves the extra ones to the game's script)
+        if let Some((f, _)) = blk.labels.iter().filter_map(|(f, l)| l.strip_prefix("setNumChoices_").and_then(|n| n.parse::<u32>().ok()).map(|n| (*f, n))).max_by_key(|(_, n)| *n) { return f.min(n - 1); }
+        if let Some(f) = find(&|l| l.ends_with("_more")) { return f; }
         if let Some(k) = blk.labels.iter().position(|(_, l)| l.contains("show")) {
             return blk.labels.get(k + 1).map_or(n - 1, |(f, _)| f.saturating_sub(1)).min(n - 1);
+        }
+        // numbered variants (cards 0..4, digits 1..3, choices 1..5): none for cards, the longest for the rest
+        if blk.labels.iter().all(|(_, l)| l.chars().last().is_some_and(|c| c.is_ascii_digit())) {
+            return if blk.labels[0].1.contains("cardNum") { blk.labels[0].0 } else { blk.labels[blk.labels.len() - 1].0 }.min(n - 1);
         }
         0
     }
@@ -242,10 +255,20 @@ fn norm(s: &str) -> String { s.replace('-', "_") }
 
 /// Draws a scene. Images are looked up by name in the scene's own file first and then in `extra` (the other files of the pack: the game
 /// loads them all, and shared pieces such as `hudTexPes_*` or `cmn*` live in `licenceTexturePes` / `game2d`).
-pub fn render_scene(afp: &Afp, scene: &Scene, cfg: &RenderCfg, extra: &[&Afp]) -> Result<SceneRender> {
+pub fn render_scene(afp: &Afp, scene: &Scene, cfg: &RenderCfg, extra: &[&Afp]) -> Result<SceneRender> { render_scenes(afp, &[scene], cfg, extra) }
+
+/// Draws several scenes of the same file stacked on one canvas (the game composes some screens from more than one, e.g. the pause
+/// menu is `pauseMenuInfo` + a page + the row of buttons); the stage of the first one sets the size.
+pub fn render_scenes(afp: &Afp, scenes: &[&Scene], cfg: &RenderCfg, extra: &[&Afp]) -> Result<SceneRender> {
+    let scene = *scenes.first().ok_or_else(|| anyhow!("sem cenas"))?;
     let scale = if cfg.scale > 0.0 { cfg.scale } else { 1.0 };
-    let (mut items, mut groups, mut slots) = (vec![], vec![], vec![]);
-    scene.collect(&scene.root, &IDENTITY, &[1.0; 4], None, cfg, &mut items, &mut groups, &mut slots, 0)?;
+    let (mut groups, mut slots) = (vec![], vec![]);
+    let mut per_scene: Vec<Vec<Item>> = vec![];
+    for sc in scenes {
+        let mut items = vec![];
+        sc.collect(&sc.root, &IDENTITY, &[1.0; 4], None, cfg, &mut items, &mut groups, &mut slots, 0)?;
+        per_scene.push(items);
+    }
 
     // name -> (file, texture, x1, y1, x2, y2); file 0 is the scene's own, then the extras in order (first definition wins)
     let files: Vec<&Afp> = std::iter::once(afp).chain(extra.iter().copied()).collect();
@@ -259,14 +282,16 @@ pub fn render_scene(afp: &Afp, scene: &Scene, cfg: &RenderCfg, extra: &[&Afp]) -
     let mut missing: Vec<String> = vec![];
     // resolve + bounding box of everything that will be drawn
     // guide shapes: vertices and colour of `<scene>_shape<id>`
-    let mut geo: HashMap<u16, (Vec<(f32, f32)>, [u8; 4])> = HashMap::new();
+    let mut geo: HashMap<(String, u16), (Vec<(f32, f32)>, [u8; 4])> = HashMap::new();
     for sh in afp.shapes().unwrap_or_default() {
-        if let Some(id) = sh.name.strip_prefix(&format!("{}_shape", scene.name)).and_then(|x| x.parse::<u16>().ok()) { geo.insert(id, (sh.vertices, sh.color)); }
+        for sc in scenes {
+            if let Some(id) = sh.name.strip_prefix(&format!("{}_shape", sc.name)).and_then(|x| x.parse::<u16>().ok()) { geo.insert((sc.name.clone(), id), (sh.vertices.clone(), sh.color)); }
+        }
     }
     struct Draw { r: (usize, usize, f32, f32, f32, f32), m: Mat, mult: [f32; 4] }
     enum D { Img(Draw), Guide(Vec<(f32, f32)>, [f32; 4]) }
     let mut draws: Vec<D> = vec![];
-    for it in &items {
+    for (si, items) in per_scene.iter().enumerate() { for it in items {
         match &it.kind {
             Kind::Image(key) => {
                 if key.contains("waves") { continue; } // decorative sweep animation: meaningless as a still
@@ -274,7 +299,7 @@ pub fn render_scene(afp: &Afp, scene: &Scene, cfg: &RenderCfg, extra: &[&Afp]) -
                 draws.push(D::Img(Draw { r, m: it.m, mult: it.mult }));
             }
             Kind::Shape(id) => {
-                let Some((v, c)) = geo.get(id) else { continue };
+                let Some((v, c)) = geo.get(&(scenes[si].name.clone(), *id)) else { continue };
                 if v.len() != 4 { continue; } // only the rectangles are guides; the other shapes are triangle lists
                 let pts: Vec<(f32, f32)> = v.iter().map(|&(x, y)| (it.m[0] * x + it.m[2] * y + it.m[4], it.m[1] * x + it.m[3] * y + it.m[5])).collect();
                 // guide colour: opaque grey markers are drawn light, the rest as they are
@@ -282,7 +307,7 @@ pub fn render_scene(afp: &Afp, scene: &Scene, cfg: &RenderCfg, extra: &[&Afp]) -
                 draws.push(D::Guide(pts, col));
             }
         }
-    }
+    } }
     // the stage plus a margin (some pieces, like the clock plate, hang outside it; others are parked far away and stay out)
     let [bl, bt, br, bb] = scene.bounds;
     let (mw, mh) = (((br - bl) as f32 * 0.3).clamp(60.0, 150.0), ((bb - bt) as f32 * 0.3).clamp(60.0, 150.0));

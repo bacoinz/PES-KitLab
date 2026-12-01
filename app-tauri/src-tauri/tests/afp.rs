@@ -269,7 +269,8 @@ fn dump_arg_scenes() {
     fs::create_dir_all(&dir).unwrap();
     let rels = ["general/game2d.bin", "general/pauseMenu.bin", "licence/game2dPes.bin", "licence/game2dPesEnter.bin", "licence/game2dPesPk.bin", "licence/resultTeamRecordPes.bin", "licence/licenceTexturePes.bin"];
     let afps: Vec<Afp> = rels.iter().filter_map(|r| fs::read(base.join(r)).ok().and_then(|b| Afp::parse(&b).ok())).collect();
-    for (i, a) in afps.iter().enumerate() {
+    for (idx, a) in afps.iter().enumerate() {
+        let i = idx;
         let others: Vec<&Afp> = afps.iter().enumerate().filter(|(j, _)| *j != i).map(|(_, x)| x).collect();
         for s in a.scenes().unwrap() {
             let r = kitcreator_lib::game::ap2::render_scene(a, &s, &RenderCfg { scale: 1.0, ..Default::default() }, &others).unwrap();
@@ -277,5 +278,37 @@ fn dump_arg_scenes() {
             fs::write(Path::new(&dir).join(format!("{}.png", s.name)), png).unwrap();
             println!("{} {}x{} missing {:?}", s.name, r.image.width, r.image.height, r.missing);
         }
+        // the pause menu is composed from three scenes
+        let all = a.scenes().unwrap();
+        if let (Some(i), Some(p), Some(b)) = (all.iter().find(|s| s.name == "pauseMenuInfo"), all.iter().find(|s| s.name == "pauseMenu_teamRecord"), all.iter().find(|s| s.name == "pauseMenuSelect4")) {
+            let others: Vec<&Afp> = afps.iter().enumerate().filter(|(j, _)| *j != idx).map(|(_, x)| x).collect();
+            let r = kitcreator_lib::game::ap2::render_scenes(a, &[i, p, b], &RenderCfg { scale: 1.0, ..Default::default() }, &others).unwrap();
+            let png = kitcreator_lib::store::encode_png(&r.image.data, r.image.width, r.image.height).unwrap();
+            fs::write(Path::new(&dir).join("pause_full.png"), png).unwrap();
+            println!("SELECT4 groups {:?}", r.groups.iter().map(|g| format!("{}={}", g.target, g.current)).collect::<Vec<_>>());
+            println!("SELECT4 slots {:?}", r.slots.iter().map(|s| format!("{}@{:.0},{:.0}", s.name, s.x, s.y)).collect::<Vec<_>>());
+        }
     }
+}
+
+#[test]
+fn pause_screen_is_composed_from_three_scenes() {
+    use kitcreator_lib::game::ap2::{render_scenes, RenderCfg};
+    let base = pack("ARG").join("common/menu");
+    let Ok(f) = fs::read(base.join("general/pauseMenu.bin")) else { return };
+    let a = Afp::parse(&f).unwrap();
+    let all = a.scenes().unwrap();
+    let pick = |n: &str| all.iter().find(|s| s.name == n).unwrap_or_else(|| panic!("{n}"));
+    let others: Vec<Afp> = ["licence/licenceTexturePes.bin", "general/game2d.bin"].iter().filter_map(|r| fs::read(base.join(r)).ok().and_then(|b| Afp::parse(&b).ok())).collect();
+    let refs: Vec<&Afp> = others.iter().collect();
+    let r = render_scenes(&a, &[pick("pauseMenuInfo"), pick("pauseMenu_teamRecord"), pick("pauseMenuSelect4")], &RenderCfg { scale: 1.0, ..Default::default() }, &refs).unwrap();
+    let w = r.image.width as usize;
+    // the stage is 1920x1080 and the canvas has a margin: find the blue header (b well above r) and the light button plates in the lower part
+    let px = |i: usize| &r.image.data[i * 4..i * 4 + 4];
+    let blue = (0..r.image.data.len() / 4).filter(|&i| { let p = px(i); p[3] > 200 && p[2] as i32 - p[0] as i32 > 60 }).count();
+    let light_low = (0..r.image.data.len() / 4).filter(|&i| { let p = px(i); (i / w) as f32 > r.origin.1 + 780.0 && p[3] > 150 && p[0] > 190 && p[1] > 190 && p[2] > 180 }).count();
+    assert!(blue > 100_000, "blue header pixels: {blue}");
+    assert!(light_low > 200_000, "button plate pixels: {light_low}");
+    // the buttons group is at its idle state, five choices
+    assert!(r.groups.iter().any(|g| g.target == "c_button" && g.current == "cursorOut"), "{:?}", r.groups);
 }
