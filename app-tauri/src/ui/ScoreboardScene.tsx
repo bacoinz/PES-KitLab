@@ -92,7 +92,7 @@ export function SceneView({ folder, rel, scenes: raw }: { folder: string; rel: s
         </div>
         <div className="sb-side">
           <label className="small muted"><input type="checkbox" checked={withText} onChange={(e) => setWithText(e.target.checked)} /> Texto de exemplo</label>
-          <label className="small muted"><input type="checkbox" checked={withCrests} disabled={!sample} onChange={(e) => setWithCrests(e.target.checked)} /> Emblemas de exemplo</label>
+          <label className="small muted"><input type="checkbox" checked={withCrests} disabled={!sample} onChange={(e) => setWithCrests(e.target.checked)} /> Emblemas e fotos de exemplo</label>
           <div className="muted small">Pré-visualização aproximada: os textos, emblemas e animações são desenhados pelo jogo. As caixas finas são as guias do que o jogo preenche.</div>
           {view && view.groups.length > 0 && (
             <Section title="Estado de cada parte">

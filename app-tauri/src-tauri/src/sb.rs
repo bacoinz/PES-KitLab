@@ -16,6 +16,8 @@ pub const OWN_PREFIX: &str = "KitCreator_";
 /// Instances of the scenes where the game draws the crest of the home / away team.
 const HOME_EMBLEMS: &[&str] = &["emblem_home", "emblem_left", "emblem", "teamEmblem", "groupTeamEmblem"];
 const AWAY_EMBLEMS: &[&str] = &["emblem_away", "emblem_right"];
+/// Instances where the game shows a player's face (a 3D render made in game: no 2D photo exists in the data).
+const PHOTO_SLOTS: &[&str] = &["playerImage", "avatar"];
 const PAUSE_ICONS: [&str; 8] = ["sideSetting", "operationList", "gamePlan", "replay", "cameraSetting", "generalSetting", "toTeamSelect", "toTopmenu"];
 
 #[derive(Serialize)]
@@ -143,6 +145,10 @@ impl Store {
             cfg.fills.insert("loaderTex".into(), icons);
         }
         // sample crests of two teams of the game in the boxes where the game puts the teams' crests
+        if emblems.is_some() {
+            let sil = Self::silhouette();
+            for n in PHOTO_SLOTS { cfg.fills.insert((*n).to_string(), vec![sil.clone(); 24]); }
+        }
         if let Some((home, away)) = emblems {
             for (names, id) in [(HOME_EMBLEMS, home), (AWAY_EMBLEMS, away)] {
                 if let Some(c) = self.crest(id) { for n in names { cfg.fills.insert((*n).to_string(), vec![c.clone(); 24]); } }
@@ -152,6 +158,30 @@ impl Store {
         let png = encode_png(&r.image.data, r.image.width, r.image.height)?;
         Ok(SbSceneView { image: format!("data:image/png;base64,{}", b64(&png)), width: r.image.width, height: r.image.height, origin_x: r.origin.0, origin_y: r.origin.1, scale: r.scale,
                          missing: r.missing, groups: r.groups, slots: r.slots, boxes: r.boxes })
+    }
+
+    /// A neutral head-and-shoulders silhouette on a rounded square, for the slots of player photos.
+    pub fn silhouette() -> Arc<Rgba> {
+        let n = 96usize;
+        let mut data = vec![0u8; n * n * 4];
+        let cover = |d: f32| (0.5 - d).clamp(0.0, 1.0); // 1 px anti-aliasing from a signed distance
+        for y in 0..n {
+            for x in 0..n {
+                let (px, py) = (x as f32 + 0.5, y as f32 + 0.5);
+                // rounded square (radius 14)
+                let (dx, dy) = ((px - 48.0).abs() - (48.0 - 14.0), (py - 48.0).abs() - (48.0 - 14.0));
+                let sq = (dx.max(0.0).powi(2) + dy.max(0.0).powi(2)).sqrt() + dx.max(dy).min(0.0) - 14.0;
+                let head = ((px - 48.0).powi(2) + (py - 38.0).powi(2)).sqrt() - 17.0;
+                let body = (((px - 48.0) / 34.0).powi(2) + ((py - 98.0) / 32.0).powi(2)).sqrt() * 32.0 - 32.0;
+                let (a_sq, a_fig) = (cover(sq), cover(head).max(cover(body)) * cover(sq));
+                let (bg, fg) = ([52.0, 64.0, 78.0], [150.0, 164.0, 178.0]);
+                let al = a_sq * 0.92;
+                let o = (y * n + x) * 4;
+                for k in 0..3 { data[o + k] = (bg[k] * (1.0 - a_fig) + fg[k] * a_fig) as u8; }
+                data[o + 3] = (255.0 * al.max(a_fig)) as u8;
+            }
+        }
+        Arc::new(Rgba { width: n as u32, height: n as u32, data })
     }
 
     /// The crest of a team of the game (its biggest emblem file), decoded.

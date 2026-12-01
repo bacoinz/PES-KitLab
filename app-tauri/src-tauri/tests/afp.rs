@@ -273,7 +273,10 @@ fn dump_arg_scenes() {
         let i = idx;
         let others: Vec<&Afp> = afps.iter().enumerate().filter(|(j, _)| *j != i).map(|(_, x)| x).collect();
         for s in a.scenes().unwrap() {
-            let r = kitcreator_lib::game::ap2::render_scene(a, &s, &RenderCfg { scale: 1.0, ..Default::default() }, &others).unwrap();
+            let mut scfg = RenderCfg { scale: 1.0, ..Default::default() };
+            let sil = kitcreator_lib::store::Store::silhouette();
+            for n in ["playerImage", "avatar"] { scfg.fills.insert(n.into(), vec![sil.clone(); 24]); }
+            let r = kitcreator_lib::game::ap2::render_scene(a, &s, &scfg, &others).unwrap();
             let png = kitcreator_lib::store::encode_png(&r.image.data, r.image.width, r.image.height).unwrap();
             fs::write(Path::new(&dir).join(format!("{}.png", s.name)), png).unwrap();
             println!("{} {}x{} missing {:?}", s.name, r.image.width, r.image.height, r.missing);
@@ -397,4 +400,25 @@ fn crest_fills_cover_their_boxes() {
     // each crest covers (almost all of) its own box
     let area = (boxes[0].w * boxes[0].h) as usize;
     assert!(count([250, 20, 20]) > area * 8 / 10 && count([20, 250, 20]) > area * 8 / 10, "red {} green {} area {area}", count([250, 20, 20]), count([20, 250, 20]));
+}
+
+#[test]
+fn player_photo_slots_take_the_silhouette() {
+    use kitcreator_lib::game::afp::Rgba;
+    use kitcreator_lib::game::ap2::{render_scenes, RenderCfg};
+    use std::sync::Arc;
+    let base = pack("ARG").join("common/menu");
+    let Ok(f) = fs::read(base.join("general/game2d.bin")) else { return };
+    let a = Afp::parse(&f).unwrap();
+    let all = a.scenes().unwrap();
+    let sc = all.iter().find(|s| s.name == "game2d_playerStats").unwrap();
+    let solid = Arc::new(Rgba { width: 32, height: 32, data: (0..32 * 32).flat_map(|_| [10u8, 240, 250, 255]).collect() });
+    let mut cfg = RenderCfg { scale: 1.0, ..Default::default() };
+    for n in ["playerImage", "avatar"] { cfg.fills.insert(n.into(), vec![solid.clone(); 24]); }
+    let r = render_scenes(&a, &[sc], &cfg, &[]).unwrap();
+    let boxes: Vec<_> = r.boxes.iter().filter(|b| b.name == "playerImage" || b.name == "avatar").collect();
+    assert!(!boxes.is_empty(), "no photo boxes");
+    let painted = r.image.data.chunks_exact(4).filter(|p| p[3] > 200 && p[0] < 20 && p[1] > 230 && p[2] > 240).count();
+    let area: f32 = boxes.iter().map(|b| b.w * b.h).sum();
+    assert!(painted as f32 > area * 0.5, "painted {painted} of {area}");
 }

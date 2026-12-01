@@ -1800,5 +1800,5 @@ export const DICT: Record<string, [string, string]> = {
   'Golos de hoje': ['Goals today', 'Goles de hoy'],
   'Estatísticas': ['Stats', 'Estadísticas'],
   'Rotação nas Alas': ['Wing Rotation', 'Rotación de alas'],
-  'Emblemas de exemplo': ['Sample crests', 'Escudos de ejemplo'],
+  'Emblemas e fotos de exemplo': ['Sample crests and photos', 'Escudos y fotos de ejemplo'],
 }
