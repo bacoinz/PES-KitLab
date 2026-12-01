@@ -1,13 +1,15 @@
 /**
  * "Scoreboards" tab: opens a scoreboard pack of the game (the AFP files behind the scoreboard, pause menu, lineups...), shows its
- * textures with the named plates (UV rectangles) over them, and lets the user make an editable copy (KitCreator_*) and replace a
- * texture with a PNG of the same size. The game's own packs are never written.
+ * textures with the named plates (UV rectangles) over them, and lets the user make an editable copy (KitCreator_*), replace a
+ * texture with a PNG of the same size, and edit the plates (rectangle, colours) and the shapes (vertices) of the copy.
+ * The game's own packs are never written.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { CompCatalog, SbFile, SbInspect } from '@shared/ipc'
 import { useApp } from '../state'
 import { askPrompt } from './dialogs'
 import { Section } from './common'
+import { PlateEditor, ShapeEditor } from './ScoreboardEdit'
 
 const OWN = 'KitCreator_'
 const fileLabel = (rel: string): string => rel.split('/').slice(-2).join('/').replace(/\.bin$/, '')
@@ -24,6 +26,8 @@ export function Scoreboards(): JSX.Element {
   const [img, setImg] = useState<string | null>(null)
   const [selUv, setSelUv] = useState<number | null>(null)
   const [showUvs, setShowUvs] = useState(true)
+  const [shapeSel, setShapeSel] = useState<number | null>(null)
+  const [draft, setDraft] = useState<[number, number, number, number] | null>(null) // rectangle being typed for the selected plate
   const [busy, setBusy] = useState(false)
   const seq = useRef(0)
 
@@ -32,12 +36,12 @@ export function Scoreboards(): JSX.Element {
   useEffect(() => { void reloadList() }, [reloadList])
 
   const openPack = useCallback(async (f: string, keepRel?: string | null) => {
-    setFolder(f); setInsp(null); setImg(null); setSelUv(null)
+    setFolder(f); setRel(null); setInsp(null); setImg(null); setSelUv(null) // rel null: no inspection with the previous pack's file name
     try {
       const list = await window.kc.sbFiles(f)
       setFiles(list)
       const pick = (keepRel && list.find((x) => x.rel === keepRel)?.rel) || list.find((x) => x.rel === 'licence/game2dPes.bin')?.rel || list[0]?.rel || null
-      setRel(pick); setTex(0)
+      setRel(pick)
     } catch (e) { err(e); setFiles([]); setRel(null) }
   }, [err])
 
@@ -45,7 +49,7 @@ export function Scoreboards(): JSX.Element {
   useEffect(() => {
     if (!folder || !rel) return
     let live = true
-    setInsp(null); setSelUv(null)
+    setInsp(null); setSelUv(null); setShapeSel(null)
     window.kc.sbInspect(folder, rel).then((i) => {
       if (!live) return
       setInsp(i)
@@ -78,6 +82,13 @@ export function Scoreboards(): JSX.Element {
   const t = insp?.textures[tex]
   const uvs = useMemo(() => (insp?.uvs ?? []).filter((u) => u.tex === tex), [insp, tex])
   const sel = uvs.find((u) => u.index === selUv) ?? null
+  const shape = insp?.shapes.find((x) => x.index === shapeSel) ?? null
+  useEffect(() => { setDraft(null) }, [selUv, tex])
+  /** After an edit: read the file again (the image follows, because it depends on the inspection). */
+  const reloadInsp = useCallback(async () => {
+    if (!folder || !rel) return
+    setInsp(await window.kc.sbInspect(folder, rel))
+  }, [folder, rel])
 
   const run = async (f: () => Promise<void>): Promise<void> => { setBusy(true); try { await f() } catch (e) { err(e) } finally { setBusy(false) } }
   const makeCopy = (): Promise<void> => run(async () => {
@@ -131,7 +142,7 @@ export function Scoreboards(): JSX.Element {
           <div className="comp-body">
             <div className="sb-files">
               {files.map((f) => (
-                <button key={f.rel} className={'btn small' + (rel === f.rel ? ' primary' : ' ghost')} title={`${f.rel} · ${(f.size / 1048576).toFixed(1)} MB`} onClick={() => { setRel(f.rel); setTex(0) }}>
+                <button key={f.rel} className={'btn small' + (rel === f.rel ? ' primary' : ' ghost')} title={`${f.rel} · ${(f.size / 1048576).toFixed(1)} MB`} onClick={() => setRel(f.rel)}>
                   {fileLabel(f.rel)}{f.textures ? ` · ${f.textures}` : ''}
                 </button>
               ))}
@@ -151,11 +162,14 @@ export function Scoreboards(): JSX.Element {
                 {t && (
                   <div className="sb-frame" style={{ aspectRatio: `${t.width} / ${t.height}` }}>
                     {img ? <img src={img} alt="" draggable={false} /> : <div className="muted sb-wait">A carregar…</div>}
-                    {showUvs && t && uvs.map((u) => (
-                      <button key={u.index} className={'sb-uv' + (u.index === selUv ? ' on' : '')} title={u.name ?? `UV ${u.index}`}
-                        style={{ left: `${(u.x1 / t.width) * 100}%`, top: `${(u.y1 / t.height) * 100}%`, width: `${((u.x2 - u.x1) / t.width) * 100}%`, height: `${((u.y2 - u.y1) / t.height) * 100}%` }}
-                        onClick={() => setSelUv(u.index === selUv ? null : u.index)} />
-                    ))}
+                    {showUvs && t && uvs.map((u) => {
+                      const [x1, y1, x2, y2] = u.index === selUv && draft ? draft : [u.x1, u.y1, u.x2, u.y2]
+                      return (
+                        <button key={u.index} className={'sb-uv' + (u.index === selUv ? ' on' : '')} title={u.name ?? `UV ${u.index}`}
+                          style={{ left: `${(x1 / t.width) * 100}%`, top: `${(y1 / t.height) * 100}%`, width: `${((x2 - x1) / t.width) * 100}%`, height: `${((y2 - y1) / t.height) * 100}%` }}
+                          onClick={() => { setSelUv(u.index === selUv ? null : u.index); setShapeSel(null) }} />
+                      )
+                    })}
                   </div>
                 )}
               </div>
@@ -163,21 +177,26 @@ export function Scoreboards(): JSX.Element {
                 <Section title={`Placas (${uvs.length})`}>
                   <div className="sb-uvlist">
                     {uvs.map((u) => (
-                      <button key={u.index} className={'sb-uvrow' + (u.index === selUv ? ' on' : '')} onClick={() => setSelUv(u.index === selUv ? null : u.index)}>
+                      <button key={u.index} className={'sb-uvrow' + (u.index === selUv ? ' on' : '')} onClick={() => { setSelUv(u.index === selUv ? null : u.index); setShapeSel(null) }}>
                         <span className="grow">{u.name ?? `UV ${u.index}`}</span><span className="muted small">{Math.round(u.x2 - u.x1)}×{Math.round(u.y2 - u.y1)}</span>
                       </button>
                     ))}
                     {!uvs.length && <span className="muted small">Esta textura não tem placas nomeadas.</span>}
                   </div>
                 </Section>
-                {sel && <div className="muted small">{sel.name ?? `UV ${sel.index}`}: ({sel.x1}, {sel.y1}) → ({sel.x2}, {sel.y2}) px</div>}
+                {sel && folder && rel && t && <PlateEditor folder={folder} rel={rel} own={own} editable={t.editable} uv={sel} onDraft={setDraft} onChanged={reloadInsp} />}
                 {insp && insp.shapes.length > 0 && (
                   <Section title={`Shapes (${insp.shapes.length})`}>
                     <div className="sb-uvlist">
-                      {insp.shapes.map((s) => <div key={s.index} className="sb-uvrow static"><span className="grow">{s.name}</span><span className="muted small">{s.vertices.length} pts</span></div>)}
+                      {insp.shapes.map((s) => (
+                        <button key={s.index} className={'sb-uvrow' + (s.index === shapeSel ? ' on' : '')} onClick={() => { setShapeSel(s.index === shapeSel ? null : s.index); setSelUv(null) }}>
+                          <span className="grow">{s.name}</span><span className="muted small">{s.vertices.length} pts</span>
+                        </button>
+                      ))}
                     </div>
                   </Section>
                 )}
+                {shape && folder && rel && <ShapeEditor folder={folder} rel={rel} own={own} shape={shape} onChanged={reloadInsp} />}
               </div>
             </div>
           </div>

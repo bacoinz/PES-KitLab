@@ -154,6 +154,58 @@ pub struct Uv { pub index: usize, pub tex: u16, pub x1: f32, pub y1: f32, pub x2
 pub struct Shape { pub index: usize, pub name: String, pub vertices: Vec<(f32, f32)> }
 pub struct Rgba { pub width: u32, pub height: u32, pub data: Vec<u8> }
 
+impl Rgba {
+    fn clamp_rect(&self, r: (f32, f32, f32, f32)) -> (usize, usize, usize, usize) {
+        let (w, h) = (self.width as usize, self.height as usize);
+        let c = |v: f32, m: usize| (v.max(0.0).round() as usize).min(m);
+        let (x1, y1, x2, y2) = (c(r.0, w), c(r.1, h), c(r.2, w), c(r.3, h));
+        (x1.min(x2), y1.min(y2), x1.max(x2), y1.max(y2))
+    }
+
+    /// The visible colours (alpha > 0) inside a rectangle given in texture pixels, most frequent first. Near colours (3 bits per
+    /// channel) are grouped and shown as the most frequent exact colour of the group; anti-aliased edges keep their RGB, so a plate
+    /// has a handful of colours, not thousands.
+    pub fn colors_in(&self, r: (f32, f32, f32, f32), max: usize) -> Vec<([u8; 3], u32)> {
+        let (x1, y1, x2, y2) = self.clamp_rect(r);
+        let mut exact: std::collections::HashMap<u32, u32> = std::collections::HashMap::new();
+        for y in y1..y2 {
+            for p in self.data[(y * self.width as usize + x1) * 4..(y * self.width as usize + x2) * 4].chunks_exact(4) {
+                if p[3] > 0 { *exact.entry(u32::from_be_bytes([0, p[0], p[1], p[2]])).or_default() += 1; }
+            }
+        }
+        // group: key -> (total, best exact colour, its count)
+        let mut groups: std::collections::HashMap<u32, (u32, u32, u32)> = std::collections::HashMap::new();
+        for (&c, &n) in &exact {
+            let (rr, gg, bb) = ((c >> 16) as u8, (c >> 8) as u8, c as u8);
+            let key = ((rr >> 3) as u32) << 10 | ((gg >> 3) as u32) << 5 | (bb >> 3) as u32;
+            let e = groups.entry(key).or_insert((0, c, 0));
+            e.0 += n;
+            if n > e.2 { e.1 = c; e.2 = n; }
+        }
+        let mut v: Vec<([u8; 3], u32)> = groups.values().map(|&(t, c, _)| ([(c >> 16) as u8, (c >> 8) as u8, c as u8], t)).collect();
+        v.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
+        v.truncate(max);
+        v
+    }
+
+    /// Paints the visible pixels (alpha > 0) of the rectangle whose colour is within `tol` of `from` (per channel) with `to`;
+    /// the alpha is kept, so anti-aliased edges stay smooth. Returns how many pixels changed.
+    pub fn recolor(&mut self, r: (f32, f32, f32, f32), from: [u8; 3], to: [u8; 3], tol: u8) -> u32 {
+        let (x1, y1, x2, y2) = self.clamp_rect(r);
+        let w = self.width as usize;
+        let mut n = 0;
+        for y in y1..y2 {
+            for p in self.data[(y * w + x1) * 4..(y * w + x2) * 4].chunks_exact_mut(4) {
+                if p[3] > 0 && (0..3).all(|k| p[k].abs_diff(from[k]) <= tol) && p[..3] != to {
+                    p[..3].copy_from_slice(&to);
+                    n += 1;
+                }
+            }
+        }
+        n
+    }
+}
+
 pub struct Afp {
     /// the 8 first bytes of the WESYS header, kept to write the file back the same way (None = the file was not WESYS)
     wes: Option<[u8; 8]>,

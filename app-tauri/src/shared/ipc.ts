@@ -120,6 +120,10 @@ export interface KcApi {
   sbMakeCopy(src: string, name: string): Promise<string>
   sbReplaceTexture(folder: string, rel: string, index: number, path: string): Promise<void>
   sbExportTexture(folder: string, rel: string, index: number): Promise<string | null>
+  sbPlateColors(folder: string, rel: string, uv: number): Promise<SbColor[]>
+  sbRecolor(folder: string, rel: string, uv: number, from: [number, number, number], to: [number, number, number], tol: number): Promise<number>
+  sbSetUv(folder: string, rel: string, uv: number, rect: [number, number, number, number]): Promise<void>
+  sbSetShape(folder: string, rel: string, index: number, vertices: [number, number][]): Promise<void>
   compExport(): Promise<string | null>
   compImport(): Promise<string[] | null>
   readCompBadge(code: string): Promise<RgbaImage | null>
@@ -193,3 +197,4 @@ export interface SbTex { index: number; name: string; width: number; height: num
 export interface SbUv { index: number; tex: number; x1: number; y1: number; x2: number; y2: number; name: string | null }
 export interface SbShape { index: number; name: string; vertices: [number, number][] }
 export interface SbInspect { textures: SbTex[]; uvs: SbUv[]; shapes: SbShape[] }
+export interface SbColor { rgb: [number, number, number]; count: number }

@@ -490,6 +490,37 @@ return 'selected '+on+' | enter textures '+document.querySelectorAll('.sb-files'
     step(`return 'errors '+JSON.stringify(window.__errs)`),
     { quit: true }
   ],
+  // Scoreboards tab, editing: copies ARG to KitCreator_uitest (the runner's caller deletes it afterwards), moves a plate, recolours it, edits a shape,
+  // checks the game's own pack refuses writes, then looks for the editors in the UI. Nothing of the game's own packs changes.
+  scoreboardEdit: () => [
+    step(`${OPEN}\nwindow.__kc.getState().setView('scoreboards'); await W(1500); return 'view '+window.__kc.getState().view`, 500),
+    step(`const out=[]; const own='KitCreator_uitest'; const rel='licence/game2dPes.bin'
+try{ await window.kc.sbMakeCopy('ARG','uitest') }catch(e){ out.push('copy '+(e.message||e)) }
+const before=await window.kc.sbInspect(own,rel); const u0=before.uvs.find(u=>u.name==='game2dPes-score-plateMain'); out.push('uv before '+[u0.x1,u0.y1,u0.x2,u0.y2])
+await window.kc.sbSetUv(own,rel,u0.index,[u0.x1+4,u0.y1+2,u0.x2-4,u0.y2-2])
+const after=await window.kc.sbInspect(own,rel); const u1=after.uvs.find(u=>u.index===u0.index); out.push('uv after '+[u1.x1,u1.y1,u1.x2,u1.y2])
+const cols=await window.kc.sbPlateColors(own,rel,u0.index); out.push('colours '+cols.map(c=>c.rgb.join('/')+'x'+c.count).join(' '))
+const n=await window.kc.sbRecolor(own,rel,u0.index,cols[0].rgb,[200,20,20],8); out.push('recoloured '+n)
+const cols2=await window.kc.sbPlateColors(own,rel,u1.index); out.push('after '+cols2.map(c=>c.rgb.join('/')+'x'+c.count).join(' '))
+const sh=after.shapes.find(s=>s.name==='game2d_card_shape8'); await window.kc.sbSetShape(own,rel,sh.index,sh.vertices.map(([x,y])=>[x+1,y])); const s2=(await window.kc.sbInspect(own,rel)).shapes.find(s=>s.index===sh.index); out.push('shape '+JSON.stringify(s2.vertices))
+let refused='NOT refused'; try{ await window.kc.sbSetUv('ARG',rel,u0.index,[0,0,1,1]) }catch(e){ refused='refused: '+String(e.message||e).slice(0,50) }; out.push(refused)
+let refused2='NOT refused'; try{ await window.kc.sbRecolor('ARG',rel,u0.index,[0,0,0],[1,1,1],8) }catch(e){ refused2='refused: '+String(e.message||e).slice(0,50) }; out.push(refused2)
+return out.join(' | ')`, 500),
+    step(`window.__kc.getState().setView('teams'); await W(800); window.__kc.getState().setView('scoreboards'); await W(2500)
+const b=Array.from(document.querySelectorAll('.leagues .league')).find(x=>x.title==='KitCreator_uitest'); if(!b) return 'own pack not listed'; b.click()
+await until(()=>document.querySelectorAll('.sb-uvrow').length>0&&!!document.querySelector('.sb-frame img'),60000); await W(600)
+const r=Array.from(document.querySelectorAll('.sb-uvrow')).find(x=>x.textContent.includes('score-plateMain')); r.click(); await until(()=>document.querySelectorAll('.sb-edit-grid input').length===4,10000); await W(1200)
+const ins=Array.from(document.querySelectorAll('.sb-edit-grid input')); const sw=document.querySelectorAll('.sb-color').length
+const out=['plate inputs '+ins.length+' enabled '+ins.every(i=>!i.disabled)+' values '+ins.map(i=>i.value).join(',')+' colours '+sw]
+const sr=Array.from(document.querySelectorAll('.sb-uvrow')).find(x=>x.textContent.includes('card_shape8')); sr.click(); await until(()=>document.querySelectorAll('.sb-vert').length>0,10000)
+out.push('shape vertices '+document.querySelectorAll('.sb-vert').length)
+const g=Array.from(document.querySelectorAll('.leagues .league')).find(x=>x.title==='ARG'); g.click(); await until(()=>document.querySelectorAll('.sb-uvrow').length>0&&!!document.querySelector('.sb-frame img'),60000); await W(600)
+const r2=Array.from(document.querySelectorAll('.sb-uvrow')).find(x=>x.textContent.includes('score-plateMain')); r2.click(); await until(()=>document.querySelectorAll('.sb-edit-grid input').length===4,10000); await W(800)
+const ins2=Array.from(document.querySelectorAll('.sb-edit-grid input')); out.push('game pack inputs disabled '+ins2.every(i=>i.disabled))
+return out.join(' | ')`, 500),
+    step(`return 'errors '+JSON.stringify(window.__errs)`),
+    { quit: true }
+  ],
   // Competitions tab: list, pick UCL, change scoreboard / ball / stadium through the API, see the state, restore everything (run.mjs checks the game maps are back as they were)
   competitions: () => [
     step(`${OPEN}

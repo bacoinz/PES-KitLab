@@ -826,6 +826,22 @@ async fn sb_export_texture(app: AppHandle, folder: String, rel: String, index: u
         Ok(Some(p.to_string_lossy().into_owned()))
     }).await
 }
+#[tauri::command]
+async fn sb_plate_colors(app: AppHandle, folder: String, rel: String, uv: usize) -> R<Vec<sb::SbColor>> {
+    blocking(move || app.state::<AppState>().store()?.sb_plate_colors(&folder, &rel, uv).map_err(e2s)).await
+}
+#[tauri::command]
+async fn sb_recolor(app: AppHandle, folder: String, rel: String, uv: usize, from: [u8; 3], to: [u8; 3], tol: u8) -> R<u32> {
+    blocking(move || app.state::<AppState>().store()?.sb_recolor(&folder, &rel, uv, from, to, tol).map_err(e2s)).await
+}
+#[tauri::command]
+async fn sb_set_uv(app: AppHandle, folder: String, rel: String, uv: usize, rect: [f32; 4]) -> R<()> {
+    blocking(move || app.state::<AppState>().store()?.sb_set_uv(&folder, &rel, uv, rect).map_err(e2s)).await
+}
+#[tauri::command]
+async fn sb_set_shape(app: AppHandle, folder: String, rel: String, index: usize, vertices: Vec<(f32, f32)>) -> R<()> {
+    blocking(move || app.state::<AppState>().store()?.sb_set_shape(&folder, &rel, index, vertices).map_err(e2s)).await
+}
 // ---------------------------------------------------------------- competitions tab (see comps.rs)
 #[tauri::command]
 async fn comp_list(app: AppHandle) -> R<comps::Catalog> {
@@ -1125,7 +1141,7 @@ pub fn run() {
             restore_original, list_snapshots, save_snapshot, rename_snapshot, delete_snapshot, activate_snapshot, load_snapshot_project,
             export_snapshot_zip, list_stored_teams, read_stored_kit, remap_teams, list_map_lines, list_kit_folders, read_comp_badge, team_badge, list_badge_comps, read_referee_folder, list_comp_groups, check_kits, read_folder_kit, map_folders, backup_original_zip, open_path, save_draft, load_draft, delete_draft, list_drafts, launch_game, save_user_template, export_kitlab, read_kitlab, analyze_texture, vectorize_mask, list_user_templates, delete_user_template, save_user_layers, list_user_layers, delete_user_layers, list_template_images, template_dir_path, screen_pixel, licence_hint,
             comp_list, comp_preview, comp_set, comp_team_stadium, comp_team_set, comp_reset_all, comp_export, comp_import,
-            sb_files, sb_inspect, sb_texture, sb_make_copy, sb_replace_texture, sb_export_texture,
+            sb_files, sb_inspect, sb_texture, sb_make_copy, sb_replace_texture, sb_export_texture, sb_plate_colors, sb_recolor, sb_set_uv, sb_set_shape,
             script_result
         ])
         .setup(|app| {

@@ -163,3 +163,32 @@ fn replace_stored_texture_in_a_modpack_file() {
     assert_eq!(b.decode_texture(1).unwrap().data, img.data);
     for i in [0usize, 2, 3, 4, 5] { assert_eq!(b.decode_texture(i).unwrap().data, orig.decode_texture(i).unwrap().data, "texture {i}"); }
 }
+
+#[test]
+fn colors_and_recolor_keep_alpha() {
+    use kitcreator_lib::game::afp::Rgba;
+    // 4x2: left two pixels red (one anti-aliased, alpha 90), right two pixels transparent
+    let mut img = Rgba { width: 4, height: 2, data: vec![0; 32] };
+    for (i, a) in [(0usize, 255u8), (1, 90), (4, 255), (5, 255)] { img.data[i * 4..i * 4 + 4].copy_from_slice(&[200, 10, 10, a]); }
+    img.data[8..12].copy_from_slice(&[10, 200, 10, 0]); // invisible: must be ignored
+    let c = img.colors_in((0.0, 0.0, 4.0, 2.0), 8);
+    assert_eq!(c, vec![([200, 10, 10], 4)]);
+    assert_eq!(img.recolor((0.0, 0.0, 2.0, 2.0), [198, 12, 10], [0, 255, 0], 4), 4); // within tolerance, inside the rectangle
+    assert_eq!(&img.data[4..8], &[0, 255, 0, 90]); // alpha kept
+    assert_eq!(&img.data[8..12], &[10, 200, 10, 0]); // transparent pixel untouched
+    assert_eq!(img.recolor((0.0, 0.0, 4.0, 2.0), [200, 10, 10], [1, 2, 3], 0), 0); // nothing left to match
+    // a rectangle partly outside the image is clamped
+    assert_eq!(img.colors_in((-5.0, -5.0, 99.0, 99.0), 8).len(), 1);
+}
+
+#[test]
+fn real_plate_colours() {
+    let Some(f) = read("ARG", "licence/game2dPes.bin") else { return };
+    let a = Afp::parse(&f).unwrap();
+    let img = a.decode_texture(1).unwrap();
+    let main = a.uvs().unwrap().into_iter().find(|u| u.name.as_deref() == Some("game2dPes-score-plateMain")).unwrap();
+    let cols = img.colors_in((main.x1, main.y1, main.x2, main.y2), 6);
+    // black name boxes, cyan score boxes and white outlines are the colours of the main bar
+    assert!(cols.iter().any(|(c, _)| *c == [0, 0, 0]), "{cols:?}");
+    assert!(cols.iter().any(|(c, _)| c[0] < 60 && c[1] > 240 && c[2] > 220), "{cols:?}");
+}

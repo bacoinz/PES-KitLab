@@ -885,3 +885,12 @@ input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1; }
 .sb-uvrow:hover { background: var(--bg3); }
 .sb-uvrow.on { background: var(--bg3); outline: 1px solid #ffd400; }
 .sb-uvrow.static { cursor: default; }
+.sb-edit-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 8px; }
+.sb-edit-grid label { display: flex; flex-direction: column; gap: 2px; }
+.sb-edit-row { display: flex; gap: 6px; align-items: center; margin-top: 8px; }
+.sb-colors { display: flex; flex-direction: column; gap: 6px; }
+.sb-color { display: flex; gap: 8px; align-items: center; }
+.sb-swatch { width: 22px; height: 22px; border-radius: 5px; border: 1px solid var(--line2); flex: none; }
+.sb-color input[type='color'] { width: 34px; height: 26px; padding: 0; border: 1px solid var(--line); border-radius: var(--r-sm); background: none; }
+.sb-verts { display: flex; flex-direction: column; gap: 4px; }
+.sb-vert { display: grid; grid-template-columns: 18px 1fr 1fr; gap: 6px; align-items: center; }

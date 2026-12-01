@@ -23,6 +23,9 @@ pub struct SbUv { pub index: usize, pub tex: u16, pub x1: f32, pub y1: f32, pub 
 pub struct SbShape { pub index: usize, pub name: String, pub vertices: Vec<(f32, f32)> }
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
+pub struct SbColor { pub rgb: [u8; 3], pub count: u32 }
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct SbInspect { pub textures: Vec<SbTex>, pub uvs: Vec<SbUv>, pub shapes: Vec<SbShape> }
 
 /// `a\b` or `a/b` under `base`, refusing anything that could leave it.
@@ -113,6 +116,48 @@ impl Store {
         if to.exists() { bail!("já existe um pack com esse nome"); }
         copy_tree(&from, &to)?;
         Ok(folder)
+    }
+
+    /// Loads a file of one of the app's own packs, lets `f` change it and writes it back (atomically). The game's packs are refused.
+    fn sb_edit<T>(&self, folder: &str, rel: &str, f: impl FnOnce(&mut Afp) -> Result<T>) -> Result<T> {
+        if !folder.starts_with(OWN_PREFIX) { bail!("só os packs criados pela app (KitCreator_…) se podem alterar; cria uma cópia primeiro"); }
+        let (path, mut a) = self.sb_afp(folder, rel)?;
+        let r = f(&mut a)?;
+        let tmp = path.with_extension("bin.tmp");
+        fs::write(&tmp, a.to_file()?)?;
+        fs::rename(&tmp, &path)?;
+        Ok(r)
+    }
+
+    /// The main colours of a plate (a UV rectangle of its texture), most frequent first.
+    pub fn sb_plate_colors(&self, folder: &str, rel: &str, uv: usize) -> Result<Vec<SbColor>> {
+        let (_, a) = self.sb_afp(folder, rel)?;
+        let u = a.uvs()?.into_iter().find(|u| u.index == uv).ok_or_else(|| anyhow!("placa {uv} não existe"))?;
+        let t = a.decode_texture(u.tex as usize)?;
+        Ok(t.colors_in((u.x1, u.y1, u.x2, u.y2), 8).into_iter().map(|(rgb, count)| SbColor { rgb, count }).collect())
+    }
+
+    /// Paints one colour of a plate with another (alpha kept). Returns the number of pixels changed.
+    pub fn sb_recolor(&self, folder: &str, rel: &str, uv: usize, from: [u8; 3], to: [u8; 3], tol: u8) -> Result<u32> {
+        self.sb_edit(folder, rel, |a| {
+            let u = a.uvs()?.into_iter().find(|u| u.index == uv).ok_or_else(|| anyhow!("placa {uv} não existe"))?;
+            let i = u.tex as usize;
+            if !a.textures()?.get(i).is_some_and(|t| t.editable()) { bail!("esta textura (máscara de 8 bits) ainda não se pode alterar"); }
+            let mut t = a.decode_texture(i)?;
+            let n = t.recolor((u.x1, u.y1, u.x2, u.y2), from, to, tol);
+            if n > 0 { a.replace_texture(i, &t.data)?; }
+            Ok(n)
+        })
+    }
+
+    /// Moves / resizes a plate: its rectangle in texture pixels.
+    pub fn sb_set_uv(&self, folder: &str, rel: &str, uv: usize, r: [f32; 4]) -> Result<()> {
+        self.sb_edit(folder, rel, |a| a.set_uv(uv, r[0], r[1], r[2], r[3]))
+    }
+
+    /// New vertices for a shape (same number as it has).
+    pub fn sb_set_shape(&self, folder: &str, rel: &str, index: usize, v: Vec<(f32, f32)>) -> Result<()> {
+        self.sb_edit(folder, rel, |a| a.set_shape_vertices(index, &v))
     }
 
     /// Replaces one texture with a PNG of the same size. Only the app's own copies (`KitCreator_*`) can be written.
