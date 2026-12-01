@@ -199,8 +199,11 @@ impl Scene {
         // lists of buttons: the largest fixed number of items (`more` leaves the extra ones to the game's script)
         if let Some((f, _)) = blk.labels.iter().filter_map(|(f, l)| l.strip_prefix("setNumChoices_").and_then(|n| n.parse::<u32>().ok()).map(|n| (*f, n))).max_by_key(|(_, n)| *n) { return f.min(n - 1); }
         if let Some(f) = find(&|l| l.ends_with("_more")) { return f; }
-        if let Some(k) = blk.labels.iter().position(|(_, l)| l.contains("show")) {
-            return blk.labels.get(k + 1).map_or(n - 1, |(f, _)| f.saturating_sub(1)).min(n - 1);
+        // `show` / `frameIn*`: the end of the entrance animation is the steady pose
+        if let Some(k) = blk.labels.iter().position(|(_, l)| l.contains("show") || l.starts_with("frameIn")) {
+            let start = blk.labels[k].0;
+            // the next label at a LATER frame (several labels can share one: frameInReturn / frameInProceed)
+            return blk.labels.iter().find(|(f, _)| *f > start).map_or(n - 1, |(f, _)| f.saturating_sub(1)).min(n - 1);
         }
         // numbered variants (cards 0..4, digits 1..3, choices 1..5): none for cards, the longest for the rest
         if blk.labels.iter().all(|(_, l)| l.chars().last().is_some_and(|c| c.is_ascii_digit())) {

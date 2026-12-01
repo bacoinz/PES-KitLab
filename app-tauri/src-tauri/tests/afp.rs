@@ -422,3 +422,21 @@ fn player_photo_slots_take_the_silhouette() {
     let area: f32 = boxes.iter().map(|b| b.w * b.h).sum();
     assert!(painted as f32 > area * 0.5, "painted {painted} of {area}");
 }
+
+#[test]
+fn results_screen_opens_after_its_entrance_animation() {
+    use kitcreator_lib::game::ap2::{render_scenes, RenderCfg};
+    let base = pack("ARG").join("common/menu");
+    let Ok(f) = fs::read(base.join("licence/resultTeamRecordPes.bin")) else { return };
+    let a = Afp::parse(&f).unwrap();
+    let all = a.scenes().unwrap();
+    let sc = all.iter().find(|s| s.name == "resultTeamRecordPes").unwrap();
+    let r = render_scenes(&a, &[sc], &RenderCfg { scale: 1.0, ..Default::default() }, &[]).unwrap();
+    // its main group has the entrance / exit animations as labels; the default is the end of the first entrance, not frame 0
+    let main = r.groups.iter().find(|g| g.target == "main").expect("main group");
+    assert!(main.labels.iter().any(|l| l == "frameInReturn"), "{:?}", main.labels);
+    assert!(main.current.starts_with("frameIn"), "{}", main.current); // two labels share that frame
+    // the stat table is on the stage then: the ten rows of the table have their boxes inside it
+    let rows = r.boxes.iter().filter(|b| b.name == "c_item").count();
+    assert_eq!(rows, 11, "table rows with a box: {rows}");
+}
