@@ -140,7 +140,7 @@ export function Scoreboards(): JSX.Element {
     <div className="teams">
       <aside className="leagues comp-leagues">
         <input className="search comp-search" placeholder="Pesquisar pack…" value={q} onChange={(e) => setQ(e.target.value)} />
-        <div className="sb-files" style={{ padding: '0 8px 6px' }}>
+        <div className="sb-pack-actions">
           <button className="btn small primary" disabled={busy} title="Cria um scoreboard teu a partir do pack aberto" onClick={() => void newPack()}>Novo…</button>
           <button className="btn small" disabled={busy} title="Importa uma pasta de scoreboard" onClick={() => void importPack(false)}>Importar pasta…</button>
           <button className="btn small" disabled={busy} title="Importa um scoreboard em .zip" onClick={() => void importPack(true)}>Importar .zip…</button>
