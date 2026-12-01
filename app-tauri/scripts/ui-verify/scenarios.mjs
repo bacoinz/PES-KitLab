@@ -529,6 +529,11 @@ await until(()=>document.querySelectorAll('.sb-uvrow').length>0&&!!document.quer
 const r=Array.from(document.querySelectorAll('.sb-uvrow')).find(x=>x.textContent.includes('score-plateMain')); r.click(); await until(()=>document.querySelectorAll('.sb-edit-grid input').length===4,10000); await W(1200)
 const ins=Array.from(document.querySelectorAll('.sb-edit-grid input')); const sw=document.querySelectorAll('.sb-color').length
 const out=['plate inputs '+ins.length+' enabled '+ins.every(i=>!i.disabled)+' values '+ins.map(i=>i.value).join(',')+' colours '+sw]
+const dg=document.querySelector('.sb-drag'); if(dg){ const r=dg.getBoundingClientRect(); const fire=(t,x,y,el)=>el.dispatchEvent(new PointerEvent(t,{bubbles:true,clientX:x,clientY:y,pointerId:1}))
+const cx=r.left+r.width/2, cy=r.top+r.height/2; fire('pointerdown',cx,cy,dg); fire('pointermove',cx+30,cy+10,window); fire('pointerup',cx+30,cy+10,window); await W(300)
+out.push('drag moved '+Array.from(document.querySelectorAll('.sb-edit-grid input')).map(i=>i.value).join(','))
+const hd=document.querySelector('.sb-h-se'); const hr=hd.getBoundingClientRect(); fire('pointerdown',hr.left+4,hr.top+4,hd); fire('pointermove',hr.left+44,hr.top+24,window); fire('pointerup',hr.left+44,hr.top+24,window); await W(300)
+out.push('resized '+Array.from(document.querySelectorAll('.sb-edit-grid input')).map(i=>i.value).join(',')) } else out.push('no drag box')
 const sr=Array.from(document.querySelectorAll('.sb-uvrow')).find(x=>x.textContent.includes('card_shape8')); sr.click(); await until(()=>document.querySelectorAll('.sb-vert').length>0,10000)
 out.push('shape vertices '+document.querySelectorAll('.sb-vert').length)
 const g=Array.from(document.querySelectorAll('.leagues .league')).find(x=>x.title==='ARG'); g.click(); await until(()=>!!document.querySelector('.sb-scene'),60000); await W(500)

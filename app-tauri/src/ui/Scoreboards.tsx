@@ -9,7 +9,7 @@ import type { CompCatalog, SbFile, SbInspect } from '@shared/ipc'
 import { useApp } from '../state'
 import { askPrompt } from './dialogs'
 import { Section } from './common'
-import { PlateEditor, ShapeEditor } from './ScoreboardEdit'
+import { PlateDrag, PlateEditor, ShapeEditor } from './ScoreboardEdit'
 import { SceneView } from './ScoreboardScene'
 import { fileName } from './sbNames'
 
@@ -205,6 +205,9 @@ export function Scoreboards(): JSX.Element {
                           onClick={() => { setSelUv(u.index === selUv ? null : u.index); setShapeSel(null) }} />
                       )
                     })}
+                    {showUvs && own && t.editable && sel && folder && (
+                      <PlateDrag rect={draft ?? [sel.x1, sel.y1, sel.x2, sel.y2]} w={t.width} h={t.height} onDraft={setDraft} />
+                    )}
                   </div>
                 )}
               </div>
@@ -219,7 +222,7 @@ export function Scoreboards(): JSX.Element {
                     {!uvs.length && <span className="muted small">Esta textura não tem placas nomeadas.</span>}
                   </div>
                 </Section>
-                {sel && folder && rel && t && <PlateEditor folder={folder} rel={rel} own={own} editable={t.editable} uv={sel} onDraft={setDraft} onChanged={reloadInsp} />}
+                {sel && folder && rel && t && <PlateEditor folder={folder} rel={rel} own={own} editable={t.editable} uv={sel} draft={draft} onDraft={setDraft} onChanged={reloadInsp} />}
                 {insp && insp.shapes.length > 0 && (
                   <Section title={`Shapes (${insp.shapes.length})`}>
                     <div className="sb-uvlist">

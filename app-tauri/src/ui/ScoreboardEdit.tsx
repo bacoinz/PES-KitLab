@@ -18,8 +18,8 @@ function Hint({ own, editable = true }: { own: boolean; editable?: boolean }): J
   return null
 }
 
-export function PlateEditor({ folder, rel, own, editable, uv, onDraft, onChanged }: {
-  folder: string; rel: string; own: boolean; editable: boolean; uv: SbUv
+export function PlateEditor({ folder, rel, own, editable, uv, draft, onDraft, onChanged }: {
+  folder: string; rel: string; own: boolean; editable: boolean; uv: SbUv; draft: Rect | null
   onDraft: (r: Rect | null) => void; onChanged: () => Promise<void>
 }): JSX.Element {
   const { notify } = useApp()
@@ -36,6 +36,13 @@ export function PlateEditor({ folder, rel, own, editable, uv, onDraft, onChanged
   useEffect(() => { void loadColors() }, [loadColors])
 
   const rect = (v: string[]): Rect | null => { const r = v.map(num); return r.every((x) => !Number.isNaN(x)) ? (r as Rect) : null }
+  // the plate dragged on the texture moves the fields; a field typed by hand is left as typed
+  useEffect(() => {
+    if (!draft) return
+    const cur = rect(vals)
+    if (!cur || cur.some((v, i) => v !== draft[i])) setVals(draft.map(String))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draft])
   const setVal = (i: number, s: string): void => { const n = vals.map((x, k) => (k === i ? s : x)); setVals(n); onDraft(rect(n)) }
   const changed = vals.some((s, k) => num(s) !== [uv.x1, uv.y1, uv.x2, uv.y2][k])
   const apply = async (): Promise<void> => {
@@ -120,5 +127,45 @@ export function ShapeEditor({ folder, rel, own, shape, onChanged }: {
       </div>
       <Hint own={own} />
     </Section>
+  )
+}
+
+const HANDLES = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w']
+const snap = (v: number): number => Math.round(v * 2) / 2
+const clamp = (v: number, lo: number, hi: number): number => Math.min(Math.max(v, lo), hi)
+
+/** Box over the selected plate on the texture: drag it to move, drag a handle to resize (texture pixels, in steps of 0.5). */
+export function PlateDrag({ rect, w, h, onDraft }: { rect: Rect; w: number; h: number; onDraft: (r: Rect) => void }): JSX.Element {
+  const start = (mode: string) => (e: React.PointerEvent): void => {
+    e.preventDefault(); e.stopPropagation()
+    const frame = (e.currentTarget as HTMLElement).closest('.sb-frame')
+    if (!frame) return
+    const k = w / frame.getBoundingClientRect().width
+    const sx = e.clientX, sy = e.clientY, r0 = rect
+    const move = (ev: PointerEvent): void => {
+      const dx = snap((ev.clientX - sx) * k), dy = snap((ev.clientY - sy) * k)
+      let [x1, y1, x2, y2] = r0
+      if (mode === 'move') {
+        const mx = clamp(dx, -x1, w - x2), my = clamp(dy, -y1, h - y2)
+        x1 += mx; x2 += mx; y1 += my; y2 += my
+      } else {
+        if (mode.includes('w')) x1 = clamp(x1 + dx, 0, x2 - 1)
+        if (mode.includes('e')) x2 = clamp(x2 + dx, x1 + 1, w)
+        if (mode.includes('n')) y1 = clamp(y1 + dy, 0, y2 - 1)
+        if (mode.includes('s')) y2 = clamp(y2 + dy, y1 + 1, h)
+      }
+      onDraft([x1, y1, x2, y2])
+    }
+    const up = (): void => window.removeEventListener('pointermove', move)
+    window.addEventListener('pointermove', move)
+    window.addEventListener('pointerup', up, { once: true })
+  }
+  const [x1, y1, x2, y2] = rect
+  return (
+    <div className="sb-drag" title="Arrasta para mover, puxa os cantos para redimensionar"
+      style={{ left: `${(x1 / w) * 100}%`, top: `${(y1 / h) * 100}%`, width: `${((x2 - x1) / w) * 100}%`, height: `${((y2 - y1) / h) * 100}%` }}
+      onPointerDown={start('move')}>
+      {HANDLES.map((m) => <i key={m} className={'sb-h sb-h-' + m} onPointerDown={start(m)} />)}
+    </div>
   )
 }

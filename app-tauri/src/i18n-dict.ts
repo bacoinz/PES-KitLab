@@ -1814,6 +1814,7 @@ export const DICT: Record<string, [string, string]> = {
   'Nome do novo scoreboard (parte de uma cópia de ': ['Name of the new scoreboard (starts as a copy of ', 'Nombre del nuevo scoreboard (parte de una copia de '],
   'Scoreboard criado: já podes escolhê-lo em Competições › Scoreboard': ['Scoreboard created: you can now pick it in Competitions › Scoreboard', 'Scoreboard creado: ya puedes elegirlo en Competiciones › Scoreboard'],
   'Scoreboard importado: já podes escolhê-lo em Competições › Scoreboard': ['Scoreboard imported: you can now pick it in Competitions › Scoreboard', 'Scoreboard importado: ya puedes elegirlo en Competiciones › Scoreboard'],
+  'Arrasta para mover, puxa os cantos para redimensionar': ['Drag to move, pull the corners to resize', 'Arrastra para mover, tira de las esquinas para redimensionar'],
   'Menu de Pausa': ['Pause Menu', 'Menú de pausa'],
   'Estatísticas das Equipas': ['Team Stats', 'Estadísticas de los equipos'],
   'Amigável': ['Friendly', 'Amistoso'],
