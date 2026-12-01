@@ -438,3 +438,25 @@ fn results_screen_opens_after_its_entrance_animation() {
     let rows = r.boxes.iter().filter(|b| b.name == "c_item").count();
     assert_eq!(rows, 11, "table rows with a box: {rows}");
 }
+
+#[test]
+fn import_finds_pack_root_in_folder_and_zip() {
+    use std::io::Write;
+    let tmp = std::env::temp_dir().join(format!("kc_imp_test_{}", std::process::id()));
+    let _ = fs::remove_dir_all(&tmp);
+    let zip_path = tmp.join("p.zip");
+    fs::create_dir_all(&tmp).unwrap();
+    {
+        let mut z = zip::ZipWriter::new(fs::File::create(&zip_path).unwrap());
+        let o = zip::write::SimpleFileOptions::default();
+        z.start_file("Wrap/Pack/common/menu/general/game2d.bin", o).unwrap();
+        z.write_all(b"x").unwrap();
+        z.finish().unwrap();
+    }
+    let out = tmp.join("out");
+    kitcreator_lib::sb::extract_zip(&zip_path, &out).unwrap();
+    let root = kitcreator_lib::sb::find_pack_root(&out, 3).unwrap();
+    assert!(root.ends_with("Pack"));
+    assert!(kitcreator_lib::sb::find_pack_root(&tmp.join("p.zip").parent().unwrap().join("nada"), 3).is_none());
+    let _ = fs::remove_dir_all(&tmp);
+}

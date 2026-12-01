@@ -102,6 +102,26 @@ export function Scoreboards(): JSX.Element {
     await reloadList(); await openPack(nf, rel)
     notify('ok', 'Cópia criada: já podes escolhê-la em Competições › Scoreboard')
   })
+  /** New pack: a copy of the open pack (or the game pack with most files) that can be edited. */
+  const newPack = (): Promise<void> => run(async () => {
+    const base = folder ?? cat?.scoreboards.find((s) => !s.folder.startsWith(OWN))?.folder
+    if (!base) return
+    const name = await askPrompt('Nome do novo scoreboard (parte de uma cópia de ' + base + '):', 'O meu scoreboard')
+    if (!name) return
+    const nf = await window.kc.sbMakeCopy(base, name)
+    await reloadList(); await openPack(nf, rel)
+    notify('ok', 'Scoreboard criado: já podes escolhê-lo em Competições › Scoreboard')
+  })
+  const importPack = (zip: boolean): Promise<void> => run(async () => {
+    const p = zip ? (await window.kc.pickFiles([{ name: 'Scoreboard (.zip)', extensions: ['zip'] }]))[0] : await window.kc.pickFolder('Pasta do scoreboard')
+    if (!p) return
+    const base = (p.split(/[\\/]/).filter(Boolean).pop() ?? 'importado').replace(/\.zip$/i, '')
+    const name = await askPrompt('Nome do scoreboard importado (fica em content\\scoreboards\\KitCreator_…):', base)
+    if (!name) return
+    const nf = await window.kc.sbImport(p, name)
+    await reloadList(); await openPack(nf)
+    notify('ok', 'Scoreboard importado: já podes escolhê-lo em Competições › Scoreboard')
+  })
   const replace = (): Promise<void> => run(async () => {
     if (!folder || !rel || !t) return
     const [p] = await window.kc.pickFiles([{ name: 'Imagem PNG', extensions: ['png'] }])
@@ -120,6 +140,11 @@ export function Scoreboards(): JSX.Element {
     <div className="teams">
       <aside className="leagues comp-leagues">
         <input className="search comp-search" placeholder="Pesquisar pack…" value={q} onChange={(e) => setQ(e.target.value)} />
+        <div className="sb-files" style={{ padding: '0 8px 6px' }}>
+          <button className="btn small primary" disabled={busy} title="Cria um scoreboard teu a partir do pack aberto" onClick={() => void newPack()}>Novo…</button>
+          <button className="btn small" disabled={busy} title="Importa uma pasta de scoreboard" onClick={() => void importPack(false)}>Importar pasta…</button>
+          <button className="btn small" disabled={busy} title="Importa um scoreboard em .zip" onClick={() => void importPack(true)}>Importar .zip…</button>
+        </div>
         {groups.map(([g, l]) => (
           <div key={g} className="country">
             <div className="muted small" style={{ padding: '6px 10px 2px' }}>{g}</div>

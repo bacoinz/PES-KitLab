@@ -127,6 +127,7 @@ export const kc: KcApi & { launchGame(): Promise<string> } = {
   sbInspect: (folder, rel) => call('sb_inspect', { folder, rel }),
   sbTexture: (folder, rel, index) => call('sb_texture', { folder, rel, index }),
   sbMakeCopy: (src, name) => call('sb_make_copy', { src, name }),
+  sbImport: (path, name) => call('sb_import', { path, name }),
   sbReplaceTexture: (folder, rel, index, path) => call('sb_replace_texture', { folder, rel, index, path }),
   sbExportTexture: (folder, rel, index) => call('sb_export_texture', { folder, rel, index }),
   sbPlateColors: (folder, rel, uv) => call('sb_plate_colors', { folder, rel, uv }),

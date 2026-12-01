@@ -118,6 +118,7 @@ export interface KcApi {
   sbInspect(folder: string, rel: string): Promise<SbInspect>
   sbTexture(folder: string, rel: string, index: number): Promise<string>
   sbMakeCopy(src: string, name: string): Promise<string>
+  sbImport(path: string, name: string): Promise<string>
   sbReplaceTexture(folder: string, rel: string, index: number, path: string): Promise<void>
   sbExportTexture(folder: string, rel: string, index: number): Promise<string | null>
   sbPlateColors(folder: string, rel: string, uv: number): Promise<SbColor[]>

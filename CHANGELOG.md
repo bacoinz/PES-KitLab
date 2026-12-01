@@ -4,6 +4,7 @@ All notable changes to PES KitLab. Newest first. Format based on [Keep a Changel
 
 ## [Unreleased]
 ### Added
+- **Scoreboards tab, new and imported scoreboards**: **New…** creates your own scoreboard (`KitCreator_<name>`) as an editable copy of the open pack, and **Import folder…** / **Import .zip…** bring in a scoreboard made by someone else (the pack is found even inside an extra folder level; it must contain `common/menu/general/game2d.bin`). Imported and new packs can be picked in Competitions › Scoreboard.
 - **Scoreboards tab, more screens**: sample texts for the game plan banners (plan and formation), game speed, penalty taker selection (header, players, positions, ratings) and the set-piece display.
 - **Scoreboards tab, other screens**: the lineup's substitutes list is now left-aligned in cyan with the shirt number, the team name on its bar is dark, and the referee card shows sample names (referee, assistants, fourth official).
 - **Scoreboards tab, results screen**: screens whose parts are labelled `frameIn…` / `frameOut…` (the results screen) now open at the end of their entrance animation instead of frame 0, so the stat table and the two crest boxes are on the stage. (The competition-logo slot of that screen is parked outside the stage in every state it has, so it is not filled: the competition logos of the other screens are images of the pack itself.)

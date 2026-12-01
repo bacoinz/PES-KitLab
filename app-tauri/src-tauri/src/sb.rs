@@ -78,6 +78,32 @@ fn safe_name(s: &str) -> String {
     s.trim().chars().map(|c| if c.is_alphanumeric() || matches!(c, ' ' | '-' | '_') { c } else { '_' }).collect::<String>().trim().to_string()
 }
 
+/// The folder of a pack inside `dir` (itself or up to three levels down): the one with `common\menu\general\game2d.bin`.
+pub fn find_pack_root(dir: &Path, depth: u8) -> Option<PathBuf> {
+    if dir.join("common").join("menu").join("general").join("game2d.bin").is_file() { return Some(dir.to_path_buf()); }
+    if depth == 0 { return None; }
+    let mut subs: Vec<PathBuf> = fs::read_dir(dir).ok()?.flatten().map(|e| e.path()).filter(|p| p.is_dir()).collect();
+    subs.sort();
+    subs.into_iter().find_map(|p| find_pack_root(&p, depth - 1))
+}
+
+/// Unpacks a zip into `to` (an empty folder), refusing paths that leave it and archives over 1.5 GB.
+pub fn extract_zip(zip_file: &Path, to: &Path) -> Result<()> {
+    let mut z = zip::ZipArchive::new(fs::File::open(zip_file)?).map_err(|_| anyhow!("não é um ficheiro .zip válido"))?;
+    let mut total = 0u64;
+    for i in 0..z.len() {
+        let mut f = z.by_index(i)?;
+        let Some(rel) = f.enclosed_name() else { bail!("o zip tem um caminho inválido") };
+        let out = to.join(rel);
+        if f.is_dir() { fs::create_dir_all(&out)?; continue; }
+        total += f.size();
+        if total > 1_500_000_000 { bail!("o zip é demasiado grande"); }
+        if let Some(p) = out.parent() { fs::create_dir_all(p)?; }
+        std::io::copy(&mut f, &mut fs::File::create(&out)?)?;
+    }
+    Ok(())
+}
+
 impl Store {
     fn sb_pack_dir(&self, folder: &str) -> Result<PathBuf> {
         let d = safe_join(&self.content_dir()?.join("scoreboards"), folder)?;
@@ -214,6 +240,27 @@ impl Store {
         let to = self.content_dir()?.join("scoreboards").join(&folder);
         if to.exists() { bail!("já existe um pack com esse nome"); }
         copy_tree(&from, &to)?;
+        Ok(folder)
+    }
+
+    /// Imports a scoreboard pack (a folder or a .zip with `common\menu\general\game2d.bin` inside) as `KitCreator_<name>`; returns the new folder.
+    pub fn sb_import(&self, path: &str, name: &str) -> Result<String> {
+        let n = safe_name(name);
+        if n.is_empty() { bail!("dá um nome ao pack"); }
+        let folder = format!("{OWN_PREFIX}{n}");
+        let to = self.content_dir()?.join("scoreboards").join(&folder);
+        if to.exists() { bail!("já existe um pack com esse nome"); }
+        let src = PathBuf::from(path);
+        let tmp = std::env::temp_dir().join(format!("kc_sb_import_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&tmp);
+        let r = (|| -> Result<()> {
+            let root = if src.is_dir() { find_pack_root(&src, 3) } else { fs::create_dir_all(&tmp)?; extract_zip(&src, &tmp)?; find_pack_root(&tmp, 3) };
+            let root = root.ok_or_else(|| anyhow!("isto não é um scoreboard: falta common/menu/general/game2d.bin"))?;
+            copy_tree(&root, &to)
+        })();
+        let _ = fs::remove_dir_all(&tmp);
+        if r.is_err() { let _ = fs::remove_dir_all(&to); }
+        r?;
         Ok(folder)
     }
 

@@ -518,6 +518,9 @@ const sh=after.shapes.find(s=>s.name==='game2d_card_shape8'); await window.kc.sb
 let refused='NOT refused'; try{ await window.kc.sbSetUv('ARG',rel,u0.index,[0,0,1,1]) }catch(e){ refused='refused: '+String(e.message||e).slice(0,50) }; out.push(refused)
 let refused2='NOT refused'; try{ await window.kc.sbRecolor('ARG',rel,u0.index,[0,0,0],[1,1,1],8) }catch(e){ refused2='refused: '+String(e.message||e).slice(0,50) }; out.push(refused2)
 return out.join(' | ')`, 500),
+    step(`const out=[]; try{ const nf=await window.kc.sbImport('D:/Games/SP Football Life 2027/SiderAddons/content/scoreboards/ARG','uitestimp'); const f=await window.kc.sbFiles(nf); out.push('import '+nf+' files '+f.length) }catch(e){ out.push('import fail '+(e.message||e)) }
+let bad='NOT refused'; try{ await window.kc.sbImport('D:/Games/SP Football Life 2027/SiderAddons/content/stadiums','uitestbad') }catch(e){ bad='refused: '+String(e.message||e).slice(0,60) }; out.push(bad)
+return out.join(' | ')`, 500),
     step(`window.__kc.getState().setView('teams'); await W(800); window.__kc.getState().setView('scoreboards'); await W(2500)
 const b=Array.from(document.querySelectorAll('.leagues .league')).find(x=>x.title==='KitCreator_uitest'); if(!b) return 'own pack not listed'; b.click()
 await until(()=>!!document.querySelector('.sb-scene'),60000); await W(500)

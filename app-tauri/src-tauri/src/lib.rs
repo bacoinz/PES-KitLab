@@ -813,6 +813,10 @@ async fn sb_make_copy(app: AppHandle, src: String, name: String) -> R<String> {
     blocking(move || app.state::<AppState>().store()?.sb_make_copy(&src, &name).map_err(e2s)).await
 }
 #[tauri::command]
+async fn sb_import(app: AppHandle, path: String, name: String) -> R<String> {
+    blocking(move || app.state::<AppState>().store()?.sb_import(&path, &name).map_err(e2s)).await
+}
+#[tauri::command]
 async fn sb_replace_texture(app: AppHandle, folder: String, rel: String, index: usize, path: String) -> R<()> {
     blocking(move || app.state::<AppState>().store()?.sb_replace_texture(&folder, &rel, index, std::path::Path::new(&path)).map_err(e2s)).await
 }
@@ -1145,7 +1149,7 @@ pub fn run() {
             restore_original, list_snapshots, save_snapshot, rename_snapshot, delete_snapshot, activate_snapshot, load_snapshot_project,
             export_snapshot_zip, list_stored_teams, read_stored_kit, remap_teams, list_map_lines, list_kit_folders, read_comp_badge, team_badge, list_badge_comps, read_referee_folder, list_comp_groups, check_kits, read_folder_kit, map_folders, backup_original_zip, open_path, save_draft, load_draft, delete_draft, list_drafts, launch_game, save_user_template, export_kitlab, read_kitlab, analyze_texture, vectorize_mask, list_user_templates, delete_user_template, save_user_layers, list_user_layers, delete_user_layers, list_template_images, template_dir_path, screen_pixel, licence_hint,
             comp_list, comp_preview, comp_set, comp_team_stadium, comp_team_set, comp_reset_all, comp_export, comp_import,
-            sb_files, sb_inspect, sb_texture, sb_make_copy, sb_replace_texture, sb_export_texture, sb_plate_colors, sb_recolor, sb_set_uv, sb_set_shape, sb_scene,
+            sb_files, sb_inspect, sb_texture, sb_make_copy, sb_import, sb_replace_texture, sb_export_texture, sb_plate_colors, sb_recolor, sb_set_uv, sb_set_shape, sb_scene,
             script_result
         ])
         .setup(|app| {
