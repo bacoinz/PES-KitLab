@@ -61,8 +61,20 @@ export const SAMPLE: Record<string, string[]> = {
 /** Dark text goes on the light button plates. */
 export const DARK = new Set(['itemName'])
 
-/** Text that is not centred white (from the game's own screens): the lineup's substitutes are left-aligned cyan, the team name is dark on its cyan bar. */
-export const STYLE: Record<string, { left?: boolean; color?: string }> = {
-  c_member: { left: true, color: '#38e8d8' },
+/**
+ * Text that is not centred white at 56 % of the box height (from the game's own screens): `left` aligns left, `color`, `k` is the font size
+ * as a fraction of the box height, `px` a fixed size in screen px (for boxes much taller than their text), `weight` the font weight.
+ * Looked up by `scene:name` first, then by `name`.
+ */
+export interface TextStyle { left?: boolean; color?: string; k?: number; px?: number; weight?: number }
+export const STYLE: Record<string, TextStyle> = {
+  c_member: { left: true, color: '#38e8d8', k: 0.5 },
   groupTeamName: { left: true, color: '#0b1d2a' },
+  // pause menu and results: the game's rows are lighter and smaller than the box they sit in
+  teamRecord_item: { k: 0.54, weight: 500 }, teamRecord_value_home: { k: 0.54, weight: 500 }, teamRecord_value_away: { k: 0.54, weight: 500 },
+  stats_playerName: { left: true, k: 0.54, weight: 500 }, stats_rating: { k: 0.54, weight: 500 }, stats_uniformNumber: { k: 0.54, weight: 500 },
+  itemName: { k: 0.5, weight: 500 },
+  'resultTeamRecordPes:itemName': { k: 0.54, weight: 500 }, valueHome: { k: 0.54, weight: 500 }, valueAway: { k: 0.54, weight: 500 },
+  'resultTeamRecordPes:teamName_left': { px: 30 }, 'resultTeamRecordPes:teamName_right': { px: 30 },
 }
+export const styleOf = (scene: string, name: string): TextStyle | undefined => STYLE[`${scene}:${name}`] ?? STYLE[name]

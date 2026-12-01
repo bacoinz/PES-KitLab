@@ -24,6 +24,7 @@ export function ScenarioView({ folder }: { folder: string }): JSX.Element {
   const [states, setStates] = useState<Record<string, Record<string, string>>>({})
   const [shots, setShots] = useState(true)
   const [shotOpacity, setShotOpacity] = useState(100)
+  const [dx, setDx] = useState<Record<string, number>>({}) // sideways offset of the layers with a slider
   const [withText, setWithText] = useState(true)
   const [withCrests, setWithCrests] = useState(true)
   const [views, setViews] = useState<Record<string, SbSceneView | 'missing'>>({})
@@ -37,8 +38,8 @@ export function ScenarioView({ folder }: { folder: string }): JSX.Element {
   }, [teams])
   const emblems = withCrests ? sample : null
 
-  const pickScenario = (id: string): void => { setSid(id); setVid((SCENARIOS.find((s) => s.id === id) ?? SCENARIOS[0]).views[0].id); setOff({}) }
-  const pickView = (id: string): void => { setVid(id); setOff({}) }
+  const pickScenario = (id: string): void => { setSid(id); setVid((SCENARIOS.find((s) => s.id === id) ?? SCENARIOS[0]).views[0].id); setOff({}); setDx({}) }
+  const pickView = (id: string): void => { setVid(id); setOff({}); setDx({}) }
   const isOn = (l: ScLayer): boolean => (off[l.id] === undefined ? l.on !== false : off[l.id])
   const toggle = (l: ScLayer): void => {
     const on = !isOn(l)
@@ -47,7 +48,7 @@ export function ScenarioView({ folder }: { folder: string }): JSX.Element {
     setOff(next)
   }
 
-  const key = (l: ScLayer): string => [folder, l.file, l.scene, JSON.stringify(states[l.id] ?? l.states ?? {}), emblems ? emblems.join('-') : ''].join('|')
+  const key = (l: ScLayer): string => [folder, l.file, l.scene, JSON.stringify(states[l.id] ?? l.states ?? {}), emblems ? emblems.join('-') : '', (l.icons ?? []).join(',')].join('|')
   // draw the layers that are on and not drawn yet
   useEffect(() => {
     const my = ++seq.current
@@ -55,7 +56,7 @@ export function ScenarioView({ folder }: { folder: string }): JSX.Element {
       if (!(off[l.id] === undefined ? l.on !== false : off[l.id])) continue
       const k = key(l)
       if (views[k]) continue
-      window.kc.sbScene(folder, l.file, l.scene, states[l.id] ?? l.states ?? {}, emblems)
+      window.kc.sbScene(folder, l.file, l.scene, states[l.id] ?? l.states ?? {}, emblems, l.icons)
         .then((v) => { if (seq.current === my) setViews((p) => ({ ...p, [k]: v })) })
         .catch(() => { if (seq.current === my) setViews((p) => ({ ...p, [k]: 'missing' })) })
     }
@@ -84,10 +85,10 @@ export function ScenarioView({ folder }: { folder: string }): JSX.Element {
               const v = isOn(l) ? done(l) : null
               if (!v) return null
               const sc = v.scale || 1
-              const texts = withText ? sceneTexts(v) : []
+              const texts = withText ? sceneTexts(v, l.texts) : []
               return (
                 <div key={l.id} className="sb-sc-layer" title={l.label}
-                  style={{ left: `${((l.x - v.originX / sc) / STAGE_W) * 100}%`, top: `${((l.y - v.originY / sc) / STAGE_H) * 100}%`, width: `${(v.width / sc / STAGE_W) * 100}%` }}>
+                  style={{ left: `${((l.x + (dx[l.id] ?? 0) - v.originX / sc) / STAGE_W) * 100}%`, top: `${((l.y - v.originY / sc) / STAGE_H) * 100}%`, width: `${(v.width / sc / STAGE_W) * 100}%` }}>
                   <img className="sb-scene" src={v.image} alt="" draggable={false} />
                   {withText && <TextLayer view={v} texts={texts} />}
                 </div>
@@ -106,6 +107,9 @@ export function ScenarioView({ folder }: { folder: string }): JSX.Element {
                     <label className="small">
                       <input type={l.exclusive ? 'radio' : 'checkbox'} checked={on} onChange={() => toggle(l)} /> {l.label}
                     </label>
+                    {on && l.scroll && (
+                      <label className="small muted sb-opacity">Deslocar <input type="range" min={-2400} max={400} step={5} value={dx[l.id] ?? 0} onChange={(e) => setDx((p) => ({ ...p, [l.id]: Number(e.target.value) }))} /></label>
+                    )}
                     {on && v && v.groups.filter((g) => l.pick === '*' || l.pick?.includes(g.target)).map((g) => (
                       <label key={g.target} className="sb-state">
                         <span className="muted small grow" title={g.target}>{g.target}</span>

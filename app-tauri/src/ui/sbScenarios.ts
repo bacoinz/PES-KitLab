@@ -14,6 +14,9 @@ export interface ScLayer {
   exclusive?: string // layers of the same group are shown one at a time
   pick?: string[] | '*' // state groups of the scene the user can choose ('*' = all)
   states?: Record<string, string>
+  icons?: string[] // pause-menu icon files the buttons use (matchMenuIcon_<name>), in button order
+  texts?: Record<string, string[]> // sample texts for this layer, by instance name (replace the general ones)
+  scroll?: boolean // a slider moves the layer sideways (a row of buttons that runs past the screen)
 }
 export interface ScView { id: string; name: string; shot: string; layers: ScLayer[]; note?: string }
 export interface Scenario { id: string; name: string; views: ScView[] }
@@ -36,23 +39,40 @@ const plates = (): ScLayer[] => [
   { id: 'plateR', label: 'Jogador (direita)', file: G2D, scene: 'game2d_namePlateRight', x: 1222, y: 886 },
   { id: 'rader', label: 'Radar', file: G2D, scene: 'game2d_rader', x: 825, y: 810 },
 ]
-const pausePage = (scene: string, label: string): ScLayer[] => [
+/** The tactic bubbles over the player plates; the arrows of the tactic are drawn by the plates, so they are off here. */
+const NO_ARROWS = { d_tactics_up: 'tactics_off', d_tactics_right: 'tactics_off', d_tactics_down: 'tactics_off', d_tactics_left: 'tactics_off', attackDefenceLevelChange: 'attackDefenceLevelChange_off', tacticsChange: 'tacticsChange_off' }
+const tactics = (): ScLayer[] => [
+  { id: 'tacL', label: 'Tática (esquerda)', file: G2D, scene: 'game2d_attackDefenceLevelLeft', x: 295, y: 889, pick: '*', states: NO_ARROWS },
+  { id: 'tacR', label: 'Tática (direita)', file: G2D, scene: 'game2d_attackDefenceLevelRight', x: 1222, y: 889, pick: '*', states: NO_ARROWS },
+]
+/** The first button on screen sits at x -76 (as in the game); every button further along is 345 px to the right. */
+/**
+ * With more than five buttons the row has nine slots: two before the first button (the wrap-around ones, left of the screen) and one past
+ * the last; each slot takes the label and icon of its button, so both lists start with the last two buttons.
+ */
+const PAUSE_LABELS = ['Escolher Lados', 'Ajuda', 'Plano de Jogo', 'Repetição', 'Definições da Câmara', 'Definições de Sistema', 'Selecionar Equipa', 'Menu Principal']
+const PAUSE_ICONS = ['sideSetting', 'operationList', 'gamePlan', 'replay', 'cameraSetting', 'generalSetting', 'toTeamSelect', 'toTopmenu']
+/** Buttons of the nine slots when button `first` is the first one on screen (the game scrolls the row by passing the labels along). */
+const slotsFor = (first: number): number[] => Array.from({ length: 9 }, (_, i) => (first + i - 2 + 16) % 8)
+const BTN0 = -76
+const pausePage = (scene: string, label: string, firstButton = 0): ScLayer[] => [
   { id: 'info', label: 'Cabeçalho (equipas e resultado)', file: PAUSE, scene: 'pauseMenuInfo', x: 0, y: 0, pick: '*' },
   { id: 'page', label: label, file: PAUSE, scene: scene, x: 0, y: 0 },
-  { id: 'sel', label: 'Botões do menu', file: PAUSE, scene: 'pauseMenuSelect4', x: 0, y: 0, pick: '*' },
+  { id: 'sel', label: 'Botões do menu', file: PAUSE, scene: 'pauseMenuSelect4', x: BTN0, y: 0, pick: '*', scroll: true, states: { buttonGroup: 'setNumChoices_more' }, icons: slotsFor(firstButton).map((i) => PAUSE_ICONS[i]), texts: { itemName: slotsFor(firstButton).map((i) => PAUSE_LABELS[i]) } },
 ]
 
 export const SCENARIOS: Scenario[] = [
   {
     id: 'game', name: 'Jogo',
     views: [{
-      id: 'live', name: 'Marcador e avisos', shot: shot('game-live'),
+      id: 'live', name: 'Marcador, avisos e táticas', shot: shot('game-plan'),
       layers: [
         { id: 'score', label: 'Marcador', file: PES, scene: 'game2d_score', x: 95, y: 50, pick: '*' },
-        ...indicator(),
-        ...plates().map((l) => ({ ...l, on: false })),
+        ...indicator().map((l) => ({ ...l, on: false })),
+        ...tactics(),
+        ...plates(),
       ],
-      note: 'O logo da TV (canto superior direito) não é uma peça do pack: vem do servidor de scoreboards.',
+      note: 'O logo da TV (canto superior direito) não é uma peça do pack: vem do servidor de scoreboards. Os avisos por baixo do marcador (cartão, golo, substituição, estatísticas) aparecem um de cada vez.',
     }],
   },
   {
@@ -76,8 +96,8 @@ export const SCENARIOS: Scenario[] = [
     id: 'pause', name: 'Menu de pausa',
     views: [
       { id: 'team', name: 'Estatísticas das equipas', shot: shot('pause-stats'), layers: pausePage('pauseMenu_teamRecord', 'Estatísticas das equipas') },
-      { id: 'attack', name: 'Áreas de ataque', shot: shot('pause-attack'), layers: pausePage('pauseMenu_attackingArea', 'Áreas de ataque') },
-      { id: 'ball', name: 'Áreas de roubo de bola', shot: shot('pause-ball'), layers: pausePage('pauseMenu_ballWinning', 'Áreas de roubo de bola') },
+      { id: 'attack', name: 'Áreas de ataque', shot: shot('pause-attack'), layers: pausePage('pauseMenu_attackingArea', 'Áreas de ataque', 3) },
+      { id: 'ball', name: 'Áreas de roubo de bola', shot: shot('pause-ball'), layers: pausePage('pauseMenu_ballWinning', 'Áreas de roubo de bola', 3) },
       { id: 'players', name: 'Estatísticas dos jogadores', shot: shot('pause-stats'), layers: pausePage('pauseMenu_playerStats', 'Estatísticas dos jogadores'), note: 'Sem imagem do jogo desta página: o fundo é o das estatísticas das equipas.' },
       { id: 'time', name: 'Cronologia', shot: shot('pause-stats'), layers: pausePage('pauseMenu_timeline', 'Cronologia'), note: 'Sem imagem do jogo desta página: o fundo é o das estatísticas das equipas.' },
       { id: 'roll', name: 'Rotação de controlo', shot: shot('pause-stats'), layers: pausePage('pauseMenu_rollControll', 'Rotação de controlo'), note: 'Sem imagem do jogo desta página: o fundo é o das estatísticas das equipas.' },
@@ -96,20 +116,13 @@ export const SCENARIOS: Scenario[] = [
         layers: [
           { id: 'info', label: 'Cabeçalho (equipas e resultado)', file: PAUSE, scene: 'pauseMenuInfo', x: 0, y: 0, pick: '*' },
           { id: 'page', label: 'Pontuações dos jogadores', file: PAUSE, scene: 'pauseMenu_playerStats', x: 0, y: 0 },
-          { id: 'sel', label: 'Botões do menu', file: PAUSE, scene: 'pauseMenuSelect4', x: 0, y: 0, pick: '*' },
+          {
+            id: 'sel', label: 'Botões do menu', file: PAUSE, scene: 'pauseMenuSelect4', x: BTN0, y: 0, pick: '*', scroll: true,
+            icons: ['highlight', 'playerRecord', 'proceed', 'toTeamSelect', 'toTopmenu'],
+            texts: { itemName: ['Destaques', 'Dados individuais de jogo', 'Jogar de Novo', 'Selecionar Equipa', 'Menu Principal'] },
+          },
         ],
       },
     ],
-  },
-  {
-    id: 'plan', name: 'Plano de jogo',
-    views: [{
-      id: 'plan', name: 'Táticas e jogadores', shot: shot('game-plan'),
-      layers: [
-        { id: 'tacL', label: 'Tática (esquerda)', file: G2D, scene: 'game2d_attackDefenceLevelLeft', x: 262, y: 870, pick: '*' },
-        { id: 'tacR', label: 'Tática (direita)', file: G2D, scene: 'game2d_attackDefenceLevelRight', x: 1230, y: 873, pick: '*' },
-        ...plates(),
-      ],
-    }],
   },
 ]

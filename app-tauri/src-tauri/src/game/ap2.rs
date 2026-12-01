@@ -54,7 +54,9 @@ pub struct RenderCfg { /// instance name (without the `_N` suffix) -> label to s
     pub states: HashMap<String, String>, pub scale: f32,
     /// instance name -> images the game puts there (menu icons, crests...), used in order by the visible instances; each one is
     /// stretched over the box of the guides of its slot
-    pub fills: HashMap<String, Vec<Arc<Rgba>>> }
+    pub fills: HashMap<String, Vec<Arc<Rgba>>>,
+    /// margin right of the stage (scene px) instead of the default 30 % (60..150): for rows that run far past the screen edge, like the pause menu buttons
+    pub margin: Option<f32> }
 
 #[derive(Clone, Debug, serde::Serialize)]
 pub struct Slot { pub name: String, pub x: f32, pub y: f32 }
@@ -356,8 +358,9 @@ pub fn render_scenes(afp: &Afp, scenes: &[&Scene], cfg: &RenderCfg, extra: &[&Af
     // the stage plus a margin (some pieces, like the clock plate, hang outside it; others are parked far away and stay out)
     let [bl, bt, br, bb] = scene.bounds;
     let (mw, mh) = (((br - bl) as f32 * 0.3).clamp(60.0, 150.0), ((bb - bt) as f32 * 0.3).clamp(60.0, 150.0));
+    let mr = cfg.margin.unwrap_or(mw); // only the right side grows: what lies left of the stage (scroll buffers) must stay out
     let (x0, y0) = (bl as f32 - mw, bt as f32 - mh);
-    let (cw, ch) = ((((br - bl) as f32 + 2.0 * mw) * scale).ceil() as usize, (((bb - bt) as f32 + 2.0 * mh) * scale).ceil() as usize);
+    let (cw, ch) = ((((br - bl) as f32 + mw + mr) * scale).ceil() as usize, (((bb - bt) as f32 + 2.0 * mh) * scale).ceil() as usize);
     let (cw, ch) = (cw.clamp(1, 4096), ch.clamp(1, 4096));
     let mut canvas = vec![0f32; cw * ch * 4]; // premultiplied RGBA 0..1
 

@@ -513,7 +513,7 @@ await until(()=>!!document.querySelector('.sb-scene')&&document.querySelector('.
 const tb=Array.from(document.querySelectorAll('button')).find(x=>x.textContent.includes('Cenários do jogo')); tb.click(); await W(500)
 const btn=(t)=>Array.from(document.querySelectorAll('.sb-files button')).filter(x=>x.textContent.trim()===t).pop()
 const out=[]
-for(const sc of ['Jogo','Marcador depois do golo','Entrada em campo','Menu de pausa','Penáltis','Resultado final','Plano de jogo']){
+for(const sc of ['Jogo','Marcador depois do golo','Entrada em campo','Menu de pausa','Penáltis','Resultado final']){
   const bb=btn(sc); if(!bb){ out.push(sc+' MISSING'); continue } bb.click(); await W(600)
   out.push(sc+' layers '+document.querySelectorAll('.sb-sc-layer').length)
 }
@@ -526,9 +526,19 @@ btn('Menu de pausa').click(); await until(()=>document.querySelectorAll('.sb-sc-
     { wait: 300, shot: 'scenario-pause.png' },
     step(`const btn=(t)=>Array.from(document.querySelectorAll('.sb-files button')).filter(x=>x.textContent.trim()===t).pop()
 btn('Entrada em campo').click(); await W(500); const lh=btn('Formação (casa)'); lh.click(); await until(()=>document.querySelectorAll('.sb-sc-layer').length>=1,60000); await W(1500)
+return 'formacao layers '+document.querySelectorAll('.sb-sc-layer').length`, 500),
+    { wait: 300, shot: 'scenario-formation.png' },
+    step(`const btn=(t)=>Array.from(document.querySelectorAll('.sb-files button')).filter(x=>x.textContent.trim()===t).pop()
+btn('Resultado final').click(); await W(500); btn('Fim do jogo').click(); await until(()=>document.querySelectorAll('.sb-sc-layer').length>=3,60000); await W(2000); return 'final layers '+document.querySelectorAll('.sb-sc-layer').length`, 500),
+    { wait: 300, shot: 'scenario-final.png' },
+    step(`const btn=(t)=>Array.from(document.querySelectorAll('.sb-files button')).filter(x=>x.textContent.trim()===t).pop()
+btn('Estatísticas do jogo').click(); await until(()=>document.querySelectorAll('.sb-sc-layer').length>=1,60000); await W(2000); return 'result stats layers '+document.querySelectorAll('.sb-sc-layer').length`, 500),
+    { wait: 300, shot: 'scenario-result-stats.png' },
+    step(`const btn=(t)=>Array.from(document.querySelectorAll('.sb-files button')).filter(x=>x.textContent.trim()===t).pop()
+btn('Menu de pausa').click(); await W(500); const v=btn('Áreas de ataque'); v.click(); await until(()=>document.querySelectorAll('.sb-sc-layer').length>=3,60000); await W(2000)
 const hide=Array.from(document.querySelectorAll('label')).find(x=>x.textContent.includes('Mostrar a imagem do jogo')).querySelector('input'); hide.click(); await W(400)
-return 'formacao layers '+document.querySelectorAll('.sb-sc-layer').length+' shot hidden '+!document.querySelector('.sb-sc-shot')`, 500),
-    { wait: 300, shot: 'scenario-formation-noshot.png' },
+return 'ataque layers '+document.querySelectorAll('.sb-sc-layer').length+' shot hidden '+!document.querySelector('.sb-sc-shot')`, 500),
+    { wait: 300, shot: 'scenario-attack-noshot.png' },
     step(`return 'errors '+JSON.stringify(window.__errs)`),
     { quit: true }
   ],

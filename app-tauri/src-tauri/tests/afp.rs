@@ -311,6 +311,7 @@ fn dump_arg_scenes() {
             let r = render_scenes(a, &[s], &cfg, &others).unwrap();
             save(&s.name, &r);
             println!("{} {} {}x{} origin {:.1},{:.1} missing {:?}", rels[idx], s.name, r.image.width, r.image.height, r.origin.0, r.origin.1, r.missing);
+            if std::env::var_os("KC_GROUPS").is_some() { for g in &r.groups { println!("   group {} current {} labels {:?}", g.target, g.current, g.labels); } }
         }
         // the pause menu is composed from three scenes
         if let (Some(i), Some(p), Some(b)) = (all.iter().find(|s| s.name == "pauseMenuInfo"), all.iter().find(|s| s.name == "pauseMenu_teamRecord"), all.iter().find(|s| s.name == "pauseMenuSelect4")) {

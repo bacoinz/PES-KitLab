@@ -9,7 +9,7 @@ import type { SbScene, SbSceneView } from '@shared/ipc'
 import { useApp } from '../state'
 import { Section } from './common'
 import { sceneName, stateName } from './sbNames'
-import { DARK, SAMPLE, STYLE } from './sbTexts'
+import { DARK, SAMPLE, styleOf } from './sbTexts'
 
 /** The game composes the pause menu from three scenes: the info panel, one page and the row of buttons. */
 const PAUSE_PAGES = ['pauseMenu_teamRecord', 'pauseMenu_attackingArea', 'pauseMenu_ballWinning', 'pauseMenu_playerStats', 'pauseMenu_timeline', 'pauseMenu_rollControll']
@@ -22,12 +22,12 @@ function withComposed(scenes: SbScene[]): SbScene[] {
 }
 
 /** Sample texts for the named boxes of a rendered scene: the instances that are visible use the list of their name in order; a box already used by another instance is skipped. */
-export function sceneTexts(view: SbSceneView | null): { b: SbSceneView['boxes'][number]; text: string }[] {
+export function sceneTexts(view: SbSceneView | null, override?: Record<string, string[]>): { b: SbSceneView['boxes'][number]; text: string }[] {
   if (!view) return []
   const count = new Map<string, number>(), used = new Set<string>()
   return view.boxes.flatMap((b) => {
     const key = `${b.scene}:${b.name}`
-    const list = SAMPLE[key] ?? SAMPLE[b.name]
+    const list = override?.[b.name] ?? SAMPLE[key] ?? SAMPLE[b.name]
     if (!list) return []
     const k = count.get(key) ?? 0
     count.set(key, k + 1)
@@ -42,11 +42,15 @@ export function sceneTexts(view: SbSceneView | null): { b: SbSceneView['boxes'][
 export function TextLayer({ view, texts }: { view: SbSceneView; texts: ReturnType<typeof sceneTexts> }): JSX.Element {
   return (
     <>
-      {texts.map(({ b, text }, i) => (
-        <span key={i} className={'sb-txt' + (DARK.has(b.name) ? ' dark' : '') + (STYLE[b.name]?.left ? ' left' : '')}
-          style={{ left: `${((view.originX + b.x * view.scale) / view.width) * 100}%`, top: `${((view.originY + b.y * view.scale) / view.height) * 100}%`, width: `${((b.w * view.scale) / view.width) * 100}%`, height: `${((b.h * view.scale) / view.height) * 100}%`,
-                   fontSize: `${(((b.h * 0.56 * view.scale) / view.width) * 100).toFixed(3)}cqw`, lineHeight: 1.15, color: STYLE[b.name]?.color }}>{text}</span>
-      ))}
+      {texts.map(({ b, text }, i) => {
+        const st = styleOf(b.scene, b.name)
+        const size = st?.px ?? b.h * (st?.k ?? 0.56)
+        return (
+          <span key={i} className={'sb-txt' + (DARK.has(b.name) ? ' dark' : '') + (st?.left ? ' left' : '')}
+            style={{ left: `${((view.originX + b.x * view.scale) / view.width) * 100}%`, top: `${((view.originY + b.y * view.scale) / view.height) * 100}%`, width: `${((b.w * view.scale) / view.width) * 100}%`, height: `${((b.h * view.scale) / view.height) * 100}%`,
+                     fontSize: `${(((size * view.scale) / view.width) * 100).toFixed(3)}cqw`, lineHeight: 1.15, color: st?.color, fontWeight: st?.weight }}>{text}</span>
+        )
+      })}
     </>
   )
 }
