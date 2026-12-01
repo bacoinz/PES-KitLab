@@ -62,19 +62,47 @@ export const SAMPLE: Record<string, string[]> = {
 export const DARK = new Set(['itemName'])
 
 /**
- * Text that is not centred white at 56 % of the box height (from the game's own screens): `left` aligns left, `color`, `k` is the font size
- * as a fraction of the box height, `px` a fixed size in screen px (for boxes much taller than their text), `weight` the font weight.
- * Looked up by `scene:name` first, then by `name`.
+ * How the game sets its texts (sizes measured on the frames of the user's videos, in screen px of the 1920x1080 stage, in eFootball Sans):
+ * `px` font size, `weight` 400 / 700, `left` aligns left, `color`. Looked up by `scene:name` first, then by `name`; a text with no entry
+ * is set at 56 % of the height of its box.
  */
-export interface TextStyle { left?: boolean; color?: string; k?: number; px?: number; weight?: number }
+export interface TextStyle { left?: boolean; color?: string; px?: number; weight?: number }
+const B = 700
 export const STYLE: Record<string, TextStyle> = {
-  c_member: { left: true, color: '#38e8d8', k: 0.5 },
-  groupTeamName: { left: true, color: '#0b1d2a' },
-  // pause menu and results: the game's rows are lighter and smaller than the box they sit in
-  teamRecord_item: { k: 0.54, weight: 500 }, teamRecord_value_home: { k: 0.54, weight: 500 }, teamRecord_value_away: { k: 0.54, weight: 500 },
-  stats_playerName: { left: true, k: 0.54, weight: 500 }, stats_rating: { k: 0.54, weight: 500 }, stats_uniformNumber: { k: 0.54, weight: 500 },
-  itemName: { k: 0.5, weight: 500 },
-  'resultTeamRecordPes:itemName': { k: 0.54, weight: 500 }, valueHome: { k: 0.54, weight: 500 }, valueAway: { k: 0.54, weight: 500 },
-  'resultTeamRecordPes:teamName_left': { px: 30 }, 'resultTeamRecordPes:teamName_right': { px: 30 },
+  // live scoreboard and notices under it
+  'game2d_score:teamName_home': { px: 33.5, weight: B }, 'game2d_score:teamName_away': { px: 33.5, weight: B },
+  'game2d_score:teamScore_home': { px: 33, weight: B }, 'game2d_score:teamScore_away': { px: 33, weight: B },
+  playerNameNumber_str: { px: 29, left: true }, text_headline: { px: 29, left: true },
+  // kick-off bar, goal bar, kick-off card
+  'game2d_scoreDemo:teamName_home': { px: 36 }, 'game2d_scoreDemo:teamName_away': { px: 36 },
+  'game2d_scoreDemo:score_home': { px: 96, weight: B }, 'game2d_scoreDemo:score_away': { px: 96, weight: B },
+  'game2d_scoreDemo:competitionName': { px: 28 },
+  'game2d_matchCard:teamName_home': { px: 36 }, 'game2d_matchCard:teamName_away': { px: 36 }, 'game2d_matchCard:teamName_right': { px: 36 },
+  matchInfo: { px: 36 }, stadiumName: { px: 36 }, competitionName: { px: 28 },
+  // player plates and tactic bubbles
+  'game2d_namePlateLeft:playerName': { px: 25.5, left: true }, 'game2d_namePlateRight:playerName': { px: 25.5 },
+  'game2d_namePlateLeft:uniformNumber': { px: 26, weight: B }, 'game2d_namePlateRight:uniformNumber': { px: 26, weight: B },
+  message_str: { px: 29 },
+  // penalties
+  'game2d_pkScore:teamName_left': { px: 36 }, 'game2d_pkScore:teamName_right': { px: 36 },
+  'game2d_pkScore:score_left': { px: 96, weight: B }, 'game2d_pkScore:score_right': { px: 96, weight: B },
+  // line-up
+  groupTeamName: { px: 51, weight: B, left: true, color: '#0b1d2a' },
+  c_member: { px: 28.5, left: true, color: '#38e8d8' },
+  playerName_name_str: { px: 28.5 }, playerName_number_str: { px: 38, weight: B },
+  // referee card
+  commentary_item: { px: 25.5, left: true }, commentary_value: { px: 36, left: true },
+  coverage_item: { px: 19, left: true, color: '#38e8d8' }, coverage_value: { px: 19, left: true },
+  // pause menu and final screen
+  matchState: { px: 43.5, weight: B }, listHeader: { px: 29 }, listHeader_L1: { px: 26 }, listHeader_R1: { px: 26 },
+  'pauseMenuInfo:teamName_home': { px: 29 }, 'pauseMenuInfo:teamName_away': { px: 29 },
+  'pauseMenuInfo:score_home': { px: 96, weight: B }, 'pauseMenuInfo:score_away': { px: 96, weight: B },
+  'pauseMenuInfo:time': { px: 33 },
+  teamRecord_item: { px: 28.5 }, teamRecord_value_home: { px: 28.5 }, teamRecord_value_away: { px: 28.5 },
+  stats_playerName: { px: 28.5, left: true }, stats_rating: { px: 28.5 }, stats_uniformNumber: { px: 28.5 },
+  itemName: { px: 28.5 },
+  // results
+  'resultTeamRecordPes:teamName_left': { px: 36, weight: B }, 'resultTeamRecordPes:teamName_right': { px: 36, weight: B },
+  valueHome: { px: 28.5 }, valueAway: { px: 28.5 }, valueHome_score: { px: 72, weight: B }, valueAway_score: { px: 72, weight: B },
 }
 export const styleOf = (scene: string, name: string): TextStyle | undefined => STYLE[`${scene}:${name}`] ?? STYLE[name]

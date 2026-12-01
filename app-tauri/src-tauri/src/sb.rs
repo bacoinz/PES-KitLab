@@ -204,7 +204,7 @@ impl Store {
     }
 
     /// A scene (one screen element) drawn from the pack, in the given states (instance name -> frame label).
-    pub fn sb_scene(&self, folder: &str, rel: &str, scene: &str, states: HashMap<String, String>, emblems: Option<(u32, u32)>, icons: Option<Vec<String>>) -> Result<SbSceneView> {
+    pub fn sb_scene(&self, folder: &str, rel: &str, scene: &str, states: HashMap<String, String>, emblems: Option<(u32, u32)>, icons: Option<Vec<String>>, no_guides: Option<bool>) -> Result<SbSceneView> {
         let menu = self.sb_pack_dir(folder)?.join("common").join("menu");
         let (path, afp) = self.sb_afp(folder, rel)?;
         // the other files of the pack share their images (logos, pieces named cmn*, hudTexPes_*...)
@@ -225,7 +225,7 @@ impl Store {
         let mut sel: Vec<&Scene> = vec![];
         for n in scene.split('+') { sel.push(all.iter().find(|s| s.name == n).ok_or_else(|| anyhow!("cena {n} não existe"))?); }
         let w = (sel[0].bounds[2] - sel[0].bounds[0]).max(1) as f32;
-        let mut cfg = RenderCfg { states, scale: (1400.0 / w).clamp(1.0, 3.0), ..Default::default() };
+        let mut cfg = RenderCfg { states, scale: (1400.0 / w).clamp(1.0, 3.0), no_guides: no_guides.unwrap_or(false), ..Default::default() };
         if sel.iter().any(|s| s.name.starts_with("pauseMenuSelect")) {
             cfg.margin = Some(1000.0); // the row of buttons runs far past the screen edges
             let names: Vec<String> = icons.unwrap_or_else(|| PAUSE_ICONS.iter().map(|s| s.to_string()).collect());

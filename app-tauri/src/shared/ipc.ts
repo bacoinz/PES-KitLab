@@ -128,7 +128,7 @@ export interface KcApi {
   sbRecolor(folder: string, rel: string, uv: number, from: [number, number, number], to: [number, number, number], tol: number): Promise<number>
   sbSetUv(folder: string, rel: string, uv: number, rect: [number, number, number, number]): Promise<void>
   sbSetShape(folder: string, rel: string, index: number, vertices: [number, number][]): Promise<void>
-  sbScene(folder: string, rel: string, scene: string, states: Record<string, string>, emblems: [number, number] | null, icons?: string[]): Promise<SbSceneView>
+  sbScene(folder: string, rel: string, scene: string, states: Record<string, string>, emblems: [number, number] | null, icons?: string[], noGuides?: boolean): Promise<SbSceneView>
   compExport(): Promise<string | null>
   compImport(): Promise<string[] | null>
   readCompBadge(code: string): Promise<RgbaImage | null>

@@ -901,7 +901,7 @@ input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1; }
 .sb-slotlist { line-height: 1.5; word-break: break-word; }
 .sb-scenebox { position: relative; max-width: 100%; margin: 0 auto; container-type: inline-size; transition: opacity .15s var(--ease-out); }
 .sb-scenebox .sb-scene { margin: 0; width: 100%; }
-.sb-txt { position: absolute; display: flex; align-items: center; justify-content: center; overflow: hidden; white-space: nowrap; color: #fff; font-weight: 700; text-shadow: 0 1px 2px #0008; pointer-events: none; }
+.sb-txt { position: absolute; display: flex; align-items: center; justify-content: center; overflow: hidden; white-space: nowrap; color: #fff; font-weight: 400; text-shadow: 0 1px 2px #0008; pointer-events: none; }
 .sb-txt.dark { color: #1b2733; text-shadow: none; }
 .sb-txt.left { justify-content: flex-start; text-shadow: none; }
 .sb-drag { position: absolute; border: 1px solid var(--accent, #4aa3ff); background: rgba(74, 163, 255, 0.12); cursor: move; z-index: 3; touch-action: none; }
@@ -918,4 +918,9 @@ input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1; }
 .sb-layers { display: flex; flex-direction: column; gap: 4px; }
 .sb-layer { display: flex; flex-direction: column; gap: 2px; }
 .sb-opacity { display: flex; gap: 8px; align-items: center; }
-
+/* the game's font for the sample texts of the scoreboard scenes: the copy in public/fonts when it exists, else the one installed on the PC, else the system one */
+@font-face { font-family: 'GameSans'; font-weight: 400; src: url('/fonts/eFootballSans-Regular.ttf') format('truetype'), local('eFootballSans-Regular'); }
+@font-face { font-family: 'GameSans'; font-weight: 700; src: url('/fonts/eFootballSans-Bold.ttf') format('truetype'), local('eFootballSans-Bold'); }
+@font-face { font-family: 'GameSans'; font-weight: 300; src: url('/fonts/eFootballSans-Light.ttf') format('truetype'), local('eFootballSans-Light'); }
+.sb-txt { font-family: 'GameSans', var(--font, sans-serif); }
+.sb-sc-hscroll { position: absolute; left: 5.4%; width: 89.2%; top: 93.5%; height: 14px; margin: 0; z-index: 4; accent-color: #38e8d8; opacity: .9; }

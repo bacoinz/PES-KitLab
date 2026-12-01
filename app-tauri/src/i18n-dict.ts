@@ -1878,6 +1878,8 @@ export const DICT: Record<string, [string, string]> = {
   'Dados individuais de jogo': ['Individual match data', 'Datos individuales del partido'],
   'Jogar de Novo': ['Play Again', 'Jugar de nuevo'],
   'O logo da TV (canto superior direito) não é uma peça do pack: vem do servidor de scoreboards. Os avisos por baixo do marcador (cartão, golo, substituição, estatísticas) aparecem um de cada vez.': ['The TV logo (top right) is not part of the pack: it comes from the scoreboard server. The notices under the scoreboard (card, goal, substitution, statistics) show one at a time.', 'El logo de la TV (arriba a la derecha) no es parte del pack: viene del servidor de scoreboards. Los avisos bajo el marcador (tarjeta, gol, sustitución, estadísticas) se muestran de uno en uno.'],
+  'Deslocar os botões': ['Scroll the buttons', 'Desplazar los botones'],
+  'Botão Menu Principal': ['Main Menu button', 'Botón Menú principal'],
   'Menu de Pausa': ['Pause Menu', 'Menú de pausa'],
   'Estatísticas das Equipas': ['Team Stats', 'Estadísticas de los equipos'],
   'Amigável': ['Friendly', 'Amistoso'],

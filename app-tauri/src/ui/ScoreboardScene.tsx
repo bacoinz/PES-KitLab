@@ -44,7 +44,7 @@ export function TextLayer({ view, texts }: { view: SbSceneView; texts: ReturnTyp
     <>
       {texts.map(({ b, text }, i) => {
         const st = styleOf(b.scene, b.name)
-        const size = st?.px ?? b.h * (st?.k ?? 0.56)
+        const size = st?.px ?? b.h * 0.56
         return (
           <span key={i} className={'sb-txt' + (DARK.has(b.name) ? ' dark' : '') + (st?.left ? ' left' : '')}
             style={{ left: `${((view.originX + b.x * view.scale) / view.width) * 100}%`, top: `${((view.originY + b.y * view.scale) / view.height) * 100}%`, width: `${((b.w * view.scale) / view.width) * 100}%`, height: `${((b.h * view.scale) / view.height) * 100}%`,

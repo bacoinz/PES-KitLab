@@ -843,8 +843,8 @@ async fn sb_export_texture(app: AppHandle, folder: String, rel: String, index: u
     }).await
 }
 #[tauri::command]
-async fn sb_scene(app: AppHandle, folder: String, rel: String, scene: String, states: BTreeMap<String, String>, emblems: Option<(u32, u32)>, icons: Option<Vec<String>>) -> R<sb::SbSceneView> {
-    blocking(move || app.state::<AppState>().store()?.sb_scene(&folder, &rel, &scene, states.into_iter().collect(), emblems, icons).map_err(e2s)).await
+async fn sb_scene(app: AppHandle, folder: String, rel: String, scene: String, states: BTreeMap<String, String>, emblems: Option<(u32, u32)>, icons: Option<Vec<String>>, no_guides: Option<bool>) -> R<sb::SbSceneView> {
+    blocking(move || app.state::<AppState>().store()?.sb_scene(&folder, &rel, &scene, states.into_iter().collect(), emblems, icons, no_guides).map_err(e2s)).await
 }
 #[tauri::command]
 async fn sb_plate_colors(app: AppHandle, folder: String, rel: String, uv: usize) -> R<Vec<sb::SbColor>> {

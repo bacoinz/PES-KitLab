@@ -24,7 +24,7 @@ export function ScenarioView({ folder }: { folder: string }): JSX.Element {
   const [states, setStates] = useState<Record<string, Record<string, string>>>({})
   const [shots, setShots] = useState(true)
   const [shotOpacity, setShotOpacity] = useState(100)
-  const [dx, setDx] = useState<Record<string, number>>({}) // sideways offset of the layers with a slider
+  const [dx, setDx] = useState<Record<string, number>>({}) // scroll offset of the layers with a scrollbar
   const [withText, setWithText] = useState(true)
   const [withCrests, setWithCrests] = useState(true)
   const [views, setViews] = useState<Record<string, SbSceneView | 'missing'>>({})
@@ -40,7 +40,11 @@ export function ScenarioView({ folder }: { folder: string }): JSX.Element {
 
   const pickScenario = (id: string): void => { setSid(id); setVid((SCENARIOS.find((s) => s.id === id) ?? SCENARIOS[0]).views[0].id); setOff({}); setDx({}) }
   const pickView = (id: string): void => { setVid(id); setOff({}); setDx({}) }
-  const isOn = (l: ScLayer): boolean => (off[l.id] === undefined ? l.on !== false : off[l.id])
+  const isOn = (l: ScLayer): boolean => {
+    if (l.with) { const o = view.layers.find((x) => x.id === l.with); return !!o && isOn(o) }
+    return off[l.id] === undefined ? l.on !== false : off[l.id]
+  }
+  const dxOf = (l: ScLayer): number => { const o = l.dxOf ? view.layers.find((x) => x.id === l.dxOf) : l; return o ? dx[o.id] ?? o.dx0 ?? 0 : 0 }
   const toggle = (l: ScLayer): void => {
     const on = !isOn(l)
     const next = { ...off, [l.id]: on }
@@ -53,10 +57,10 @@ export function ScenarioView({ folder }: { folder: string }): JSX.Element {
   useEffect(() => {
     const my = ++seq.current
     for (const l of view.layers) {
-      if (!(off[l.id] === undefined ? l.on !== false : off[l.id])) continue
+      if (!isOn(l)) continue
       const k = key(l)
       if (views[k]) continue
-      window.kc.sbScene(folder, l.file, l.scene, states[l.id] ?? l.states ?? {}, emblems, l.icons)
+      window.kc.sbScene(folder, l.file, l.scene, states[l.id] ?? l.states ?? {}, emblems, l.icons, true)
         .then((v) => { if (seq.current === my) setViews((p) => ({ ...p, [k]: v })) })
         .catch(() => { if (seq.current === my) setViews((p) => ({ ...p, [k]: 'missing' })) })
     }
@@ -88,18 +92,23 @@ export function ScenarioView({ folder }: { folder: string }): JSX.Element {
               const texts = withText ? sceneTexts(v, l.texts) : []
               return (
                 <div key={l.id} className="sb-sc-layer" title={l.label}
-                  style={{ left: `${((l.x + (dx[l.id] ?? 0) - v.originX / sc) / STAGE_W) * 100}%`, top: `${((l.y - v.originY / sc) / STAGE_H) * 100}%`, width: `${(v.width / sc / STAGE_W) * 100}%` }}>
+                  style={{ left: `${((l.x + dxOf(l) - v.originX / sc) / STAGE_W) * 100}%`, top: `${((l.y - v.originY / sc) / STAGE_H) * 100}%`, width: `${(v.width / sc / STAGE_W) * 100}%`,
+                    clipPath: l.clip ? `inset(0 ${Math.max(0, 100 - ((v.originX + l.clip[1] * sc) / v.width) * 100)}% 0 ${Math.max(0, ((v.originX + l.clip[0] * sc) / v.width) * 100)}%)` : undefined }}>
                   <img className="sb-scene" src={v.image} alt="" draggable={false} />
                   {withText && <TextLayer view={v} texts={texts} />}
                 </div>
               )
             })}
+            {view.layers.filter((l) => l.scroll && isOn(l)).map((l) => (
+              <input key={'sc' + l.id} type="range" className="sb-sc-hscroll" min={-1100} max={0} step={5} value={dx[l.id] ?? l.dx0 ?? 0} title="Deslocar os botões"
+                onChange={(e) => setDx((p) => ({ ...p, [l.id]: Number(e.target.value) }))} />
+            ))}
           </div>
         </div>
         <div className="sb-side">
           <Section title="Camadas">
             <div className="sb-layers">
-              {view.layers.map((l) => {
+              {view.layers.filter((l) => !l.with).map((l) => {
                 const on = isOn(l)
                 const v = done(l)
                 return (
@@ -107,9 +116,6 @@ export function ScenarioView({ folder }: { folder: string }): JSX.Element {
                     <label className="small">
                       <input type={l.exclusive ? 'radio' : 'checkbox'} checked={on} onChange={() => toggle(l)} /> {l.label}
                     </label>
-                    {on && l.scroll && (
-                      <label className="small muted sb-opacity">Deslocar <input type="range" min={-2400} max={400} step={5} value={dx[l.id] ?? 0} onChange={(e) => setDx((p) => ({ ...p, [l.id]: Number(e.target.value) }))} /></label>
-                    )}
                     {on && v && v.groups.filter((g) => l.pick === '*' || l.pick?.includes(g.target)).map((g) => (
                       <label key={g.target} className="sb-state">
                         <span className="muted small grow" title={g.target}>{g.target}</span>

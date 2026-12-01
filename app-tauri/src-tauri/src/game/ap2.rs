@@ -56,7 +56,9 @@ pub struct RenderCfg { /// instance name (without the `_N` suffix) -> label to s
     /// stretched over the box of the guides of its slot
     pub fills: HashMap<String, Vec<Arc<Rgba>>>,
     /// margin right of the stage (scene px) instead of the default 30 % (60..150): for rows that run far past the screen edge, like the pause menu buttons
-    pub margin: Option<f32> }
+    pub margin: Option<f32>,
+    /// leave out the thin outlines the guide rectangles of the texts and images are drawn with
+    pub no_guides: bool }
 
 #[derive(Clone, Debug, serde::Serialize)]
 pub struct Slot { pub name: String, pub x: f32, pub y: f32 }
@@ -351,7 +353,7 @@ pub fn render_scenes(afp: &Afp, scenes: &[&Scene], cfg: &RenderCfg, extra: &[&Af
                 let pts: Vec<(f32, f32)> = v.iter().map(|&(x, y)| (it.m[0] * x + it.m[2] * y + it.m[4], it.m[1] * x + it.m[3] * y + it.m[5])).collect();
                 // guide colour: opaque grey markers are drawn light, the rest as they are
                 let col = if c[3] == 0 { [0.75, 0.75, 0.75, 0.55] } else { [c[0] as f32 / 255.0, c[1] as f32 / 255.0, c[2] as f32 / 255.0, 0.9] };
-                draws.push(D::Guide(pts, col));
+                if !cfg.no_guides { draws.push(D::Guide(pts, col)); }
             }
         }
     } }
