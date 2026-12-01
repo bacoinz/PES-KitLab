@@ -9,6 +9,7 @@ import type { SbScene, SbSceneView } from '@shared/ipc'
 import { useApp } from '../state'
 import { Section } from './common'
 import { sceneName, stateName } from './sbNames'
+import { DARK, SAMPLE } from './sbTexts'
 
 /** The game composes the pause menu from three scenes: the info panel, one page and the row of buttons. */
 const PAUSE_PAGES = ['pauseMenu_teamRecord', 'pauseMenu_attackingArea', 'pauseMenu_ballWinning', 'pauseMenu_playerStats', 'pauseMenu_timeline', 'pauseMenu_rollControll']
@@ -27,6 +28,7 @@ export function SceneView({ folder, rel, scenes: raw }: { folder: string; rel: s
   const [states, setStates] = useState<Record<string, string>>({})
   const [view, setView] = useState<SbSceneView | null>(null)
   const [loading, setLoading] = useState(false)
+  const [withText, setWithText] = useState(true)
   const seq = useRef(0)
 
   useEffect(() => { setScene(scenes[0]?.name ?? ''); setStates({}); setView(null) }, [folder, rel, scenes])
@@ -44,6 +46,22 @@ export function SceneView({ folder, rel, scenes: raw }: { folder: string; rel: s
   }, [folder, rel, scene, key])
 
   const slots = view ? [...new Set(view.slots.map((s) => s.name))] : []
+  // sample texts: the instances that are visible use the list of their name in order; a box already used by another instance is skipped
+  const texts = useMemo(() => {
+    if (!view) return []
+    const count = new Map<string, number>(), used = new Set<string>()
+    return view.boxes.flatMap((b) => {
+      const key = `${b.scene}:${b.name}`
+      const list = SAMPLE[key] ?? SAMPLE[b.name]
+      if (!list) return []
+      const k = count.get(key) ?? 0
+      count.set(key, k + 1)
+      const at = [b.x, b.y, b.w, b.h].map(Math.round).join(',')
+      if (used.has(at)) return []
+      used.add(at)
+      return [{ b, text: list[k % list.length] }]
+    })
+  }, [view])
   return (
     <>
       <div className="sb-files">
@@ -53,9 +71,19 @@ export function SceneView({ folder, rel, scenes: raw }: { folder: string; rel: s
       </div>
       <div className="sb-stage">
         <div className="sb-view checker-bg">
-          {view ? <img className="sb-scene" src={view.image} alt="" draggable={false} style={{ width: view.width, opacity: loading ? 0.6 : 1 }} /> : <div className="muted sb-wait">A carregar…</div>}
+          {view ? (
+            <div className="sb-scenebox" style={{ width: view.width, opacity: loading ? 0.6 : 1 }}>
+              <img className="sb-scene" src={view.image} alt="" draggable={false} />
+              {withText && texts.map(({ b, text }, i) => (
+                <span key={i} className={'sb-txt' + (DARK.has(b.name) ? ' dark' : '')}
+                  style={{ left: `${((view.originX + b.x * view.scale) / view.width) * 100}%`, top: `${((view.originY + b.y * view.scale) / view.height) * 100}%`, width: `${((b.w * view.scale) / view.width) * 100}%`, height: `${((b.h * view.scale) / view.height) * 100}%`,
+                           fontSize: `${(((b.h * 0.56 * view.scale) / view.width) * 100).toFixed(3)}cqw`, lineHeight: 1.15 }}>{text}</span>
+              ))}
+            </div>
+          ) : <div className="muted sb-wait">A carregar…</div>}
         </div>
         <div className="sb-side">
+          <label className="small muted"><input type="checkbox" checked={withText} onChange={(e) => setWithText(e.target.checked)} /> Texto de exemplo</label>
           <div className="muted small">Pré-visualização aproximada: os textos, emblemas e animações são desenhados pelo jogo. As caixas finas são as guias do que o jogo preenche.</div>
           {view && view.groups.length > 0 && (
             <Section title="Estado de cada parte">

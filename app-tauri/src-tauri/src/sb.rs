@@ -3,7 +3,7 @@
 use crate::game::afp::{Afp, Rgba, FMT_A8, FMT_ARGB};
 use crate::game::sidermaps as sm;
 use std::sync::Arc;
-use crate::game::ap2::{render_scenes, RenderCfg, Scene, Slot, StateGroup};
+use crate::game::ap2::{render_scenes, NamedBox, RenderCfg, Scene, Slot, StateGroup};
 use crate::store::{b64, encode_png, Store};
 use anyhow::{anyhow, bail, Result};
 use serde::Serialize;
@@ -39,7 +39,7 @@ pub struct SbScene { pub name: String, pub width: i32, pub height: i32 }
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SbSceneView { pub image: String, pub width: u32, pub height: u32, pub origin_x: f32, pub origin_y: f32, pub scale: f32,
-    pub missing: Vec<String>, pub groups: Vec<StateGroup>, pub slots: Vec<Slot> }
+    pub missing: Vec<String>, pub groups: Vec<StateGroup>, pub slots: Vec<Slot>, pub boxes: Vec<NamedBox> }
 
 /// `a\b` or `a/b` under `base`, refusing anything that could leave it.
 fn safe_join(base: &Path, rel: &str) -> Result<PathBuf> {
@@ -142,7 +142,7 @@ impl Store {
         let r = render_scenes(&afp, &sel, &cfg, &refs)?;
         let png = encode_png(&r.image.data, r.image.width, r.image.height)?;
         Ok(SbSceneView { image: format!("data:image/png;base64,{}", b64(&png)), width: r.image.width, height: r.image.height, origin_x: r.origin.0, origin_y: r.origin.1, scale: r.scale,
-                         missing: r.missing, groups: r.groups, slots: r.slots })
+                         missing: r.missing, groups: r.groups, slots: r.slots, boxes: r.boxes })
     }
 
     /// A menu icon: the pack's own file, else the same icon of another pack (a pack without it makes the game use its default one).

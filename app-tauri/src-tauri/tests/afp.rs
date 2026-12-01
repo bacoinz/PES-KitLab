@@ -277,6 +277,9 @@ fn dump_arg_scenes() {
             let png = kitcreator_lib::store::encode_png(&r.image.data, r.image.width, r.image.height).unwrap();
             fs::write(Path::new(&dir).join(format!("{}.png", s.name)), png).unwrap();
             println!("{} {}x{} missing {:?}", s.name, r.image.width, r.image.height, r.missing);
+            let mut cnt: std::collections::BTreeMap<String, (usize, f32, f32)> = Default::default();
+            for b in &r.boxes { let e = cnt.entry(b.name.clone()).or_insert((0, b.w, b.h)); e.0 += 1; }
+            println!("BOXES {} {}", s.name, cnt.iter().map(|(k, v)| format!("{k}x{}[{:.0}x{:.0}]", v.0, v.1, v.2)).collect::<Vec<_>>().join(" "));
         }
         // the pause menu is composed from three scenes
         let all = a.scenes().unwrap();
@@ -317,6 +320,12 @@ fn pause_screen_is_composed_from_three_scenes() {
     let light_low = (0..r.image.data.len() / 4).filter(|&i| { let p = px(i); (i / w) as f32 > r.origin.1 + 780.0 && p[3] > 150 && p[0] > 190 && p[1] > 190 && p[2] > 180 }).count();
     assert!(blue > 100_000, "blue header pixels: {blue}");
     assert!(light_low > 200_000, "button plate pixels: {light_low}");
+    // the boxes where the game puts texts: ten stat rows, five visible button labels, one header (the group and its field count once)
+    let n = |name: &str| r.boxes.iter().filter(|b| b.name == name).count();
+    assert_eq!((n("teamRecord_item"), n("itemName"), n("listHeader"), n("matchState")), (10, 5, 1, 1), "{:?}", r.boxes.iter().map(|b| &b.name).collect::<Vec<_>>());
+    let head = r.boxes.iter().find(|b| b.name == "matchState").unwrap();
+    assert_eq!(head.scene, "pauseMenuInfo");
+    assert!(head.w > 400.0 && head.h > 20.0 && head.h < 80.0, "{head:?}");
     // the buttons group is at its idle state, five choices
     assert!(r.groups.iter().any(|g| g.target == "c_button" && g.current == "cursorOut"), "{:?}", r.groups);
 }

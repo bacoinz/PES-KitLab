@@ -59,7 +59,11 @@ pub struct RenderCfg { /// instance name (without the `_N` suffix) -> label to s
 #[derive(Clone, Debug, serde::Serialize)]
 pub struct Slot { pub name: String, pub x: f32, pub y: f32 }
 
-pub struct SceneRender { pub image: Rgba, /// where the scene's (0,0) is inside the image, in image px
+/// Where the game puts something into a named instance (a text, a crest...): the box of its guide shapes, in scene px.
+#[derive(Clone, Debug, serde::Serialize)]
+pub struct NamedBox { pub scene: String, pub name: String, pub x: f32, pub y: f32, pub w: f32, pub h: f32 }
+
+pub struct SceneRender { pub image: Rgba, pub boxes: Vec<NamedBox>, /// where the scene's (0,0) is inside the image, in image px
     pub origin: (f32, f32), pub scale: f32, pub missing: Vec<String>, pub groups: Vec<StateGroup>, pub slots: Vec<Slot> }
 
 struct Place { f1: u32, depth: u16, src: Option<u16>, name: Option<u16>, mat: Mat, mult: Option<[f32; 4]> }
@@ -67,7 +71,7 @@ struct Place { f1: u32, depth: u16, src: Option<u16>, name: Option<u16>, mat: Ma
 struct Obj { src: Option<u16>, mat: Mat, mult: [f32; 4], name: Option<String> }
 
 enum Kind { Image(String), Shape(u16), Raw(Arc<Rgba>) }
-struct Item { kind: Kind, m: Mat, mult: [f32; 4] }
+struct Item { kind: Kind, m: Mat, mult: [f32; 4], /** nearest named instance */ inst: Option<usize> }
 
 fn base_name(s: &str) -> String {
     let n = s.rsplit('.').next().unwrap_or(s);
@@ -232,7 +236,7 @@ impl Scene {
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn collect(&self, blk: &Block, m: &Mat, mult: &[f32; 4], name: Option<&str>, cfg: &RenderCfg, out: &mut Vec<Item>, groups: &mut Vec<StateGroup>, slots: &mut Vec<Slot>, fill_idx: &mut HashMap<String, usize>, depth: usize) -> Result<()> {
+    fn collect(&self, blk: &Block, m: &Mat, mult: &[f32; 4], name: Option<&str>, cfg: &RenderCfg, out: &mut Vec<Item>, groups: &mut Vec<StateGroup>, slots: &mut Vec<Slot>, fill_idx: &mut HashMap<String, usize>, insts: &mut Vec<(String, Option<usize>)>, cur_inst: Option<usize>, depth: usize) -> Result<()> {
         if depth > MAX_DEPTH { return Ok(()); }
         let cur = self.frame_for(blk, name, cfg);
         if let (Some(n), false) = (name, blk.labels.is_empty()) {
@@ -247,18 +251,19 @@ impl Scene {
             let mu = [mult[0] * o.mult[0], mult[1] * o.mult[1], mult[2] * o.mult[2], mult[3] * o.mult[3]];
             let inst = o.name.as_deref().map(base_name);
             if let Some(n) = &inst { slots.push(Slot { name: n.clone(), x: mm[4], y: mm[5] }); }
+            let my_inst = if let Some(n) = &inst { insts.push((n.clone(), cur_inst)); Some(insts.len() - 1) } else { cur_inst };
             // a slot the game fills with its own image: the visible ones take the images in order
             if let Some(list) = inst.as_ref().and_then(|n| cfg.fills.get(n)) {
                 if mu[3] > 0.01 {
                     let k = fill_idx.entry(inst.clone().unwrap()).or_default();
-                    if let Some(img) = list.get(*k) { out.push(Item { kind: Kind::Raw(img.clone()), m: mm, mult: mu }); }
+                    if let Some(img) = list.get(*k) { out.push(Item { kind: Kind::Raw(img.clone()), m: mm, mult: mu, inst: my_inst }); }
                     *k += 1;
                 }
                 continue;
             }
-            if let Some(b) = self.sprites.get(&src) { self.collect(b, &mm, &mu, inst.as_deref(), cfg, out, groups, slots, fill_idx, depth + 1)?; }
-            else if let Some(img) = self.images.get(&src) { out.push(Item { kind: Kind::Image(img.clone()), m: mm, mult: mu }); }
-            else if self.shapes.contains(&src) { out.push(Item { kind: Kind::Shape(src), m: mm, mult: mu }); }
+            if let Some(b) = self.sprites.get(&src) { self.collect(b, &mm, &mu, inst.as_deref(), cfg, out, groups, slots, fill_idx, insts, my_inst, depth + 1)?; }
+            else if let Some(img) = self.images.get(&src) { out.push(Item { kind: Kind::Image(img.clone()), m: mm, mult: mu, inst: my_inst }); }
+            else if self.shapes.contains(&src) { out.push(Item { kind: Kind::Shape(src), m: mm, mult: mu, inst: my_inst }); }
         }
         Ok(())
     }
@@ -278,9 +283,12 @@ pub fn render_scenes(afp: &Afp, scenes: &[&Scene], cfg: &RenderCfg, extra: &[&Af
     let (mut groups, mut slots) = (vec![], vec![]);
     let mut per_scene: Vec<Vec<Item>> = vec![];
     let mut fill_idx: HashMap<String, usize> = HashMap::new();
-    for sc in scenes {
+    let mut insts: Vec<(String, Option<usize>)> = vec![];
+    let mut inst_scene: Vec<usize> = vec![]; // which scene every instance came from
+    for (si, sc) in scenes.iter().enumerate() {
         let mut items = vec![];
-        sc.collect(&sc.root, &IDENTITY, &[1.0; 4], None, cfg, &mut items, &mut groups, &mut slots, &mut fill_idx, 0)?;
+        sc.collect(&sc.root, &IDENTITY, &[1.0; 4], None, cfg, &mut items, &mut groups, &mut slots, &mut fill_idx, &mut insts, None, 0)?;
+        inst_scene.resize(insts.len(), si);
         per_scene.push(items);
     }
 
@@ -305,7 +313,21 @@ pub fn render_scenes(afp: &Afp, scenes: &[&Scene], cfg: &RenderCfg, extra: &[&Af
     struct Draw { r: (usize, usize, f32, f32, f32, f32), m: Mat, mult: [f32; 4] }
     enum D { Img(Draw), Raw(Arc<Rgba>, Mat, [f32; 4]), Guide(Vec<(f32, f32)>, [f32; 4]) }
     let mut draws: Vec<D> = vec![];
+    let mut bbox: Vec<Option<[f32; 4]>> = vec![None; insts.len()];
     for (si, items) in per_scene.iter().enumerate() { for it in items {
+        if let (Kind::Shape(id), Some(i0), true) = (&it.kind, it.inst, it.mult[3] > 0.01) { // hidden parts have no box
+            if let Some((v, _)) = geo.get(&(scenes[si].name.clone(), *id)) {
+                if v.len() == 4 {
+                    let pts: Vec<(f32, f32)> = v.iter().map(|&(x, y)| (it.m[0] * x + it.m[2] * y + it.m[4], it.m[1] * x + it.m[3] * y + it.m[5])).collect();
+                    let r = [pts.iter().map(|p| p.0).fold(f32::MAX, f32::min), pts.iter().map(|p| p.1).fold(f32::MAX, f32::min), pts.iter().map(|p| p.0).fold(f32::MIN, f32::max), pts.iter().map(|p| p.1).fold(f32::MIN, f32::max)];
+                    let mut at = Some(i0);
+                    while let Some(i) = at {
+                        bbox[i] = Some(match bbox[i] { Some(b) => [b[0].min(r[0]), b[1].min(r[1]), b[2].max(r[2]), b[3].max(r[3])], None => r });
+                        at = insts[i].1;
+                    }
+                }
+            }
+        }
         match &it.kind {
             Kind::Image(key) => {
                 if key.contains("waves") { continue; } // decorative sweep animation: meaningless as a still
@@ -411,7 +433,11 @@ pub fn render_scenes(afp: &Afp, scenes: &[&Scene], cfg: &RenderCfg, extra: &[&Af
         let a = px[3];
         if a > 0.0 { for j in 0..3 { data[i * 4 + j] = ((px[j] / a).clamp(0.0, 1.0) * 255.0 + 0.5) as u8; } data[i * 4 + 3] = (a.clamp(0.0, 1.0) * 255.0 + 0.5) as u8; }
     }
-    Ok(SceneRender { image: Rgba { width: cw as u32, height: ch as u32, data }, origin: (-x0 * scale, -y0 * scale), scale, missing, groups, slots })
+    // an instance whose child has the same name (the group and the field of one text) is listed once, by the child
+    let mut dup_parent = vec![false; insts.len()];
+    for (i, (n, par)) in insts.iter().enumerate() { if let Some(p) = par { if insts[*p].0 == *n { dup_parent[*p] = true; let _ = i; } } }
+    let boxes: Vec<NamedBox> = insts.iter().zip(&bbox).zip(&inst_scene).enumerate().filter(|(i, _)| !dup_parent[*i]).map(|(_, v)| v).filter_map(|(((n, _), b), &si)| b.map(|b| NamedBox { scene: scenes[si].name.clone(), name: n.clone(), x: b[0], y: b[1], w: b[2] - b[0], h: b[3] - b[1] })).filter(|b| b.w > 1.0 && b.h > 1.0).collect();
+    Ok(SceneRender { image: Rgba { width: cw as u32, height: ch as u32, data }, boxes, origin: (-x0 * scale, -y0 * scale), scale, missing, groups, slots })
 }
 
 impl Afp {

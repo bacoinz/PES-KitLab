@@ -201,5 +201,6 @@ export interface SbScene { name: string; width: number; height: number }
 export interface SbInspect { textures: SbTex[]; uvs: SbUv[]; shapes: SbShape[]; scenes: SbScene[] }
 export interface SbStateGroup { target: string; labels: string[]; current: string }
 export interface SbSlot { name: string; x: number; y: number }
-export interface SbSceneView { image: string; width: number; height: number; originX: number; originY: number; scale: number; missing: string[]; groups: SbStateGroup[]; slots: SbSlot[] }
+export interface SbBox { scene: string; name: string; x: number; y: number; w: number; h: number }
+export interface SbSceneView { boxes: SbBox[]; image: string; width: number; height: number; originX: number; originY: number; scale: number; missing: string[]; groups: SbStateGroup[]; slots: SbSlot[] }
 export interface SbColor { rgb: [number, number, number]; count: number }

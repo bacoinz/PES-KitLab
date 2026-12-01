@@ -1,0 +1,48 @@
+/**
+ * Sample texts for the slots the game fills with text (team names, scores, stat rows, button labels…), by `scene:instance` or just
+ * `instance`. Lists are used in order by the instances that are visible (rows of a table, buttons of a row…).
+ */
+const STATS = ['Posse de bola', 'Remates (à baliza)', 'Faltas (foras de jogo)', 'Pontapés de canto', 'Livres', 'Passes (Efetuados)', 'Cruzamentos', 'Recuperações', 'Entradas', 'Defesas']
+const HOME = ['68%', '1 (0)', '2 (0)', '0', '1', '16 (14)', '1', '0', '0', '0']
+const AWAY = ['32%', '0 (0)', '1 (0)', '0', '2', '6 (5)', '0', '0', '0', '0']
+const PLAYERS = ['E. Martínez', 'T. Mings', 'E. Konsa', 'M. Cash', 'M. Targett', 'D. Luiz', 'R. Barkley', 'J. McGinn', 'J. Grealish', 'O. Watkins', 'Trézéguet']
+const BUTTONS = ['Escolher Lados', 'Ajuda', 'Plano de Jogo', 'Repetição', 'Definições da Câmara', 'Definições de Sistema', 'Selecionar Equipa', 'Menu Principal']
+
+export const SAMPLE: Record<string, string[]> = {
+  // live scoreboard
+  'game2d_score:teamName_home': ['AND'], 'game2d_score:teamName_away': ['AGF'],
+  'game2d_score:teamScore_home': ['0'], 'game2d_score:teamScore_away': ['0'],
+  // kick-off / goal bar and match card
+  competitionName: ['Amigável'], 'game2d_scoreDemo:teamName_home': ['RSC Anderlecht'], 'game2d_scoreDemo:teamName_away': ['Aarhus GF'],
+  'game2d_scoreDemo:score_home': ['0'], 'game2d_scoreDemo:score_away': ['0'],
+  demoTitle_str: ['Amigável · Rose Park Stadium'],
+  stadiumName: ['Rose Park Stadium'], 'game2d_matchCard:teamName_home': ['RSC Anderlecht'], 'game2d_matchCard:teamName_away': ['Aarhus GF'],
+  'game2d_matchCard:teamName_right': ['Aarhus GF'], matchInfo: ['Amigável'],
+  // notices
+  text_headline: ['Cartão amarelo'], playerNameNumber_str: ['8  Romeo Amané'],
+  'game2d_goal:text_title': ['Golo'], goal_item: ['Golos'], goal_value: ['1'], todaysGoal_item: ['Golos de hoje'], todaysGoal_value: ['1'],
+  'game2d_memberChange:text_title': ['Substituição'], 'game2d_memberChange:playerName_in': ['M. Targett'], 'game2d_memberChange:playerName_out': ['T. Mings'],
+  'game2d_stats:text_title': ['Estatísticas'], time_home: ['68%'], time_away: ['32%'],
+  // player name plates
+  'game2d_namePlateLeft:playerName': ['Adriano Bertaccini'], 'game2d_namePlateLeft:uniformNumber': ['91'],
+  'game2d_namePlateRight:playerName': ['Janni Serra'], 'game2d_namePlateRight:uniformNumber': ['13'],
+  message_str: ['Rotação nas Alas'],
+  // penalties
+  'game2d_pkScore:teamName_left': ['Cercle Brugge'], 'game2d_pkScore:teamName_right': ['Beijing Guoan'],
+  'game2d_pkScore:score_left': ['0'], 'game2d_pkScore:score_right': ['0'],
+  // lineup
+  groupTeamName: ['RSC Anderlecht'], c_member: PLAYERS,
+  // results
+  'resultTeamRecordPes:teamName_left': ['Cercle Brugge'], 'resultTeamRecordPes:teamName_right': ['Beijing Guoan'],
+  'resultTeamRecordPes:itemName': STATS, valueHome: HOME, valueAway: AWAY, valueHome_score: ['0'], valueAway_score: ['0'],
+  // pause menu
+  matchState: ['Menu de Pausa'], listHeader: ['Estatísticas das Equipas'], listHeader_L1: ['L1'], listHeader_R1: ['R1'],
+  'pauseMenuInfo:teamName_home': ['RSC Anderlecht'], 'pauseMenuInfo:teamName_away': ['Aarhus GF'],
+  'pauseMenuInfo:score_home': ['0'], 'pauseMenuInfo:score_away': ['0'], 'pauseMenuInfo:time': ['10:54'],
+  teamRecord_item: STATS, teamRecord_value_home: HOME, teamRecord_value_away: AWAY,
+  stats_playerName: PLAYERS, stats_rating: ['7.0', '6.5', '6.0'], stats_uniformNumber: ['26', '2', '4', '18', '5', '6', '20', '7', '10', '11', '17'],
+  itemName: BUTTONS,
+}
+
+/** Dark text goes on the light button plates. */
+export const DARK = new Set(['itemName'])
