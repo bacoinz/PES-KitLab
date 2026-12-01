@@ -70,8 +70,8 @@ export interface TextStyle { left?: boolean; color?: string; px?: number; weight
 const B = 700
 export const STYLE: Record<string, TextStyle> = {
   // live scoreboard and notices under it
-  'game2d_score:teamName_home': { px: 33.5, weight: B }, 'game2d_score:teamName_away': { px: 33.5, weight: B },
-  'game2d_score:teamScore_home': { px: 33, weight: B }, 'game2d_score:teamScore_away': { px: 33, weight: B },
+  'game2d_score:teamName_home': { px: 34.5 }, 'game2d_score:teamName_away': { px: 34.5 },
+  'game2d_score:teamScore_home': { px: 33 }, 'game2d_score:teamScore_away': { px: 33 },
   playerNameNumber_str: { px: 29, left: true }, text_headline: { px: 29, left: true },
   // kick-off bar, goal bar, kick-off card
   'game2d_scoreDemo:teamName_home': { px: 36 }, 'game2d_scoreDemo:teamName_away': { px: 36 },
