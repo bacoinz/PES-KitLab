@@ -32,6 +32,12 @@ pub struct SbUv { pub index: usize, pub tex: u16, pub x1: f32, pub y1: f32, pub 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SbShape { pub index: usize, pub name: String, pub vertices: Vec<(f32, f32)> }
+#[derive(Serialize, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct SbVariant { pub path: String, pub kind: String, pub files: usize }
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SbTeamColor { pub color: String, pub teams: Vec<u32> }
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SbColor { pub rgb: [u8; 3], pub count: u32 }
@@ -72,6 +78,52 @@ fn copy_tree(from: &Path, to: &Path) -> Result<()> {
         if p.is_dir() { copy_tree(&p, &q)? } else { fs::copy(&p, &q)?; }
     }
     Ok(())
+}
+
+/// Per-colour / per-team variants the scoreboard server looks for inside a pack (`modules\common\scoreboards.lua`, `make_key`): the game's file
+/// `common\menu\…` is served from `<pack>\<kind>\<a>\<b>\…\common\menu\…` when that mirror exists. (kind, number of folders below it)
+const VARIANT_KINDS: [(&str, usize); 6] = [("teams_color", 2), ("lineup_color", 1), ("contrast_color", 3), ("contrast_names", 1), ("contrast_names_teams", 3), ("flag_teams", 2)];
+
+/// A variant path (`teams_color/red/blue`) the app may create: a known kind with the right number of simple folder names.
+pub fn variant_ok(v: &str) -> bool {
+    let parts: Vec<&str> = v.split('/').collect();
+    let Some((_, depth)) = VARIANT_KINDS.iter().find(|(k, _)| *k == parts[0]) else { return false };
+    parts.len() == depth + 1 && parts.iter().all(|p| !p.is_empty() && p.chars().all(|c| c.is_ascii_alphanumeric() || c == '_'))
+}
+
+/// The variants that exist in a pack folder, with the number of AFP files each one has.
+pub fn scan_variants(pack: &Path) -> Vec<SbVariant> {
+    fn dig(dir: &Path, rel: &str, left: usize, kind: &str, out: &mut Vec<SbVariant>) {
+        if left == 0 {
+            let menu = dir.join("common").join("menu");
+            let mut f = vec![];
+            walk_bins(&menu, &menu, &mut f);
+            if !f.is_empty() { out.push(SbVariant { path: rel.to_string(), kind: kind.to_string(), files: f.len() }); }
+            return;
+        }
+        let Ok(rd) = fs::read_dir(dir) else { return };
+        let mut v: Vec<PathBuf> = rd.flatten().map(|e| e.path()).filter(|p| p.is_dir()).collect();
+        v.sort();
+        for p in v {
+            let n = p.file_name().unwrap_or_default().to_string_lossy().to_string();
+            if matches!(n.as_str(), "common" | "tvbroadcast" | "movie") { continue; }
+            dig(&p, &format!("{rel}/{n}"), left - 1, kind, out);
+        }
+    }
+    let mut out = vec![];
+    for (k, depth) in VARIANT_KINDS { dig(&pack.join(k), k, depth, k, &mut out); }
+    out
+}
+
+/// `team_colors.ini`: `<team id>=<colour name>` per line, `--` starts a comment. Colours with their team ids.
+pub fn parse_team_colors(text: &str) -> Vec<SbTeamColor> {
+    let mut m: std::collections::BTreeMap<String, Vec<u32>> = Default::default();
+    for l in text.lines() {
+        let l = l.split("--").next().unwrap_or("").trim();
+        let Some((id, c)) = l.split_once('=') else { continue };
+        if let Ok(id) = id.trim().parse::<u32>() { let c = c.trim(); if !c.is_empty() { m.entry(c.to_string()).or_default().push(id); } }
+    }
+    m.into_iter().map(|(color, teams)| SbTeamColor { color, teams }).collect()
 }
 
 fn safe_name(s: &str) -> String {
@@ -158,6 +210,14 @@ impl Store {
         // the other files of the pack share their images (logos, pieces named cmn*, hudTexPes_*...)
         let mut files = vec![];
         walk_bins(&menu, &menu, &mut files);
+        // a variant holds only the files that differ: the rest of the pack (the base folder) supplies the other images
+        if let Some((base, _)) = folder.split_once('/') {
+            if let Ok(bm) = self.sb_pack_dir(base).map(|d| d.join("common").join("menu")) {
+                let mut bf = vec![];
+                walk_bins(&bm, &bm, &mut bf);
+                files.extend(bf.into_iter().filter(|p| !menu.join(p.strip_prefix(&bm).unwrap_or(p)).exists()));
+            }
+        }
         let others: Vec<Afp> = files.iter().filter(|p| **p != path).filter_map(|p| fs::read(p).ok().and_then(|b| Afp::parse(&b).ok())).filter(|a| a.texture_count() > 0).collect();
         let refs: Vec<&Afp> = others.iter().collect();
         // `a+b+c`: several scenes of the file stacked (the game composes some screens that way)
@@ -262,6 +322,32 @@ impl Store {
         if r.is_err() { let _ = fs::remove_dir_all(&to); }
         r?;
         Ok(folder)
+    }
+
+    /// The variants inside a pack (a variant folder given instead of the pack is read as its pack).
+    pub fn sb_variants(&self, folder: &str) -> Result<Vec<SbVariant>> {
+        Ok(scan_variants(&self.sb_pack_dir(folder.split('/').next().unwrap_or(folder))?))
+    }
+
+    /// Colours of `team_colors.ini` (what the server calls each team's colour) with their team ids.
+    pub fn sb_team_colors(&self) -> Result<Vec<SbTeamColor>> {
+        let f = self.content_dir()?.join("scoreboards").join("team_colors.ini");
+        Ok(parse_team_colors(&fs::read_to_string(f).unwrap_or_default()))
+    }
+
+    /// Makes the variant `variant` of an own pack hold a copy of the pack's file `rel` (the server then plays that copy for the matching teams).
+    pub fn sb_add_variant_file(&self, folder: &str, variant: &str, rel: &str) -> Result<()> {
+        let pack = folder.split('/').next().unwrap_or(folder);
+        if !pack.starts_with(OWN_PREFIX) { bail!("só os packs criados pela app (KitCreator_…) se podem alterar; cria uma cópia primeiro"); }
+        if !variant_ok(variant) { bail!("variante inválida"); }
+        let base = self.sb_pack_dir(pack)?;
+        let from = safe_join(&base.join("common").join("menu"), rel)?;
+        if !from.is_file() { bail!("o ficheiro não existe no pack"); }
+        let to = safe_join(&safe_join(&base, variant)?.join("common").join("menu"), rel)?;
+        if to.exists() { return Ok(()); }
+        if let Some(p) = to.parent() { fs::create_dir_all(p)?; }
+        fs::copy(&from, &to)?;
+        Ok(())
     }
 
     /// Loads a file of one of the app's own packs, lets `f` change it and writes it back (atomically). The game's packs are refused.

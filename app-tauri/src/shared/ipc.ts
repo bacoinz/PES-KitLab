@@ -119,6 +119,9 @@ export interface KcApi {
   sbTexture(folder: string, rel: string, index: number): Promise<string>
   sbMakeCopy(src: string, name: string): Promise<string>
   sbImport(path: string, name: string): Promise<string>
+  sbVariants(folder: string): Promise<SbVariant[]>
+  sbTeamColors(): Promise<SbTeamColor[]>
+  sbAddVariantFile(folder: string, variant: string, rel: string): Promise<void>
   sbReplaceTexture(folder: string, rel: string, index: number, path: string): Promise<void>
   sbExportTexture(folder: string, rel: string, index: number): Promise<string | null>
   sbPlateColors(folder: string, rel: string, uv: number): Promise<SbColor[]>
@@ -195,6 +198,8 @@ export interface CompCatalog {
 }
 
 export interface SbFile { rel: string; textures: number; size: number }
+export interface SbVariant { path: string; kind: string; files: number }
+export interface SbTeamColor { color: string; teams: number[] }
 export interface SbTex { index: number; name: string; width: number; height: number; format: string; editable: boolean }
 export interface SbUv { index: number; tex: number; x1: number; y1: number; x2: number; y2: number; name: string | null }
 export interface SbShape { index: number; name: string; vertices: [number, number][] }

@@ -910,3 +910,4 @@ input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1; }
 .sb-h-e { left: 100%; top: 50%; cursor: ew-resize; } .sb-h-se { left: 100%; top: 100%; cursor: nwse-resize; } .sb-h-s { left: 50%; top: 100%; cursor: ns-resize; }
 .sb-h-sw { left: 0; top: 100%; cursor: nesw-resize; } .sb-h-w { left: 0; top: 50%; cursor: ew-resize; }
 .sb-pack-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 0 8px 6px; }
+.sb-variantbar, .sb-variantform { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 6px; }

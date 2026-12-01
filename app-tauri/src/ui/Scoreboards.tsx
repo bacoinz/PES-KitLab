@@ -5,7 +5,7 @@
  * The game's own packs are never written.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { CompCatalog, SbFile, SbInspect } from '@shared/ipc'
+import type { CompCatalog, SbFile, SbInspect, SbTeamColor, SbVariant } from '@shared/ipc'
 import { useApp } from '../state'
 import { askPrompt } from './dialogs'
 import { Section } from './common'
@@ -14,6 +14,14 @@ import { SceneView } from './ScoreboardScene'
 import { fileName } from './sbNames'
 
 const OWN = 'KitCreator_'
+const KINDS: Record<string, string> = { teams_color: 'Cores das duas equipas', lineup_color: 'Cor da equipa da casa (formação)', contrast_names: 'Contraste do nome', contrast_color: 'Cores e contraste', contrast_names_teams: 'Contraste por equipas', flag_teams: 'Duas equipas em concreto' }
+/** `teams_color/red/blue` → "Cores das duas equipas: red × blue". */
+function variantName(v: SbVariant): string {
+  const p = v.path.split('/').slice(1)
+  return `${KINDS[v.kind] ?? v.kind}: ${v.kind === 'teams_color' || v.kind === 'flag_teams' ? p.join(' × ') : p.join(' · ')} (${v.files})`
+}
+type NewVariant = { kind: 'teams_color' | 'lineup_color' | 'contrast_names'; a: string; b: string; fgh: string; fga: string }
+const nvPath = (n: NewVariant): string => (n.kind === 'teams_color' ? `teams_color/${n.a}/${n.b}` : n.kind === 'lineup_color' ? `lineup_color/${n.a}` : `contrast_names/${n.fgh}_${n.fga}`)
 
 export function Scoreboards(): JSX.Element {
   const { notify } = useApp()
@@ -31,17 +39,28 @@ export function Scoreboards(): JSX.Element {
   const [shapeSel, setShapeSel] = useState<number | null>(null)
   const [draft, setDraft] = useState<[number, number, number, number] | null>(null) // rectangle being typed for the selected plate
   const [busy, setBusy] = useState(false)
+  const [variants, setVariants] = useState<SbVariant[]>([])
+  const [baseFiles, setBaseFiles] = useState<SbFile[]>([])
+  const [colors, setColors] = useState<SbTeamColor[]>([])
+  const [nv, setNv] = useState<NewVariant | null>(null)
+  const [addRel, setAddRel] = useState('')
   const seq = useRef(0)
+  const base = folder ? folder.split('/')[0] : null // `folder` may name a variant of the pack: <pack>/teams_color/red/blue
+  const variant = folder && base && folder.length > base.length ? folder.slice(base.length + 1) : ''
 
   const err = useCallback((e: unknown) => notify('err', String((e as Error)?.message ?? e)), [notify])
   const reloadList = useCallback(async () => { try { setCat(await window.kc.compList()) } catch (e) { err(e) } }, [err])
   useEffect(() => { void reloadList() }, [reloadList])
+  useEffect(() => { window.kc.sbTeamColors().then(setColors).catch(() => setColors([])) }, [])
 
   const openPack = useCallback(async (f: string, keepRel?: string | null) => {
     setFolder(f); setRel(null); setInsp(null); setImg(null); setSelUv(null) // rel null: no inspection with the previous pack's file name
     try {
       const list = await window.kc.sbFiles(f)
       setFiles(list)
+      const b = f.split('/')[0]
+      if (b === f) setBaseFiles(list)
+      setVariants(await window.kc.sbVariants(b).catch(() => []))
       const pick = (keepRel && list.find((x) => x.rel === keepRel)?.rel) || list.find((x) => x.rel === 'licence/game2dPes.bin')?.rel || list[0]?.rel || null
       setRel(pick)
     } catch (e) { err(e); setFiles([]); setRel(null) }
@@ -95,20 +114,20 @@ export function Scoreboards(): JSX.Element {
 
   const run = async (f: () => Promise<void>): Promise<void> => { setBusy(true); try { await f() } catch (e) { err(e) } finally { setBusy(false) } }
   const makeCopy = (): Promise<void> => run(async () => {
-    if (!folder) return
-    const name = await askPrompt('Nome do novo pack (fica em content\\scoreboards\\KitCreator_…):', (folder.split(/[\\/]/).pop() ?? 'pack') + ' editado')
+    if (!base) return
+    const name = await askPrompt('Nome do novo pack (fica em content\\scoreboards\\KitCreator_…):', base + ' editado')
     if (!name) return
-    const nf = await window.kc.sbMakeCopy(folder, name)
+    const nf = await window.kc.sbMakeCopy(base, name)
     await reloadList(); await openPack(nf, rel)
     notify('ok', 'Cópia criada: já podes escolhê-la em Competições › Scoreboard')
   })
   /** New pack: a copy of the open pack (or the game pack with most files) that can be edited. */
   const newPack = (): Promise<void> => run(async () => {
-    const base = folder ?? cat?.scoreboards.find((s) => !s.folder.startsWith(OWN))?.folder
-    if (!base) return
-    const name = await askPrompt('Nome do novo scoreboard (parte de uma cópia de ' + base + '):', 'O meu scoreboard')
+    const from = base ?? cat?.scoreboards.find((s) => !s.folder.startsWith(OWN))?.folder
+    if (!from) return
+    const name = await askPrompt('Nome do novo scoreboard (parte de uma cópia de ' + from + '):', 'O meu scoreboard')
     if (!name) return
-    const nf = await window.kc.sbMakeCopy(base, name)
+    const nf = await window.kc.sbMakeCopy(from, name)
     await reloadList(); await openPack(nf, rel)
     notify('ok', 'Scoreboard criado: já podes escolhê-lo em Competições › Scoreboard')
   })
@@ -121,6 +140,20 @@ export function Scoreboards(): JSX.Element {
     const nf = await window.kc.sbImport(p, name)
     await reloadList(); await openPack(nf)
     notify('ok', 'Scoreboard importado: já podes escolhê-lo em Competições › Scoreboard')
+  })
+  const createVariant = (): Promise<void> => run(async () => {
+    if (!base || !nv || !rel) return
+    const path = nvPath(nv)
+    await window.kc.sbAddVariantFile(base, path, rel)
+    setNv(null)
+    await openPack(`${base}/${path}`, rel)
+    notify('ok', 'Variante criada: edita os ficheiros dela como no pack normal')
+  })
+  const addToVariant = (): Promise<void> => run(async () => {
+    if (!base || !variant || !addRel) return
+    await window.kc.sbAddVariantFile(base, variant, addRel)
+    await openPack(folder ?? base, addRel)
+    setAddRel('')
   })
   const replace = (): Promise<void> => run(async () => {
     if (!folder || !rel || !t) return
@@ -149,7 +182,7 @@ export function Scoreboards(): JSX.Element {
           <div key={g} className="country">
             <div className="muted small" style={{ padding: '6px 10px 2px' }}>{g}</div>
             {l.map((s) => (
-              <button key={s.folder} className={'league sub' + (folder === s.folder ? ' active' : '')} title={s.folder} onClick={() => void openPack(s.folder)}>
+              <button key={s.folder} className={'league sub' + (base === s.folder ? ' active' : '')} title={s.folder} onClick={() => void openPack(s.folder)}>
                 <span className="grow">{s.name}</span>
               </button>
             ))}
@@ -158,16 +191,60 @@ export function Scoreboards(): JSX.Element {
       </aside>
       <section className="team-list">
         <div className="toolbar">
-          <b>{folder ? folder.split(/[\\/]/).slice(-1)[0] : 'Scoreboards'}</b>
+          <b>{base ?? 'Scoreboards'}</b>
           {own && <span className="muted small">pack editável</span>}
           <div className="grow" />
-          {folder && !own && <button className="btn small" disabled={busy} title="Copia o pack para content\scoreboards\KitCreator_… para o poderes alterar" onClick={() => void makeCopy()}>Criar cópia editável…</button>}
+          {base && !own && <button className="btn small" disabled={busy} title="Copia o pack para content\scoreboards\KitCreator_… para o poderes alterar" onClick={() => void makeCopy()}>Criar cópia editável…</button>}
           {t && <button className="btn small" disabled={busy} onClick={() => void exportPng()}>Exportar textura…</button>}
           {t && own && <button className="btn small primary" disabled={busy || !t.editable} title={t.format === 'A8' ? 'Máscara de 8 bits: usa a transparência do PNG (ou o brilho, se for opaco)' : `PNG de ${t.width}×${t.height} px`} onClick={() => void replace()}>Substituir textura…</button>}
         </div>
         {!folder && <div className="comp-body"><div className="muted">Escolhe um pack à esquerda para ver as texturas e as placas do scoreboard, do menu de pausa e das formações.</div></div>}
         {folder && (
           <div className="comp-body">
+            <div className="sb-variantbar">
+              <span className="muted small" title="O jogo escolhe a variante pelas cores das equipas (team_colors.ini) e pelo contraste dos equipamentos">Variante</span>
+              <select value={variant} onChange={(e) => void openPack(e.target.value ? `${base}/${e.target.value}` : base ?? '', rel)}>
+                <option value="">Padrão (todas as equipas)</option>
+                {variants.map((v) => <option key={v.path} value={v.path}>{variantName(v)}</option>)}
+              </select>
+              {own && <button className="btn small" disabled={busy || !rel} onClick={() => setNv(nv ? null : { kind: 'teams_color', a: colors[0]?.color ?? '', b: colors[0]?.color ?? '', fgh: 'LightHome', fga: 'LightAway' })}>Nova variante…</button>}
+              {own && variant && baseFiles.some((f) => !files.some((x) => x.rel === f.rel)) && (
+                <>
+                  <select value={addRel} onChange={(e) => setAddRel(e.target.value)}>
+                    <option value="">Ficheiro do pack…</option>
+                    {baseFiles.filter((f) => !files.some((x) => x.rel === f.rel)).map((f) => <option key={f.rel} value={f.rel}>{fileName(f.rel)}</option>)}
+                  </select>
+                  <button className="btn small" disabled={busy || !addRel} onClick={() => void addToVariant()}>Adicionar à variante</button>
+                </>
+              )}
+            </div>
+            {nv && own && (
+              <div className="sb-variantform">
+                <select value={nv.kind} onChange={(e) => setNv({ ...nv, kind: e.target.value as NewVariant['kind'] })}>
+                  <option value="teams_color">Cores das duas equipas (casa × fora)</option>
+                  <option value="lineup_color">Cor da equipa da casa (formação)</option>
+                  <option value="contrast_names">Contraste do nome (claro / escuro)</option>
+                </select>
+                {nv.kind !== 'contrast_names' && (
+                  <select value={nv.a} onChange={(e) => setNv({ ...nv, a: e.target.value })} title="Cor da equipa da casa">
+                    {colors.map((c) => <option key={c.color} value={c.color}>{c.color} · casa</option>)}
+                  </select>
+                )}
+                {nv.kind === 'teams_color' && (
+                  <select value={nv.b} onChange={(e) => setNv({ ...nv, b: e.target.value })} title="Cor da equipa de fora">
+                    {colors.map((c) => <option key={c.color} value={c.color}>{c.color} · fora</option>)}
+                  </select>
+                )}
+                {nv.kind === 'contrast_names' && (
+                  <>
+                    <select value={nv.fgh} onChange={(e) => setNv({ ...nv, fgh: e.target.value })}><option value="LightHome">Casa: texto claro (fundo escuro)</option><option value="DarkHome">Casa: texto escuro (fundo claro)</option></select>
+                    <select value={nv.fga} onChange={(e) => setNv({ ...nv, fga: e.target.value })}><option value="LightAway">Fora: texto claro (fundo escuro)</option><option value="DarkAway">Fora: texto escuro (fundo claro)</option></select>
+                  </>
+                )}
+                <button className="btn small primary" disabled={busy || !rel} onClick={() => void createVariant()}>Criar a partir do ficheiro aberto</button>
+                <div className="muted small">As cores vêm do team_colors.ini do jogo ({colors.length} cores; ex.: {colors.slice(0, 5).map((c) => c.color).join(', ')}). Equipas sem cor ficam «Unknown». O jogo só usa a variante se o ficheiro existir nela.</div>
+              </div>
+            )}
             <div className="sb-files">
               {files.map((f) => (
                 <button key={f.rel} className={'btn small' + (rel === f.rel ? ' primary' : ' ghost')} title={`${f.rel} · ${(f.size / 1048576).toFixed(1)} MB`} onClick={() => setRel(f.rel)}>

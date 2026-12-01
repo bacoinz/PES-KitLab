@@ -485,3 +485,22 @@ fn replace_a8_mask_roundtrip() {
     }
     println!("A8 textures rewritten: {tried}");
 }
+
+#[test]
+fn variants_scan_and_team_colors_parse() {
+    use kitcreator_lib::sb::{parse_team_colors, scan_variants, variant_ok};
+    assert!(variant_ok("teams_color/red/blue") && variant_ok("lineup_color/white2") && variant_ok("contrast_names/DarkHome_LightAway"));
+    assert!(!variant_ok("teams_color/red") && !variant_ok("teams_color/../x/y") && !variant_ok("other/a") && !variant_ok("teams_color/a b/c"));
+    let tmp = std::env::temp_dir().join(format!("kc_var_test_{}", std::process::id()));
+    let _ = fs::remove_dir_all(&tmp);
+    for d in ["teams_color/red/blue/common/menu/general", "lineup_color/white/common/menu/general", "teams_color/red/empty/common/menu"] { fs::create_dir_all(tmp.join(d)).unwrap(); }
+    fs::write(tmp.join("teams_color/red/blue/common/menu/general/game2d.bin"), b"x").unwrap();
+    fs::write(tmp.join("lineup_color/white/common/menu/general/game2d.bin"), b"x").unwrap();
+    let v = scan_variants(&tmp);
+    let paths: Vec<&str> = v.iter().map(|x| x.path.as_str()).collect();
+    assert_eq!(paths, vec!["teams_color/red/blue", "lineup_color/white"], "{v:?}"); // kind order of the server; the empty one is not a variant
+    let _ = fs::remove_dir_all(&tmp);
+    let c = parse_team_colors("---- x\n100=red \t--Manchester\n101=red\n102=blue\nbad\n");
+    assert_eq!(c.len(), 2);
+    assert_eq!((c[1].color.as_str(), c[1].teams.clone()), ("red", vec![100, 101]));
+}

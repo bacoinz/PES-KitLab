@@ -521,6 +521,12 @@ return out.join(' | ')`, 500),
     step(`const out=[]; try{ const nf=await window.kc.sbImport('D:/Games/SP Football Life 2027/SiderAddons/content/scoreboards/ARG','uitestimp'); const f=await window.kc.sbFiles(nf); out.push('import '+nf+' files '+f.length) }catch(e){ out.push('import fail '+(e.message||e)) }
 let bad='NOT refused'; try{ await window.kc.sbImport('D:/Games/SP Football Life 2027/SiderAddons/content/stadiums','uitestbad') }catch(e){ bad='refused: '+String(e.message||e).slice(0,60) }; out.push(bad)
 return out.join(' | ')`, 500),
+    step(`const out=[]; const own='KitCreator_uitest'; const rel='licence/game2dPes.bin'; const v='teams_color/red/blue'
+try{ await window.kc.sbAddVariantFile(own,v,rel); const vs=await window.kc.sbVariants(own); out.push('variants '+vs.map(x=>x.path+':'+x.files).join(',')); const f=await window.kc.sbFiles(own+'/'+v); out.push('variant files '+f.length); const sc=await window.kc.sbScene(own+'/'+v,rel,'game2d_score',{},null); out.push('scene '+sc.width+'x'+sc.height+' missing '+sc.missing.length) }catch(e){ out.push('variant fail '+(e.message||e)) }
+let bad='NOT refused'; try{ await window.kc.sbAddVariantFile('ARG','teams_color/red/blue',rel) }catch(e){ bad='refused: '+String(e.message||e).slice(0,40) }; out.push(bad)
+let bad2='NOT refused'; try{ await window.kc.sbAddVariantFile(own,'teams_color/../x/y',rel) }catch(e){ bad2='refused: '+String(e.message||e).slice(0,40) }; out.push(bad2)
+const tc=await window.kc.sbTeamColors(); out.push('colours '+tc.length+' '+tc.slice(0,3).map(c=>c.color+'x'+c.teams.length).join(','))
+return out.join(' | ')`, 500),
     step(`window.__kc.getState().setView('teams'); await W(800); window.__kc.getState().setView('scoreboards'); await W(2500)
 const b=Array.from(document.querySelectorAll('.leagues .league')).find(x=>x.title==='KitCreator_uitest'); if(!b) return 'own pack not listed'; b.click()
 await until(()=>!!document.querySelector('.sb-scene'),60000); await W(500)
