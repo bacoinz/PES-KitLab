@@ -1,6 +1,8 @@
 //! Scoreboards tab: looks inside the packs of `content\scoreboards` (AFP files: textures, named UV plates, shapes), previews their
 //! textures and replaces them in the app's own copies (`content\scoreboards\KitCreator_*`). The game's packs are never written.
-use crate::game::afp::{Afp, FMT_A8, FMT_ARGB};
+use crate::game::afp::{Afp, Rgba, FMT_A8, FMT_ARGB};
+use crate::game::sidermaps as sm;
+use std::sync::Arc;
 use crate::game::ap2::{render_scenes, RenderCfg, Scene, Slot, StateGroup};
 use crate::store::{b64, encode_png, Store};
 use anyhow::{anyhow, bail, Result};
@@ -10,6 +12,8 @@ use std::fs;
 use std::path::{Component, Path, PathBuf};
 
 pub const OWN_PREFIX: &str = "KitCreator_";
+/// The icons of the pause menu buttons, left to right (the game loads each from `general\matchMenuIcon_tex\matchMenuIcon_<name>.bin`).
+const PAUSE_ICONS: [&str; 8] = ["sideSetting", "operationList", "gamePlan", "replay", "cameraSetting", "generalSetting", "toTeamSelect", "toTopmenu"];
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -130,10 +134,28 @@ impl Store {
         let mut sel: Vec<&Scene> = vec![];
         for n in scene.split('+') { sel.push(all.iter().find(|s| s.name == n).ok_or_else(|| anyhow!("cena {n} não existe"))?); }
         let w = (sel[0].bounds[2] - sel[0].bounds[0]).max(1) as f32;
-        let r = render_scenes(&afp, &sel, &RenderCfg { states, scale: (1400.0 / w).clamp(1.0, 3.0) }, &refs)?;
+        let mut cfg = RenderCfg { states, scale: (1400.0 / w).clamp(1.0, 3.0), ..Default::default() };
+        if sel.iter().any(|s| s.name.starts_with("pauseMenuSelect")) {
+            let icons: Vec<Arc<Rgba>> = PAUSE_ICONS.iter().filter_map(|n| self.menu_icon(&menu, n)).collect();
+            cfg.fills.insert("loaderTex".into(), icons);
+        }
+        let r = render_scenes(&afp, &sel, &cfg, &refs)?;
         let png = encode_png(&r.image.data, r.image.width, r.image.height)?;
         Ok(SbSceneView { image: format!("data:image/png;base64,{}", b64(&png)), width: r.image.width, height: r.image.height, origin_x: r.origin.0, origin_y: r.origin.1, scale: r.scale,
                          missing: r.missing, groups: r.groups, slots: r.slots })
+    }
+
+    /// A menu icon: the pack's own file, else the same icon of another pack (a pack without it makes the game use its default one).
+    fn menu_icon(&self, menu: &Path, name: &str) -> Option<Arc<Rgba>> {
+        let rel = format!("general/matchMenuIcon_tex/matchMenuIcon_{name}.bin");
+        let own = menu.join(&rel);
+        let mut cands = vec![own];
+        if let Ok(content) = self.content_dir() {
+            for sb in sm::list_scoreboards(&content) { cands.push(content.join("scoreboards").join(&sb.folder).join("common").join("menu").join(&rel)); }
+        }
+        let path = cands.into_iter().find(|p| p.is_file())?;
+        let a = Afp::parse(&fs::read(path).ok()?).ok()?;
+        a.decode_texture(0).ok().map(Arc::new)
     }
 
     /// Copies a pack to `KitCreator_<name>` (all its files) so it can be edited; returns the new folder.

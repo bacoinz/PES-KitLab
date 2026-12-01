@@ -7,6 +7,7 @@
 use super::afp::{Afp, Rgba};
 use anyhow::{anyhow, bail, Result};
 use std::collections::{BTreeMap, HashMap, HashSet};
+use std::sync::Arc;
 
 const MAGIC: [u8; 4] = [0xc1, 0xd0, 0xb2, 0x0b];
 const T_SPRITE: u32 = 0x79;
@@ -50,7 +51,10 @@ pub struct StateGroup { pub target: String, pub labels: Vec<String>, pub current
 
 #[derive(Default, Clone, Debug)]
 pub struct RenderCfg { /// instance name (without the `_N` suffix) -> label to show
-    pub states: HashMap<String, String>, pub scale: f32 }
+    pub states: HashMap<String, String>, pub scale: f32,
+    /// instance name -> images the game puts there (menu icons...), used in order by the visible instances; each one fills the
+    /// 100x100 guide of the slot
+    pub fills: HashMap<String, Vec<Arc<Rgba>>> }
 
 #[derive(Clone, Debug, serde::Serialize)]
 pub struct Slot { pub name: String, pub x: f32, pub y: f32 }
@@ -62,7 +66,7 @@ struct Place { f1: u32, depth: u16, src: Option<u16>, name: Option<u16>, mat: Ma
 
 struct Obj { src: Option<u16>, mat: Mat, mult: [f32; 4], name: Option<String> }
 
-enum Kind { Image(String), Shape(u16) }
+enum Kind { Image(String), Shape(u16), Raw(Arc<Rgba>) }
 struct Item { kind: Kind, m: Mat, mult: [f32; 4] }
 
 fn base_name(s: &str) -> String {
@@ -228,7 +232,7 @@ impl Scene {
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn collect(&self, blk: &Block, m: &Mat, mult: &[f32; 4], name: Option<&str>, cfg: &RenderCfg, out: &mut Vec<Item>, groups: &mut Vec<StateGroup>, slots: &mut Vec<Slot>, depth: usize) -> Result<()> {
+    fn collect(&self, blk: &Block, m: &Mat, mult: &[f32; 4], name: Option<&str>, cfg: &RenderCfg, out: &mut Vec<Item>, groups: &mut Vec<StateGroup>, slots: &mut Vec<Slot>, fill_idx: &mut HashMap<String, usize>, depth: usize) -> Result<()> {
         if depth > MAX_DEPTH { return Ok(()); }
         let cur = self.frame_for(blk, name, cfg);
         if let (Some(n), false) = (name, blk.labels.is_empty()) {
@@ -243,7 +247,16 @@ impl Scene {
             let mu = [mult[0] * o.mult[0], mult[1] * o.mult[1], mult[2] * o.mult[2], mult[3] * o.mult[3]];
             let inst = o.name.as_deref().map(base_name);
             if let Some(n) = &inst { slots.push(Slot { name: n.clone(), x: mm[4], y: mm[5] }); }
-            if let Some(b) = self.sprites.get(&src) { self.collect(b, &mm, &mu, inst.as_deref(), cfg, out, groups, slots, depth + 1)?; }
+            // a slot the game fills with its own image: the visible ones take the images in order
+            if let Some(list) = inst.as_ref().and_then(|n| cfg.fills.get(n)) {
+                if mu[3] > 0.01 {
+                    let k = fill_idx.entry(inst.clone().unwrap()).or_default();
+                    if let Some(img) = list.get(*k) { out.push(Item { kind: Kind::Raw(img.clone()), m: mm, mult: mu }); }
+                    *k += 1;
+                }
+                continue;
+            }
+            if let Some(b) = self.sprites.get(&src) { self.collect(b, &mm, &mu, inst.as_deref(), cfg, out, groups, slots, fill_idx, depth + 1)?; }
             else if let Some(img) = self.images.get(&src) { out.push(Item { kind: Kind::Image(img.clone()), m: mm, mult: mu }); }
             else if self.shapes.contains(&src) { out.push(Item { kind: Kind::Shape(src), m: mm, mult: mu }); }
         }
@@ -264,9 +277,10 @@ pub fn render_scenes(afp: &Afp, scenes: &[&Scene], cfg: &RenderCfg, extra: &[&Af
     let scale = if cfg.scale > 0.0 { cfg.scale } else { 1.0 };
     let (mut groups, mut slots) = (vec![], vec![]);
     let mut per_scene: Vec<Vec<Item>> = vec![];
+    let mut fill_idx: HashMap<String, usize> = HashMap::new();
     for sc in scenes {
         let mut items = vec![];
-        sc.collect(&sc.root, &IDENTITY, &[1.0; 4], None, cfg, &mut items, &mut groups, &mut slots, 0)?;
+        sc.collect(&sc.root, &IDENTITY, &[1.0; 4], None, cfg, &mut items, &mut groups, &mut slots, &mut fill_idx, 0)?;
         per_scene.push(items);
     }
 
@@ -289,7 +303,7 @@ pub fn render_scenes(afp: &Afp, scenes: &[&Scene], cfg: &RenderCfg, extra: &[&Af
         }
     }
     struct Draw { r: (usize, usize, f32, f32, f32, f32), m: Mat, mult: [f32; 4] }
-    enum D { Img(Draw), Guide(Vec<(f32, f32)>, [f32; 4]) }
+    enum D { Img(Draw), Raw(Arc<Rgba>, Mat, [f32; 4]), Guide(Vec<(f32, f32)>, [f32; 4]) }
     let mut draws: Vec<D> = vec![];
     for (si, items) in per_scene.iter().enumerate() { for it in items {
         match &it.kind {
@@ -298,6 +312,7 @@ pub fn render_scenes(afp: &Afp, scenes: &[&Scene], cfg: &RenderCfg, extra: &[&Af
                 let Some(&r) = regions.get(&norm(key)) else { if !missing.contains(key) { missing.push(key.clone()); } continue };
                 draws.push(D::Img(Draw { r, m: it.m, mult: it.mult }));
             }
+            Kind::Raw(img) => draws.push(D::Raw(img.clone(), it.m, it.mult)),
             Kind::Shape(id) => {
                 let Some((v, c)) = geo.get(&(scenes[si].name.clone(), *id)) else { continue };
                 if v.len() != 4 { continue; } // only the rectangles are guides; the other shapes are triangle lists
@@ -317,8 +332,18 @@ pub fn render_scenes(afp: &Afp, scenes: &[&Scene], cfg: &RenderCfg, extra: &[&Af
     let mut canvas = vec![0f32; cw * ch * 4]; // premultiplied RGBA 0..1
 
     for dr in &draws {
-        let d = match dr {
-            D::Img(d) => d,
+        let (t, rx, ry, rw, rh, mat, mult): (&Rgba, f32, f32, f32, f32, Mat, [f32; 4]) = match dr {
+            D::Img(d) => {
+                let key = (d.r.0, d.r.1);
+                if !tex.contains_key(&key) { tex.insert(key, files[d.r.0].decode_texture(d.r.1).ok()); }
+                let Some(Some(t)) = tex.get(&key) else { continue };
+                (t, d.r.2, d.r.3, d.r.4 - d.r.2, d.r.5 - d.r.3, d.m, d.mult)
+            }
+            D::Raw(img, m, mu) => {
+                let (w, h) = (img.width as f32, img.height as f32);
+                if w < 1.0 || h < 1.0 { continue; }
+                (img.as_ref(), 0.0, 0.0, w, h, mat_mul(m, &[100.0 / w, 0.0, 0.0, 100.0 / h, 0.0, 0.0]), *mu)
+            }
             D::Guide(pts, col) => {
                 // 1 px outline (the shape's outline is its convex hull order: vertices 0,1,3,2 for a quad, so connect by nearest ring instead)
                 let n = pts.len();
@@ -340,12 +365,8 @@ pub fn render_scenes(afp: &Afp, scenes: &[&Scene], cfg: &RenderCfg, extra: &[&Af
                 continue;
             }
         };
-        let key = (d.r.0, d.r.1);
-        if !tex.contains_key(&key) { tex.insert(key, files[d.r.0].decode_texture(d.r.1).ok()); }
-        let Some(Some(t)) = tex.get(&key) else { continue };
-        let (rx, ry, rw, rh) = (d.r.2, d.r.3, d.r.4 - d.r.2, d.r.5 - d.r.3);
         if rw <= 0.0 || rh <= 0.0 { continue; }
-        let [a, b, c, dd, tx, ty] = d.m;
+        let [a, b, c, dd, tx, ty] = mat;
         let det = a * dd - b * c;
         if det.abs() < 1e-9 { continue; }
         let (ia, ib, ic, id) = (dd / det, -b / det, -c / det, a / det);
@@ -376,7 +397,7 @@ pub fn render_scenes(afp: &Afp, scenes: &[&Scene], cfg: &RenderCfg, extra: &[&Af
                 let (u, v) = (ia * wx + ic * wy, ib * wx + id * wy);
                 if u < 0.0 || v < 0.0 || u >= rw || v >= rh { continue; }
                 let s = sample(u - 0.5, v - 0.5);
-                let m = d.mult;
+                let m = mult;
                 let src = [s[0] * m[0] * m[3], s[1] * m[1] * m[3], s[2] * m[2] * m[3], s[3] * m[3]];
                 if src[3] <= 0.0 { continue; }
                 let o = (py * cw + px) * 4;

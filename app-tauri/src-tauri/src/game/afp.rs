@@ -155,6 +155,7 @@ pub struct Uv { pub index: usize, pub tex: u16, pub x1: f32, pub y1: f32, pub x2
 #[derive(Clone, Debug)]
 pub struct Shape { pub index: usize, pub name: String, pub vertices: Vec<(f32, f32)>, /// RGBA after the vertex list (grey = guide, green = texture slot, red = area marker); [0; 4] when unknown
     pub color: [u8; 4] }
+#[derive(Debug)]
 pub struct Rgba { pub width: u32, pub height: u32, pub data: Vec<u8> }
 
 impl Rgba {

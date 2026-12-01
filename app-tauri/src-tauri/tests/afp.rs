@@ -282,7 +282,15 @@ fn dump_arg_scenes() {
         let all = a.scenes().unwrap();
         if let (Some(i), Some(p), Some(b)) = (all.iter().find(|s| s.name == "pauseMenuInfo"), all.iter().find(|s| s.name == "pauseMenu_teamRecord"), all.iter().find(|s| s.name == "pauseMenuSelect4")) {
             let others: Vec<&Afp> = afps.iter().enumerate().filter(|(j, _)| *j != idx).map(|(_, x)| x).collect();
-            let r = kitcreator_lib::game::ap2::render_scenes(a, &[i, p, b], &RenderCfg { scale: 1.0, ..Default::default() }, &others).unwrap();
+            // the pack's own icons, else the ones of ENG2 (a complete pack)
+            let mut cfg = RenderCfg { scale: 1.0, ..Default::default() };
+            let icons: Vec<std::sync::Arc<kitcreator_lib::game::afp::Rgba>> = ["sideSetting", "operationList", "gamePlan", "replay", "cameraSetting", "generalSetting", "toTeamSelect", "toTopmenu"].iter().filter_map(|n| {
+                let rel = format!("general/matchMenuIcon_tex/matchMenuIcon_{n}.bin");
+                let f = fs::read(base.join(&rel)).or_else(|_| fs::read(pack("ENG2").join("common/menu").join(&rel))).ok()?;
+                Afp::parse(&f).ok()?.decode_texture(0).ok().map(std::sync::Arc::new)
+            }).collect();
+            cfg.fills.insert("loaderTex".into(), icons);
+            let r = kitcreator_lib::game::ap2::render_scenes(a, &[i, p, b], &cfg, &others).unwrap();
             let png = kitcreator_lib::store::encode_png(&r.image.data, r.image.width, r.image.height).unwrap();
             fs::write(Path::new(&dir).join("pause_full.png"), png).unwrap();
             println!("SELECT4 groups {:?}", r.groups.iter().map(|g| format!("{}={}", g.target, g.current)).collect::<Vec<_>>());
@@ -311,4 +319,33 @@ fn pause_screen_is_composed_from_three_scenes() {
     assert!(light_low > 200_000, "button plate pixels: {light_low}");
     // the buttons group is at its idle state, five choices
     assert!(r.groups.iter().any(|g| g.target == "c_button" && g.current == "cursorOut"), "{:?}", r.groups);
+}
+
+#[test]
+fn slot_fills_follow_the_visible_instances() {
+    use kitcreator_lib::game::afp::Rgba;
+    use kitcreator_lib::game::ap2::{render_scenes, RenderCfg};
+    use std::sync::Arc;
+    let base = pack("ARG").join("common/menu");
+    let Ok(f) = fs::read(base.join("general/pauseMenu.bin")) else { return };
+    let a = Afp::parse(&f).unwrap();
+    let all = a.scenes().unwrap();
+    let pick = |n: &str| all.iter().find(|s| s.name == n).unwrap();
+    // eight solid "icons", each a different colour
+    let cols: Vec<[u8; 3]> = (0..8).map(|k| [30 + k * 28, 255 - k * 30, 40 + (k % 3) * 80]).collect();
+    let fills: Vec<Arc<Rgba>> = cols.iter().map(|c| Arc::new(Rgba { width: 150, height: 96, data: (0..150 * 96).flat_map(|_| [c[0], c[1], c[2], 255]).collect() })).collect();
+    let mut cfg = RenderCfg { scale: 1.0, ..Default::default() };
+    cfg.fills.insert("loaderTex".into(), fills);
+    let r = render_scenes(&a, &[pick("pauseMenuInfo"), pick("pauseMenu_teamRecord"), pick("pauseMenuSelect4")], &cfg, &[]).unwrap();
+    // the slot's colour is multiplied by the (almost 1) alpha of its parents, so match with a small tolerance
+    let near = |p: &[u8], c: &[u8; 3]| p[3] > 200 && (0..3).all(|k| p[k].abs_diff(c[k]) <= 3);
+    let mut seen = 0;
+    for c in &cols {
+        if r.image.data.chunks_exact(4).filter(|p| near(p, c)).count() > 2000 { seen += 1; }
+    }
+    // five plates are visible, so the first five icons are used, in order, each one filling its guide
+    assert_eq!(seen, 5, "icons drawn: {seen}");
+    let first = |c: &[u8; 3]| r.image.data.chunks_exact(4).position(|p| near(p, c)).unwrap() % r.image.width as usize;
+    let xs: Vec<usize> = cols[..5].iter().map(first).collect();
+    assert!(xs.windows(2).all(|w| w[0] < w[1]), "left to right: {xs:?}");
 }
