@@ -272,7 +272,7 @@ fn dump_arg_scenes() {
     let rels = ["general/game2d.bin", "general/pauseMenu.bin", "licence/game2dPes.bin", "licence/game2dPesEnter.bin", "licence/game2dPesPk.bin", "licence/resultTeamRecordPes.bin", "licence/licenceTexturePes.bin"];
     let afps: Vec<Afp> = rels.iter().filter_map(|r| fs::read(base.join(r)).ok().and_then(|b| Afp::parse(&b).ok())).collect();
     // what the app puts in the slots the game fills: silhouettes, two crests, the pause menu icons
-    let mut cfg = RenderCfg { scale: 1.0, ..Default::default() };
+    let mut cfg = RenderCfg { scale: 1.0, margin: std::env::var("KC_MARGIN").ok().and_then(|v| v.parse().ok()), no_guides: std::env::var_os("KC_NOGUIDES").is_some(), ..Default::default() };
     let sil = kitcreator_lib::store::Store::silhouette();
     for n in ["playerImage", "avatar"] { cfg.fills.insert(n.into(), vec![sil.clone(); 24]); }
     let icons: Vec<Arc<Rgba>> = ["sideSetting", "operationList", "gamePlan", "replay", "cameraSetting", "generalSetting", "toTeamSelect", "toTopmenu"].iter().filter_map(|n| {

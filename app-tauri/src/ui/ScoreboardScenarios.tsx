@@ -9,7 +9,7 @@ import { useApp } from '../state'
 import { Section } from './common'
 import { TextLayer, sceneTexts } from './ScoreboardScene'
 import { SCENARIOS, type ScLayer } from './sbScenarios'
-import { stateName } from './sbNames'
+import { groupName, stateName } from './sbNames'
 
 const STAGE_W = 1920
 const STAGE_H = 1080
@@ -118,7 +118,7 @@ export function ScenarioView({ folder }: { folder: string }): JSX.Element {
                     </label>
                     {on && v && v.groups.filter((g) => l.pick === '*' || l.pick?.includes(g.target)).map((g) => (
                       <label key={g.target} className="sb-state">
-                        <span className="muted small grow" title={g.target}>{g.target}</span>
+                        <span className="muted small grow" title={g.target}>{groupName(g.target)}</span>
                         <select value={states[l.id]?.[g.target] ?? l.states?.[g.target] ?? g.current}
                           onChange={(e) => setStates((p) => ({ ...p, [l.id]: { ...(p[l.id] ?? l.states ?? {}), [g.target]: e.target.value } }))}>
                           {g.labels.map((x) => <option key={x} value={x}>{stateName(x)}</option>)}

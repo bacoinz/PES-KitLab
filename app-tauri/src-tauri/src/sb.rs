@@ -232,6 +232,8 @@ impl Store {
             let imgs: Vec<Arc<Rgba>> = names.iter().filter_map(|n| self.menu_icon(&menu, n)).collect();
             cfg.fills.insert("loaderTex".into(), imgs);
         }
+        // the TV logo of the live scoreboard hangs far to the right of the clock
+        if sel.iter().any(|s| s.name == "game2d_score") { cfg.margin = Some(1750.0); cfg.scale = 1.0; }
         // sample crests of two teams of the game in the boxes where the game puts the teams' crests
         if emblems.is_some() {
             let sil = Self::silhouette();

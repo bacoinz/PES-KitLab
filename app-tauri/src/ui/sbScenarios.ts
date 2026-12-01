@@ -82,12 +82,12 @@ export const SCENARIOS: Scenario[] = [
     views: [{
       id: 'live', name: 'Marcador, avisos e táticas', shot: shot('game-plan'),
       layers: [
-        { id: 'score', label: 'Marcador', file: PES, scene: 'game2d_score', x: 95, y: 50, pick: '*' },
+        { id: 'score', label: 'Marcador', file: PES, scene: 'game2d_score', x: 95, y: 50, pick: '*', states: { logo: 'title_pes', emblemCompe: 'emblemCompe_usual' } },
         ...indicator().map((l) => ({ ...l, on: false })),
         ...tactics(),
         ...plates(),
       ],
-      note: 'O logo da TV (canto superior direito) não é uma peça do pack: vem do servidor de scoreboards. Os avisos por baixo do marcador (cartão, golo, substituição, estatísticas) aparecem um de cada vez.',
+      note: 'Os avisos por baixo do marcador (cartão, golo, substituição, estatísticas) aparecem um de cada vez.',
     }],
   },
   {
@@ -111,8 +111,8 @@ export const SCENARIOS: Scenario[] = [
     id: 'pause', name: 'Menu de pausa',
     views: [
       { id: 'team', name: 'Estatísticas das equipas', shot: shot('pause-stats'), layers: pausePage('pauseMenu_teamRecord', 'Estatísticas das equipas') },
-      { id: 'attack', name: 'Áreas de ataque', shot: shot('pause-attack'), layers: pausePage('pauseMenu_attackingArea', 'Áreas de ataque', -1035) },
-      { id: 'ball', name: 'Áreas de roubo de bola', shot: shot('pause-ball'), layers: pausePage('pauseMenu_ballWinning', 'Áreas de roubo de bola', -1035) },
+      { id: 'attack', name: 'Áreas de ataque', shot: shot('pause-attack'), layers: pausePage('pauseMenu_attackingArea', 'Áreas de ataque') },
+      { id: 'ball', name: 'Áreas de roubo de bola', shot: shot('pause-ball'), layers: pausePage('pauseMenu_ballWinning', 'Áreas de roubo de bola') },
       { id: 'players', name: 'Estatísticas dos jogadores', shot: shot('pause-stats'), layers: pausePage('pauseMenu_playerStats', 'Estatísticas dos jogadores'), note: 'Sem imagem do jogo desta página: o fundo é o das estatísticas das equipas.' },
       { id: 'time', name: 'Cronologia', shot: shot('pause-stats'), layers: pausePage('pauseMenu_timeline', 'Cronologia'), note: 'Sem imagem do jogo desta página: o fundo é o das estatísticas das equipas.' },
       { id: 'roll', name: 'Rotação de controlo', shot: shot('pause-stats'), layers: pausePage('pauseMenu_rollControll', 'Rotação de controlo'), note: 'Sem imagem do jogo desta página: o fundo é o das estatísticas das equipas.' },

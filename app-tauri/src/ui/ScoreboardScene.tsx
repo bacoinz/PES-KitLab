@@ -8,7 +8,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { SbScene, SbSceneView } from '@shared/ipc'
 import { useApp } from '../state'
 import { Section } from './common'
-import { sceneName, stateName } from './sbNames'
+import { groupName, sceneName, stateName } from './sbNames'
 import { DARK, SAMPLE, styleOf } from './sbTexts'
 
 /** The game composes the pause menu from three scenes: the info panel, one page and the row of buttons. */
@@ -114,7 +114,7 @@ export function SceneView({ folder, rel, scenes: raw }: { folder: string; rel: s
               <div className="sb-states">
                 {view.groups.map((g) => (
                   <label key={g.target} className="sb-state">
-                    <span className="muted small grow" title={g.target}>{g.target}</span>
+                    <span className="muted small grow" title={g.target}>{groupName(g.target)}</span>
                     <select value={states[g.target] ?? g.current} onChange={(e) => setStates({ ...states, [g.target]: e.target.value })}>
                       {g.labels.map((l) => <option key={l} value={l}>{stateName(l)}</option>)}
                     </select>

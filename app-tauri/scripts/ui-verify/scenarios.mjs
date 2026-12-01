@@ -521,6 +521,9 @@ return out.join(' | ')`, 500),
     step(`const btn=(t)=>Array.from(document.querySelectorAll('.sb-files button')).filter(x=>x.textContent.trim()===t).pop()
 btn('Jogo').click(); await until(()=>document.querySelectorAll('.sb-sc-layer').length>=1,30000); await W(1200); return 'jogo layers '+document.querySelectorAll('.sb-sc-layer').length+' shot '+!!document.querySelector('.sb-sc-shot')`, 500),
     { wait: 300, shot: 'scenario-game.png' },
+    step(`const hide=Array.from(document.querySelectorAll('label')).find(x=>x.textContent.includes('Mostrar a imagem do jogo')).querySelector('input'); hide.click(); await W(600); return 'jogo sem imagem'`, 300),
+    { wait: 300, shot: 'scenario-game-noshot.png' },
+    step(`const hide=Array.from(document.querySelectorAll('label')).find(x=>x.textContent.includes('Mostrar a imagem do jogo')).querySelector('input'); hide.click(); await W(300); return 'imagem de volta'`, 300),
     step(`const btn=(t)=>Array.from(document.querySelectorAll('.sb-files button')).filter(x=>x.textContent.trim()===t).pop()
 btn('Menu de pausa').click(); await until(()=>document.querySelectorAll('.sb-sc-layer').length>=3,60000); await W(1500); return 'pausa layers '+document.querySelectorAll('.sb-sc-layer').length`, 500),
     { wait: 300, shot: 'scenario-pause.png' },
