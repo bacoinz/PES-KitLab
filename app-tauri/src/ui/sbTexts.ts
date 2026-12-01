@@ -36,6 +36,16 @@ export const SAMPLE: Record<string, string[]> = {
   // referee card
   commentary_item: ['Árbitro', 'Assistente 1'], commentary_value: ['Facundo Tello', 'Julio Fernández'],
   coverage_item: ['Assistente 2', '4º Árbitro'], coverage_value: ['Pablo González', 'Ariel Penel'],
+  // plans, speed, kicker choice, set pieces
+  'game2d_planLeft:plan': ['Plano de Jogo'], 'game2d_planLeft:formation': ['4-2-3-1'],
+  'game2d_planRight:plan': ['Plano de Jogo'], 'game2d_planRight:formation': ['4-3-3'],
+  text_L1: ['L1'], text_R1: ['R1'], text_R3_explaining: ['Velocidade do jogo'],
+  'game2d_kickerSelect:headline': ['Escolher marcador'], 'game2d_kickerSelect:header_playerName': ['Jogador'], 'game2d_kickerSelect:header_value': ['Pontaria'],
+  'game2d_kickerSelect:playerName': PLAYERS, 'game2d_kickerSelect:iconPosition': ['GR', 'DC', 'DC', 'DD', 'DE', 'MDC', 'MC', 'MC', 'EE', 'PL', 'ED'],
+  'game2d_kickerSelect:abilityNumber': ['78', '81', '80', '76', '79', '84', '82', '80', '85', '83', '81'],
+  text_indirectFreekick: ['Livre indireto'], goalDistance_item: ['Distância à baliza'], goalDistance_value: ['18 m'],
+  numActions_item: ['Jogadas'], numActions_value: ['3'], description_item: ['Passe curto', 'Cruzamento', 'Remate', 'Passe longo', 'Finta', 'Combinação'],
+  description_value: ['□', '○', '×', '△', 'R1', 'L1'],
   // results
   'resultTeamRecordPes:teamName_left': ['Cercle Brugge'], 'resultTeamRecordPes:teamName_right': ['Beijing Guoan'],
   'resultTeamRecordPes:itemName': STATS, valueHome: HOME, valueAway: AWAY, valueHome_score: ['0'], valueAway_score: ['0'],
