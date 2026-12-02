@@ -84,6 +84,8 @@ for (const n of names) {
   spawnSync(exe, [], { cwd: path.dirname(exe), timeout: 900000, stdio: 'ignore', env })
   cleanup()
   if (check && !check()) bad++
+  // the scoreboard editor scenario makes its own copy of a pack in the game: take it away
+  if (n === 'sbnew') fs.rmSync(path.join(JSON.parse(fs.readFileSync(path.join(root, 'KitCreatorData', 'settings.json'), 'utf8')).gameRoot, 'SiderAddons', 'content', 'scoreboards', 'KitCreator_uitest_sbnew'), { recursive: true, force: true })
   const log = fs.existsSync(file + '.log') ? fs.readFileSync(file + '.log', 'utf8') : 'NO LOG'
   console.log(`== ${n}\n${log.split('|').join('\n')}`)
   const files = walk(saved).map((p) => { const b = fs.readFileSync(p); return `${path.relative(saved, p)} (${b.length} bytes, ${b.subarray(0, 4).toString('latin1').replace(/[^ -~]/g, '.')})` })

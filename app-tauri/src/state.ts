@@ -11,7 +11,7 @@ import { palette, dataUrlFromBytes, rgbaToCanvas, canvasToDataUrl, canvasRgba, l
 import { findBoxes, recolorNumbers, renderNumbers, type NumberPart } from './compositor/numbers'
 import { atlasImage } from './compositor/atlases'
 
-export type View = 'teams' | 'editor' | 'bulk' | 'analyzer' | 'competitions' | 'scoreboards' | 'library' | 'settings'
+export type View = 'teams' | 'editor' | 'bulk' | 'analyzer' | 'competitions' | 'sb' | 'scoreboards' | 'library' | 'settings'
 
 interface State {
   settings: Settings | null

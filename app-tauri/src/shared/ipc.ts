@@ -129,6 +129,10 @@ export interface KcApi {
   sbSetUv(folder: string, rel: string, uv: number, rect: [number, number, number, number]): Promise<void>
   sbSetShape(folder: string, rel: string, index: number, vertices: [number, number][]): Promise<void>
   sbScene(folder: string, rel: string, scene: string, states: Record<string, string>, emblems: [number, number] | null, icons?: string[], noGuides?: boolean): Promise<SbSceneView>
+  sbExportImages(folder: string, rel: string, scenes: string[], dir: string): Promise<number>
+  sbImportImages(folder: string, dir: string): Promise<number>
+  sbImageUsage(folder: string, scenes: [string, string][]): Promise<SbImage[]>
+  sbAnim(folder: string, rel: string, scene: string, states: Record<string, string>, emblems: [number, number] | null, icons: string[] | undefined, target: string, from: string, max?: number): Promise<SbSceneView[]>
   compExport(): Promise<string | null>
   compImport(): Promise<string[] | null>
   readCompBadge(code: string): Promise<RgbaImage | null>
@@ -205,8 +209,9 @@ export interface SbUv { index: number; tex: number; x1: number; y1: number; x2: 
 export interface SbShape { index: number; name: string; vertices: [number, number][] }
 export interface SbScene { name: string; width: number; height: number }
 export interface SbInspect { textures: SbTex[]; uvs: SbUv[]; shapes: SbShape[]; scenes: SbScene[] }
-export interface SbStateGroup { target: string; labels: string[]; current: string }
+export interface SbStateGroup { target: string; labels: string[]; current: string; frames: number[]; count: number }
 export interface SbSlot { name: string; x: number; y: number }
 export interface SbBox { scene: string; name: string; x: number; y: number; w: number; h: number }
-export interface SbSceneView { boxes: SbBox[]; image: string; width: number; height: number; originX: number; originY: number; scale: number; missing: string[]; groups: SbStateGroup[]; slots: SbSlot[] }
+export interface SbSceneView { fps: number; boxes: SbBox[]; image: string; width: number; height: number; originX: number; originY: number; scale: number; missing: string[]; groups: SbStateGroup[]; slots: SbSlot[] }
+export interface SbImage { name: string; rel: string; tex: number; x: number; y: number; w: number; h: number }
 export interface SbColor { rgb: [number, number, number]; count: number }

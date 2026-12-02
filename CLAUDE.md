@@ -15,7 +15,7 @@ app-tauri/
   src/compositor/  gpu.ts, compose.ts, uv.ts, designs.ts, template.ts (2D = fonte)
   src/three/       KitViewer.tsx, comet.ts (3D só embrulha o 2D)
   src/model/       design.ts (KitDesign, migrações vN), templates.ts
-  src/ui/          Editor, Teams, Bulk, Analyzer, Library, Settings, common
+  src/ui/          Editor, Teams, Bulk, Analyzer, Library, Settings, sb/ (scoreboards novos), common
   src/i18n*.ts     tradução PT→EN/ES por correspondência exata
   scripts/         export_comet_glb.py (Blender → public/models)
   public/          modelos GLB, kit-template.png, logo
@@ -31,7 +31,7 @@ npx tauri build --no-bundle           # exe em src-tauri/target/release/
 npm run dist                          # sobe patch, compila, copia para dist-portable/
 npm run dist:same                     # igual, sem subir a versão
 ```
-UI automática (cenários prontos: `node scripts/ui-verify/run.mjs [tabs rows layers menus draw drag kitlab view2d prefs prefs3d stage files handles2d handles2d2 screens socks3d socksVisual analyzer bulk export selectors flyouts referee doctor competition cfgkeys] [--compare <pasta>] [--exe <build>]`, depois de `npm run dist:same`): `KC_SCRIPT=passos.json` (+ `KC_DATA=<pasta>`) corre passos `{wait, js, shot, quit}` e escreve `passos.json.log`; ganchos `window.__kc`, `window.__kcTest`, `window.__kcView`.
+UI automática (cenários prontos: `node scripts/ui-verify/run.mjs [tabs rows layers menus draw drag kitlab view2d prefs prefs3d stage files handles2d handles2d2 screens socks3d socksVisual analyzer bulk export selectors flyouts referee doctor competition cfgkeys sbnew] [--compare <pasta>] [--exe <build>]`, depois de `npm run dist:same`): `KC_SCRIPT=passos.json` (+ `KC_DATA=<pasta>`) corre passos `{wait, js, shot, quit}` e escreve `passos.json.log`; ganchos `window.__kc`, `window.__kcTest`, `window.__kcView`.
 
 ## Regras
 - **Estilo**: ficheiros de texto sem BOM (cuidado com `Set-Content -Encoding utf8` no PowerShell 5); textos novos na UI em português + entrada no `i18n-dict.ts`; mudar o formato de `KitDesign` = nova versão + `toVN`.

@@ -47,7 +47,7 @@ pub struct Scene {
 
 /// A group of states the game switches between: the instance name of a sprite and its frame labels.
 #[derive(Clone, Debug, serde::Serialize)]
-pub struct StateGroup { pub target: String, pub labels: Vec<String>, pub current: String }
+pub struct StateGroup { pub target: String, pub labels: Vec<String>, pub current: String, /** first frame of each label */ pub frames: Vec<usize>, /** frames of the timeline */ pub count: usize }
 
 #[derive(Default, Clone, Debug)]
 pub struct RenderCfg { /// instance name (without the `_N` suffix) -> label to show
@@ -67,7 +67,7 @@ pub struct Slot { pub name: String, pub x: f32, pub y: f32 }
 #[derive(Clone, Debug, serde::Serialize)]
 pub struct NamedBox { pub scene: String, pub name: String, pub x: f32, pub y: f32, pub w: f32, pub h: f32 }
 
-pub struct SceneRender { pub image: Rgba, pub boxes: Vec<NamedBox>, /// where the scene's (0,0) is inside the image, in image px
+pub struct SceneRender { pub fps: f32, pub image: Rgba, pub boxes: Vec<NamedBox>, /// where the scene's (0,0) is inside the image, in image px
     pub origin: (f32, f32), pub scale: f32, pub missing: Vec<String>, pub groups: Vec<StateGroup>, pub slots: Vec<Slot> }
 
 struct Place { f1: u32, depth: u16, src: Option<u16>, name: Option<u16>, mat: Mat, mult: Option<[f32; 4]> }
@@ -83,6 +83,8 @@ fn base_name(s: &str) -> String {
 }
 
 impl Scene {
+    /// Every image the scene can draw (in any frame or state), by UV name.
+    pub fn image_names(&self) -> Vec<String> { let mut v: Vec<String> = self.images.values().cloned().collect(); v.sort(); v.dedup(); v }
     pub fn parse(m: &[u8]) -> Result<Scene> {
         if m.get(..4) != Some(&MAGIC) { bail!("não é uma cena AP2"); }
         let flags = u32_(m, 12)?;
@@ -192,6 +194,8 @@ impl Scene {
         let n = blk.frames.len();
         if n == 0 { return 0; }
         if let Some(want) = name.and_then(|x| cfg.states.get(x)) {
+            // `#12`: that frame of the timeline (used to play an animation frame by frame)
+            if let Some(f) = want.strip_prefix('#').and_then(|x| x.parse::<usize>().ok()) { return f.min(n - 1); }
             if let Some((f, _)) = blk.labels.iter().find(|(_, l)| l == want) { return (*f).min(n - 1); }
         }
         if blk.labels.is_empty() { return n - 1; }
@@ -249,7 +253,7 @@ impl Scene {
         if let (Some(n), false) = (name, blk.labels.is_empty()) {
             if !groups.iter().any(|g| g.target == n) {
                 let label = blk.labels.iter().filter(|(f, _)| *f <= cur).last().map(|(_, l)| l.clone()).unwrap_or_default();
-                groups.push(StateGroup { target: n.to_string(), labels: blk.labels.iter().map(|(_, l)| l.clone()).collect(), current: label });
+                groups.push(StateGroup { target: n.to_string(), labels: blk.labels.iter().map(|(_, l)| l.clone()).collect(), current: label, frames: blk.labels.iter().map(|(f, _)| *f).collect(), count: blk.frames.len() });
             }
         }
         for (_, o) in self.display_list(blk, cur)? {
@@ -450,7 +454,7 @@ pub fn render_scenes(afp: &Afp, scenes: &[&Scene], cfg: &RenderCfg, extra: &[&Af
     let mut dup_parent = vec![false; insts.len()];
     for (i, (n, par)) in insts.iter().enumerate() { if let Some(p) = par { if insts[*p].0 == *n { dup_parent[*p] = true; let _ = i; } } }
     let boxes: Vec<NamedBox> = insts.iter().zip(&bbox).zip(&inst_scene).enumerate().filter(|(i, _)| !dup_parent[*i]).map(|(_, v)| v).filter_map(|(((n, _), b), &si)| b.map(|b| NamedBox { scene: scenes[si].name.clone(), name: n.clone(), x: b[0], y: b[1], w: b[2] - b[0], h: b[3] - b[1] })).filter(|b| b.w > 1.0 && b.h > 1.0).collect();
-    Ok(SceneRender { image: Rgba { width: cw as u32, height: ch as u32, data }, boxes, origin: (-x0 * scale, -y0 * scale), scale, missing, groups, slots })
+    Ok(SceneRender { fps: scene.fps, image: Rgba { width: cw as u32, height: ch as u32, data }, boxes, origin: (-x0 * scale, -y0 * scale), scale, missing, groups, slots })
 }
 
 impl Afp {

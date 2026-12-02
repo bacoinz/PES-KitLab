@@ -505,6 +505,25 @@ return 'pause screens '+btns.length+' first '+btns[0]+' | crest switch '+crest+'
   // Scoreboards tab, editing: copies ARG to KitCreator_uitest (the runner's caller deletes it afterwards), moves a plate, recolours it, edits a shape,
   // checks the game's own pack refuses writes, then looks for the editors in the UI. Nothing of the game's own packs changes.
   // "Cenários do jogo": every scenario and view draws its layers over the game screenshot; shots of the live game, the pause menu and the line-up
+  // New Scoreboards tab: group tree + pack grid, opens a pack in the scoreboard editor, steps through screens, switches the background
+  sbnew: () => [
+    step(`${OPEN}
+window.__kc.getState().setView('sb'); await W(2500); return 'groups '+document.querySelectorAll('.leagues .league').length+' cards '+document.querySelectorAll('.sb-card').length`, 500),
+    { shot: 'sb-browser.png' },
+    step(`document.querySelector('.sb-card .btn').click(); await until(()=>!!document.querySelector('.sb-sc-layer img')&&document.querySelector('.sb-sc-layer img').naturalWidth>0,60000); await W(800); return 'editor rows '+document.querySelectorAll('.lrow').length+' sub '+document.querySelectorAll('.in-group').length`, 500),
+    { shot: 'sb-editor.png' },
+    step(`const b=Array.from(document.querySelectorAll('.cat-tabs button')).find(x=>/Menu de pausa/.test(x.textContent)); b.click(); await W(2500); const f=Array.from(document.querySelectorAll('.lrow.fixed')).pop(); f.click(); await W(300); document.querySelector('.sb-bgsw').click(); await W(500); return 'pause layers '+document.querySelectorAll('.lrow').length+' bg '+document.querySelector('.sb-sc-stage').style.background`, 500),
+    { shot: 'sb-pause.png' },
+    // PNG round trip on a copy of the pack, and the unused-image list (the copy is removed by the caller)
+    step(`const cat=await window.kc.compList(); const src=cat.scoreboards.find(s=>s.folder==='WC')?.folder??cat.scoreboards[0].folder
+const dir=await window.kc.pickFolder('x'); const n=await window.kc.sbExportImages(src,'licence/game2dPes.bin',['game2d_score'],dir+'/score')
+let refused=''; try{ await window.kc.sbImportImages(src,dir+'/score') }catch(e){ refused='game pack refused' }
+const nf=await window.kc.sbMakeCopy(src,'uitest_sbnew'); const same=await window.kc.sbImportImages(nf,dir+'/score')
+const u=await window.kc.sbImageUsage(src,[['licence/game2dPes.bin','game2d_score'],['licence/game2dPes.bin','game2d_card']])
+return 'exported '+n+' | '+refused+' | unchanged import wrote '+same+' | unused '+u.length+' | copy '+nf`, 500),
+    step(`return 'errors '+JSON.stringify(window.__errs)`),
+    { quit: true }
+  ],
   scoreboardScenarios: () => [
     step(`${OPEN}
 window.__kc.getState().setView('scoreboards'); await W(2500)

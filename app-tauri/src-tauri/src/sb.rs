@@ -6,7 +6,7 @@ use std::sync::Arc;
 use crate::game::ap2::{render_scenes, NamedBox, RenderCfg, Scene, Slot, StateGroup};
 use crate::store::{b64, encode_png, Store};
 use anyhow::{anyhow, bail, Result};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::fs;
 use std::path::{Component, Path, PathBuf};
@@ -47,9 +47,15 @@ pub struct SbInspect { pub textures: Vec<SbTex>, pub uvs: Vec<SbUv>, pub shapes:
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SbScene { pub name: String, pub width: i32, pub height: i32 }
+/// An image of a pack: its UV name and the rectangle it takes in a texture of a file (rel to common/menu).
+#[derive(Serialize, Deserialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct SbImage { pub name: String, pub rel: String, pub tex: usize, pub x: u32, pub y: u32, pub w: u32, pub h: u32 }
+fn file_stem(n: &str) -> String { n.chars().map(|c| if c.is_ascii_alphanumeric() || c == '-' || c == '_' { c } else { '_' }).collect() }
+
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-pub struct SbSceneView { pub image: String, pub width: u32, pub height: u32, pub origin_x: f32, pub origin_y: f32, pub scale: f32,
+pub struct SbSceneView { pub fps: f32, pub image: String, pub width: u32, pub height: u32, pub origin_x: f32, pub origin_y: f32, pub scale: f32,
     pub missing: Vec<String>, pub groups: Vec<StateGroup>, pub slots: Vec<Slot>, pub boxes: Vec<NamedBox> }
 
 /// `a\b` or `a/b` under `base`, refusing anything that could leave it.
@@ -246,8 +252,153 @@ impl Store {
         }
         let r = render_scenes(&afp, &sel, &cfg, &refs)?;
         let png = encode_png(&r.image.data, r.image.width, r.image.height)?;
-        Ok(SbSceneView { image: format!("data:image/png;base64,{}", b64(&png)), width: r.image.width, height: r.image.height, origin_x: r.origin.0, origin_y: r.origin.1, scale: r.scale,
+        Ok(SbSceneView { fps: r.fps, image: format!("data:image/png;base64,{}", b64(&png)), width: r.image.width, height: r.image.height, origin_x: r.origin.0, origin_y: r.origin.1, scale: r.scale,
                          missing: r.missing, groups: r.groups, slots: r.slots, boxes: r.boxes })
+    }
+
+    /// The frames of an animation of one state group (`target`) of a scene, from the first frame of label `from` to the frame before
+    /// the next label (or the end), at most `max` of them evenly spread; positions and size are the same in every frame.
+    pub fn sb_anim(&self, folder: &str, rel: &str, scene: &str, states: HashMap<String, String>, emblems: Option<(u32, u32)>, icons: Option<Vec<String>>, target: &str, from: &str, max: usize) -> Result<Vec<SbSceneView>> {
+        let first = self.sb_scene(folder, rel, scene, states.clone(), emblems, icons.clone(), Some(true))?;
+        let g = first.groups.iter().find(|g| g.target == target).ok_or_else(|| anyhow!("grupo {target} não existe"))?;
+        let k = g.labels.iter().position(|l| l == from).ok_or_else(|| anyhow!("estado {from} não existe"))?;
+        let (a, b) = (g.frames[k], g.frames.iter().copied().filter(|f| *f > g.frames[k]).min().map_or(g.count, |f| f).saturating_sub(1).max(g.frames[k]));
+        let n = (b - a + 1).min(max.max(1));
+        let mut out = vec![];
+        for i in 0..n {
+            let f = if n == 1 { a } else { a + (b - a) * i / (n - 1) };
+            let mut st = states.clone();
+            st.insert(target.to_string(), format!("#{f}"));
+            out.push(self.sb_scene(folder, rel, scene, st, emblems, icons.clone(), Some(true))?);
+        }
+        Ok(out)
+    }
+
+    /// The other files of the pack (and of the base pack, for a variant) that share images with `path`, in the order the renderer looks them up.
+    fn sb_others(&self, folder: &str, path: &Path) -> Result<Vec<(PathBuf, Afp)>> {
+        let menu = self.sb_pack_dir(folder)?.join("common").join("menu");
+        let mut files = vec![];
+        walk_bins(&menu, &menu, &mut files);
+        if let Some((base, _)) = folder.split_once('/') {
+            if let Ok(bm) = self.sb_pack_dir(base).map(|d| d.join("common").join("menu")) {
+                let mut bf = vec![];
+                walk_bins(&bm, &bm, &mut bf);
+                files.extend(bf.into_iter().filter(|p| !menu.join(p.strip_prefix(&bm).unwrap_or(p)).exists()));
+            }
+        }
+        Ok(files.into_iter().filter(|p| p != path).filter_map(|p| fs::read(&p).ok().and_then(|b| Afp::parse(&b).ok()).filter(|a| a.texture_count() > 0).map(|a| (p, a))).collect())
+    }
+
+    /// The images the given scenes of a file can draw, each resolved to its place in a texture (own file first, then the others: as the renderer does).
+    fn sb_scene_images(&self, folder: &str, rel: &str, scenes: &[String]) -> Result<Vec<SbImage>> {
+        let menu = self.sb_pack_dir(folder)?.join("common").join("menu");
+        let (path, afp) = self.sb_afp(folder, rel)?;
+        let others = self.sb_others(folder, &path)?;
+        let all = afp.scenes()?;
+        let mut names: Vec<String> = vec![];
+        for n in scenes.iter().flat_map(|s| s.split('+')) {
+            if let Some(sc) = all.iter().find(|x| x.name == n) { names.extend(sc.image_names()); }
+        }
+        names.sort(); names.dedup();
+        let norm = |s: &str| s.replace('-', "_");
+        let mut found: HashMap<String, SbImage> = HashMap::new();
+        let mut look = |p: &Path, a: &Afp| {
+            let r = p.strip_prefix(&menu).map(|r| r.to_string_lossy().replace('\\', "/")).unwrap_or_else(|_| p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default());
+            for u in a.uvs().unwrap_or_default() {
+                if let Some(n) = u.name {
+                    let k = norm(&n);
+                    found.entry(k).or_insert(SbImage { name: n, rel: r.clone(), tex: u.tex as usize, x: u.x1.round() as u32, y: u.y1.round() as u32, w: (u.x2 - u.x1).round().max(0.0) as u32, h: (u.y2 - u.y1).round().max(0.0) as u32 });
+                }
+            }
+        };
+        look(&path, &afp);
+        for (p, a) in &others { look(p, a); }
+        Ok(names.iter().filter_map(|n| found.get(&norm(n)).cloned()).filter(|i| i.w > 0 && i.h > 0).collect())
+    }
+
+    /// Writes every image of the scenes as a loose PNG (the exact crop of its texture) plus `manifest.json`, to edit them elsewhere.
+    pub fn sb_export_images(&self, folder: &str, rel: &str, scenes: &[String], dir: &Path) -> Result<usize> {
+        let menu = self.sb_pack_dir(folder)?.join("common").join("menu");
+        let base_menu = self.sb_pack_dir(folder.split('/').next().unwrap_or(folder)).map(|d| d.join("common").join("menu")).unwrap_or_else(|_| menu.clone());
+        let imgs = self.sb_scene_images(folder, rel, scenes)?;
+        fs::create_dir_all(dir)?;
+        let mut cache: HashMap<(String, usize), Rgba> = HashMap::new();
+        let mut done = vec![];
+        for im in &imgs {
+            if !cache.contains_key(&(im.rel.clone(), im.tex)) {
+                let (own, from_base) = (safe_join(&menu, &im.rel)?, safe_join(&base_menu, &im.rel)?);
+                let Ok(bytes) = fs::read(own).or_else(|_| fs::read(from_base)) else { continue };
+                let Ok(a) = Afp::parse(&bytes) else { continue };
+                let Ok(t) = a.decode_texture(im.tex) else { continue };
+                cache.insert((im.rel.clone(), im.tex), t);
+            }
+            let t = &cache[&(im.rel.clone(), im.tex)];
+            if im.x + im.w > t.width || im.y + im.h > t.height { continue; }
+            let mut buf = Vec::with_capacity((im.w * im.h * 4) as usize);
+            for y in im.y..im.y + im.h { let o = ((y * t.width + im.x) * 4) as usize; buf.extend_from_slice(&t.data[o..o + (im.w * 4) as usize]); }
+            fs::write(dir.join(format!("{}.png", file_stem(&im.name))), encode_png(&buf, im.w, im.h)?)?;
+            done.push(im.clone());
+        }
+        fs::write(dir.join("manifest.json"), serde_json::to_vec_pretty(&done)?)?;
+        Ok(done.len())
+    }
+
+    /// Pastes the PNGs of a folder written by `sb_export_images` back into the textures of an own pack; unchanged images are skipped.
+    pub fn sb_import_images(&self, folder: &str, dir: &Path) -> Result<usize> {
+        if !folder.starts_with(OWN_PREFIX) { bail!("só os packs criados pela app (KitCreator_…) se podem alterar; cria uma cópia primeiro"); }
+        let list: Vec<SbImage> = serde_json::from_slice(&fs::read(dir.join("manifest.json")).map_err(|_| anyhow!("a pasta não tem manifest.json (exporta primeiro as imagens da camada)"))?)?;
+        let menu = self.sb_pack_dir(folder)?.join("common").join("menu");
+        let mut files: HashMap<String, Afp> = HashMap::new();
+        let mut changed = 0;
+        for im in &list {
+            let png = dir.join(format!("{}.png", file_stem(&im.name)));
+            if !png.exists() { continue; }
+            let new = image::open(&png)?.to_rgba8();
+            if (new.width(), new.height()) != (im.w, im.h) { bail!("{}: a imagem tem de ter {}×{} px (tem {}×{})", im.name, im.w, im.h, new.width(), new.height()); }
+            if !files.contains_key(&im.rel) { files.insert(im.rel.clone(), Afp::parse(&fs::read(safe_join(&menu, &im.rel)?).map_err(|_| anyhow!("{} não existe no pack (a imagem vem do pack base?)", im.rel))?)?); }
+            let a = files.get_mut(&im.rel).unwrap();
+            let mut t = a.decode_texture(im.tex)?;
+            if im.x + im.w > t.width || im.y + im.h > t.height { continue; }
+            let mut same = true;
+            for (row, src) in new.as_raw().chunks_exact((im.w * 4) as usize).enumerate() {
+                let o = (((im.y + row as u32) * t.width + im.x) * 4) as usize;
+                if t.data[o..o + src.len()] != *src { same = false; t.data[o..o + src.len()].copy_from_slice(src); }
+            }
+            if same { continue; }
+            a.replace_texture(im.tex, &t.data)?;
+            changed += 1;
+        }
+        for (rel, a) in &files {
+            let f = safe_join(&menu, rel)?;
+            let tmp = f.with_extension("bin.tmp");
+            fs::write(&tmp, a.to_file()?)?;
+            fs::rename(&tmp, &f)?;
+        }
+        Ok(changed)
+    }
+
+    /// Images of the pack (every named UV of every file) that none of the given scenes can draw.
+    pub fn sb_image_usage(&self, folder: &str, scenes: &[(String, String)]) -> Result<Vec<SbImage>> {
+        let menu = self.sb_pack_dir(folder)?.join("common").join("menu");
+        let mut files = vec![];
+        walk_bins(&menu, &menu, &mut files);
+        let mut used: std::collections::HashSet<String> = Default::default();
+        let mut by_file: HashMap<String, Vec<String>> = HashMap::new();
+        for (rel, sc) in scenes { by_file.entry(rel.clone()).or_default().push(sc.clone()); }
+        for (rel, list) in &by_file {
+            let Ok((_, a)) = self.sb_afp(folder, rel) else { continue };
+            let all = a.scenes()?;
+            for n in list.iter().flat_map(|s| s.split('+')) { if let Some(sc) = all.iter().find(|x| x.name == n) { used.extend(sc.image_names().into_iter().map(|n| n.replace('-', "_"))); } }
+        }
+        let mut out = vec![];
+        for p in files {
+            let Ok(a) = fs::read(&p).map_err(anyhow::Error::from).and_then(|b| Afp::parse(&b)) else { continue };
+            let rel = p.strip_prefix(&menu).map(|r| r.to_string_lossy().replace('\\', "/")).unwrap_or_default();
+            for u in a.uvs().unwrap_or_default() {
+                if let Some(n) = u.name { if !used.contains(&n.replace('-', "_")) { out.push(SbImage { name: n, rel: rel.clone(), tex: u.tex as usize, x: u.x1.round() as u32, y: u.y1.round() as u32, w: (u.x2 - u.x1).round().max(0.0) as u32, h: (u.y2 - u.y1).round().max(0.0) as u32 }); } }
+            }
+        }
+        Ok(out)
     }
 
     /// A neutral head-and-shoulders silhouette on a rounded square, for the slots of player photos.
