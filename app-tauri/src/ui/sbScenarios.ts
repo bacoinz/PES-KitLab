@@ -76,6 +76,9 @@ const pausePage = (scene: string, label: string, dx0 = 0): ScLayer[] => [
   },
 ]
 
+const EXTRA_NOTE = 'Ecrãs sem imagem do jogo própria: a posição é aproximada. Experimenta os estados de cada subcamada.'
+const extra = (id: string, label: string, scene: string, x: number, y: number, file: string = G2D): ScLayer => ({ id, label, file, scene, x, y, pick: '*' })
+
 export const SCENARIOS: Scenario[] = [
   {
     id: 'game', name: 'Jogo',
@@ -138,6 +141,38 @@ export const SCENARIOS: Scenario[] = [
           },
         ],
       },
+    ],
+  },
+  {
+    // scenes with no screenshot of their own: the game-plan one is the backdrop and the positions are approximate
+    id: 'extras', name: 'Extras em jogo',
+    views: [
+      { id: 'msg', name: 'Mensagens e avisos', shot: shot('game-plan'), note: EXTRA_NOTE, layers: [
+        extra('speed', 'Velocidade do jogo', 'game2d_gameSpeed', 60, 220),
+        extra('inchat', 'Chat em jogo', 'game2d_inplayChat', 60, 380),
+        extra('chat', 'Chat', 'game2d_chat', 60, 560),
+        extra('msg', 'Mensagem (táticas)', 'game2d_message', 610, 140),
+        extra('pause', 'Aviso de pausa', 'game2d_pause', 810, 500),
+        extra('coop', 'Nome do jogador (cooperativo)', 'game2d_namePlateCoop', 845, 880),
+      ] },
+      { id: 'plan', name: 'Táticas e bolas paradas', shot: shot('game-plan'), note: EXTRA_NOTE, layers: [
+        extra('planL', 'Plano de jogo (esquerda)', 'game2d_planLeft', 101, 780),
+        extra('planR', 'Plano de jogo (direita)', 'game2d_planRight', 1730, 780),
+        extra('setplay', 'Bolas paradas', 'game2d_setPlayDisplay', 1420, 250),
+        extra('pstats', 'Estatísticas do jogador', 'game2d_playerStats', 135, 330),
+        extra('kicker', 'Escolher marcador', 'game2d_kickerSelect', 630, 230),
+      ] },
+      { id: 'subs', name: 'Substituições', shot: shot('game-plan'), note: EXTRA_NOTE, layers: [
+        { ...extra('quickL', 'Substituição rápida (esquerda)', 'game2d_quickMemberChangeLeft', 60, 500), states: { window: 'selectInPlayer', p_footer: 'selectInPlayer' } },
+        { ...extra('quickR', 'Substituição rápida (direita)', 'game2d_quickMemberChangeRight', 1480, 500), states: { window: 'selectInPlayer', p_footer: 'selectInPlayer' } },
+        extra('subBig', 'Substituição (grande)', 'game2d_memberChangeDemo', 445, 860, PES),
+      ] },
+      { id: 'intro', name: 'Apresentação', shot: shot('game-plan'), note: EXTRA_NOTE, layers: [
+        extra('title', 'Apresentação do jogo', 'game2d_demoTitle', 793, 480, PES),
+        extra('player', 'Ficha do jogador', 'game2d_player', 561, 780, PES),
+      ] },
+      { id: 'sel3', name: 'Botões do menu (3)', shot: shot('pause-stats'), note: EXTRA_NOTE, layers: [extra('sel3', 'Botões do menu', 'pauseMenuSelect3', 0, 0, PAUSE)] },
+      { id: 'pkEng', name: 'Penáltis (Inglaterra)', shot: shot('penalties'), note: 'Só existe nos packs que trazem o marcador de penáltis inglês.', layers: [extra('pkEng', 'Marcador de penáltis', 'game2d_pkScore', 25, 830, 'licence/game2dEnglandPk.bin')] },
     ],
   },
 ]

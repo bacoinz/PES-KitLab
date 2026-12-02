@@ -4,6 +4,7 @@ All notable changes to PES KitLab. Newest first. Format based on [Keep a Changel
 
 ## [Unreleased]
 ### Added
+- **In-game extras** screen in the Scoreboards editor (and in the old tab's game scenarios): messages and notices (game speed, chat, tactic message, pause notice, co-op name plate), game plan and set pieces, quick and large substitutions, match introduction and player card, the three-button menu, and the English penalty scoreboard. There are no game screenshots for these, so their positions are approximate; the quick substitution and taker selection screens are mostly guides, because the game fills them in code.
 - **New Scoreboards tab** (the previous one is now **Scoreboards (old)**): same layout as the Kits tab, with a tree of groups (My packs, International national teams, International clubs, countries with flags) and a grid of scoreboard packs. **Edit** opens an editor laid out like the kit editor: the game screens are tabs, every screen element is a layer with its sub-layers (cards, stoppage time, aggregate score, TV logo…) and the **Background** can be the game image or a solid colour.
 - **Scoreboard animations**: switching a layer or sub-layer on or off plays the entrance or exit animation of the game, where the scene has one.
 - **Layer images as PNGs**: **Download PNGs…** saves every pack image a layer can draw as a loose PNG (plus `manifest.json`), **Import PNGs…** puts the edited ones back (same size). The game's packs are never written: the first import makes your own copy (`KitCreator_<name>`).

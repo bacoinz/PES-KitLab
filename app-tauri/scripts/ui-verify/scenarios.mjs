@@ -514,6 +514,19 @@ window.__kc.getState().setView('sb'); await W(2500); return 'groups '+document.q
     { shot: 'sb-editor.png' },
     step(`const b=Array.from(document.querySelectorAll('.cat-tabs button')).find(x=>/Menu de pausa/.test(x.textContent)); b.click(); await W(2500); const f=Array.from(document.querySelectorAll('.lrow.fixed')).pop(); f.click(); await W(300); document.querySelector('.sb-bgsw').click(); await W(500); return 'pause layers '+document.querySelectorAll('.lrow').length+' bg '+document.querySelector('.sb-sc-stage').style.background`, 500),
     { shot: 'sb-pause.png' },
+    step(`const tab=Array.from(document.querySelectorAll('.cat-tabs button')).find(x=>/Extras/.test(x.textContent)); tab.click(); window.__sbx=0; await W(300); return 'extras views '+document.querySelectorAll('.panel-head .slot-tab').length`, 300),
+    step(`const t=document.querySelectorAll('.panel-head .slot-tab')[0]; t.click(); await W(9000); return t.textContent+': layers '+document.querySelectorAll('.lrows > .lrow-wrap').length+' drawn '+document.querySelectorAll('.sb-sc-layer').length+' missing ['+(Array.from(document.querySelectorAll('.stage-bar .muted')).map(x=>x.textContent).find(x=>/existe/.test(x))||'')+']'`, 300),
+    { shot: 'sb-extras0.png' },
+    step(`const t=document.querySelectorAll('.panel-head .slot-tab')[1]; t.click(); await W(9000); return t.textContent+': layers '+document.querySelectorAll('.lrows > .lrow-wrap').length+' drawn '+document.querySelectorAll('.sb-sc-layer').length+' missing ['+(Array.from(document.querySelectorAll('.stage-bar .muted')).map(x=>x.textContent).find(x=>/existe/.test(x))||'')+']'`, 300),
+    { shot: 'sb-extras1.png' },
+    step(`const t=document.querySelectorAll('.panel-head .slot-tab')[2]; t.click(); await W(9000); return t.textContent+': layers '+document.querySelectorAll('.lrows > .lrow-wrap').length+' drawn '+document.querySelectorAll('.sb-sc-layer').length+' missing ['+(Array.from(document.querySelectorAll('.stage-bar .muted')).map(x=>x.textContent).find(x=>/existe/.test(x))||'')+']'`, 300),
+    { shot: 'sb-extras2.png' },
+    step(`const t=document.querySelectorAll('.panel-head .slot-tab')[3]; t.click(); await W(9000); return t.textContent+': layers '+document.querySelectorAll('.lrows > .lrow-wrap').length+' drawn '+document.querySelectorAll('.sb-sc-layer').length+' missing ['+(Array.from(document.querySelectorAll('.stage-bar .muted')).map(x=>x.textContent).find(x=>/existe/.test(x))||'')+']'`, 300),
+    { shot: 'sb-extras3.png' },
+    step(`const t=document.querySelectorAll('.panel-head .slot-tab')[4]; t.click(); await W(9000); return t.textContent+': layers '+document.querySelectorAll('.lrows > .lrow-wrap').length+' drawn '+document.querySelectorAll('.sb-sc-layer').length+' missing ['+(Array.from(document.querySelectorAll('.stage-bar .muted')).map(x=>x.textContent).find(x=>/existe/.test(x))||'')+']'`, 300),
+    { shot: 'sb-extras4.png' },
+    step(`const t=document.querySelectorAll('.panel-head .slot-tab')[5]; t.click(); await W(9000); return t.textContent+': layers '+document.querySelectorAll('.lrows > .lrow-wrap').length+' drawn '+document.querySelectorAll('.sb-sc-layer').length+' missing ['+(Array.from(document.querySelectorAll('.stage-bar .muted')).map(x=>x.textContent).find(x=>/existe/.test(x))||'')+']'`, 300),
+    { shot: 'sb-extras5.png' },
     // PNG round trip on a copy of the pack, and the unused-image list (the copy is removed by the caller)
     step(`const cat=await window.kc.compList(); const src=cat.scoreboards.find(s=>s.folder==='WC')?.folder??cat.scoreboards[0].folder
 const dir=await window.kc.pickFolder('x'); const n=await window.kc.sbExportImages(src,'licence/game2dPes.bin',['game2d_score'],dir+'/score')
