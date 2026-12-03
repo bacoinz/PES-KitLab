@@ -3,6 +3,15 @@
 All notable changes to PES KitLab. Newest first. Format based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
+### Changed
+- **Scoreboards editor, live screen**: everything of the scoreboard now sits inside a collapsible **Scoreboard** layer: panel, clock, stoppage time, aggregate score, cards (home / away), competition emblem, TV logo and the card, goal, substitution and stats notices. Player plates and tactics are folders with **Left** and **Right**.
+- Switching a layer or sub-layer plays the game's own animation by itself; the animation lists are gone (only digit counts, card counts and variants keep a list).
+- New default background **Game without HUD**: the old capture had the scoreboard, TV logo, plates and radar painted into it, so switching them off seemed to do nothing. The original capture is still available.
+- The scoreboard is drawn opaque (not in the game's see-through mode), with a sample clock (two digits of minutes by default) and dark scores.
+### Fixed
+- Card, goal, substitution and stats notices never appeared (drawn outside the preview area).
+- The screen jumped and flickered when switching layers; changes start sooner (the pack is read once and animation frames are drawn in parallel).
+- TV logo and panel can be switched off separately, including packs that paint the logo into the panel image. A competition emblem painted into the panel image can only be removed by editing that PNG.
 ### Added
 - **In-game extras** screen in the Scoreboards editor (and in the old tab's game scenarios): messages and notices (game speed, chat, tactic message, pause notice, co-op name plate), game plan and set pieces, quick and large substitutions, match introduction and player card, the three-button menu, and the English penalty scoreboard. There are no game screenshots for these, so their positions are approximate; the quick substitution and taker selection screens are mostly guides, because the game fills them in code.
 - **New Scoreboards tab** (the previous one is now **Scoreboards (old)**): same layout as the Kits tab, with a tree of groups (My packs, International national teams, International clubs, countries with flags) and a grid of scoreboard packs. **Edit** opens an editor laid out like the kit editor: the game screens are tabs, every screen element is a layer with its sub-layers (cards, stoppage time, aggregate score, TV logo…) and the **Background** can be the game image or a solid colour.

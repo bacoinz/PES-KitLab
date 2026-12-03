@@ -4,7 +4,9 @@
 //! shapes are `GE2D` vertex lists. Everything inside the AFP is big-endian; the part table is little-endian.
 use anyhow::{anyhow, bail, Result};
 use flate2::{read::ZlibDecoder, write::ZlibEncoder, Compression};
+use std::collections::HashMap;
 use std::io::{Read, Write};
+use std::sync::{Arc, Mutex};
 
 pub const FMT_ARGB: u32 = 0x1122_1015;
 pub const FMT_A8: u32 = 0x1122_101a;
@@ -217,6 +219,8 @@ pub struct Afp {
     pub(crate) apk: usize,
     part: usize,
     pub(crate) h: [u32; 23],
+    /// textures already decoded (the previews draw the same file again and again)
+    cache: Mutex<HashMap<usize, Option<Arc<Rgba>>>>,
 }
 
 impl Afp {
@@ -239,7 +243,7 @@ impl Afp {
         let (part, apk) = found.ok_or_else(|| anyhow!("sem AFP (TXP2)"))?;
         let mut h = [0u32; 23];
         for (k, w) in h.iter_mut().enumerate() { *w = be32(&raw, apk + 16 + 4 * k)?; }
-        Ok(Afp { wes, raw, apk, part, h })
+        Ok(Afp { wes, raw, apk, part, h, cache: Default::default() })
     }
 
     /// The file as the game reads it (WESYS-wrapped when the source was).
@@ -320,7 +324,12 @@ impl Afp {
 
     /// Replaces the pixels of an ARGB or A8 texture (same size; RGBA in). An A8 mask takes the alpha of the image, or its brightness when the
     /// image is fully opaque. The blob is recompressed and every offset after it is shifted.
+    pub fn texture_cached(&self, i: usize) -> Option<Arc<Rgba>> {
+        self.cache.lock().unwrap_or_else(|e| e.into_inner()).entry(i).or_insert_with(|| self.decode_texture(i).ok().map(Arc::new)).clone()
+    }
+
     pub fn replace_texture(&mut self, i: usize, rgba: &[u8]) -> Result<()> {
+        self.cache.get_mut().unwrap_or_else(|e| e.into_inner()).clear();
         let mut raw = self.tex_raw(i, None)?;
         let (w, h, fmt) = (be16(&raw, 0x10)? as usize, be16(&raw, 0x12)? as usize, be32(&raw, 0x14)?);
         if fmt != FMT_ARGB && fmt != FMT_A8 { bail!("só texturas ARGB e A8 podem ser substituídas"); }

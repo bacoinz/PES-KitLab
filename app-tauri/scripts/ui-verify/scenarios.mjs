@@ -510,7 +510,13 @@ return 'pause screens '+btns.length+' first '+btns[0]+' | crest switch '+crest+'
     step(`${OPEN}
 window.__kc.getState().setView('sb'); await W(2500); return 'groups '+document.querySelectorAll('.leagues .league').length+' cards '+document.querySelectorAll('.sb-card').length`, 500),
     { shot: 'sb-browser.png' },
-    step(`document.querySelector('.sb-card .btn').click(); await until(()=>!!document.querySelector('.sb-sc-layer img')&&document.querySelector('.sb-sc-layer img').naturalWidth>0,60000); await W(800); return 'editor rows '+document.querySelectorAll('.lrow').length+' sub '+document.querySelectorAll('.in-group').length`, 500),
+    step(`document.querySelector('.sb-card .btn').click(); await until(()=>!!document.querySelector('.sb-sc-layer img')&&document.querySelector('.sb-sc-layer img').naturalWidth>0,60000); await W(800); const names=()=>Array.from(document.querySelectorAll('.lrows .lr-name')).map(x=>x.textContent); return 'editor rows '+names().join(', ')`, 500),
+    // switching: a part of the scoreboard, a notice inside it, then the whole scoreboard (everything inside leaves with it)
+    step(`const eye=(t)=>Array.from(document.querySelectorAll('.lrows .lrow')).find(x=>x.querySelector('.lr-name').textContent===t).querySelector('.lr-eye').click()
+const pic=()=>document.querySelector('.sb-sc-layer[title="Marcador"] img')?.src
+const a=pic(); eye('Logo da TV'); await W(1500); const logo=pic()!==a; eye('Estatísticas'); await W(2500); const st=!!document.querySelector('.sb-sc-layer[title="Estatísticas"] img')
+eye('Marcador'); await W(2500); const gone=!pic()&&!document.querySelector('.sb-sc-layer[title="Estatísticas"]'); eye('Marcador'); await W(2500)
+return 'logo changes '+logo+' | stats drawn '+st+' | scoreboard off takes notices '+gone+' | back '+(!!pic())`, 500),
     { shot: 'sb-editor.png' },
     step(`const b=Array.from(document.querySelectorAll('.cat-tabs button')).find(x=>/Menu de pausa/.test(x.textContent)); b.click(); await W(2500); const f=Array.from(document.querySelectorAll('.lrow.fixed')).pop(); f.click(); await W(300); document.querySelector('.sb-bgsw').click(); await W(500); return 'pause layers '+document.querySelectorAll('.lrow').length+' bg '+document.querySelector('.sb-sc-stage').style.background`, 500),
     { shot: 'sb-pause.png' },

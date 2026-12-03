@@ -856,12 +856,12 @@ async fn sb_image_usage(app: AppHandle, folder: String, scenes: Vec<(String, Str
 }
 #[tauri::command]
 #[allow(clippy::too_many_arguments)]
-async fn sb_anim(app: AppHandle, folder: String, rel: String, scene: String, states: BTreeMap<String, String>, emblems: Option<(u32, u32)>, icons: Option<Vec<String>>, target: String, from: String, max: Option<usize>) -> R<Vec<sb::SbSceneView>> {
-    blocking(move || app.state::<AppState>().store()?.sb_anim(&folder, &rel, &scene, states.into_iter().collect(), emblems, icons, &target, &from, max.unwrap_or(14)).map_err(e2s)).await
+async fn sb_anim(app: AppHandle, folder: String, rel: String, scene: String, states: BTreeMap<String, String>, emblems: Option<(u32, u32)>, icons: Option<Vec<String>>, target: String, from: String, max: Option<usize>, hidden: Option<Vec<String>>) -> R<Vec<sb::SbSceneView>> {
+    blocking(move || app.state::<AppState>().store()?.sb_anim(&folder, &rel, &scene, states.into_iter().collect(), emblems, icons, &target, &from, max.unwrap_or(14), hidden).map_err(e2s)).await
 }
 #[tauri::command]
-async fn sb_scene(app: AppHandle, folder: String, rel: String, scene: String, states: BTreeMap<String, String>, emblems: Option<(u32, u32)>, icons: Option<Vec<String>>, no_guides: Option<bool>) -> R<sb::SbSceneView> {
-    blocking(move || app.state::<AppState>().store()?.sb_scene(&folder, &rel, &scene, states.into_iter().collect(), emblems, icons, no_guides).map_err(e2s)).await
+async fn sb_scene(app: AppHandle, folder: String, rel: String, scene: String, states: BTreeMap<String, String>, emblems: Option<(u32, u32)>, icons: Option<Vec<String>>, no_guides: Option<bool>, hidden: Option<Vec<String>>) -> R<sb::SbSceneView> {
+    blocking(move || app.state::<AppState>().store()?.sb_scene(&folder, &rel, &scene, states.into_iter().collect(), emblems, icons, no_guides, hidden).map_err(e2s)).await
 }
 #[tauri::command]
 async fn sb_plate_colors(app: AppHandle, folder: String, rel: String, uv: usize) -> R<Vec<sb::SbColor>> {

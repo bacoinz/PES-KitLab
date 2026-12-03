@@ -2,7 +2,7 @@
 //! textures and replaces them in the app's own copies (`content\scoreboards\KitCreator_*`). The game's packs are never written.
 use crate::game::afp::{Afp, Rgba, FMT_A8, FMT_ARGB};
 use crate::game::sidermaps as sm;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use crate::game::ap2::{render_scenes, NamedBox, RenderCfg, Scene, Slot, StateGroup};
 use crate::store::{b64, encode_png, Store};
 use anyhow::{anyhow, bail, Result};
@@ -57,6 +57,8 @@ fn file_stem(n: &str) -> String { n.chars().map(|c| if c.is_ascii_alphanumeric()
 #[serde(rename_all = "camelCase")]
 pub struct SbSceneView { pub fps: f32, pub image: String, pub width: u32, pub height: u32, pub origin_x: f32, pub origin_y: f32, pub scale: f32,
     pub missing: Vec<String>, pub groups: Vec<StateGroup>, pub slots: Vec<Slot>, pub boxes: Vec<NamedBox> }
+
+struct PackCtx { menu: PathBuf, afp: Afp, others: Vec<Afp> }
 
 /// `a\b` or `a/b` under `base`, refusing anything that could leave it.
 fn safe_join(base: &Path, rel: &str) -> Result<PathBuf> {
@@ -209,10 +211,16 @@ impl Store {
         Ok(format!("data:image/png;base64,{}", b64(&encode_png(img.as_raw(), img.width(), img.height())?)))
     }
 
-    /// A scene (one screen element) drawn from the pack, in the given states (instance name -> frame label).
-    pub fn sb_scene(&self, folder: &str, rel: &str, scene: &str, states: HashMap<String, String>, emblems: Option<(u32, u32)>, icons: Option<Vec<String>>, no_guides: Option<bool>) -> Result<SbSceneView> {
+    /// A scene (one screen element) drawn from the pack, in the given states (instance name -> frame label), without the `hidden` parts.
+    pub fn sb_scene(&self, folder: &str, rel: &str, scene: &str, states: HashMap<String, String>, emblems: Option<(u32, u32)>, icons: Option<Vec<String>>, no_guides: Option<bool>, hidden: Option<Vec<String>>) -> Result<SbSceneView> {
+        self.sb_render(&*self.sb_ctx(folder, rel)?, scene, states, emblems, &icons, no_guides, &hidden)
+    }
+
+    /// The parsed file and the other files of its pack, kept while none of them changes on disk (the last few files asked for).
+    fn sb_ctx(&self, folder: &str, rel: &str) -> Result<Arc<PackCtx>> {
+        static CACHE: Mutex<Vec<(String, Arc<PackCtx>)>> = Mutex::new(Vec::new());
         let menu = self.sb_pack_dir(folder)?.join("common").join("menu");
-        let (path, afp) = self.sb_afp(folder, rel)?;
+        let path = safe_join(&menu, rel)?;
         // the other files of the pack share their images (logos, pieces named cmn*, hudTexPes_*...)
         let mut files = vec![];
         walk_bins(&menu, &menu, &mut files);
@@ -224,22 +232,46 @@ impl Store {
                 files.extend(bf.into_iter().filter(|p| !menu.join(p.strip_prefix(&bm).unwrap_or(p)).exists()));
             }
         }
+        let mut key = path.display().to_string();
+        for f in &files { if let Ok(m) = fs::metadata(f) { key.push_str(&format!("|{}:{}:{:?}", f.display(), m.len(), m.modified().ok())); } }
+        // the lock is held while reading: the layers of a screen ask for the same file at once
+        let mut cache = CACHE.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some((_, c)) = cache.iter().find(|(k, _)| *k == key) { return Ok(c.clone()); }
+        let (path, afp) = self.sb_afp(folder, rel)?;
         let others: Vec<Afp> = files.iter().filter(|p| **p != path).filter_map(|p| fs::read(p).ok().and_then(|b| Afp::parse(&b).ok())).filter(|a| a.texture_count() > 0).collect();
-        let refs: Vec<&Afp> = others.iter().collect();
+        let c = Arc::new(PackCtx { menu, afp, others });
+        if cache.len() >= 4 { cache.remove(0); }
+        cache.push((key, c.clone()));
+        Ok(c)
+    }
+
+    fn sb_render(&self, ctx: &PackCtx, scene: &str, states: HashMap<String, String>, emblems: Option<(u32, u32)>, icons: &Option<Vec<String>>, no_guides: Option<bool>, hidden: &Option<Vec<String>>) -> Result<SbSceneView> {
+        let refs: Vec<&Afp> = ctx.others.iter().collect();
         // `a+b+c`: several scenes of the file stacked (the game composes some screens that way)
-        let all = afp.scenes()?;
+        let all = ctx.afp.scenes()?;
         let mut sel: Vec<&Scene> = vec![];
         for n in scene.split('+') { sel.push(all.iter().find(|s| s.name == n).ok_or_else(|| anyhow!("cena {n} não existe"))?); }
         let w = (sel[0].bounds[2] - sel[0].bounds[0]).max(1) as f32;
-        let mut cfg = RenderCfg { states, scale: (1400.0 / w).clamp(1.0, 3.0), no_guides: no_guides.unwrap_or(false), ..Default::default() };
+        let mut cfg = RenderCfg { states, scale: (1400.0 / w).clamp(1.0, 3.0), no_guides: no_guides.unwrap_or(false), hidden: hidden.iter().flatten().cloned().collect(), ..Default::default() };
         if sel.iter().any(|s| s.name.starts_with("pauseMenuSelect")) {
             cfg.margin = Some(1000.0); // the row of buttons runs far past the screen edges
-            let names: Vec<String> = icons.unwrap_or_else(|| PAUSE_ICONS.iter().map(|s| s.to_string()).collect());
-            let imgs: Vec<Arc<Rgba>> = names.iter().filter_map(|n| self.menu_icon(&menu, n)).collect();
+            let names: Vec<String> = icons.clone().unwrap_or_else(|| PAUSE_ICONS.iter().map(|s| s.to_string()).collect());
+            let imgs: Vec<Arc<Rgba>> = names.iter().filter_map(|n| self.menu_icon(&ctx.menu, n)).collect();
             cfg.fills.insert("loaderTex".into(), imgs);
         }
         // the TV logo of the live scoreboard hangs far to the right of the clock
-        if sel.iter().any(|s| s.name == "game2d_score") { cfg.margin = Some(1750.0); cfg.scale = 1.0; }
+        if sel.iter().any(|s| s.name == "game2d_score") {
+            cfg.margin = Some(1750.0);
+            cfg.scale = 1.0;
+            // the game writes the clock itself (its digit mask does not decode cleanly): the slots only mark where, for the sample text
+            for n in ["numbers", "losstime_min", "losstime_sec"] { cfg.marks.insert(n.into(), (25.0, 35.0)); }
+            cfg.hidden.extend(["MatchPlate_texFont_colon", "MatchPlate_texFont_digit8"].map(String::from));
+        }
+        // the notices under the live scoreboard are drawn far below their stage
+        if sel.iter().any(|s| ["game2d_card", "game2d_goal", "game2d_memberChange", "game2d_stats"].contains(&s.name.as_str())) {
+            cfg.area = Some([-120.0, 680.0, 600.0, 820.0]);
+            cfg.scale = 2.0;
+        }
         // sample crests of two teams of the game in the boxes where the game puts the teams' crests
         if emblems.is_some() {
             let sil = Self::silhouette();
@@ -250,7 +282,7 @@ impl Store {
                 if let Some(c) = self.crest(id) { for n in names { cfg.fills.insert((*n).to_string(), vec![c.clone(); 24]); } }
             }
         }
-        let r = render_scenes(&afp, &sel, &cfg, &refs)?;
+        let r = render_scenes(&ctx.afp, &sel, &cfg, &refs)?;
         let png = encode_png(&r.image.data, r.image.width, r.image.height)?;
         Ok(SbSceneView { fps: r.fps, image: format!("data:image/png;base64,{}", b64(&png)), width: r.image.width, height: r.image.height, origin_x: r.origin.0, origin_y: r.origin.1, scale: r.scale,
                          missing: r.missing, groups: r.groups, slots: r.slots, boxes: r.boxes })
@@ -258,20 +290,24 @@ impl Store {
 
     /// The frames of an animation of one state group (`target`) of a scene, from the first frame of label `from` to the frame before
     /// the next label (or the end), at most `max` of them evenly spread; positions and size are the same in every frame.
-    pub fn sb_anim(&self, folder: &str, rel: &str, scene: &str, states: HashMap<String, String>, emblems: Option<(u32, u32)>, icons: Option<Vec<String>>, target: &str, from: &str, max: usize) -> Result<Vec<SbSceneView>> {
-        let first = self.sb_scene(folder, rel, scene, states.clone(), emblems, icons.clone(), Some(true))?;
+    pub fn sb_anim(&self, folder: &str, rel: &str, scene: &str, states: HashMap<String, String>, emblems: Option<(u32, u32)>, icons: Option<Vec<String>>, target: &str, from: &str, max: usize, hidden: Option<Vec<String>>) -> Result<Vec<SbSceneView>> {
+        let ctx = self.sb_ctx(folder, rel)?;
+        let first = self.sb_render(&ctx, scene, states.clone(), emblems, &icons, Some(true), &hidden)?;
         let g = first.groups.iter().find(|g| g.target == target).ok_or_else(|| anyhow!("grupo {target} não existe"))?;
         let k = g.labels.iter().position(|l| l == from).ok_or_else(|| anyhow!("estado {from} não existe"))?;
         let (a, b) = (g.frames[k], g.frames.iter().copied().filter(|f| *f > g.frames[k]).min().map_or(g.count, |f| f).saturating_sub(1).max(g.frames[k]));
         let n = (b - a + 1).min(max.max(1));
-        let mut out = vec![];
-        for i in 0..n {
-            let f = if n == 1 { a } else { a + (b - a) * i / (n - 1) };
-            let mut st = states.clone();
-            st.insert(target.to_string(), format!("#{f}"));
-            out.push(self.sb_scene(folder, rel, scene, st, emblems, icons.clone(), Some(true))?);
-        }
-        Ok(out)
+        // the frames are independent of each other: drawn at the same time
+        std::thread::scope(|s| {
+            let threads: Vec<_> = (0..n).map(|i| {
+                let f = if n == 1 { a } else { a + (b - a) * i / (n - 1) };
+                let mut st = states.clone();
+                st.insert(target.to_string(), format!("#{f}"));
+                let (ctx, icons, hidden) = (&ctx, &icons, &hidden);
+                s.spawn(move || self.sb_render(ctx, scene, st, emblems, icons, Some(true), hidden))
+            }).collect();
+            threads.into_iter().map(|t| t.join().map_err(|_| anyhow!("animação interrompida"))?).collect()
+        })
     }
 
     /// The other files of the pack (and of the base pack, for a variant) that share images with `path`, in the order the renderer looks them up.

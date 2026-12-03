@@ -21,8 +21,11 @@ export interface ScLayer {
   dxOf?: string // follows the scroll of another layer
   with?: string // shown when that layer is on; not listed
   clip?: [number, number] // keep only this range of the scene, in scene px along x
+  parent?: string // Scoreboards tab: listed inside that layer and shown only while it is on
+  folder?: string // Scoreboards tab: listed under a layer of this name
+  sub?: string // name inside the folder
 }
-export interface ScView { id: string; name: string; shot: string; layers: ScLayer[]; note?: string }
+export interface ScView { id: string; name: string; shot: string; clean?: string; /** the screenshot without the HUD */ layers: ScLayer[]; note?: string }
 export interface Scenario { id: string; name: string; views: ScView[] }
 
 const G2D = 'general/game2d.bin'
@@ -31,16 +34,18 @@ const ENTER = 'licence/game2dPesEnter.bin'
 const PAUSE = 'general/pauseMenu.bin'
 const shot = (n: string): string => `scenarios/${n}.jpg`
 
+// the notices' content is ~730 px below their scene's origin
+const NOTICE_Y = -548
 /** Notice under the live scoreboard (card, goal, substitution, stats): the game shows one at a time. */
 const indicator = (): ScLayer[] => [
-  { id: 'card', label: 'Cartão', file: PES, scene: 'game2d_card', x: 99, y: 140, exclusive: 'ind', pick: '*' },
-  { id: 'goal', label: 'Golo', file: PES, scene: 'game2d_goal', x: 99, y: 140, on: false, exclusive: 'ind', pick: '*' },
-  { id: 'sub', label: 'Substituição', file: PES, scene: 'game2d_memberChange', x: 99, y: 140, on: false, exclusive: 'ind', pick: '*' },
-  { id: 'stats', label: 'Estatísticas', file: PES, scene: 'game2d_stats', x: 99, y: 140, on: false, exclusive: 'ind', pick: '*' },
+  { id: 'card', label: 'Cartão', file: PES, scene: 'game2d_card', x: 99, y: NOTICE_Y, parent: 'score', exclusive: 'ind', pick: '*' },
+  { id: 'goal', label: 'Golo', file: PES, scene: 'game2d_goal', x: 99, y: NOTICE_Y, parent: 'score', on: false, exclusive: 'ind', pick: '*' },
+  { id: 'sub', label: 'Substituição', file: PES, scene: 'game2d_memberChange', x: 99, y: NOTICE_Y, parent: 'score', on: false, exclusive: 'ind', pick: '*' },
+  { id: 'stats', label: 'Estatísticas', file: PES, scene: 'game2d_stats', x: 99, y: NOTICE_Y, parent: 'score', on: false, exclusive: 'ind', pick: '*' },
 ]
 const plates = (): ScLayer[] => [
-  { id: 'plateL', label: 'Jogador (esquerda)', file: G2D, scene: 'game2d_namePlateLeft', x: 101, y: 886 },
-  { id: 'plateR', label: 'Jogador (direita)', file: G2D, scene: 'game2d_namePlateRight', x: 1222, y: 886 },
+  { id: 'plateL', label: 'Jogador (esquerda)', folder: 'Jogador', sub: 'Esquerda', file: G2D, scene: 'game2d_namePlateLeft', x: 101, y: 886 },
+  { id: 'plateR', label: 'Jogador (direita)', folder: 'Jogador', sub: 'Direita', file: G2D, scene: 'game2d_namePlateRight', x: 1222, y: 886 },
   { id: 'rader', label: 'Radar', file: G2D, scene: 'game2d_rader', x: 825, y: 810 },
 ]
 /** The tactic bubbles over the player plates; the arrows of the tactic are drawn by the plates, so they are off here. */
@@ -48,8 +53,8 @@ const plates = (): ScLayer[] => [
 const NO_CARDS = { player: 'status_none', c_member: 'status_none' }
 const NO_ARROWS = { d_tactics_up: 'tactics_off', d_tactics_right: 'tactics_off', d_tactics_down: 'tactics_off', d_tactics_left: 'tactics_off', attackDefenceLevelChange: 'attackDefenceLevelChange_off', tacticsChange: 'tacticsChange_off' }
 const tactics = (): ScLayer[] => [
-  { id: 'tacL', label: 'Tática (esquerda)', file: G2D, scene: 'game2d_attackDefenceLevelLeft', x: 295, y: 889, pick: '*', states: NO_ARROWS },
-  { id: 'tacR', label: 'Tática (direita)', file: G2D, scene: 'game2d_attackDefenceLevelRight', x: 1222, y: 889, pick: '*', states: NO_ARROWS },
+  { id: 'tacL', label: 'Tática (esquerda)', folder: 'Táticas', sub: 'Esquerda', file: G2D, scene: 'game2d_attackDefenceLevelLeft', x: 295, y: 889, pick: '*', states: NO_ARROWS },
+  { id: 'tacR', label: 'Tática (direita)', folder: 'Táticas', sub: 'Direita', file: G2D, scene: 'game2d_attackDefenceLevelRight', x: 1222, y: 889, pick: '*', states: NO_ARROWS },
 ]
 /** The first button on screen sits at x -76 (as in the game); every button further along is 345 px to the right. */
 /**
@@ -83,9 +88,9 @@ export const SCENARIOS: Scenario[] = [
   {
     id: 'game', name: 'Jogo',
     views: [{
-      id: 'live', name: 'Marcador, avisos e táticas', shot: shot('game-plan'),
+      id: 'live', name: 'Marcador, avisos e táticas', shot: shot('game-plan'), clean: shot('game-plan-clean'),
       layers: [
-        { id: 'score', label: 'Marcador', file: PES, scene: 'game2d_score', x: 95, y: 50, pick: '*', states: { logo: 'title_pes', emblemCompe: 'emblemCompe_usual' } },
+        { id: 'score', label: 'Marcador', file: PES, scene: 'game2d_score', x: 95, y: 50, pick: '*', states: { window: '#0' /* not the game's see-through mode */, logo: 'title_pes', emblemCompe: 'emblemCompe_usual' } },
         ...indicator().map((l) => ({ ...l, on: false })),
         ...tactics(),
         ...plates(),
@@ -147,7 +152,7 @@ export const SCENARIOS: Scenario[] = [
     // scenes with no screenshot of their own: the game-plan one is the backdrop and the positions are approximate
     id: 'extras', name: 'Extras em jogo',
     views: [
-      { id: 'msg', name: 'Mensagens e avisos', shot: shot('game-plan'), note: EXTRA_NOTE, layers: [
+      { id: 'msg', name: 'Mensagens e avisos', shot: shot('game-plan'), clean: shot('game-plan-clean'), note: EXTRA_NOTE, layers: [
         extra('speed', 'Velocidade do jogo', 'game2d_gameSpeed', 60, 220),
         extra('inchat', 'Chat em jogo', 'game2d_inplayChat', 60, 380),
         extra('chat', 'Chat', 'game2d_chat', 60, 560),
@@ -155,19 +160,19 @@ export const SCENARIOS: Scenario[] = [
         extra('pause', 'Aviso de pausa', 'game2d_pause', 810, 500),
         extra('coop', 'Nome do jogador (cooperativo)', 'game2d_namePlateCoop', 845, 880),
       ] },
-      { id: 'plan', name: 'Táticas e bolas paradas', shot: shot('game-plan'), note: EXTRA_NOTE, layers: [
+      { id: 'plan', name: 'Táticas e bolas paradas', shot: shot('game-plan'), clean: shot('game-plan-clean'), note: EXTRA_NOTE, layers: [
         extra('planL', 'Plano de jogo (esquerda)', 'game2d_planLeft', 101, 780),
         extra('planR', 'Plano de jogo (direita)', 'game2d_planRight', 1730, 780),
         extra('setplay', 'Bolas paradas', 'game2d_setPlayDisplay', 1420, 250),
         extra('pstats', 'Estatísticas do jogador', 'game2d_playerStats', 135, 330),
         extra('kicker', 'Escolher marcador', 'game2d_kickerSelect', 630, 230),
       ] },
-      { id: 'subs', name: 'Substituições', shot: shot('game-plan'), note: EXTRA_NOTE, layers: [
+      { id: 'subs', name: 'Substituições', shot: shot('game-plan'), clean: shot('game-plan-clean'), note: EXTRA_NOTE, layers: [
         { ...extra('quickL', 'Substituição rápida (esquerda)', 'game2d_quickMemberChangeLeft', 60, 500), states: { window: 'selectInPlayer', p_footer: 'selectInPlayer' } },
         { ...extra('quickR', 'Substituição rápida (direita)', 'game2d_quickMemberChangeRight', 1480, 500), states: { window: 'selectInPlayer', p_footer: 'selectInPlayer' } },
         extra('subBig', 'Substituição (grande)', 'game2d_memberChangeDemo', 445, 860, PES),
       ] },
-      { id: 'intro', name: 'Apresentação', shot: shot('game-plan'), note: EXTRA_NOTE, layers: [
+      { id: 'intro', name: 'Apresentação', shot: shot('game-plan'), clean: shot('game-plan-clean'), note: EXTRA_NOTE, layers: [
         extra('title', 'Apresentação do jogo', 'game2d_demoTitle', 793, 480, PES),
         extra('player', 'Ficha do jogador', 'game2d_player', 561, 780, PES),
       ] },
