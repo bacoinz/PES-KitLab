@@ -141,6 +141,7 @@ export const kc: KcApi & { launchGame(): Promise<string> } = {
   sbPieces: (folder, rel, scene, states, hidden) => call('sb_pieces', { folder, rel, scene, states, hidden }),
   sbExportPsd: (folder, groups, background, dir) => call('sb_export_psd', { folder, groups, background, dir }),
   sbImportImages: (folder, dir) => call('sb_import_images', { folder, dir }),
+  sbSwapImages: (folder, id) => call('sb_swap_images', { folder, id }),
   sbImageUsage: (folder, scenes) => call('sb_image_usage', { folder, scenes }),
   sbAnim: (folder, rel, scene, states, emblems, icons, target, from, max, hidden) => call('sb_anim', { folder, rel, scene, states, emblems, icons: icons ?? null, target, from, max: max ?? null, hidden: hidden ?? null }),
   sbScene: (folder, rel, scene, states, emblems, icons, noGuides, hidden) => call('sb_scene', { folder, rel, scene, states, emblems, icons: icons ?? null, noGuides: noGuides ?? null, hidden: hidden ?? null }),

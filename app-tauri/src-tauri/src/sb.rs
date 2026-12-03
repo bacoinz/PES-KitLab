@@ -207,6 +207,17 @@ pub fn extract_zip(zip_file: &Path, to: &Path) -> Result<()> {
     Ok(())
 }
 
+/// What an import changed, and the id under which the files as they were before it are kept.
+#[derive(Serialize)]
+pub struct SbImported { pub changed: usize, pub backup: Option<String> }
+
+fn replace_file(f: &Path, bytes: &[u8]) -> Result<()> {
+    let tmp = f.with_extension("bin.tmp");
+    fs::write(&tmp, bytes)?;
+    fs::rename(&tmp, f)?;
+    Ok(())
+}
+
 impl Store {
     fn sb_pack_dir(&self, folder: &str) -> Result<PathBuf> {
         let d = safe_join(&self.content_dir()?.join("scoreboards"), folder)?;
@@ -337,6 +348,11 @@ impl Store {
             cfg.area = Some([-100.0, -140.0, 960.0, 960.0]);
             cfg.scale = 1.0;
         }
+        // the referee card is placed from far outside its stage: the canvas is the whole screen, whose top left corner is at (-1165, -765)
+        if sel.iter().any(|s| s.name == "game2d_commentary") {
+            cfg.area = Some([-1165.0, -765.0, 755.0, 315.0]);
+            cfg.scale = 1.0;
+        }
         // sample crests of two teams of the game in the boxes where the game puts the teams' crests
         if emblems.is_some() {
             let sil = Self::silhouette();
@@ -443,7 +459,7 @@ impl Store {
     }
 
     /// Puts the layers of `ecra.psd` that were changed back into the textures.
-    fn sb_import_psd(&self, folder: &str, dir: &Path) -> Result<usize> {
+    fn sb_import_psd(&self, folder: &str, dir: &Path) -> Result<SbImported> {
         let list: Vec<SbPsdEntry> = serde_json::from_slice(&fs::read(dir.join(PSD_LIST))?)?;
         let layers = psd::read(&fs::read(dir.join("ecra.psd")).map_err(|_| anyhow!("a pasta não tem ecra.psd"))?)?;
         let mut changed = vec![];
@@ -480,7 +496,7 @@ impl Store {
 
     /// Pastes back into the textures of an own pack the PNGs of a folder written by `sb_export_images`, or the layers of the PSD of
     /// one written by `sb_export_psd`; unchanged images are skipped.
-    pub fn sb_import_images(&self, folder: &str, dir: &Path) -> Result<usize> {
+    pub fn sb_import_images(&self, folder: &str, dir: &Path) -> Result<SbImported> {
         if !folder.starts_with(OWN_PREFIX) { bail!("só os packs criados pela app (KitCreator_…) se podem alterar; cria uma cópia primeiro"); }
         if dir.join(PSD_LIST).exists() { return self.sb_import_psd(folder, dir); }
         let list: Vec<SbImage> = serde_json::from_slice(&fs::read(dir.join("manifest.json")).map_err(|_| anyhow!("a pasta não tem manifest.json (exporta primeiro as imagens da camada)"))?)?;
@@ -495,7 +511,7 @@ impl Store {
         self.sb_paste(folder, &images)
     }
 
-    fn sb_paste(&self, folder: &str, images: &[(SbImage, Vec<u8>)]) -> Result<usize> {
+    fn sb_paste(&self, folder: &str, images: &[(SbImage, Vec<u8>)]) -> Result<SbImported> {
         if !folder.starts_with(OWN_PREFIX) { bail!("só os packs criados pela app (KitCreator_…) se podem alterar; cria uma cópia primeiro"); }
         let menu = self.sb_pack_dir(folder)?.join("common").join("menu");
         let mut files: HashMap<String, Afp> = HashMap::new();
@@ -514,13 +530,39 @@ impl Store {
             a.replace_texture(im.tex, &t.data)?;
             changed += 1;
         }
-        for (rel, a) in &files {
-            let f = safe_join(&menu, rel)?;
-            let tmp = f.with_extension("bin.tmp");
-            fs::write(&tmp, a.to_file()?)?;
-            fs::rename(&tmp, &f)?;
+        if changed == 0 { return Ok(SbImported { changed, backup: None }); }
+        // the files as they were, so that the editor can undo the import
+        let history = self.data_dir.join("sb-history");
+        let id = chrono::Utc::now().timestamp_millis().to_string();
+        for rel in files.keys() {
+            let keep = safe_join(&history.join(&id), rel)?;
+            fs::create_dir_all(keep.parent().unwrap_or(&history))?;
+            fs::copy(safe_join(&menu, rel)?, keep)?;
         }
-        Ok(changed)
+        let mut old: Vec<PathBuf> = fs::read_dir(&history)?.flatten().map(|e| e.path()).collect();
+        old.sort();
+        // shortcut: only the last 20 imports can be undone (each keeps whole pack files); raise it if anyone misses an older one
+        for d in old.iter().rev().skip(20) { let _ = fs::remove_dir_all(d); }
+        for (rel, a) in &files { replace_file(&safe_join(&menu, rel)?, &a.to_file()?)?; }
+        Ok(SbImported { changed, backup: Some(id) })
+    }
+
+    /// Swaps the files an import changed with the copies kept from before it: once undoes it, again redoes it.
+    pub fn sb_swap_images(&self, folder: &str, id: &str) -> Result<()> {
+        if !folder.starts_with(OWN_PREFIX) { bail!("só os packs criados pela app (KitCreator_…) se podem alterar; cria uma cópia primeiro"); }
+        if id.is_empty() || !id.chars().all(|c| c.is_ascii_digit()) { bail!("passo inválido"); }
+        let menu = self.sb_pack_dir(folder)?.join("common").join("menu");
+        let keep = self.data_dir.join("sb-history").join(id);
+        let mut kept = vec![];
+        walk_bins(&keep, &keep, &mut kept);
+        if kept.is_empty() { bail!("já não há cópia deste passo para voltar atrás"); }
+        for k in kept {
+            let target = menu.join(k.strip_prefix(&keep)?);
+            let (now, before) = (fs::read(&target)?, fs::read(&k)?);
+            replace_file(&target, &before)?;
+            fs::write(&k, now)?;
+        }
+        Ok(())
     }
 
     /// Images of the pack (every named UV of every file) that none of the given scenes can draw.

@@ -505,3 +505,11 @@ fn variants_scan_and_team_colors_parse() {
     assert_eq!(c.len(), 2);
     assert_eq!((c[1].color.as_str(), c[1].teams.clone()), ("red", vec![100, 101]));
 }
+
+/// The name table holds one more entry (the root of its tree) than it counts: the last image of a file must not lose its name.
+#[test]
+fn every_region_is_named() {
+    let Some(f) = read("ARG", "licence/resultTeamRecordPes.bin") else { return };
+    let uvs = Afp::parse(&f).unwrap().uvs().unwrap();
+    assert!(uvs.iter().all(|u| u.name.is_some()), "{:?}", uvs.iter().map(|u| u.name.clone()).collect::<Vec<_>>());
+}

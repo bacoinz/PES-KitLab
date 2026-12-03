@@ -7,6 +7,7 @@ import { Teams } from './ui/Teams'
 import { Editor } from './ui/Editor'
 import { Bulk } from './ui/Bulk'
 import { Analyzer, azHooks } from './ui/Analyzer'
+import { sbHooks } from './ui/sb/sbHistory'
 import { Library } from './ui/Library'
 import { Settings } from './ui/Settings'
 import { Footer, KofiButton } from './ui/Footer'
@@ -122,8 +123,8 @@ export function App(): JSX.Element {
   useEffect(() => registerHandlers((id) => ({
     'palette.open': () => setPalette((v) => !v),
     'help.open': () => setSheet(true),
-    'edit.undo': () => (useApp.getState().view === 'analyzer' ? azHooks.undo() : undo()),
-    'edit.redo': () => (useApp.getState().view === 'analyzer' ? azHooks.redo() : redo())
+    'edit.undo': () => (useApp.getState().view === 'analyzer' ? azHooks.undo() : sbHooks.undo ? sbHooks.undo() : undo()),
+    'edit.redo': () => (useApp.getState().view === 'analyzer' ? azHooks.redo() : sbHooks.redo ? sbHooks.redo() : redo())
   } as Record<string, () => void>)[id]), [undo, redo])
 
   return (

@@ -15,6 +15,11 @@ const LI = { en: 0, es: 1 } as const
 
 /** Messages with values: [regex, en, es]; $1.. are the captured groups (translated too when they are known). */
 const RULES: [RegExp, string, string][] = [
+  [/^(Esquerda|Direita) · (.+)$/, '$1 · $2', '$1 · $2'],
+  [/^Mostrar: (.+)$/, 'Show: $1', 'Mostrar: $1'],
+  [/^Esconder: (.+)$/, 'Hide: $1', 'Ocultar: $1'],
+  [/^Opção: (.+)$/, 'Option: $1', 'Opción: $1'],
+  [/^Imagens importadas \((\d+)\)$/, 'Images imported ($1)', 'Imágenes importadas ($1)'],
   [/^Gerar (\d+) equipa\(s\)$/, 'Generate $1 team(s)', 'Generar $1 equipo(s)'],
   [/^Guardar (\d+) equipa\(s\)$/, 'Save $1 team(s)', 'Guardar $1 equipo(s)'],
   [/^A preparar (.+)$/, 'Preparing $1', 'Preparando $1'],

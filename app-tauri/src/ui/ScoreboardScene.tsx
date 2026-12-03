@@ -9,7 +9,7 @@ import type { SbScene, SbSceneView } from '@shared/ipc'
 import { useApp } from '../state'
 import { Section } from './common'
 import { groupName, sceneName, stateName } from './sbNames'
-import { DARK, SAMPLE, styleOf } from './sbTexts'
+import { SAMPLE, styleOf } from './sbTexts'
 
 /** The game composes the pause menu from three scenes: the info panel, one page and the row of buttons. */
 const PAUSE_PAGES = ['pauseMenu_teamRecord', 'pauseMenu_attackingArea', 'pauseMenu_ballWinning', 'pauseMenu_playerStats', 'pauseMenu_timeline', 'pauseMenu_rollControll']
@@ -46,7 +46,7 @@ export function TextLayer({ view, texts }: { view: SbSceneView; texts: ReturnTyp
         const st = styleOf(b.scene, b.name)
         const size = st?.px ?? b.h * 0.56
         return (
-          <span key={i} className={'sb-txt' + (DARK.has(b.name) ? ' dark' : '') + (st?.left ? ' left' : '')}
+          <span key={i} className={'sb-txt' + (st?.left ? ' left' : '')}
             style={{ left: `${((view.originX + b.x * view.scale) / view.width) * 100}%`, top: `${((view.originY + b.y * view.scale) / view.height) * 100}%`, width: `${((b.w * view.scale) / view.width) * 100}%`, height: `${((b.h * view.scale) / view.height) * 100}%`,
                      fontSize: `${(((size * view.scale) / view.width) * 100).toFixed(3)}cqw`, lineHeight: 1.15, color: st?.auto ? (b.light ? '#14163c' : '#fff') : st?.color, textShadow: st?.auto && b.light ? 'none' : undefined, fontWeight: st?.weight, opacity: b.a }}>{text}</span>
         )

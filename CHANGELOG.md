@@ -4,6 +4,16 @@ All notable changes to PES KitLab. Newest first. Format based on [Keep a Changel
 
 ## [Unreleased]
 ### Added
+- **Scoreboards editor, undo / redo and history** like the kit editor (buttons, history panel, Ctrl+Z / Ctrl+Y), covering layer switches, options, background and image imports. Undoing an import puts the pack files back (last 20 imports).
+### Changed
+- **Scoreboards editor, live screen**: layer order is now **TV logo**, **Panel**, **Clock** and **Extras** (aggregate score, cards, card, goal, substitution and stats), followed by the competition emblem.
+- **Tactics** moved inside each player (**Left** / **Right**), with **Tactic buttons**, **Arrows** and **Balloon**, plus a **Yellow card** sub-layer. They are drawn by the player plate itself, so they sit where each pack puts them (the separate tactic layers were misplaced).
+- Result and referee screens have a background without the game's own panel or texts.
+- Menu button and result statistic names turn dark or white depending on what is behind them.
+### Fixed
+- Referee card (**Walking onto the pitch**): the panel was not drawn and the texts did not line up with it. It now sits where the game puts it.
+- Final result: the panel design was missing. The last image of every pack file lost its name, so it was never drawn; this also affects any other screen that used such an image.
+### Added
 - Shirt tab: **Choose the undershirt colour** to set the colour of the long-sleeve undershirt yourself.
 ### Fixed
 - After editing a team, back numbers and names could disappear in game on all its kits, also with **Keep the game ones**: when the app had no numbers / name file to write, it left the entry empty in `config.txt`. It now keeps the original kit's entry or leaves it out, so the game uses its own. Teams already imported need to be imported again.

@@ -386,9 +386,9 @@ impl Afp {
         let base = self.apk + rel as usize;
         if self.raw.get(base..base + 4) != Some(b"NAMP") { bail!("tabela de nomes inválida"); }
         let cnt = be32(&self.raw, base + 16)? as usize;
-        let end = base + 20 + 12 * cnt;
+        let end = base + 20 + 12 * (cnt + 1);
         let mut out = vec![None; cnt];
-        for k in 0..cnt {
+        for k in 0..=cnt { // the root of the name tree comes on top of the `cnt` names
             let w = be32(&self.raw, base + 20 + 12 * k)?;
             let nof = be32(&self.raw, base + 20 + 12 * k + 4)?;
             let abs = self.apk + nof as usize;

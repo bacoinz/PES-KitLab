@@ -11,10 +11,12 @@ import { Icon } from '../icons'
 import { Section } from '../common'
 import { Swatch } from '../ColorPicker'
 import { askPrompt } from '../dialogs'
+import { useDismiss } from '../editor/useOverlays'
 import { TextLayer, sceneTexts } from '../ScoreboardScene'
 import { SCENARIOS, type ScLayer } from '../sbScenarios'
 import { groupName, stateName } from '../sbNames'
-import { HIDE, MAIN, OFF, PARTS, SHOW, flatParts, isMain, isSwitch, onState, type SbPart } from './sbTree'
+import { HIDE, MAIN, OFF, PARTS, SHOW, flatParts, isMain, isSwitch, leaves, onState, type SbPart } from './sbTree'
+import { sbHooks, useSbHistory } from './sbHistory'
 
 const W = 1920, H = 1080
 const BGS = ['#101820', '#0b3d2e', '#1a1a1a', '#ffffff', '#00b140', '#ff00ff']
@@ -28,6 +30,9 @@ const clockTexts = (s: Record<string, string>): Record<string, string[]> | undef
 /** What the user switched: layers, parts of layers and chosen states. */
 interface Flags { on: Record<string, boolean>; part: Record<string, boolean>; states: Record<string, Record<string, string>> }
 const NONE: Flags = { on: {}, part: {}, states: {} }
+/** What the history goes back and forth between: the switches of every screen and the backdrop. */
+interface Snap { views: Record<string, Flags>; bg: string; bgOpacity: number } // bg: 'clean' = screenshot without the HUD, 'game' = the screenshot, else a solid colour
+const START: Snap = { views: {}, bg: 'clean', bgOpacity: 100 }
 
 /** The pieces of image a layer draws, all of them and by part. */
 interface Pieces { all: SbPiece[]; parts: Record<string, SbPiece[]>; /** nothing at all to show */ blank?: boolean }
@@ -58,11 +63,15 @@ export function SbEditor({ folder, onClose, onFolder }: { folder: string; onClos
   const scenario = SCENARIOS.find((s) => s.id === sid) ?? SCENARIOS[0]
   const [vid, setVid] = useState(scenario.views[0].id)
   const view = scenario.views.find((v) => v.id === vid) ?? scenario.views[0]
-  const [flags, setFlags] = useState<Flags>(NONE)
-  const [open, setOpen] = useState<Record<string, boolean>>({ score: true, 'f:Jogador': true, 'f:Táticas': true })
+  const hist = useSbHistory<Snap>(START)
+  const { views: allFlags, bg, bgOpacity } = hist.now
+  const here = `${sid}|${vid}`
+  const flags = allFlags[here] ?? NONE
+  const setFlags = (label: string, to: Flags): void => hist.record(label, here, (p) => ({ ...p, views: { ...p.views, [here]: to } }))
+  const setBg = (c: string): void => hist.record('Fundo', here, (p) => ({ ...p, bg: c }))
+  const setBgOpacity = (n: number): void => hist.record('Opacidade do fundo', here, (p) => ({ ...p, bgOpacity: n }))
+  const [open, setOpen] = useState<Record<string, boolean>>({ score: true, 'f:Jogador': true })
   const [openL, setOpenL] = useState<string | null>(null)
-  const [bg, setBg] = useState<string>('clean') // 'clean' = screenshot without the HUD, 'game' = the screenshot, else a solid colour
-  const [bgOpacity, setBgOpacity] = useState(100)
   const [dx, setDx] = useState<Record<string, number>>({})
   const [withText, setWithText] = useState(true)
   const [withCrests, setWithCrests] = useState(true)
@@ -84,7 +93,7 @@ export function SbEditor({ folder, onClose, onFolder }: { folder: string; onClos
   }, [teams])
   const emblems = withCrests ? sample : null
 
-  const reset = (): void => { setFlags(NONE); setHold({}); setDx({}); setOpenL(null); turn.current = {} }
+  const reset = (): void => { setHold({}); setDx({}); setOpenL(null); turn.current = {} }
   const pickScenario = (id: string): void => { const s = SCENARIOS.find((x) => x.id === id) ?? SCENARIOS[0]; setSid(id); setVid(s.views[0].id); reset() }
   const pickView = (id: string): void => { setVid(id); reset() }
   const lid = (l: ScLayer): string => `${folder}|${sid}|${vid}|${l.id}`
@@ -109,6 +118,7 @@ export function SbEditor({ folder, onClose, onFolder }: { folder: string; onClos
       for (const [p, up] of flatParts(parts)) {
         if (p.variant) states[p.variant.target] ??= p.variant.def
         if (!partOn(l, p, f) || up.some((u) => u.hide && !partOn(l, u, f))) { hidden.push(...(p.hide ?? [])); Object.assign(states, p.offStates) }
+        else Object.assign(states, p.onStates)
       }
     } else {
       for (const g of known.current[lid(l)]?.values() ?? []) {
@@ -168,7 +178,8 @@ export function SbEditor({ folder, onClose, onFolder }: { folder: string; onClos
   }, [folder, view, ver])
   /** A layer whose images are all empty (or missing) in this pack. */
   const gone = (l: ScLayer): boolean => !!infoOf(l)?.blank && !view.layers.some((x) => x.parent === l.id && !gone(x))
-  const partGone = (l: ScLayer, p: SbPart): boolean => { const i = infoOf(l); return !!i && !p.text && !i.parts[p.id]?.length && (p.children ?? []).every((c) => partGone(l, c)) }
+  const innerOf = (l: ScLayer): ScLayer[] => view.layers.filter((x) => x.parent === l.id && !gone(x))
+  const partGone = (l: ScLayer, p: SbPart): boolean => { const i = infoOf(l); return !!i && !p.text && !i.parts[p.id]?.length && (p.children ?? []).every((c) => partGone(l, c)) && !(p.layers && innerOf(l).length) }
   /** The images of a part and of the ones inside it. */
   const partImages = (l: ScLayer, p: SbPart): SbPiece[] => [...(infoOf(l)?.parts[p.id] ?? []), ...(p.children ?? []).flatMap((c) => partImages(l, c))]
   /** The picture of a layer for the current settings (or the one before it, while that is being drawn). */
@@ -218,27 +229,45 @@ export function SbEditor({ folder, onClose, onFolder }: { folder: string; onClos
     } catch { /* the picture of the new settings still shows */ }
     if (!stale()) release(l.id)
   }
-  /** Switches layers on or off; the ones inside them follow. */
-  const setLayers = (list: ScLayer[], on: boolean): void => {
-    const to: Flags = { ...flags, on: { ...flags.on } }
-    for (const l of list) {
-      to.on[l.id] = on
-      if (on && l.exclusive) for (const o of view.layers) if (o.exclusive === l.exclusive && o.id !== l.id) to.on[o.id] = false
+  /** Switches layers (the ones inside them follow) and parts of a layer (sub-layers), as one step of the history. */
+  const toggle = (label: string, on: boolean, layers: ScLayer[], l?: ScLayer, ids: string[] = [], anim?: string): void => {
+    const to: Flags = { ...flags, on: { ...flags.on }, part: { ...flags.part } }
+    for (const x of layers) {
+      to.on[x.id] = on
+      if (on && x.exclusive) for (const o of view.layers) if (o.exclusive === x.exclusive && o.id !== x.id) to.on[o.id] = false
       // a layer inside another that is off switches that one on too
-      const up = find(l.parent)
+      const up = find(x.parent)
       if (on && up) to.on[up.id] = true
     }
-    setFlags(to)
-    for (const l of view.layers) if (!l.with && isOn(l) !== isOn(l, to)) void change(l, flags, to)
+    for (const id of ids) to.part[`${l!.id}/${id}`] = on
+    setFlags(`${on ? 'Mostrar' : 'Esconder'}: ${label}`, to)
+    for (const x of view.layers) if (!x.with && isOn(x) !== isOn(x, to)) void change(x, flags, to)
+    if (l && ids.length && isOn(l) && isOn(l, to)) void change(l, flags, to, anim ? { target: anim, show: on } : undefined)
   }
-  /** Switches parts of a layer (sub-layers). */
-  const setParts = (l: ScLayer, ids: string[], on: boolean, anim?: string): void => {
-    const to: Flags = { ...flags, part: { ...flags.part } }
-    for (const id of ids) to.part[`${l.id}/${id}`] = on
-    setFlags(to)
-    if (isOn(l)) void change(l, flags, to, anim ? { target: anim, show: on } : undefined)
+  const setLayers = (list: ScLayer[], on: boolean, label = list[0]?.label ?? ''): void => toggle(label, on, list)
+  const setParts = (l: ScLayer, label: string, ids: string[], on: boolean, anim?: string): void => toggle(label, on, [], l, ids, anim)
+  const setState = (l: ScLayer, label: string, target: string, value: string): void => setFlags(`Opção: ${label}`, { ...flags, states: { ...flags.states, [l.id]: { ...flags.states[l.id], [target]: value } } })
+  /** Undo, redo and the history panel: the images of the imports on the way are swapped back, and the layers that come or go play their animation. */
+  const jump = (i: number): void => {
+    if (busy || i === hist.at || i < 0 || i >= hist.steps.length) return
+    void run(async () => {
+      const back = i < hist.at
+      const crossed = hist.steps.slice(Math.min(i, hist.at) + 1, Math.max(i, hist.at) + 1)
+      if (back) crossed.reverse()
+      for (const s of crossed) if (s.swap) await window.kc.sbSwapImages(s.swap.folder, s.swap.id)
+      const where = hist.steps[back ? i + 1 : i].where
+      const to = hist.steps[i].snap.views[where] ?? NONE
+      if (where !== here) { const [s, v] = where.split('|'); setSid(s); setVid(v); reset() }
+      hist.go(i)
+      if (crossed.some((s) => s.swap)) setVer((v) => v + 1)
+      else if (where === here) for (const x of view.layers) if (!x.with && isOn(x) !== isOn(x, to)) void change(x, flags, to)
+    })
   }
-  const setState = (l: ScLayer, target: string, label: string): void => setFlags((p) => ({ ...p, states: { ...p.states, [l.id]: { ...p.states[l.id], [target]: label } } }))
+  sbHooks.undo = () => jump(hist.at - 1)
+  sbHooks.redo = () => jump(hist.at + 1)
+  useEffect(() => () => { delete sbHooks.undo; delete sbHooks.redo }, [])
+  const [histOpen, setHistOpen] = useState(false)
+  useDismiss(histOpen, () => setHistOpen(false), false)
 
   const run = async (f: () => Promise<void>): Promise<void> => { setBusy(true); try { await f() } catch (e) { notify('err', String((e as Error)?.message ?? e)) } finally { setBusy(false) } }
   const packName = folder.split('/')[0].split('\\').pop()!
@@ -285,9 +314,10 @@ export function SbEditor({ folder, onClose, onFolder }: { folder: string; onClos
       target = await window.kc.sbMakeCopy(base, name)
       onFolder(target)
     }
-    const n = await window.kc.sbImportImages(target, dir)
+    const r = await window.kc.sbImportImages(target, dir)
+    if (r.backup) { const swap = { folder: target, id: r.backup }; hist.record(`Imagens importadas (${r.changed})`, here, (p) => p, swap) }
     setVer((v) => v + 1)
-    notify('ok', `${n} imagens alteradas`)
+    notify('ok', `${r.changed} imagens alteradas`)
   })
   const listUnused = (): Promise<void> => run(async () => setUnused(await window.kc.sbImageUsage(folder, USED)))
 
@@ -319,35 +349,39 @@ export function SbEditor({ folder, onClose, onFolder }: { folder: string; onClos
       </div>
     </div>
   )
+  /** The name of a part in the history: with its side when both sides have one. */
+  const sided = (l: ScLayer, label: string): string => (l.folder && l.sub ? `${l.sub} · ${label}` : label)
   const partRows = (l: ScLayer, parts: SbPart[], depth: number, up: SbPart[] = []): JSX.Element[] => parts.filter((p) => !partGone(l, p)).flatMap((p) => {
     const key = `${l.id}/${p.id}`
     const kids = p.children
     const folderOnly = !p.hide && !!kids // no picture of its own: its eye is the eye of what is inside
-    const on = folderOnly ? kids!.some((c) => partOn(l, c)) : partOn(l, p)
+    const inner = p.layers ? innerOf(l) : []
+    const on = folderOnly ? leaves(p).some((c) => partOn(l, c)) || inner.some((x) => own(x)) : partOn(l, p)
     const v = p.variant
     const flip = (): void => {
-      const ids = (folderOnly ? kids! : [p]).map((c) => c.id)
-      setParts(l, on ? ids : [...ids, ...up.filter((u) => u.hide).map((u) => u.id)], !on, p.anim)
+      const ids = (folderOnly ? leaves(p) : [p]).map((c) => c.id)
+      // switching on: only one of the notices can be shown
+      toggle(sided(l, p.label), !on, on ? inner : inner.slice(0, 1), l, on ? ids : [...ids, ...up.filter((u) => u.hide).map((u) => u.id)], p.anim)
     }
     const head = row({
       key, depth, label: p.label, title: p.title, on, open: kids ? key : undefined, defOpen: true, eye: flip,
       selected: openL === key, select: () => setOpenL(openL === key ? null : key),
-      extra: v && on ? select(flags.states[l.id]?.[v.target] ?? v.def, v.options, (x) => setState(l, v.target, x)) : null,
-      body: openL === key && !p.text ? buttons(`${l.id}_${p.id}`, partImages(l, p)) : null,
+      extra: v && on ? select(flags.states[l.id]?.[v.target] ?? v.def, v.options, (x) => setState(l, sided(l, p.label), v.target, x)) : null,
+      body: openL === key && !p.text ? buttons(`${l.id}_${p.id}`, [...partImages(l, p), ...inner.flatMap(layerImages)]) : null,
     })
-    return kids && (open[key] ?? true) ? [head, ...partRows(l, kids, depth + 1, [...up, p])] : [head]
+    return kids && (open[key] ?? true) ? [head, ...partRows(l, kids, depth + 1, [...up, p]), ...inner.flatMap((x) => layerRows(x, depth + 1))] : [head]
   })
   /** Sub-layers read from the scene: groups the game switches on and off get an eye, the others (variants) a list. */
   const groupRows = (l: ScLayer, groups: SbStateGroup[], depth: number): JSX.Element[] => groups.map((g) => {
     const key = `${l.id}/${g.target}`
     const label = groupName(g.target)
-    if (isSwitch(g)) { const on = groupOn(l, g); return row({ key, depth, label, title: g.target, on, eye: () => setParts(l, [g.target], !on, g.target) }) }
+    if (isSwitch(g)) { const on = groupOn(l, g); return row({ key, depth, label, title: g.target, on, eye: () => setParts(l, label, [g.target], !on, g.target) }) }
     return (
       <div key={key} className="lrow-wrap" style={{ marginLeft: depth * 16 }}>
         <div className="lrow">
           <span className="lr-eye off"><Icon name="eye" /></span>
           <span className="lr-name" title={g.target}>{label}</span>
-          {select(flags.states[l.id]?.[g.target] ?? l.states?.[g.target] ?? g.current, g.labels.map((x): [string, string] => [x, stateName(x)]), (x) => setState(l, g.target, x))}
+          {select(flags.states[l.id]?.[g.target] ?? l.states?.[g.target] ?? g.current, g.labels.map((x): [string, string] => [x, stateName(x)]), (x) => setState(l, label, g.target, x))}
         </div>
       </div>
     )
@@ -357,7 +391,8 @@ export function SbEditor({ folder, onClose, onFolder }: { folder: string; onClos
     done(l)
     const parts = partsOf(l)
     const groups = parts || !l.pick ? [] : [...(known.current[lid(l)]?.values() ?? [])].filter((g) => (l.pick === '*' || l.pick!.includes(g.target)) && !isMain(g) && g.labels.length > 1)
-    const inner = view.layers.filter((x) => x.parent === l.id && !gone(x))
+    const inner = innerOf(l)
+    const listed = !!parts && flatParts(parts).some(([p]) => p.layers) // they sit under one of the parts
     const foldable = !!parts || groups.length > 0 || inner.length > 0
     const head = row({
       key: l.id, depth, label: l.folder ? l.sub ?? l.label : l.label, on, open: foldable ? l.id : undefined, selected: openL === l.id,
@@ -365,7 +400,7 @@ export function SbEditor({ folder, onClose, onFolder }: { folder: string; onClos
       body: openL === l.id ? buttons(l.id, layerImages(l)) : null,
     })
     if (!foldable || !open[l.id]) return [head]
-    return [head, ...(parts ? partRows(l, parts, depth + 1) : groupRows(l, groups, depth + 1)), ...inner.flatMap((x) => layerRows(x, depth + 1))]
+    return [head, ...(parts ? partRows(l, parts, depth + 1) : groupRows(l, groups, depth + 1)), ...(listed ? [] : inner.flatMap((x) => layerRows(x, depth + 1)))]
   }
   const tree = (): JSX.Element[] => {
     const seen = new Set<string>()
@@ -374,7 +409,7 @@ export function SbEditor({ folder, onClose, onFolder }: { folder: string; onClos
       if (seen.has(l.folder)) return []
       seen.add(l.folder)
       const key = `f:${l.folder}`, kids = view.layers.filter((x) => x.folder === l.folder && !gone(x)), on = kids.some((x) => own(x))
-      const head = row({ key, depth: 0, label: l.folder, on, open: key, defOpen: true, eye: () => setLayers(kids, !on) })
+      const head = row({ key, depth: 0, label: l.folder, on, open: key, defOpen: true, eye: () => setLayers(kids, !on, l.folder) })
       return open[key] ?? true ? [head, ...kids.flatMap((x) => layerRows(x, 1))] : [head]
     })
   }
@@ -425,6 +460,24 @@ export function SbEditor({ folder, onClose, onFolder }: { folder: string; onClos
           <label className="small muted"><input type="checkbox" checked={withCrests} disabled={!sample} onChange={(e) => setWithCrests(e.target.checked)} /> Emblemas de exemplo</label>
           {missing.length > 0 && <span className="muted small">Não existe neste pack: {missing.map((l) => l.label).join(', ')}</span>}
           <div className="grow" />
+          <button className="btn ghost" disabled={busy || !hist.at} onClick={() => jump(hist.at - 1)} title="Desfazer (Ctrl+Z)" aria-label="Desfazer"><Icon name="undo" size={16} /></button>
+          <button className="btn ghost" disabled={busy || hist.at >= hist.steps.length - 1} onClick={() => jump(hist.at + 1)} title="Refazer (Ctrl+Y)" aria-label="Refazer"><Icon name="redo" size={16} /></button>
+          <span className="hist-wrap">
+            <button className={'btn ghost' + (histOpen ? ' active' : '')} disabled={hist.steps.length < 2} onClick={() => setHistOpen(!histOpen)} title="Histórico: volta atrás ou para a frente nas alterações" aria-label="Histórico"><Icon name="history" size={16} /></button>
+            {histOpen && (
+              <div className="hist-pop" onPointerDown={(e) => e.stopPropagation()}>
+                <div className="hist-head"><b>Histórico</b><span className="muted small">{hist.steps.length - 1} passos</span></div>
+                <div className="hist-list">
+                  {hist.steps.map((s, i) => (
+                    <button key={i} className={'hist-item' + (i === hist.at ? ' cur' : i > hist.at ? ' fut' : '')} onClick={() => jump(i)}>
+                      <span>{s.label}</span>
+                      <span className="muted small">{s.time ? new Date(s.time).toLocaleTimeString().slice(0, 8) : ''}</span>
+                    </button>
+                  )).reverse()}
+                </div>
+              </div>
+            )}
+          </span>
           <button className="btn small" disabled={busy} title="O ecrã como está, com cada camada da app numa pasta de camadas e as peças no sítio" onClick={() => void exportPsd()}>Exportar PSD…</button>
           <button className="btn small" disabled={busy} title="Volta a pôr no pack os PNGs ou as camadas do PSD alteradas" onClick={() => void importPngs()}>Importar PNGs / PSD…</button>
           <button className="btn small" disabled={busy} title="Imagens do pack que nenhum destes ecrãs usa" onClick={() => void listUnused()}>Imagens não usadas…</button>

@@ -541,7 +541,7 @@ const nf=await window.kc.sbMakeCopy(src,'uitest_sbnew'); const same=await window
 const g=[{name:'Marcador',x:99,y:50,pieces:pcs}]; const layers=await window.kc.sbExportPsd(src,g,null,dir+'/psd')
 const untouched=await window.kc.sbImportImages(nf,dir+'/psd')
 const u=await window.kc.sbImageUsage(src,[['licence/game2dPes.bin','game2d_score'],['licence/game2dPes.bin','game2d_card']])
-return 'exported '+n+' | '+refused+' | unchanged import wrote '+same+' | psd layers '+layers+' untouched wrote '+untouched+' | unused '+u.length+' | copy '+nf`, 500),
+return 'exported '+n+' | '+refused+' | unchanged import wrote '+same.changed+' | psd layers '+layers+' untouched wrote '+untouched.changed+' | unused '+u.length+' | copy '+nf`, 500),
     step(`return 'errors '+JSON.stringify(window.__errs)`),
     { quit: true }
   ],

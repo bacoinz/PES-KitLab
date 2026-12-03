@@ -42,19 +42,14 @@ const indicator = (): ScLayer[] => [
   { id: 'sub', label: 'Substituição', file: PES, scene: 'game2d_memberChange', x: 99, y: 140, parent: 'score', on: false, exclusive: 'ind', pick: '*' },
   { id: 'stats', label: 'Estatísticas', file: PES, scene: 'game2d_stats', x: 99, y: 140, parent: 'score', on: false, exclusive: 'ind', pick: '*' },
 ]
-const PLATE_TACTICS = ['balloon_motion', 'tactics', 'attackDefence']
-const plates = (): ScLayer[] => [
-  { id: 'plateL', label: 'Jogador (esquerda)', folder: 'Jogador', sub: 'Esquerda', file: G2D, scene: 'game2d_namePlateLeft', hide: PLATE_TACTICS, x: 101, y: 886 },
-  { id: 'plateR', label: 'Jogador (direita)', folder: 'Jogador', sub: 'Direita', file: G2D, scene: 'game2d_namePlateRight', hide: PLATE_TACTICS, x: 1222, y: 886 },
-  { id: 'rader', label: 'Radar', file: G2D, scene: 'game2d_rader', x: 825, y: 810 },
-]
-/** The tactic bubbles over the player plates; the arrows of the tactic are drawn by the plates, so they are off here. */
 /** Line-up: no yellow-card marks on the players and the substitutes. */
 const NO_CARDS = { player: 'status_none', c_member: 'status_none' }
-const NO_ARROWS = { d_tactics_up: 'tactics_off', d_tactics_right: 'tactics_off', d_tactics_down: 'tactics_off', d_tactics_left: 'tactics_off', attackDefenceLevelChange: 'attackDefenceLevelChange_off', tacticsChange: 'tacticsChange_off' }
-const tactics = (): ScLayer[] => [
-  { id: 'tacL', label: 'Tática (esquerda)', folder: 'Táticas', sub: 'Esquerda', file: G2D, scene: 'game2d_attackDefenceLevelLeft', x: 295, y: 889, pick: '*', states: NO_ARROWS },
-  { id: 'tacR', label: 'Tática (direita)', folder: 'Táticas', sub: 'Direita', file: G2D, scene: 'game2d_attackDefenceLevelRight', x: 1222, y: 889, pick: '*', states: NO_ARROWS },
+/** The player plates carry the tactic of each team (level gauge, tactic buttons and balloon): no arrows moving, balloon off. */
+const PLATE_STATES = { d_tactics_up: 'tactics_off', d_tactics_right: 'tactics_off', d_tactics_down: 'tactics_off', d_tactics_left: 'tactics_off', attackDefence: 'attackDefenceLevel_2', attackDefenceLevelChange: 'attackDefenceLevelChange_off', tacticsChange: 'tacticsChange_off', balloon_motion: 'tacticsBalloon_off' }
+const plates = (): ScLayer[] => [
+  { id: 'plateL', label: 'Jogador (esquerda)', folder: 'Jogador', sub: 'Esquerda', file: G2D, scene: 'game2d_namePlateLeft', states: PLATE_STATES, x: 101, y: 886 },
+  { id: 'plateR', label: 'Jogador (direita)', folder: 'Jogador', sub: 'Direita', file: G2D, scene: 'game2d_namePlateRight', states: PLATE_STATES, x: 1222, y: 886 },
+  { id: 'rader', label: 'Radar', file: G2D, scene: 'game2d_rader', x: 825, y: 810 },
 ]
 /** The first button on screen sits at x -76 (as in the game); every button further along is 345 px to the right. */
 /**
@@ -92,7 +87,6 @@ export const SCENARIOS: Scenario[] = [
       layers: [
         { id: 'score', label: 'Marcador', file: PES, scene: 'game2d_score', x: 95, y: 50, pick: '*', states: { window: '#0' /* not the game's see-through mode */, logo: 'title_pes', emblemCompe: 'emblemCompe_usual' } },
         ...indicator().map((l) => ({ ...l, on: false })),
-        ...tactics(),
         ...plates(),
       ],
       note: 'Os avisos por baixo do marcador (cartão, golo, substituição, estatísticas) aparecem um de cada vez.',
@@ -109,8 +103,8 @@ export const SCENARIOS: Scenario[] = [
       { id: 'away', name: 'Formação (fora)', shot: shot('formation-away'), layers: [{ id: 'form', label: 'Formação e suplentes', file: ENTER, scene: 'game2d_memberFormation', x: 0, y: 0, pick: '*', states: NO_CARDS }] },
       {
         id: 'ref', name: 'Cartão do árbitro', shot: shot('referee'),
-        layers: [{ id: 'ref', label: 'Árbitro e assistentes', file: ENTER, scene: 'game2d_commentary', x: -664, y: 729 }],
-        note: 'Posição aproximada (alinhada pelos textos): o painel do árbitro não tem cor de fundo na pré-visualização.',
+        layers: [{ id: 'ref', label: 'Árbitro e assistentes', file: ENTER, scene: 'game2d_commentary', x: 1165, y: 765 }],
+        clean: shot('referee-clean'),
       },
       { id: 'start', name: 'Início do jogo', shot: shot('match-card'), layers: [{ id: 'card', label: 'Cartão das equipas', file: ENTER, scene: 'game2d_matchCard', x: 0, y: 0, pick: '*' }] },
     ],
@@ -133,9 +127,9 @@ export const SCENARIOS: Scenario[] = [
   {
     id: 'result', name: 'Resultado final',
     views: [
-      { id: 'stats', name: 'Estatísticas do jogo', shot: shot('result-stats'), layers: [{ id: 'res', label: 'Estatísticas', file: 'licence/resultTeamRecordPes.bin', scene: 'resultTeamRecordPes', x: 0, y: 0, pick: '*' }] },
+      { id: 'stats', name: 'Estatísticas do jogo', shot: shot('result-stats'), clean: shot('result-stats-clean'), layers: [{ id: 'res', label: 'Estatísticas', file: 'licence/resultTeamRecordPes.bin', scene: 'resultTeamRecordPes', x: 0, y: 0, pick: '*' }] },
       {
-        id: 'final', name: 'Fim do jogo', shot: shot('result-final'),
+        id: 'final', name: 'Fim do jogo', shot: shot('result-final'), clean: shot('result-final-clean'),
         layers: [
           { id: 'info', label: 'Cabeçalho (equipas e resultado)', file: PAUSE, scene: 'pauseMenuInfo', x: 0, y: 0, pick: '*' },
           { id: 'page', label: 'Pontuações dos jogadores', file: PAUSE, scene: 'pauseMenu_playerStats', x: 0, y: 0 },

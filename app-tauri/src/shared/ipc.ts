@@ -132,7 +132,9 @@ export interface KcApi {
   sbExportImages(folder: string, images: SbImage[], dir: string): Promise<number>
   sbPieces(folder: string, rel: string, scene: string, states: Record<string, string>, hidden: string[]): Promise<SbPiece[]>
   sbExportPsd(folder: string, groups: { name: string; x: number; y: number; pieces: SbPiece[] }[], background: string | null, dir: string): Promise<number>
-  sbImportImages(folder: string, dir: string): Promise<number>
+  sbImportImages(folder: string, dir: string): Promise<{ changed: number; /** to undo it with sbSwapImages */ backup: string | null }>
+  /** Swaps the files an import changed with the copies kept from before it: once undoes it, again redoes it. */
+  sbSwapImages(folder: string, id: string): Promise<void>
   sbImageUsage(folder: string, scenes: [string, string][]): Promise<SbImage[]>
   sbAnim(folder: string, rel: string, scene: string, states: Record<string, string>, emblems: [number, number] | null, icons: string[] | undefined, target: string, from: string, max?: number, hidden?: string[]): Promise<SbSceneView[]>
   compExport(): Promise<string | null>

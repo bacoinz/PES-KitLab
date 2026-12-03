@@ -59,8 +59,6 @@ export const SAMPLE: Record<string, string[]> = {
   itemName: BUTTONS,
 }
 
-/** Dark text goes on the light button plates. */
-export const DARK = new Set(['itemName'])
 
 /**
  * How the game sets its texts (sizes measured on the frames of the user's videos, in screen px of the 1920x1080 stage, in eFootball Sans):
@@ -102,8 +100,9 @@ export const STYLE: Record<string, TextStyle> = {
   'pauseMenuInfo:time': { px: 33 },
   teamRecord_item: { px: 28.5 }, teamRecord_value_home: { px: 28.5 }, teamRecord_value_away: { px: 28.5 },
   stats_playerName: { px: 28.5, left: true }, stats_rating: { px: 28.5 }, stats_uniformNumber: { px: 28.5 },
-  itemName: { px: 28.5 },
+  itemName: { px: 28.5, auto: true }, // buttons are light in some packs and dark in others
   // results
+  'resultTeamRecordPes:itemName': { px: 28.5, auto: true },
   'resultTeamRecordPes:teamName_left': { px: 36, weight: B }, 'resultTeamRecordPes:teamName_right': { px: 36, weight: B },
   valueHome: { px: 28.5 }, valueAway: { px: 28.5 }, valueHome_score: { px: 72, weight: B }, valueAway_score: { px: 72, weight: B },
 }
