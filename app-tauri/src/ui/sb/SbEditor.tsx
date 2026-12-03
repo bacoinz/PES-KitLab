@@ -5,7 +5,7 @@
  * the game's own animation.
  */
 import { useEffect, useMemo, useRef, useState } from 'react'
-import type { SbImage, SbSceneView, SbStateGroup } from '@shared/ipc'
+import type { SbImage, SbPiece, SbSceneView, SbStateGroup } from '@shared/ipc'
 import { useApp } from '../../state'
 import { Icon } from '../icons'
 import { Section } from '../common'
@@ -28,6 +28,25 @@ const clockTexts = (s: Record<string, string>): Record<string, string[]> | undef
 /** What the user switched: layers, parts of layers and chosen states. */
 interface Flags { on: Record<string, boolean>; part: Record<string, boolean>; states: Record<string, Record<string, string>> }
 const NONE: Flags = { on: {}, part: {}, states: {} }
+
+/** The pieces of image a layer draws, all of them and by part. */
+interface Pieces { all: SbPiece[]; parts: Record<string, SbPiece[]>; /** nothing at all to show */ blank?: boolean }
+const pieceKey = (p: SbPiece): string => [p.rel, p.tex, p.x, p.y, p.w, p.h, ...p.m.map((v) => v.toFixed(1))].join('|') // not the name: halves are numbered as they come
+
+/** The backdrop of the screen as a 1920×1080 PNG (base64). */
+async function backdrop(shot: string | null, colour: string, opacity: number): Promise<string> {
+  const c = document.createElement('canvas')
+  c.width = W; c.height = H
+  const g = c.getContext('2d')!
+  if (shot) {
+    const img = new Image()
+    img.src = shot
+    await img.decode()
+    g.globalAlpha = opacity
+    g.drawImage(img, 0, 0, W, H)
+  } else { g.fillStyle = colour; g.fillRect(0, 0, W, H) }
+  return c.toDataURL('image/png').split(',')[1]
+}
 
 export function SbEditor({ folder, onClose, onFolder }: { folder: string; onClose: () => void; onFolder: (f: string) => void }): JSX.Element {
   const teams = useApp((s) => s.teams)
@@ -55,6 +74,7 @@ export function SbEditor({ folder, onClose, onFolder }: { folder: string; onClos
   const last = useRef<Record<string, SbSceneView>>({}) // last picture of each layer, kept on screen while the next one is drawn
   const known = useRef<Record<string, Map<string, SbStateGroup>>>({}) // state groups ever seen in each layer
   const asked = useRef(new Set<string>())
+  const [info, setInfo] = useState<Record<string, Pieces>>({}) // everything each layer can draw: empty layers and parts are not listed
 
   const sample = useMemo<[number, number] | null>(() => {
     const real = teams.filter((t) => t.id < 990000)
@@ -83,12 +103,12 @@ export function SbEditor({ folder, onClose, onFolder }: { folder: string; onClos
   /** What is asked of the renderer for a layer: the states of its groups and the parts left out. */
   const cfgOf = (l: ScLayer, f: Flags = flags): { states: Record<string, string>; hidden: string[] } => {
     const states: Record<string, string> = { ...l.states, ...f.states[l.id] }
-    const hidden: string[] = []
+    const hidden: string[] = [...(l.hide ?? [])]
     const parts = partsOf(l)
     if (parts) {
-      for (const p of flatParts(parts)) {
+      for (const [p, up] of flatParts(parts)) {
         if (p.variant) states[p.variant.target] ??= p.variant.def
-        if (!partOn(l, p, f)) { hidden.push(...(p.hide ?? [])); Object.assign(states, p.offStates) }
+        if (!partOn(l, p, f) || up.some((u) => u.hide && !partOn(l, u, f))) { hidden.push(...(p.hide ?? [])); Object.assign(states, p.offStates) }
       }
     } else {
       for (const g of known.current[lid(l)]?.values() ?? []) {
@@ -121,6 +141,36 @@ export function SbEditor({ folder, onClose, onFolder }: { folder: string; onClos
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [folder, view, flags, emblems, ver])
+  const piecesOf = async (l: ScLayer, f: Flags): Promise<Pieces> => {
+    const c = cfgOf(l, f)
+    const get = (more: string[]): Promise<SbPiece[]> => window.kc.sbPieces(folder, l.file, l.scene, c.states, [...c.hidden, ...more])
+    const all = await get([])
+    const own = flatParts(partsOf(l) ?? []).map(([p]) => p).filter((p) => p.hide)
+    const without = await Promise.all(own.map((p) => get(p.hide!)))
+    const parts = Object.fromEntries(own.map((p, i) => { const rest = new Set(without[i].map(pieceKey)); return [p.id, all.filter((x) => !rest.has(pieceKey(x)))] }))
+    return { all, parts }
+  }
+  const infoOf = (l: ScLayer): Pieces | undefined => info[`${ver}|${lid(l)}`]
+  useEffect(() => {
+    for (const l of view.layers) {
+      const k = `${ver}|${lid(l)}`
+      if (info[k] || asked.current.has(k)) continue
+      asked.current.add(k)
+      const every: Flags = { ...NONE, part: Object.fromEntries(flatParts(partsOf(l) ?? []).map(([p]) => [`${l.id}/${p.id}`, true])) }
+      piecesOf(l, every)
+        // a layer without images may still be where the game writes (a page of statistics)
+        .then(async (v): Promise<Pieces> => (v.all.length ? v : { ...v, blank: !sceneTexts(await render(l, every), l.texts).length }))
+        .catch((): Pieces => ({ all: [], parts: {}, blank: true }))
+        .then((v) => setInfo((p) => ({ ...p, [k]: v })))
+        .finally(() => asked.current.delete(k))
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [folder, view, ver])
+  /** A layer whose images are all empty (or missing) in this pack. */
+  const gone = (l: ScLayer): boolean => !!infoOf(l)?.blank && !view.layers.some((x) => x.parent === l.id && !gone(x))
+  const partGone = (l: ScLayer, p: SbPart): boolean => { const i = infoOf(l); return !!i && !p.text && !i.parts[p.id]?.length && (p.children ?? []).every((c) => partGone(l, c)) }
+  /** The images of a part and of the ones inside it. */
+  const partImages = (l: ScLayer, p: SbPart): SbPiece[] => [...(infoOf(l)?.parts[p.id] ?? []), ...(p.children ?? []).flatMap((c) => partImages(l, c))]
   /** The picture of a layer for the current settings (or the one before it, while that is being drawn). */
   const done = (l: ScLayer): SbSceneView | null => {
     const v = views[keyOf(l)]
@@ -191,18 +241,41 @@ export function SbEditor({ folder, onClose, onFolder }: { folder: string; onClos
   const setState = (l: ScLayer, target: string, label: string): void => setFlags((p) => ({ ...p, states: { ...p.states, [l.id]: { ...p.states[l.id], [target]: label } } }))
 
   const run = async (f: () => Promise<void>): Promise<void> => { setBusy(true); try { await f() } catch (e) { notify('err', String((e as Error)?.message ?? e)) } finally { setBusy(false) } }
-  /** The layer's scenes (with the ones that only follow it). */
-  const scenesOf = (l: ScLayer): string[] => [l, ...view.layers.filter((x) => x.with === l.id)].map((x) => x.scene)
-  const exportPngs = (l: ScLayer): Promise<void> => run(async () => {
+  const packName = folder.split('/')[0].split('\\').pop()!
+  const exportPngs = (id: string, images: SbImage[]): Promise<void> => run(async () => {
     const dir = await window.kc.pickFolder('Pasta para as imagens da camada')
     if (!dir) return
-    const to = `${dir}/${folder.split('/')[0].split('\\').pop()}_${view.id}_${l.id}`
-    const n = await window.kc.sbExportImages(folder, l.file, scenesOf(l), to)
+    const to = `${dir}/${packName}_${view.id}_${id}`
+    const n = await window.kc.sbExportImages(folder, images, to)
     notify('ok', `${n} imagens guardadas em ${to}`)
+  })
+  const layerImages = (l: ScLayer): SbPiece[] => [l, ...view.layers.filter((x) => x.with === l.id)].flatMap((x) => infoOf(x)?.all ?? [])
+  /** The screen as it is now, as a PSD with one folder per layer or part. */
+  const exportPsd = (): Promise<void> => run(async () => {
+    const dir = await window.kc.pickFolder('Pasta para o PSD')
+    if (!dir) return
+    const groups: { name: string; x: number; y: number; pieces: SbPiece[] }[] = []
+    for (const l of view.layers) {
+      if (!isOn(l) || gone(l)) continue
+      const now = await piecesOf(l, flags).catch(() => null)
+      if (!now) continue
+      const where = new Map<string, string>() // piece -> part (the innermost one wins)
+      for (const [p, up] of flatParts(partsOf(l) ?? [])) for (const x of now.parts[p.id] ?? []) where.set(pieceKey(x), [...up, p].map((q) => q.label).join(' / '))
+      const mine = new Map<string, SbPiece[]>()
+      for (const x of now.all) {
+        const name = [l.folder ?? '', l.folder ? l.sub ?? l.label : l.label, where.get(pieceKey(x)) ?? ''].filter(Boolean).join(' / ')
+        mine.set(name, [...(mine.get(name) ?? []), x])
+      }
+      for (const [name, pieces] of mine) groups.push({ name, x: l.x + dxOf(l), y: l.y, pieces })
+    }
+    const shot = photo ? (bg === 'clean' ? view.clean ?? view.shot : view.shot) : null
+    const to = `${dir}/${packName}_${view.id}_psd`
+    const n = await window.kc.sbExportPsd(folder, groups, await backdrop(shot, bg, bgOpacity / 100), to)
+    notify('ok', `PSD com ${n} camadas guardado em ${to}`)
   })
   /** The game's packs are never written: the first import makes a copy of the pack and the editor moves on to it. */
   const importPngs = (): Promise<void> => run(async () => {
-    const dir = await window.kc.pickFolder('Pasta com as imagens (a que tem manifest.json)')
+    const dir = await window.kc.pickFolder('Pasta com as imagens ou o PSD (a que a app criou)')
     if (!dir) return
     let target = folder
     if (!folder.startsWith('KitCreator_')) {
@@ -238,17 +311,31 @@ export function SbEditor({ folder, onClose, onFolder }: { folder: string; onClos
       {options.map(([v, t]) => <option key={v} value={v}>{t}</option>)}
     </select>
   )
-  const partRows = (l: ScLayer, parts: SbPart[], depth: number): JSX.Element[] => parts.flatMap((p) => {
+  const buttons = (id: string, images: SbImage[]): JSX.Element => (
+    <div className="lrow-body">
+      <div className="sb-bgs">
+        <button className="btn small" disabled={busy || !images.length} title="Guarda em PNG só o que esta camada desenha" onClick={() => void exportPngs(id, images)}>Descarregar PNGs…</button>
+        <button className="btn small primary" disabled={busy} title="Volta a pôr no pack os PNGs ou as camadas do PSD alteradas" onClick={() => void importPngs()}>Importar PNGs…</button>
+      </div>
+    </div>
+  )
+  const partRows = (l: ScLayer, parts: SbPart[], depth: number, up: SbPart[] = []): JSX.Element[] => parts.filter((p) => !partGone(l, p)).flatMap((p) => {
     const key = `${l.id}/${p.id}`
     const kids = p.children
-    const on = kids ? kids.some((c) => partOn(l, c)) : partOn(l, p)
+    const folderOnly = !p.hide && !!kids // no picture of its own: its eye is the eye of what is inside
+    const on = folderOnly ? kids!.some((c) => partOn(l, c)) : partOn(l, p)
     const v = p.variant
+    const flip = (): void => {
+      const ids = (folderOnly ? kids! : [p]).map((c) => c.id)
+      setParts(l, on ? ids : [...ids, ...up.filter((u) => u.hide).map((u) => u.id)], !on, p.anim)
+    }
     const head = row({
-      key, depth, label: p.label, title: p.title, on, open: kids ? key : undefined, defOpen: true,
-      eye: () => setParts(l, kids ? kids.map((c) => c.id) : [p.id], !on, p.anim),
+      key, depth, label: p.label, title: p.title, on, open: kids ? key : undefined, defOpen: true, eye: flip,
+      selected: openL === key, select: () => setOpenL(openL === key ? null : key),
       extra: v && on ? select(flags.states[l.id]?.[v.target] ?? v.def, v.options, (x) => setState(l, v.target, x)) : null,
+      body: openL === key && !p.text ? buttons(`${l.id}_${p.id}`, partImages(l, p)) : null,
     })
-    return kids && (open[key] ?? true) ? [head, ...partRows(l, kids, depth + 1)] : [head]
+    return kids && (open[key] ?? true) ? [head, ...partRows(l, kids, depth + 1, [...up, p])] : [head]
   })
   /** Sub-layers read from the scene: groups the game switches on and off get an eye, the others (variants) a list. */
   const groupRows = (l: ScLayer, groups: SbStateGroup[], depth: number): JSX.Element[] => groups.map((g) => {
@@ -270,30 +357,23 @@ export function SbEditor({ folder, onClose, onFolder }: { folder: string; onClos
     done(l)
     const parts = partsOf(l)
     const groups = parts || !l.pick ? [] : [...(known.current[lid(l)]?.values() ?? [])].filter((g) => (l.pick === '*' || l.pick!.includes(g.target)) && !isMain(g) && g.labels.length > 1)
-    const inner = view.layers.filter((x) => x.parent === l.id)
+    const inner = view.layers.filter((x) => x.parent === l.id && !gone(x))
     const foldable = !!parts || groups.length > 0 || inner.length > 0
     const head = row({
       key: l.id, depth, label: l.folder ? l.sub ?? l.label : l.label, on, open: foldable ? l.id : undefined, selected: openL === l.id,
       select: () => setOpenL(openL === l.id ? null : l.id), eye: () => setLayers([l], !on),
-      body: openL === l.id ? (
-        <div className="lrow-body">
-          <div className="sb-bgs">
-            <button className="btn small" disabled={busy} title="Guarda cada imagem do pack usada por esta camada como PNG" onClick={() => void exportPngs(l)}>Descarregar PNGs…</button>
-            <button className="btn small primary" disabled={busy} title="Volta a pôr no pack os PNGs alterados (mesmo tamanho)" onClick={() => void importPngs()}>Importar PNGs…</button>
-          </div>
-        </div>
-      ) : null,
+      body: openL === l.id ? buttons(l.id, layerImages(l)) : null,
     })
     if (!foldable || !open[l.id]) return [head]
     return [head, ...(parts ? partRows(l, parts, depth + 1) : groupRows(l, groups, depth + 1)), ...inner.flatMap((x) => layerRows(x, depth + 1))]
   }
   const tree = (): JSX.Element[] => {
     const seen = new Set<string>()
-    return view.layers.filter((l) => !l.with && !l.parent).flatMap((l) => {
+    return view.layers.filter((l) => !l.with && !l.parent && !gone(l)).flatMap((l) => {
       if (!l.folder) return layerRows(l, 0)
       if (seen.has(l.folder)) return []
       seen.add(l.folder)
-      const key = `f:${l.folder}`, kids = view.layers.filter((x) => x.folder === l.folder), on = kids.some((x) => own(x))
+      const key = `f:${l.folder}`, kids = view.layers.filter((x) => x.folder === l.folder && !gone(x)), on = kids.some((x) => own(x))
       const head = row({ key, depth: 0, label: l.folder, on, open: key, defOpen: true, eye: () => setLayers(kids, !on) })
       return open[key] ?? true ? [head, ...kids.flatMap((x) => layerRows(x, 1))] : [head]
     })
@@ -345,6 +425,8 @@ export function SbEditor({ folder, onClose, onFolder }: { folder: string; onClos
           <label className="small muted"><input type="checkbox" checked={withCrests} disabled={!sample} onChange={(e) => setWithCrests(e.target.checked)} /> Emblemas de exemplo</label>
           {missing.length > 0 && <span className="muted small">Não existe neste pack: {missing.map((l) => l.label).join(', ')}</span>}
           <div className="grow" />
+          <button className="btn small" disabled={busy} title="O ecrã como está, com cada camada da app numa pasta de camadas e as peças no sítio" onClick={() => void exportPsd()}>Exportar PSD…</button>
+          <button className="btn small" disabled={busy} title="Volta a pôr no pack os PNGs ou as camadas do PSD alteradas" onClick={() => void importPngs()}>Importar PNGs / PSD…</button>
           <button className="btn small" disabled={busy} title="Imagens do pack que nenhum destes ecrãs usa" onClick={() => void listUnused()}>Imagens não usadas…</button>
           <button className="btn small" onClick={onClose}>Fechar</button>
         </div>
@@ -352,7 +434,7 @@ export function SbEditor({ folder, onClose, onFolder }: { folder: string; onClos
           <div className="sb-sc-stage" style={{ aspectRatio: `${W} / ${H}`, background: photo ? undefined : bg }}>
             {photo && <img className="sb-sc-shot" src={bg === 'clean' ? view.clean ?? view.shot : view.shot} alt="" draggable={false} style={{ opacity: bgOpacity / 100 }} />}
             {view.layers.map((l) => {
-              const v = shown(l)
+              const v = gone(l) ? null : shown(l)
               if (!v) return null
               const sc = v.scale || 1
               const texts = withText ? sceneTexts(v, { ...l.texts, ...clockTexts(cfgOf(l).states) }) : []

@@ -129,7 +129,9 @@ export interface KcApi {
   sbSetUv(folder: string, rel: string, uv: number, rect: [number, number, number, number]): Promise<void>
   sbSetShape(folder: string, rel: string, index: number, vertices: [number, number][]): Promise<void>
   sbScene(folder: string, rel: string, scene: string, states: Record<string, string>, emblems: [number, number] | null, icons?: string[], noGuides?: boolean, hidden?: string[]): Promise<SbSceneView>
-  sbExportImages(folder: string, rel: string, scenes: string[], dir: string): Promise<number>
+  sbExportImages(folder: string, images: SbImage[], dir: string): Promise<number>
+  sbPieces(folder: string, rel: string, scene: string, states: Record<string, string>, hidden: string[]): Promise<SbPiece[]>
+  sbExportPsd(folder: string, groups: { name: string; x: number; y: number; pieces: SbPiece[] }[], background: string | null, dir: string): Promise<number>
   sbImportImages(folder: string, dir: string): Promise<number>
   sbImageUsage(folder: string, scenes: [string, string][]): Promise<SbImage[]>
   sbAnim(folder: string, rel: string, scene: string, states: Record<string, string>, emblems: [number, number] | null, icons: string[] | undefined, target: string, from: string, max?: number, hidden?: string[]): Promise<SbSceneView[]>
@@ -211,7 +213,9 @@ export interface SbScene { name: string; width: number; height: number }
 export interface SbInspect { textures: SbTex[]; uvs: SbUv[]; shapes: SbShape[]; scenes: SbScene[] }
 export interface SbStateGroup { target: string; labels: string[]; current: string; frames: number[]; count: number }
 export interface SbSlot { name: string; x: number; y: number }
-export interface SbBox { scene: string; name: string; x: number; y: number; w: number; h: number; a: number }
+export interface SbBox { scene: string; name: string; x: number; y: number; w: number; h: number; a: number; light: boolean }
 export interface SbSceneView { fps: number; boxes: SbBox[]; image: string; width: number; height: number; originX: number; originY: number; scale: number; missing: string[]; groups: SbStateGroup[]; slots: SbSlot[] }
 export interface SbImage { name: string; rel: string; tex: number; x: number; y: number; w: number; h: number }
+/** A piece of a pack image a scene draws; `m` maps its pixels to scene px. */
+export interface SbPiece extends SbImage { m: number[] }
 export interface SbColor { rgb: [number, number, number]; count: number }

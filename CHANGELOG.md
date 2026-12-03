@@ -3,6 +3,18 @@
 All notable changes to PES KitLab. Newest first. Format based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
+### Added
+- **Scoreboards editor, PNG download per layer and sub-layer**: only the pieces that layer draws, cropped to their content (downloading **Panel** gives the panel, not the whole sheet); importing puts each one back in its place.
+- **Export PSD…**: the screen as shown, with one layer folder per app layer and each piece in its place. **Import PNGs / PSD…** reads it back and writes only the layers that changed. Pixels are the pack's own (without the tint the game applies); scaled pieces are resampled.
+- **Clock** has two sub-layers: **Digits** and **Stoppage time**.
+### Changed
+- Layers and sub-layers whose images are empty or missing in a pack are no longer listed.
+- Clock, score and aggregate sample texts turn dark or white depending on what is behind them.
+- The **TV logo** list (PES / WE) was removed: they were the game's two logo variants and did nothing on most packs.
+### Fixed
+- Card, goal, substitution and stats notices were invisible on most packs (the previous version only fitted packs that place them at the bottom of the screen). They now appear wherever each pack puts them.
+- Switching a player plate on also brought back the tactic balloons.
+- Aggregate score shows a sample result on packs that have art for it.
 ### Changed
 - **Scoreboards editor, live screen**: everything of the scoreboard now sits inside a collapsible **Scoreboard** layer: panel, clock, stoppage time, aggregate score, cards (home / away), competition emblem, TV logo and the card, goal, substitution and stats notices. Player plates and tactics are folders with **Left** and **Right**.
 - Switching a layer or sub-layer plays the game's own animation by itself; the animation lists are gone (only digit counts, card counts and variants keep a list).

@@ -48,7 +48,7 @@ export function TextLayer({ view, texts }: { view: SbSceneView; texts: ReturnTyp
         return (
           <span key={i} className={'sb-txt' + (DARK.has(b.name) ? ' dark' : '') + (st?.left ? ' left' : '')}
             style={{ left: `${((view.originX + b.x * view.scale) / view.width) * 100}%`, top: `${((view.originY + b.y * view.scale) / view.height) * 100}%`, width: `${((b.w * view.scale) / view.width) * 100}%`, height: `${((b.h * view.scale) / view.height) * 100}%`,
-                     fontSize: `${(((size * view.scale) / view.width) * 100).toFixed(3)}cqw`, lineHeight: 1.15, color: st?.color, fontWeight: st?.weight, opacity: b.a }}>{text}</span>
+                     fontSize: `${(((size * view.scale) / view.width) * 100).toFixed(3)}cqw`, lineHeight: 1.15, color: st?.auto ? (b.light ? '#14163c' : '#fff') : st?.color, textShadow: st?.auto && b.light ? 'none' : undefined, fontWeight: st?.weight, opacity: b.a }}>{text}</span>
         )
       })}
     </>

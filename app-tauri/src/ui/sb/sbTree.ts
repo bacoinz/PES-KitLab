@@ -13,6 +13,7 @@ export interface SbPart {
   offStates?: Record<string, string> // states the rest of the scene takes while it is off
   anim?: string // state group with the game's own entrance and exit
   variant?: { target: string; options: [string, string][]; def: string }
+  text?: boolean // the game draws it (the preview shows sample text): never empty
   children?: SbPart[]
 }
 
@@ -28,16 +29,19 @@ const HIDDEN_BY_PACK = 'Alguns packs não mostram esta parte (imagem vazia ou ta
 export const PARTS: Record<string, SbPart[]> = {
   'live:score': [
     { id: 'panel', label: 'Painel', hide: ['game2dPes_score_plateMain<', 'teamColor', 'teamScore_home', 'teamScore_away', 'teamNameHome', 'teamNameAway'] },
-    { id: 'clock', label: 'Relógio', hide: ['time_texts_motion'], anim: 'time_texts_motion', variant: digits('time', 'time_disit') },
-    { id: 'loss', label: 'Tempo de descontos', off: true, hide: ['losstime/game2dPes_socre_plateTime', 'losstime/losstime', 'losstime_progress'], offStates: { time_texts: 'scoreTime_losstime_off' }, anim: 'losstime', variant: digits('losstime_progress', 'lossTime_disit') },
+    { id: 'clock', label: 'Relógio', hide: ['time_texts_motion'], anim: 'time_texts_motion', children: [
+      { id: 'digits', label: 'Dígitos', text: true, hide: ['time/numbers'], variant: digits('time', 'time_disit') },
+      { id: 'loss', label: 'Tempo de descontos', off: true, hide: ['losstime/game2dPes_socre_plateTime', 'losstime/losstime', 'losstime_progress'], offStates: { time_texts: 'scoreTime_losstime_off' }, anim: 'losstime', variant: digits('losstime_progress', 'lossTime_disit') },
+    ] },
     { id: 'agg', label: 'Resultado agregado', title: HIDDEN_BY_PACK, off: true, hide: ['aggregate'], anim: 'aggregate' },
     { id: 'cards', label: 'Cartões', title: HIDDEN_BY_PACK, children: [cards('cardsHome', 'Casa', 'home'), cards('cardsAway', 'Fora', 'away')] },
     { id: 'emblem', label: 'Emblema da competição', title: 'O emblema que o jogo põe por cima; em alguns packs está pintado na própria imagem do painel e só sai alterando o PNG', hide: ['emblemCompe'], variant: { target: 'emblemCompe', def: 'emblemCompe_usual', options: [['emblemCompe_usual', 'Normal'], ['emblemCompe_wePesLogo', 'Logo PES']] } },
-    { id: 'logo', label: 'Logo da TV', hide: ['logo', 'game2dPes_score_plateMain>'], variant: { target: 'logo', def: 'title_pes', options: [['title_pes', 'PES'], ['title_we', 'WE']] } },
+    { id: 'logo', label: 'Logo da TV', hide: ['logo', 'game2dPes_score_plateMain>'] },
   ],
 }
 
-export const flatParts = (l: SbPart[]): SbPart[] => l.flatMap((p) => (p.children ? flatParts(p.children) : [p]))
+/** Every part, with the ones it sits inside. */
+export const flatParts = (l: SbPart[], up: SbPart[] = []): [SbPart, SbPart[]][] => l.flatMap((p): [SbPart, SbPart[]][] => [[p, up], ...flatParts(p.children ?? [], [...up, p])])
 
 export const OFF = /(^|_)(off|hide)$/
 export const ON = /(^|_)on$/

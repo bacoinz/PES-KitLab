@@ -21,6 +21,7 @@ export interface ScLayer {
   dxOf?: string // follows the scroll of another layer
   with?: string // shown when that layer is on; not listed
   clip?: [number, number] // keep only this range of the scene, in scene px along x
+  hide?: string[] // Scoreboards tab: parts of the scene another layer shows
   parent?: string // Scoreboards tab: listed inside that layer and shown only while it is on
   folder?: string // Scoreboards tab: listed under a layer of this name
   sub?: string // name inside the folder
@@ -34,18 +35,17 @@ const ENTER = 'licence/game2dPesEnter.bin'
 const PAUSE = 'general/pauseMenu.bin'
 const shot = (n: string): string => `scenarios/${n}.jpg`
 
-// the notices' content is ~730 px below their scene's origin
-const NOTICE_Y = -548
 /** Notice under the live scoreboard (card, goal, substitution, stats): the game shows one at a time. */
 const indicator = (): ScLayer[] => [
-  { id: 'card', label: 'Cartão', file: PES, scene: 'game2d_card', x: 99, y: NOTICE_Y, parent: 'score', exclusive: 'ind', pick: '*' },
-  { id: 'goal', label: 'Golo', file: PES, scene: 'game2d_goal', x: 99, y: NOTICE_Y, parent: 'score', on: false, exclusive: 'ind', pick: '*' },
-  { id: 'sub', label: 'Substituição', file: PES, scene: 'game2d_memberChange', x: 99, y: NOTICE_Y, parent: 'score', on: false, exclusive: 'ind', pick: '*' },
-  { id: 'stats', label: 'Estatísticas', file: PES, scene: 'game2d_stats', x: 99, y: NOTICE_Y, parent: 'score', on: false, exclusive: 'ind', pick: '*' },
+  { id: 'card', label: 'Cartão', file: PES, scene: 'game2d_card', x: 99, y: 140, parent: 'score', exclusive: 'ind', pick: '*' },
+  { id: 'goal', label: 'Golo', file: PES, scene: 'game2d_goal', x: 99, y: 140, parent: 'score', on: false, exclusive: 'ind', pick: '*' },
+  { id: 'sub', label: 'Substituição', file: PES, scene: 'game2d_memberChange', x: 99, y: 140, parent: 'score', on: false, exclusive: 'ind', pick: '*' },
+  { id: 'stats', label: 'Estatísticas', file: PES, scene: 'game2d_stats', x: 99, y: 140, parent: 'score', on: false, exclusive: 'ind', pick: '*' },
 ]
+const PLATE_TACTICS = ['balloon_motion', 'tactics', 'attackDefence']
 const plates = (): ScLayer[] => [
-  { id: 'plateL', label: 'Jogador (esquerda)', folder: 'Jogador', sub: 'Esquerda', file: G2D, scene: 'game2d_namePlateLeft', x: 101, y: 886 },
-  { id: 'plateR', label: 'Jogador (direita)', folder: 'Jogador', sub: 'Direita', file: G2D, scene: 'game2d_namePlateRight', x: 1222, y: 886 },
+  { id: 'plateL', label: 'Jogador (esquerda)', folder: 'Jogador', sub: 'Esquerda', file: G2D, scene: 'game2d_namePlateLeft', hide: PLATE_TACTICS, x: 101, y: 886 },
+  { id: 'plateR', label: 'Jogador (direita)', folder: 'Jogador', sub: 'Direita', file: G2D, scene: 'game2d_namePlateRight', hide: PLATE_TACTICS, x: 1222, y: 886 },
   { id: 'rader', label: 'Radar', file: G2D, scene: 'game2d_rader', x: 825, y: 810 },
 ]
 /** The tactic bubbles over the player plates; the arrows of the tactic are drawn by the plates, so they are off here. */

@@ -3,6 +3,7 @@ pub mod analyze;
 pub mod cpk;
 pub mod fmdl;
 pub mod index;
+pub mod psd;
 pub mod sidermaps;
 pub mod pesdb;
 pub mod kitserver;

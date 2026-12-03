@@ -13,7 +13,7 @@ export const SAMPLE: Record<string, string[]> = {
   // live scoreboard
   'game2d_score:teamName_home': ['AND'], 'game2d_score:teamName_away': ['AGF'],
   'game2d_score:teamScore_home': ['0'], 'game2d_score:teamScore_away': ['0'],
-  'game2d_score:time': ['45:00'], 'game2d_score:losstime_progress': ['01:24'],
+  'game2d_score:time': ['45:00'], 'game2d_score:losstime_progress': ['01:24'], 'game2d_score:aggregate_contents': ['1 - 0'],
   // kick-off / goal bar and match card
   competitionName: ['Amigável'], 'game2d_scoreDemo:teamName_home': ['RSC Anderlecht'], 'game2d_scoreDemo:teamName_away': ['Aarhus GF'],
   'game2d_scoreDemo:score_home': ['0'], 'game2d_scoreDemo:score_away': ['0'],
@@ -67,13 +67,13 @@ export const DARK = new Set(['itemName'])
  * `px` font size, `weight` 400 / 700, `left` aligns left, `color`. Looked up by `scene:name` first, then by `name`; a text with no entry
  * is set at 56 % of the height of its box.
  */
-export interface TextStyle { left?: boolean; color?: string; px?: number; weight?: number }
+export interface TextStyle { left?: boolean; color?: string; px?: number; weight?: number; /** dark or white, whichever reads on what is behind */ auto?: boolean }
 const B = 700
 export const STYLE: Record<string, TextStyle> = {
   // live scoreboard and notices under it
   'game2d_score:teamName_home': { px: 34.5 }, 'game2d_score:teamName_away': { px: 34.5 },
-  'game2d_score:teamScore_home': { px: 33, color: '#14163c' }, 'game2d_score:teamScore_away': { px: 33, color: '#14163c' },
-  'game2d_score:time': { px: 30, color: '#14163c' }, 'game2d_score:losstime_progress': { px: 26, color: '#14163c' },
+  'game2d_score:teamScore_home': { px: 33, auto: true }, 'game2d_score:teamScore_away': { px: 33, auto: true },
+  'game2d_score:time': { px: 30, auto: true }, 'game2d_score:losstime_progress': { px: 26, auto: true }, 'game2d_score:aggregate_contents': { px: 24, auto: true },
   playerNameNumber_str: { px: 29, left: true }, text_headline: { px: 29, left: true },
   // kick-off bar, goal bar, kick-off card
   'game2d_scoreDemo:teamName_home': { px: 36 }, 'game2d_scoreDemo:teamName_away': { px: 36 },

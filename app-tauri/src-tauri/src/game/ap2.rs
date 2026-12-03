@@ -73,10 +73,19 @@ pub struct Slot { pub name: String, pub x: f32, pub y: f32 }
 
 /// Where the game puts something into a named instance (a text, a crest...): the box of its guide shapes, in scene px.
 #[derive(Clone, Debug, serde::Serialize)]
-pub struct NamedBox { pub scene: String, pub name: String, pub x: f32, pub y: f32, pub w: f32, pub h: f32, /** opacity of its guides */ pub a: f32 }
+pub struct NamedBox { pub scene: String, pub name: String, pub x: f32, pub y: f32, pub w: f32, pub h: f32, /** opacity of its guides */ pub a: f32,
+    /** what is drawn behind it is light (a text there has to be dark) */ pub light: bool }
+
+/// A piece of a texture that reaches the picture: the part of an image that is not empty.
+#[derive(Clone, Debug)]
+pub struct Used { pub name: String, /** 0 = the scene's own file, then the extras in order */ pub file: usize, pub tex: usize,
+    /// x, y, width, height in texture pixels
+    pub rect: [u32; 4],
+    /// from pixels of `rect` to scene px
+    pub m: [f32; 6] }
 
 pub struct SceneRender { pub fps: f32, pub image: Rgba, pub boxes: Vec<NamedBox>, /// where the scene's (0,0) is inside the image, in image px
-    pub origin: (f32, f32), pub scale: f32, pub missing: Vec<String>, pub groups: Vec<StateGroup>, pub slots: Vec<Slot> }
+    pub origin: (f32, f32), pub scale: f32, pub used: Vec<Used>, pub missing: Vec<String>, pub groups: Vec<StateGroup>, pub slots: Vec<Slot> }
 
 struct Place { f1: u32, depth: u16, src: Option<u16>, name: Option<u16>, mat: Mat, mult: Option<[f32; 4]> }
 
@@ -294,6 +303,33 @@ impl Scene {
 
 fn norm(s: &str) -> String { s.replace('-', "_") }
 
+/// Whether the picture (premultiplied) behind a box is mostly there and light.
+fn light(canvas: &[f32], w: usize, h: usize, r: [f32; 4]) -> bool {
+    let (x0, y0, x1, y1) = (r[0].max(0.0) as usize, r[1].max(0.0) as usize, (r[2].max(0.0) as usize).min(w), (r[3].max(0.0) as usize).min(h));
+    let (mut l, mut a, mut n) = (0.0, 0.0, 0usize);
+    for y in y0..y1 {
+        for x in x0..x1 {
+            let p = &canvas[(y * w + x) * 4..(y * w + x) * 4 + 4];
+            l += 0.299 * p[0] + 0.587 * p[1] + 0.114 * p[2];
+            a += p[3];
+            n += 1;
+        }
+    }
+    n > 0 && a / n as f32 > 0.4 && l / a > 0.55
+}
+
+/// The box x0, y0, x1, y1 (texture pixels) of what is not empty inside a region.
+fn opaque(t: &Rgba, r: [f32; 4]) -> Option<[u32; 4]> {
+    let (x1, y1) = ((r[2] as usize).min(t.width as usize), (r[3] as usize).min(t.height as usize));
+    let mut b = [u32::MAX, u32::MAX, 0, 0];
+    for y in r[1] as usize..y1 {
+        for x in r[0] as usize..x1 {
+            if t.data[(y * t.width as usize + x) * 4 + 3] > 8 { b = [b[0].min(x as u32), b[1].min(y as u32), b[2].max(x as u32 + 1), b[3].max(y as u32 + 1)]; }
+        }
+    }
+    (b[0] != u32::MAX).then_some(b)
+}
+
 /// Where a region of a texture splits in two: the middle of the first empty run of columns at least `GAP` px wide that has something
 /// on both sides, from the left of the region. Some packs paint the TV logo into the image of the scoreboard panel, far to its right.
 /// shortcut: a fixed width, since the pieces of one panel are never that far apart; a mask per pack if one ever is.
@@ -352,6 +388,7 @@ pub fn render_scenes(afp: &Afp, scenes: &[&Scene], cfg: &RenderCfg, extra: &[&Af
     struct Draw { r: (usize, usize, f32, f32, f32, f32), m: Mat, mult: [f32; 4] }
     enum D { Img(Draw), Raw(Arc<Rgba>, Mat, [f32; 4]), Guide(Vec<(f32, f32)>, [f32; 4]) }
     let mut draws: Vec<D> = vec![];
+    let mut used: Vec<Used> = vec![];
     let mut bbox: Vec<Option<[f32; 4]>> = vec![None; insts.len()];
     let mut alpha = vec![0f32; insts.len()];
     for (si, items) in per_scene.iter().enumerate() { for it in items {
@@ -375,19 +412,25 @@ pub fn render_scenes(afp: &Afp, scenes: &[&Scene], cfg: &RenderCfg, extra: &[&Af
             Kind::Image(key) => {
                 if key.contains("waves") { continue; } // decorative sweep animation: meaningless as a still
                 let Some(&r) = regions.get(&norm(key)) else { if !missing.contains(key) { missing.push(key.clone()); } continue };
-                let (mut r, mut m) = (r, it.m);
-                let (left, right) = (cfg.hidden.contains(&format!("{}<", norm(key))), cfg.hidden.contains(&format!("{}>", norm(key))));
-                if left && right { continue; }
-                if left || right {
-                    let cut = files[r.0].texture_cached(r.1).and_then(|t| wide_gap(&t, [r.2, r.3, r.4, r.5]));
-                    match cut {
-                        None if left => continue, // one single piece: it is the left one
-                        None => {}
-                        Some(c) if left => { r.2 += c; m[4] += m[0] * c; m[5] += m[1] * c; }
-                        Some(c) => r.4 = r.2 + c,
-                    }
+                // an image with a wide empty gap is drawn as its two halves, each of which can be left out or exported on its own
+                let Some(t) = files[r.0].texture_cached(r.1) else { continue };
+                let mut halves = vec![(r, it.m, '<')];
+                if let Some(c) = wide_gap(&t, [r.2, r.3, r.4, r.5]) {
+                    let (mut right, mut m) = (r, it.m);
+                    right.2 += c; m[4] += m[0] * c; m[5] += m[1] * c;
+                    halves[0].0.4 = r.2 + c;
+                    halves.push((right, m, '>'));
                 }
-                draws.push(D::Img(Draw { r, m, mult: it.mult }));
+                for (r, m, side) in halves {
+                    if cfg.hidden.contains(&format!("{}{side}", norm(key))) { continue; }
+                    if it.mult[3] > 0.01 {
+                        if let Some(b) = opaque(&t, [r.2, r.3, r.4, r.5]) {
+                            let (dx, dy) = (b[0] as f32 - r.2, b[1] as f32 - r.3);
+                            used.push(Used { name: key.clone(), file: r.0, tex: r.1, rect: [b[0], b[1], b[2] - b[0], b[3] - b[1]], m: [m[0], m[1], m[2], m[3], m[4] + m[0] * dx + m[2] * dy, m[5] + m[1] * dx + m[3] * dy] });
+                        }
+                    }
+                    draws.push(D::Img(Draw { r, m, mult: it.mult }));
+                }
             }
             Kind::Fill(img) => {
                 // stretched over the box of the guides of its instance (they come earlier in the list)
@@ -498,8 +541,8 @@ pub fn render_scenes(afp: &Afp, scenes: &[&Scene], cfg: &RenderCfg, extra: &[&Af
     // an instance whose child has the same name (the group and the field of one text) is listed once, by the child
     let mut dup_parent = vec![false; insts.len()];
     for (i, (n, par)) in insts.iter().enumerate() { if let Some(p) = par { if insts[*p].0 == *n { dup_parent[*p] = true; let _ = i; } } }
-    let boxes: Vec<NamedBox> = insts.iter().zip(&bbox).zip(&inst_scene).enumerate().filter(|(i, _)| !dup_parent[*i]).filter_map(|(i, (((n, _), b), &si))| b.map(|b| NamedBox { scene: scenes[si].name.clone(), name: n.clone(), x: b[0], y: b[1], w: b[2] - b[0], h: b[3] - b[1], a: alpha[i] })).filter(|b| b.w > 1.0 && b.h > 1.0).collect();
-    Ok(SceneRender { fps: scene.fps, image: Rgba { width: cw as u32, height: ch as u32, data }, boxes, origin: (-x0 * scale, -y0 * scale), scale, missing, groups, slots })
+    let boxes: Vec<NamedBox> = insts.iter().zip(&bbox).zip(&inst_scene).enumerate().filter(|(i, _)| !dup_parent[*i]).filter_map(|(i, (((n, _), b), &si))| b.map(|b| NamedBox { scene: scenes[si].name.clone(), name: n.clone(), x: b[0], y: b[1], w: b[2] - b[0], h: b[3] - b[1], a: alpha[i], light: light(&canvas, cw, ch, [(b[0] - x0) * scale, (b[1] - y0) * scale, (b[2] - x0) * scale, (b[3] - y0) * scale]) })).filter(|b| b.w > 1.0 && b.h > 1.0).collect();
+    Ok(SceneRender { fps: scene.fps, image: Rgba { width: cw as u32, height: ch as u32, data }, boxes, origin: (-x0 * scale, -y0 * scale), scale, used, missing, groups, slots })
 }
 
 impl Afp {

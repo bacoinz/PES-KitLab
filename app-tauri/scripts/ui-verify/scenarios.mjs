@@ -535,11 +535,13 @@ return 'logo changes '+logo+' | stats drawn '+st+' | scoreboard off takes notice
     { shot: 'sb-extras5.png' },
     // PNG round trip on a copy of the pack, and the unused-image list (the copy is removed by the caller)
     step(`const cat=await window.kc.compList(); const src=cat.scoreboards.find(s=>s.folder==='WC')?.folder??cat.scoreboards[0].folder
-const dir=await window.kc.pickFolder('x'); const n=await window.kc.sbExportImages(src,'licence/game2dPes.bin',['game2d_score'],dir+'/score')
+const dir=await window.kc.pickFolder('x'); const pcs=await window.kc.sbPieces(src,'licence/game2dPes.bin','game2d_score',{window:'#0'},[]); const n=await window.kc.sbExportImages(src,pcs,dir+'/score')
 let refused=''; try{ await window.kc.sbImportImages(src,dir+'/score') }catch(e){ refused='game pack refused' }
 const nf=await window.kc.sbMakeCopy(src,'uitest_sbnew'); const same=await window.kc.sbImportImages(nf,dir+'/score')
+const g=[{name:'Marcador',x:99,y:50,pieces:pcs}]; const layers=await window.kc.sbExportPsd(src,g,null,dir+'/psd')
+const untouched=await window.kc.sbImportImages(nf,dir+'/psd')
 const u=await window.kc.sbImageUsage(src,[['licence/game2dPes.bin','game2d_score'],['licence/game2dPes.bin','game2d_card']])
-return 'exported '+n+' | '+refused+' | unchanged import wrote '+same+' | unused '+u.length+' | copy '+nf`, 500),
+return 'exported '+n+' | '+refused+' | unchanged import wrote '+same+' | psd layers '+layers+' untouched wrote '+untouched+' | unused '+u.length+' | copy '+nf`, 500),
     step(`return 'errors '+JSON.stringify(window.__errs)`),
     { quit: true }
   ],
