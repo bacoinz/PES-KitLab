@@ -28,10 +28,10 @@ export const ArmbandTab = memo(function ArmbandTab({ ctx, ab, setAb }: { ctx: Ta
       <Sub id="ab-image" title="Imagem e padrão">
       <Row label="Imagem/textura">
         {ab.image && assets[ab.image] && <img className="logo-thumb" src={assets[ab.image].dataUrl} alt="" />}
-        <AssetPicker label={ab.image ? 'Trocar' : 'Escolher'} max={MAX_LOGO} onPick={async (a) => {
+        <AssetPicker label={ab.image ? 'Trocar' : 'Escolher'} max={MAX_LOGO} fullKit onPick={async (a) => {
           addAsset(a)
           let sq = false
-          try { const im = await loadAsset(a); sq = Math.abs(imgW(im) - imgH(im)) < 4 && imgW(im) >= 512 } catch { /* keep the mode */ }
+          try { const im = await loadAsset(a); sq = Math.abs(imgW(im) - imgH(im)) < 4 && imgW(im) >= 1024 } catch { /* keep the mode */ }
           setAb({ image: a.id, imageMode: sq ? 'uv' : 'stretch', imageSize: 100, imageDx: 0, imageDy: 0 })
         }} />
         {ab.image && <button className="btn tiny ghost" title="Tirar a imagem" onClick={() => setAb({ image: undefined, imageMode: undefined })}>✕</button>}

@@ -2187,6 +2187,19 @@ export async function composeKit(design: KitDesign, assets: Record<string, Asset
   return c
 }
 
+/** Most common colour of the two short sleeves of a composed kit texture (for kits based on an image, whose design colours say nothing about it). */
+export function sleeveColour(img: { width: number; data: Uint8Array | Uint8ClampedArray }): string {
+  const q = img.width / 2048, seen = new Map<number, number[]>()
+  for (let y = 760; y <= 1140; y += 10) for (let x = 520; x <= 660; x += 10) for (const px of [x, 2048 - x]) {
+    const i = (Math.floor(y * q) * img.width + Math.floor(px * q)) * 4, [r, g, b] = [img.data[i], img.data[i + 1], img.data[i + 2]]
+    const key = ((r >> 4) << 8) | ((g >> 4) << 4) | (b >> 4)
+    const s = seen.get(key) ?? [0, 0, 0, 0]
+    seen.set(key, [s[0] + 1, s[1] + r, s[2] + g, s[3] + b])
+  }
+  const [n, ...sum] = [...seen.values()].sort((a, b) => b[0] - a[0])[0]
+  return '#' + sum.map((v) => Math.round(v / n).toString(16).padStart(2, '0')).join('')
+}
+
 /** Config.txt values derived from the design (clash colours etc.). */
 export function designConfig(design: KitDesign): Record<string, string | number> {
   const d = migrateKit(design)
@@ -2199,7 +2212,7 @@ export function designConfig(design: KitDesign): Record<string, string | number>
     ...d.config,
     ShirtColor1: fillMain(F.shirt, d.colors.shirt),
     ShirtColor2: d.colors.shirt2,
-    UndershirtColor: fillMain(F.sleeves, d.colors.sleeves),
+    UndershirtColor: String(d.config.UndershirtColor || fillMain(F.sleeves, d.colors.sleeves)),
     ShortsColor: fillMain(F.shorts, d.colors.shorts),
     SocksColor: fillMain(F.socks, d.colors.socks),
     UniColor_Color1: fillMain(F.shirt, d.colors.shirt),

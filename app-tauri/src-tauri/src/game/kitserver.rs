@@ -49,6 +49,9 @@ impl KitConfig {
             self.lines.push(ConfigLine { key: Some(key.into()), value: Some(value.into()), comment: None, raw: format_line(key, value, None) });
         }
     }
+    pub fn remove(&mut self, key: &str) {
+        self.lines.retain(|l| l.key.as_deref() != Some(key));
+    }
     pub fn to_map(&self) -> BTreeMap<String, String> {
         self.lines.iter().filter_map(|l| Some((l.key.clone()?, l.value.clone().unwrap_or_default()))).collect()
     }

@@ -4,6 +4,13 @@ All notable changes to PES KitLab. Newest first. Format based on [Keep a Changel
 
 ## [Unreleased]
 ### Added
+- Shirt tab: **Choose the undershirt colour** to set the colour of the long-sleeve undershirt yourself.
+### Fixed
+- After editing a team, back numbers and names could disappear in game on all its kits, also with **Keep the game ones**: when the app had no numbers / name file to write, it left the entry empty in `config.txt`. It now keeps the original kit's entry or leaves it out, so the game uses its own. Teams already imported need to be imported again.
+- Undershirt (long sleeves) turning white on kits based on an image or on a game kit: the colour is now taken from the sleeves of the texture, or kept from the original kit when it has one.
+- Captain's armband: choosing a full kit texture as the armband image takes the armband area automatically again (the picture was being scaled down and sent to the crop window).
+- Chest number textures of an original kit-server kit are kept when you import the team with the game's numbers.
+### Added
 - **Scoreboards editor, PNG download per layer and sub-layer**: only the pieces that layer draws, cropped to their content (downloading **Panel** gives the panel, not the whole sheet); importing puts each one back in its place.
 - **Export PSD…**: the screen as shown, with one layer folder per app layer and each piece in its place. **Import PNGs / PSD…** reads it back and writes only the layers that changed. Pixels are the pack's own (without the tint the game applies); scaled pieces are resampled.
 - **Clock** has two sub-layers: **Digits** and **Stoppage time**.

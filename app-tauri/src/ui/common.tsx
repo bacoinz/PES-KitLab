@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import type { Asset, LogoPlacement, LogoTint } from '../model/design'
-import { useApp, assetFromFile, assetFromUrl, libraryAsset, MAX_IMAGE, MAX_LOGO } from '../state'
+import { useApp, assetFromFile, fullKitAsset, assetFromUrl, libraryAsset, MAX_IMAGE, MAX_LOGO } from '../state'
 import { Swatch, armColorTarget } from './ColorPicker'
 import { Icon, type IconName } from './icons'
 
@@ -153,7 +153,7 @@ export function Select<T extends string>({ value, options, onChange }: { value: 
 }
 
 /** Choose an image: from the library, a file on disk or a URL. Returns a normalised Asset. */
-export function AssetPicker({ onPick, label = 'Escolher imagem', folderHint, autoOpen, max = MAX_IMAGE }: { onPick: (a: Asset) => void; label?: string; folderHint?: string; autoOpen?: boolean; max?: number }): JSX.Element {
+export function AssetPicker({ onPick, label = 'Escolher imagem', folderHint, autoOpen, max = MAX_IMAGE, fullKit }: { onPick: (a: Asset) => void; label?: string; folderHint?: string; autoOpen?: boolean; max?: number; /** a full kit texture goes in untouched (no resize, no crop window) */ fullKit?: boolean }): JSX.Element {
   const [open, setOpen] = useState(!!autoOpen)
   const [url, setUrl] = useState('')
   const [busy, setBusy] = useState(false)
@@ -166,6 +166,10 @@ export function AssetPicker({ onPick, label = 'Escolher imagem', folderHint, aut
   const cur = folders.find((f) => f.toLowerCase() === folder.toLowerCase()) ?? ''
   const items = lib.filter((l) => (!cur || l.folder === cur) && l.name.toLowerCase().includes(q.toLowerCase()))
   const [crop, setCrop] = useState<Asset | null>(null)
+  const fromPath = async (path: string, fn: () => Promise<Asset>): Promise<void> => {
+    const full = fullKit ? await fullKitAsset(path).catch(() => null) : null
+    if (full) { setOpen(false); onPick(full) } else await run(fn)
+  }
   const run = async (fn: () => Promise<Asset>): Promise<void> => {
     setBusy(true)
     try { setCrop(await fn()); setOpen(false) } catch (e) { notify('err', String((e as Error).message ?? e)) } finally { setBusy(false) }
@@ -180,11 +184,10 @@ export function AssetPicker({ onPick, label = 'Escolher imagem', folderHint, aut
           <div className="side-fly" onClick={(e) => e.stopPropagation()}>
             <div className="flyout-head"><b>{label}</b><div className="grow" /><button className="btn ghost" onClick={() => setOpen(false)}>✕</button></div>
             <div className="picker-top">
-              <button className="btn" disabled={busy} onClick={() => run(async () => {
+              <button className="btn" disabled={busy} onClick={async () => {
                 const f = await window.kc.pickFiles([{ name: 'Imagens', extensions: ['png', 'webp', 'jpg', 'jpeg', 'svg', 'gif', 'bmp', 'dds', 'ftex'] }])
-                if (!f[0]) throw new Error('Nenhum ficheiro escolhido')
-                return assetFromFile(f[0], max)
-              })}>📁 Ficheiro…</button>
+                if (f[0]) await fromPath(f[0], () => assetFromFile(f[0], max))
+              }}>📁 Ficheiro…</button>
               <input className="grow" placeholder="https://…/logo.png" value={url} onChange={(e) => setUrl(e.target.value)} />
               <button className="btn primary" disabled={busy || !url} onClick={() => run(() => assetFromUrl(url.trim(), max))}>Descarregar</button>
             </div>
@@ -197,7 +200,7 @@ export function AssetPicker({ onPick, label = 'Escolher imagem', folderHint, aut
             </div>
             <div className="lib-grid">
               {items.map((it) => (
-                <button key={it.path} className="lib-item" title={it.name} disabled={busy} onClick={() => run(() => libraryAsset(it, max))}>
+                <button key={it.path} className="lib-item" title={it.name} disabled={busy} onClick={() => fromPath(it.path, () => libraryAsset(it, max))}>
                   <LocalImg path={it.path} />
                   <span>{it.name}</span>
                 </button>

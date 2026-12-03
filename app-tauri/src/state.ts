@@ -6,7 +6,7 @@ import { defaultLogos, uid, slotOrder, migrateProject, migrateKit, kitAssetIds }
 import { generateSet, teamColorsFromPalette, applyTemplate, TEMPLATES } from './model/templates'
 import { luminance, colorDist, defaultDesign, NONE } from './model/design'
 import { layersThumb } from './analyzeView'
-import { composeKit, composeRgba, composeLive, composeRelief, composeShine, designConfig, frontThumb } from './compositor/compose'
+import { composeKit, composeRgba, composeLive, composeRelief, composeShine, designConfig, frontThumb, sleeveColour } from './compositor/compose'
 import { palette, dataUrlFromBytes, rgbaToCanvas, canvasToDataUrl, canvasRgba, loadAsset, canvas, ctx2d, trim } from './compositor/images'
 import { findBoxes, recolorNumbers, renderNumbers, type NumberPart } from './compositor/numbers'
 import { atlasImage } from './compositor/atlases'
@@ -186,7 +186,7 @@ export const useApp = create<State>((set, get) => ({
           // the team's own settings (collar, shirt / shorts model, name and number sizes and positions, shorts number leg)
           const c = team.slots.find((s) => s.slot === k.slot)?.config
           for (const [key, val] of Object.entries(c ?? {})) {
-            if (/File$|Color/i.test(key) || val === '') continue
+            if ((/File$|Color/i.test(key) && key !== 'UndershirtColor') || val === '') continue
             k.config[key] = Number.isFinite(Number(val)) ? Number(val) : val
           }
           // a game kit is edited as it is: no extra fabric or stitching until the user switches them on
@@ -427,6 +427,17 @@ export async function rawAssetFromFile(path: string): Promise<Asset> {
   return { id: uid(), name, dataUrl: await dataUrlFromBytes(await window.kc.readFile(path), mime) }
 }
 
+/** A full kit texture (square, 1024 px or more, opaque where the armband is) kept as it is; null for anything else. */
+export async function fullKitAsset(path: string): Promise<Asset | null> {
+  const a = /\.(dds|ftex)$/i.test(path) ? await assetFromFile(path, Infinity) : /\.(png|jpe?g|webp)$/i.test(path) ? await rawAssetFromFile(path) : null
+  if (!a) return null
+  const bmp = await createImageBitmap(await (await fetch(a.dataUrl)).blob())
+  const { width: w, height: h } = bmp, g = ctx2d(canvas(1, 1))
+  g.drawImage(bmp, w / 8, h / 32, 1, 1, 0, 0, 1, 1) // the middle of the armband (256, 64 on 2048²)
+  bmp.close()
+  return w === h && w >= 1024 && g.getImageData(0, 0, 1, 1).data[3] > 200 ? { ...a, w, h } : null
+}
+
 export async function assetFromUrl(url: string, max = MAX_IMAGE): Promise<Asset> {
   const r = await window.kc.fetchUrl(url)
   let mime = r.mime.split(';')[0]
@@ -495,7 +506,7 @@ async function buildTeamExport(p: TeamProject, onStep?: (m: string) => void): Pr
       leg: await numbersFor(p, k, 'leg'),
       name: await numbersFor(p, k, 'name'),
       chest: await numbersFor(p, k, 'chest'),
-      config: designConfig(k),
+      config: { ...designConfig(k), ...(k.base.kind === 'image' && !k.config.UndershirtColor ? { UndershirtColor: sleeveColour(kitRgba) } : {}) },
       competition: k.competition
     })
   }

@@ -137,6 +137,31 @@ pub struct Store {
     pub gi: std::sync::Arc<RwLock<GameIndex>>,
 }
 
+/// A numbers / name file key of config.txt. kits.lua lays config.txt over the game's own kit settings, so an empty
+/// value takes the numbers and names away in game: without a file of ours, keep the original kit's name for it or
+/// leave the key out (the game then uses its own).
+fn set_part_file(cfg: &mut KitConfig, original: Option<&KitConfig>, key: &str, file: Option<String>) {
+    match file.or_else(|| original.and_then(|o| o.get(key)).filter(|v| !v.is_empty()).map(str::to_string)) {
+        Some(v) => cfg.set(key, &v),
+        None => cfg.remove(key),
+    }
+}
+
+#[cfg(test)]
+mod part_file_tests {
+    use super::*;
+    #[test]
+    fn missing_part_never_writes_an_empty_name() {
+        let orig = KitConfig::parse("BackNumbersFile=u0100p1_back\nNameFontFile=");
+        let mut cfg = default_kit_config("u0101p1", false);
+        for key in ["BackNumbersFile", "NameFontFile"] { set_part_file(&mut cfg, Some(&orig), key, None); }
+        set_part_file(&mut cfg, None, "LegNumbersFile", Some("x_leg".into()));
+        assert_eq!(cfg.get("BackNumbersFile"), Some("u0100p1_back"));
+        assert_eq!(cfg.get("NameFontFile"), None);
+        assert_eq!(cfg.get("LegNumbersFile"), Some("x_leg"));
+    }
+}
+
 impl Store {
     fn team_dir(&self, id: u32) -> PathBuf { self.data_dir.join("teams").join(id.to_string()) }
     fn snap_dir(&self, id: u32, snap: &str) -> PathBuf { self.team_dir(id).join("snapshots").join(snap) }
@@ -246,7 +271,7 @@ impl Store {
             let file = kit_tex_name(t.team_id, &k.slot);
             let kd = kits_dir.join(&k.slot);
             let mut present = BTreeMap::new();
-            for (part, img) in [("back", k.back), ("leg", k.leg), ("name", k.name)] {
+            for (part, img) in [("back", k.back), ("leg", k.leg), ("name", k.name), ("chest", k.chest)] {
                 if img.is_some() { present.insert(part, true); continue; }
                 if let Some(b) = self.original_part(t.team_id, &k.slot, part) {
                     fs::write(kd.join(format!("{file}_{part}.ftex")), b)?;
@@ -255,10 +280,10 @@ impl Store {
             }
             let mut cfg = self.original_config(t.team_id, &k.slot).unwrap_or_else(|| default_kit_config(&file, k.slot.starts_with('g')));
             cfg.set("KitFile", &file);
-            for (key, part) in [("BackNumbersFile", "back"), ("LegNumbersFile", "leg"), ("NameFontFile", "name")] {
-                cfg.set(key, &if present.contains_key(part) { format!("{file}_{part}") } else { String::new() });
+            let original = self.original_config(t.team_id, &k.slot);
+            for (key, part) in [("BackNumbersFile", "back"), ("LegNumbersFile", "leg"), ("NameFontFile", "name"), ("ChestNumbersFile", "chest")] {
+                set_part_file(&mut cfg, original.as_ref(), key, present.contains_key(part).then(|| format!("{file}_{part}")));
             }
-            if k.chest.is_some() { cfg.set("ChestNumbersFile", &format!("{file}_chest")); } else if cfg.get("ChestNumbersFile").map(|v| !v.is_empty()).unwrap_or(false) { cfg.set("ChestNumbersFile", ""); }
             for (key, v) in &k.config {
                 let s = match v { serde_json::Value::String(s) => s.clone(), other => other.to_string() };
                 cfg.set(key, &s);

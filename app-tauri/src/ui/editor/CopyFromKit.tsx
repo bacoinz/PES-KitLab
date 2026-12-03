@@ -25,7 +25,7 @@ export function CopyFromKit({ ctx }: { ctx: TabCtx }): JSX.Element {
     // the settings that go with the texture (collar, shirt / shorts model…), like opening a game kit
     const cfg: Record<string, number | string> = {}
     for (const [key, val] of Object.entries(team.slots.find((s) => s.slot === slot)?.config ?? {})) {
-      if (/File$|Color/i.test(key) || val === '') continue
+      if ((/File$|Color/i.test(key) && key !== 'UndershirtColor') || val === '') continue
       cfg[key] = Number.isFinite(Number(val)) ? Number(val) : val
     }
     up((k) => ({ ...k, base: { ...k.base, kind: 'image', imageAssetId: a.id, recolor: [], clean: undefined, cleanLogos: undefined, cleanRects: undefined }, config: { ...k.config, ...cfg } }))

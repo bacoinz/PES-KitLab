@@ -29,6 +29,8 @@ export const ShirtTab = memo(function ShirtTab({ ctx, partPal, smallTex, collarK
           load={() => shirtModelPreview(cfg('ShirtModel', 144), fillMain(F.shirt, kit.colors.shirt))} deps={[kit.config.ShirtModel, F.shirt, kit.colors.shirt]} />
         <Row label="Justa ao corpo"><Select value={String(cfg('TightKit', 1))} options={[['1', 'Sim'], ['0', 'Não']]} onChange={(v) => setCfg('TightKit', Number(v))} /></Row>
         <Row label="Mangas compridas"><Select value={String(cfg('LongSleevesType', 62))} options={[['62', 'Normal + segunda pele'], ['187', 'Só segunda pele']]} onChange={(v) => setCfg('LongSleevesType', Number(v))} /></Row>
+        <label className="check" title="Sem isto a cor é a das mangas"><input type="checkbox" checked={!!kit.config.UndershirtColor} onChange={(e) => setCfg('UndershirtColor', e.target.checked ? kit.colors.sleeves : '')} /> Escolher a cor da segunda pele</label>
+        {!!kit.config.UndershirtColor && <Row label="Cor da segunda pele"><ColorInput value={String(kit.config.UndershirtColor)} onChange={(v) => setCfg('UndershirtColor', v)} /></Row>}
         <Row label="Padrão da camisola"><Select value={String(cfg('ShirtPattern', 1))} options={[0, 1, 2, 3, 4, 5, 6].map((n) => [String(n), String(n)] as [string, string])} onChange={(v) => setCfg('ShirtPattern', Number(v))} /></Row>
         <div className="muted small">Valor ShirtPattern do Sider (0 a 6). Não aparece na pré-visualização: vê o efeito no jogo.</div>
         <Row label="Mangas curtas"><Select value={String(cfg('ShortSleevesModel', 1))} options={[['1', 'Normal'], ['2', 'Kappa']]} onChange={(v) => setCfg('ShortSleevesModel', Number(v))} /></Row>
