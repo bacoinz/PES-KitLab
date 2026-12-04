@@ -23,10 +23,13 @@ PES KitLab does the whole chain:
 - You design on the 2D texture or the 3D model, with layers, and see both at the same time.
 - It exports to Sider's kit-server in one click, and restoring the original is one more.
 
-It only ever writes its own files, so removing everything it did takes one button.
+It writes its own files and its own sections of the Sider maps, and what it changes can be restored.
 
 ## Highlights of 0.6
 
+- **Competitions tab.** Change a competition's logo, sleeve badge, ball and scoreboard, and each team's stadium, crest, names, coach, rivals and colours.
+- **Referee kits and competition kits.** One referee set per competition, and kits used only in a given competition.
+- **Cleaner imports.** Lasso the parts to remove from an imported kit and let content-aware fill rebuild them, or start from another kit of the game.
 - **A fresh look.** New visual identity (logo and Sora wordmark), a darker palette with hairline borders, new line icons and a tidier layout with "View" and "Export" menus and collapsible sections.
 - **A new home screen: Recent Kits.** Pinned at the top of the sidebar, it lists the teams you saved last, each with a turning 3D preview of its first kits, so you can jump straight back into editing.
 - **Analyzer: any texture becomes editable layers.** Load a PNG, an FTEX or a kit from the game and get real layers back, to merge, recolour and save to your Library.
@@ -64,10 +67,23 @@ It only ever writes its own files, so removing everything it did takes one butto
 - Uses the game's own shirt, sleeves and collar models, tucked in or out, long sleeves, armband.
 - 12 light presets, three environments, transparent or coloured background, snapshot to PNG.
 
+**Competitions**
+
+- Every competition of the game with its teams, grouped by country, international ones by confederation.
+- **Per competition:** logo, sleeve badge, ball and scoreboard (picked from the ones installed on your Sider), with previews.
+- **Per team:** stadium, crest, full and short name, coach (with photo), up to 3 rivals, team colours and the colours of every kit.
+- **Reset** brings the original back; share your choices as a `.kcpack` file.
+
+**Referees**
+
+- One referee set per competition, with five kits (up to nine for the Euro and the AFC Champions League).
+- Shows the kits the game already has and imports any referee kit folder.
+
 **Teams and export**
 
 - Reads every team of the game (1,000+), shows their current kits and lets you edit the in-game kit.
 - **Bulk generation:** pick many teams, choose templates (45 included, plus your own) and create all their kits with each team's colours.
+- **Competition kits:** a kit can be used only in one competition. **Check kits** (Settings → Export) finds broken kit-server folders.
 - Exports to the kit-server with versions, restore original, zip export and 512 to 4096 px textures.
 - Warns you when a team comes from a pack whose kits the Sider kit-server will disable.
 
@@ -95,11 +111,13 @@ It only ever writes its own files, so removing everything it did takes one butto
 4. Press **Exportar alterações**. The app writes the kits to Sider's kit-server (`SiderAddons\content\kits`) and adds its own section at the end of `map.txt`.
 5. Press **ABRIR JOGO**.
 
+For competitions, open the **Competitions** tab, pick a competition or a team and change what you want: each choice is applied to the game's Sider folders as you make it.
+
 ### Optional: the asset packs (brands, graphics, patterns)
 
-The portable exe starts with an empty library. The release also has four optional zips with about 1,400 ready-to-use files: 792 brand logos, graphics and 1,393 patterns.
+The portable exe starts with an empty library. The [v0.6.0 release](https://github.com/bacoinz/PES-KitLab/releases/tag/v0.6.0) has four optional zips with about 1,400 ready-to-use files: 792 brand logos, graphics and 1,393 patterns.
 
-1. Download the `PES-KitLab-assets-*.zip` files you want from the [latest release](https://github.com/bacoinz/PES-KitLab/releases/latest). Each one works on its own.
+1. Download the `PES-KitLab-assets-*.zip` files you want from the [v0.6.0 release](https://github.com/bacoinz/PES-KitLab/releases/tag/v0.6.0). Each one works on its own.
 2. Extract them into the folder where the exe is, so the `KitCreatorData` folder merges with yours. Nothing is overwritten.
 3. Open PES KitLab. The files appear in the `Brands`, `Graphics` and `Patterns` folders of the library (Library tab, or Add layer → Pattern / Designs).
 
@@ -123,8 +141,8 @@ You need Node 22+, Rust (stable, MSVC toolchain) and the Tauri 2 prerequisites f
 cd app-tauri
 npm install
 npx tsc --noEmit                      # typecheck
-cd src-tauri && cargo test --release  # Rust tests (they read the real game, read-only)
-cd .. && npx tauri build --no-bundle  # exe in src-tauri/target/release/
+npm run test:rust                     # Rust tests (they read the real game, read-only)
+npx tauri build --no-bundle  # exe in src-tauri/target/release/
 npm run dist                          # bump the patch version and copy a portable exe to dist-portable/
 ```
 

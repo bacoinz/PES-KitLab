@@ -23,10 +23,13 @@ O PES KitLab faz a cadeia toda:
 - Desenhas na textura 2D ou no modelo 3D, com camadas, e vês os dois ao mesmo tempo.
 - Exporta para o kit-server do Sider com um clique, e repor o original é mais um.
 
-Só escreve os ficheiros que são dele, por isso desfazer tudo é um botão.
+Escreve os seus ficheiros e as suas secções nos mapas do Sider, e o que muda pode ser reposto.
 
 ## Destaques da 0.6
 
+- **Separador Competições.** Muda o logo, o badge da manga, a bola e o scoreboard de uma competição, e o estádio, emblema, nomes, treinador, rivais e cores de cada equipa.
+- **Kits de árbitro e kits por competição.** Um conjunto de árbitro por competição, e kits usados só numa competição.
+- **Importações mais limpas.** Contorna com o laço as partes a retirar de um kit importado e o preenchimento sensível ao conteúdo reconstrói-as, ou parte de outro kit do jogo.
 - **Um novo visual.** Nova identidade visual (logo e texto em Sora), paleta mais escura com bordas finas, ícones de linha novos e uma organização mais limpa, com menus "Vista" e "Exportar" e secções que se recolhem.
 - **Um novo ecrã inicial: Recentes.** Fixa no topo da barra lateral, mostra as equipas que guardaste por último, cada uma com pré-visualização 3D a rodar dos primeiros kits, para voltares logo a editar.
 - **Analisador: qualquer textura vira camadas editáveis.** Carrega um PNG, um FTEX ou um kit do jogo e recebes camadas reais, para juntar, recolorir e guardar na Biblioteca.
@@ -64,10 +67,23 @@ Só escreve os ficheiros que são dele, por isso desfazer tudo é um botão.
 - Usa os modelos de camisola, mangas e gola do próprio jogo, por dentro ou por fora dos calções, manga comprida, braçadeira.
 - 12 predefinições de luz, três ambientes, fundo transparente ou com cor, guardar imagem em PNG.
 
+**Competições**
+
+- Todas as competições do jogo com as suas equipas, agrupadas por país, as internacionais por confederação.
+- **Por competição:** logo, badge da manga, bola e scoreboard (escolhidos entre os instalados no teu Sider), com pré-visualização.
+- **Por equipa:** estádio, emblema, nome completo e curto, treinador (com foto), até 3 rivais, cores da equipa e as cores de todos os kits.
+- **Repor** devolve o original; partilha as tuas escolhas num ficheiro `.kcpack`.
+
+**Árbitros**
+
+- Um conjunto de árbitro por competição, com cinco kits (até nove no Euro e na Liga dos Campeões da AFC).
+- Mostra os kits que o jogo já tem e importa qualquer pasta de kits de árbitro.
+
 **Equipas e exportação**
 
 - Lê todas as equipas do jogo (mais de mil), mostra os kits atuais e deixa editar o kit do jogo.
 - **Geração em massa:** escolhes várias equipas e templates (45 incluídos, mais os teus) e cria todos os kits com as cores de cada equipa.
+- **Kits por competição:** um kit pode ser usado só numa competição. **Verificar kits** (Definições → Exportação) encontra pastas do kit-server com problemas.
 - Exporta para o kit-server com versões, repor original, zip e texturas de 512 a 4096 px.
 - Avisa quando uma equipa vem de um pack cujos kits o kit-server do Sider vai desligar.
 
@@ -95,11 +111,13 @@ Só escreve os ficheiros que são dele, por isso desfazer tudo é um botão.
 4. Carrega em **Exportar alterações**. A app escreve os kits no kit-server do Sider (`SiderAddons\content\kits`) e acrescenta a sua secção no fim do `map.txt`.
 5. Carrega em **ABRIR JOGO**.
 
+Para as competições, abre o separador **Competições**, escolhe uma competição ou uma equipa e muda o que quiseres: cada escolha é aplicada nas pastas do Sider quando a fazes.
+
 ### Opcional: os pacotes de assets (marcas, gráficos, padrões)
 
-O exe portátil começa com a biblioteca vazia. A release tem também quatro zips opcionais com cerca de 1400 ficheiros prontos a usar: 792 logos de marcas, gráficos e 1393 padrões.
+O exe portátil começa com a biblioteca vazia. A [release v0.6.0](https://github.com/bacoinz/PES-KitLab/releases/tag/v0.6.0) tem quatro zips opcionais com cerca de 1400 ficheiros prontos a usar: 792 logos de marcas, gráficos e 1393 padrões.
 
-1. Descarrega da [última release](https://github.com/bacoinz/PES-KitLab/releases/latest) os ficheiros `PES-KitLab-assets-*.zip` que quiseres. Cada um funciona sozinho.
+1. Descarrega da [release v0.6.0](https://github.com/bacoinz/PES-KitLab/releases/tag/v0.6.0) os ficheiros `PES-KitLab-assets-*.zip` que quiseres. Cada um funciona sozinho.
 2. Extrai-os para a pasta onde está o exe, para a pasta `KitCreatorData` se juntar à tua. Nada é substituído.
 3. Abre o PES KitLab. Os ficheiros aparecem nas pastas `Brands`, `Graphics` e `Patterns` da biblioteca (separador Biblioteca, ou Adicionar camada → Padrão / Designs).
 
@@ -123,8 +141,8 @@ Precisas de Node 22+, Rust (stable, toolchain MSVC) e dos pré-requisitos do Tau
 cd app-tauri
 npm install
 npx tsc --noEmit                      # typecheck
-cd src-tauri && cargo test --release  # testes Rust (leem o jogo real, só leitura)
-cd .. && npx tauri build --no-bundle  # exe em src-tauri/target/release/
+npm run test:rust                     # testes Rust (leem o jogo real, só leitura)
+npx tauri build --no-bundle  # exe em src-tauri/target/release/
 npm run dist                          # sobe a versão patch e copia um exe portátil para dist-portable/
 ```
 
