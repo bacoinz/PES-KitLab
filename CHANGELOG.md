@@ -3,11 +3,6 @@
 All notable changes to PES KitLab. Newest first. Format based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
-### Fixed
-- **Saved kits moved their logos and changed the shorts number leg** when opened in 0.6.31 or later: kits saved by 0.5.13 to 0.6.47 went through all the old conversions again, shifting the crest, brand, back sponsors, sleeve badges and shorts and socks logos and swapping the number to the other leg. Kits are now only converted once. Kits already opened and saved with the wrong values keep them.
-### Changed
-- **Copy to all kits**, logos and sponsors: logos the other kits already have now take this kit's position, size and rotation (their colours only change with the colour box ticked). Missing ones are still added.
-- Numbers tab, shorts number **Left / right** now goes from 0 to 31 (was 0 to 14), so the number can be lined up with the crest. The game's own kits already use values up to 20.
 ### Added
 - **Scoreboards editor, undo / redo and history** like the kit editor (buttons, history panel, Ctrl+Z / Ctrl+Y), covering layer switches, options, background and image imports. Undoing an import puts the pack files back (last 20 imports).
 - **Scoreboards editor, PNG download per layer and sub-layer**: only the pieces that layer draws, cropped to their content (downloading **Panel** gives the panel, not the whole sheet); importing puts each one back in its place.
@@ -61,6 +56,13 @@ All notable changes to PES KitLab. Newest first. Format based on [Keep a Changel
 - Card, goal, substitution and stats notices never appeared (drawn outside the preview area).
 - The screen jumped and flickered when switching layers; changes start sooner (the pack is read once and animation frames are drawn in parallel).
 - TV logo and panel can be switched off separately, including packs that paint the logo into the panel image. A competition emblem painted into the panel image can only be removed by editing that PNG.
+
+## [0.6.113] - 2026-12-04
+### Fixed
+- **Saved kits moved their logos and changed the shorts number leg** when opened in 0.6.31 or later: kits saved by 0.5.13 to 0.6.47 went through all the old conversions again, shifting the crest, brand, back sponsors, sleeve badges and shorts and socks logos and swapping the number to the other leg. Kits are now only converted once. Kits already opened and saved with the wrong values keep them.
+### Changed
+- **Copy to all kits**, logos and sponsors: logos the other kits already have now take this kit's position, size and rotation (their colours only change with the colour box ticked). Missing ones are still added.
+- Numbers tab, shorts number **Left / right** now goes from 0 to 31 (was 0 to 14), so the number can be lined up with the crest. The game's own kits already use values up to 20.
 
 ## [0.6.107] - 2026-12-04
 ### Added
