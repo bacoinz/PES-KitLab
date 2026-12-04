@@ -513,8 +513,10 @@ export function defaultFabrics(): FabricLayer[] {
 
 /** Bring any saved design up to the current model (v2): torso pattern → layer, single logos → lists, defaults. */
 export function migrateKit(k: KitDesign): KitDesign {
-  if (k.v === 14) return k
-  return toV14(toV13(toV12(toV11(k.v === 10 ? k : toV10(k.v === 9 ? k : toV9(k.v === 8 ? k : toV8(k.v === 7 ? k : toV7(k.v === 6 ? k : toV6(k.v === 5 ? k : toV5(k.v === 4 ? k : toV4(migrateV3(k))))))))))))
+  let d = (k.v ?? 0) >= 3 ? k : migrateV3(k)
+  // each step runs only on kits older than it: running an old one twice moves logos and swaps the shorts number leg
+  for (const [i, step] of [toV4, toV5, toV6, toV7, toV8, toV9, toV10, toV11, toV12, toV13, toV14].entries()) if (d.v! < i + 4) d = step(d)
+  return d
 }
 
 /** v14 (0.6.48): a selection to erase can be a lasso outline (`pts`); nothing to convert, old kits only get the new number. */

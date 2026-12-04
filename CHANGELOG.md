@@ -3,6 +3,8 @@
 All notable changes to PES KitLab. Newest first. Format based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
+### Fixed
+- **Saved kits moved their logos and changed the shorts number leg** when opened in 0.6.31 or later: kits saved by 0.5.13 to 0.6.47 went through all the old conversions again, shifting the crest, brand, back sponsors, sleeve badges and shorts and socks logos and swapping the number to the other leg. Kits are now only converted once. Kits already opened and saved with the wrong values keep them.
 ### Changed
 - **Copy to all kits**, logos and sponsors: logos the other kits already have now take this kit's position, size and rotation (their colours only change with the colour box ticked). Missing ones are still added.
 - Numbers tab, shorts number **Left / right** now goes from 0 to 31 (was 0 to 14), so the number can be lined up with the crest. The game's own kits already use values up to 20.
