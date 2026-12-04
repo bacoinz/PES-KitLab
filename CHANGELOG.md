@@ -3,6 +3,11 @@
 All notable changes to PES KitLab. Newest first. Format based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
+### Fixed
+- Numbers tab, preview of the back name, back number and shorts number now matches the game (measured on ruler-grid kits): sizes are bigger, positions are right, name letters are narrower and spaced as in game, and low name heights put the name under the number as the game does.
+- **Height** of the name and of the back number now moves them the way it says (it was inverted), and so does **Left / right** of the shorts number. Kit values are unchanged, so the game shows saved kits as before: check their positions in the preview.
+### Removed
+- Numbers tab, **Position** (above / below the number): it only changed the preview. Use the name **Height**.
 ### Added
 - **Scoreboards editor, undo / redo and history** like the kit editor (buttons, history panel, Ctrl+Z / Ctrl+Y), covering layer switches, options, background and image imports. Undoing an import puts the pack files back (last 20 imports).
 ### Changed

@@ -29,7 +29,7 @@ export function ContrastPanel({ kit, assets, atlases, sampleName, sampleNum, onN
       composeRgba(kit, assets, { size: 1024 })
         .then((tex) => {
           if (my !== seq.current) return
-          setRows(checkContrast(tex, { back: atlases.back, leg: atlases.leg, chest: atlases.chest, name: atlases.name, config: kit.config, playerName: sampleName, number: sampleNum, nameBelow: kit.numbers.nameBelow }, kit))
+          setRows(checkContrast(tex, { back: atlases.back, leg: atlases.leg, chest: atlases.chest, name: atlases.name, config: kit.config, playerName: sampleName, number: sampleNum }, kit))
           setBusy(false)
         })
         .catch(() => { if (my === seq.current) { setRows(null); setBusy(false) } })

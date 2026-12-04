@@ -132,13 +132,12 @@ export const NumbersTab = memo(function NumbersTab({ ctx, importAtlas, sampleNam
         )}
         <div className="sub-title">Nome</div>
         <Row label="Mostrar nome"><Select value={String(cfg('Name', 0))} options={[['0', 'Sim'], ['1', 'Não']]} onChange={(v) => setCfg('Name', Number(v))} /></Row>
-        <Row label="Posição"><Select value={kit.numbers.nameBelow ? 'below' : 'above'} options={[['above', 'Em cima do número'], ['below', 'Em baixo do número']]} onChange={(v) => up((k) => ({ ...k, numbers: { ...k.numbers, nameBelow: v === 'below' } }))} /></Row>
-        <Row label="Altura"><Slider invert value={cfg('NameY', NUMBER_DEFAULTS.NameY)} min={0} max={39} onChange={(v) => setCfg('NameY', v)} /></Row>
+        <Row label="Altura"><Slider value={cfg('NameY', NUMBER_DEFAULTS.NameY)} min={0} max={39} onChange={(v) => setCfg('NameY', v)} /></Row>
         <Row label="Tamanho"><Slider value={cfg('NameSize', NUMBER_DEFAULTS.NameSize)} min={0} max={20} onChange={(v) => setCfg('NameSize', v)} /></Row>
         <Row label="Espaçamento"><Slider value={cfg('NameStretch', NUMBER_DEFAULTS.NameStretch)} min={0} max={3} onChange={(v) => setCfg('NameStretch', v)} /></Row>
         <Row label="Arco"><Select value={String(cfg('NameShape', 1))} options={[['0', 'Reto'], ['1', 'Curva ligeira'], ['2', 'Curva média'], ['3', 'Curva forte']]} onChange={(v) => setCfg('NameShape', Number(v))} /></Row>
         <div className="sub-title">Número nas costas</div>
-        <Row label="Altura"><Slider invert value={cfg('BackNumberY', NUMBER_DEFAULTS.BackNumberY)} min={0} max={29} onChange={(v) => setCfg('BackNumberY', v)} /></Row>
+        <Row label="Altura"><Slider value={cfg('BackNumberY', NUMBER_DEFAULTS.BackNumberY)} min={0} max={29} onChange={(v) => setCfg('BackNumberY', v)} /></Row>
         <Row label="Tamanho"><Slider value={cfg('BackNumberSize', NUMBER_DEFAULTS.BackNumberSize)} min={0} max={28} onChange={(v) => setCfg('BackNumberSize', v)} /></Row>
         <Row label="Espaçamento"><Slider value={cfg('BackNumberSpacing', NUMBER_DEFAULTS.BackNumberSpacing)} min={0} max={14} onChange={(v) => setCfg('BackNumberSpacing', v)} /></Row>
         <Row label="Dois dígitos"><Select value={String(cfg('BackNumberType', 0))} options={[['0', 'Normal'], ['1', 'Sempre dois dígitos']]} onChange={(v) => setCfg('BackNumberType', Number(v))} /></Row>
@@ -148,7 +147,7 @@ export const NumbersTab = memo(function NumbersTab({ ctx, importAtlas, sampleNam
 
         <Row label="Perna"><Select value={String(cfg('ShortsNumberSide', NUMBER_DEFAULTS.ShortsNumberSide))} options={[['1', 'Direita'], ['0', 'Esquerda']]} onChange={(v) => setCfg('ShortsNumberSide', Number(v))} /></Row>
         <Row label="Tamanho (0 = sem)"><Slider value={cfg('ShortsNumberSize', NUMBER_DEFAULTS.ShortsNumberSize)} min={0} max={28} onChange={(v) => setCfg('ShortsNumberSize', v)} /></Row>
-        <Row label="Esquerda / direita"><Slider value={cfg('ShortsNumberX', NUMBER_DEFAULTS.ShortsNumberX)} min={0} max={14} onChange={(v) => setCfg('ShortsNumberX', v)} /></Row>
+        <Row label="Esquerda / direita"><Slider invert value={cfg('ShortsNumberX', NUMBER_DEFAULTS.ShortsNumberX)} min={0} max={14} onChange={(v) => setCfg('ShortsNumberX', v)} /></Row>
         <Row label="Baixo / cima"><Slider value={cfg('ShortsNumberY', NUMBER_DEFAULTS.ShortsNumberY)} min={0} max={15} onChange={(v) => setCfg('ShortsNumberY', v)} /></Row>
         {partNumBlock('leg')}
         <div className="muted small">O jogo só permite o número dos calções à frente.</div>

@@ -669,7 +669,6 @@ export const DICT: Record<string, [string, string]> = {
   'Recolorir os do jogo': ['Recolour the game ones', 'Recolorear los del juego'],
   'Recolorir estes números': ['Recolour these numbers', 'Recolorear estos números'],
   'Recolorir os números e letras escolhidos': ['Recolour the chosen numbers and letters', 'Recolorear los números y letras elegidos'],
-  'Em cima do número': ['Above the number', 'Encima del número'],
   'Em baixo do número': ['Below the number', 'Debajo del número'],
   'Em cima do nome e número': ['Above the name and number', 'Encima del nombre y número'],
   'Igual aos das costas': ['Same as the back', 'Igual que los de la espalda'],

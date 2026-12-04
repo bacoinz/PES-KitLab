@@ -1,7 +1,7 @@
 /**
  * Preview-only: paints a sample name and numbers on a kit texture the way the game overlays them
  * (the game draws them at runtime from the _back/_leg/_name textures + config.txt, they are not part of the kit texture).
- * Placement is an approximation of the game's config.txt ranges.
+ * Back name / number and shorts number were measured in game on ruler-grid kits (chest number: still an estimate).
  */
 import type { Box } from './numbers'
 import { NUMBER_DEFAULTS as ND } from '../model/design'
@@ -18,7 +18,6 @@ export interface DecorateInput {
   config: Record<string, number | string>
   playerName: string
   number: string
-  nameBelow?: boolean
   /** the competition badge the game draws on the sleeves (SleeveBadge\<comp>adge.ftex); placed by Right/LeftShortX/Y of config.txt */
   badge?: CanvasImageSource
   /** which sleeves show it (off until the sleeve is switched on in the Logos tab) */
@@ -32,20 +31,24 @@ const num = (c: Record<string, number | string>, k: string, d: number): number =
   return Number.isFinite(v) ? v : d
 }
 
-/** Draw a string from an atlas, centred on (0,0) of the current transform, `h` tall. */
-function drawString(g: OffscreenCanvasRenderingContext2D, a: GlyphAtlas, text: string, h: number, spacing: number, stretch = 1, maxW = Infinity): void {
+/**
+ * Draw a string from an atlas, centred on (0,0) of the current transform. `h` is the height of the glyphs, or with
+ * `cell` of the whole atlas row, as the game scales it (the file's own margins above and below the glyphs show).
+ */
+function drawString(g: OffscreenCanvasRenderingContext2D, a: GlyphAtlas, text: string, h: number, spacing: number, stretch = 1, maxW = Infinity, cell = false): void {
+  const row = a.img.height / (a.chars.length > 10 ? 2 : 1) // the name atlas has two rows
   const glyphs = [...text.toUpperCase()].map((ch) => {
     const i = a.chars.indexOf(ch)
     return i >= 0 ? a.boxes[i] : null
   })
-  const widths = glyphs.map((b) => (b ? ((b.x1 - b.x0) / Math.max(1, b.y1 - b.y0)) * h * stretch : h * 0.35))
+  const widths = glyphs.map((b) => (b ? ((b.x1 - b.x0) / (cell ? row : Math.max(1, b.y1 - b.y0))) * h * stretch : h * (cell ? 0.15 : 0.35)))
   let total = widths.reduce((s, w) => s + w, 0) + spacing * Math.max(0, glyphs.length - 1)
   const k = total > maxW ? maxW / total : 1
   total *= k
   let x = -total / 2
   glyphs.forEach((b, i) => {
     const w = widths[i] * k
-    if (b) g.drawImage(a.img, b.x0, b.y0, b.x1 - b.x0, b.y1 - b.y0, x, -h / 2, w, h)
+    if (b) g.drawImage(a.img, b.x0, cell ? Math.floor(b.y0 / row) * row : b.y0, b.x1 - b.x0, cell ? row : b.y1 - b.y0, x, -h / 2, w, h)
     x += w + spacing * k
   })
 }
@@ -105,35 +108,35 @@ function draw(g: OffscreenCanvasRenderingContext2D, inp: DecorateInput): void {
   g.save()
   g.translate(1024, SEAM)
   g.rotate(Math.PI)
-  const numH = 120 + num(c, 'BackNumberSize', ND.BackNumberSize) * 8 // ~312 px
-  const numTop = 150 + num(c, 'BackNumberY', ND.BackNumberY) * 11
+  // higher BackNumberY / NameY = higher on the back
+  const numH = 108 + num(c, 'BackNumberSize', ND.BackNumberSize) * 9.33
+  const numTop = 455 - num(c, 'BackNumberY', ND.BackNumberY) * 13.35
   const spacing = (num(c, 'BackNumberSpacing', ND.BackNumberSpacing) - 7) * 4
   const want = (p: string): boolean => !inp.only || inp.only === p
   if (inp.back && inp.number && want('back')) {
-    g.save(); g.translate(0, numTop + numH / 2); drawString(g, inp.back, inp.number, numH, spacing); g.restore()
+    g.save(); g.translate(0, numTop + numH / 2); drawString(g, inp.back, inp.number, numH, spacing, 1, Infinity, true); g.restore()
   }
   if (inp.name && inp.playerName && num(c, 'Name', 0) === 0 && want('name')) {
-    const nameH = 30 + num(c, 'NameSize', ND.NameSize) * 5
-    const stretch = 0.85 + num(c, 'NameStretch', ND.NameStretch) * 0.1
-    // NameY is absolute (0 = top of the back, 39 = low); it no longer follows the number
-    const y = inp.nameBelow ? numTop + numH + 18 + nameH / 2 + (num(c, 'NameY', ND.NameY) - 29) * 3 : 30 + num(c, 'NameY', ND.NameY) * 6
+    const nameH = 60 + num(c, 'NameSize', ND.NameSize) * 4
+    const stretch = 0.7 + num(c, 'NameStretch', ND.NameStretch) * 0.08
+    // NameY is absolute: low values put the name under the number
     g.save()
-    g.translate(0, y)
+    g.translate(0, 855 - num(c, 'NameY', ND.NameY) * 19.3)
     const shape = num(c, 'NameShape', 1)
     if (shape > 0) {
       // curved names: draw letter by letter on an arc
       const text = inp.playerName.toUpperCase()
       const r = 5200 / shape
-      const each = Math.min(nameH * 0.78 * stretch, 520 / Math.max(1, text.length))
+      const each = Math.min(nameH * 0.54 * stretch, 520 / Math.max(1, text.length))
       ;[...text].forEach((ch, i) => {
         const a = ((i - (text.length - 1) / 2) * each) / r
         g.save()
         g.translate(Math.sin(a) * r, r - Math.cos(a) * r)
         g.rotate(a)
-        drawString(g, inp.name!, ch, nameH, 0, stretch)
+        drawString(g, inp.name!, ch, nameH, 0, stretch, Infinity, true)
         g.restore()
       })
-    } else drawString(g, inp.name, inp.playerName, nameH, 6, stretch, 560)
+    } else drawString(g, inp.name, inp.playerName, nameH, nameH * 0.12, stretch, 560, true)
     g.restore()
   }
   g.restore()
@@ -153,13 +156,15 @@ function draw(g: OffscreenCanvasRenderingContext2D, inp: DecorateInput): void {
   const shortsSize = num(c, 'ShortsNumberSize', ND.ShortsNumberSize)
   const legAtlas = inp.leg ?? inp.back
   if (legAtlas && inp.number && shortsSize > 0 && want('leg')) {
-    const h = 26 + shortsSize * 4
+    const h = 68 + shortsSize * 3.6
+    // higher X = towards the player's right (left on screen), higher Y = up
     // Sider: 0 = left, 1 = right (the player's legs; left = the island at texture x > 1024, as for the shorts logos)
     const left = num(c, 'ShortsNumberSide', ND.ShortsNumberSide) === 0
     g.save()
-    if (left) { g.translate(1898 - (num(c, 'ShortsNumberY', ND.ShortsNumberY) - 7) * 10, 1745 + (num(c, 'ShortsNumberX', ND.ShortsNumberX) - 7) * 10); g.rotate(-Math.PI / 2) }
-    else { g.translate(150 + (num(c, 'ShortsNumberY', ND.ShortsNumberY) - 7) * 10, 1745 - (num(c, 'ShortsNumberX', ND.ShortsNumberX) - 7) * 10); g.rotate(Math.PI / 2) }
-    drawString(g, legAtlas, inp.number, h, 2)
+    const up = (num(c, 'ShortsNumberY', ND.ShortsNumberY) - 7) * 13, aside = (num(c, 'ShortsNumberX', ND.ShortsNumberX) - 7) * 8.4
+    if (left) { g.translate(1875 - up, 1774 + aside); g.rotate(-Math.PI / 2) }
+    else { g.translate(173 + up, 1774 - aside); g.rotate(Math.PI / 2) }
+    drawString(g, legAtlas, inp.number, h, 2, 1, Infinity, true)
     g.restore()
   }
 }

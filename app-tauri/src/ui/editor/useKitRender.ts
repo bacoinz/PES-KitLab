@@ -69,8 +69,8 @@ export function useKitRender({ kit, project, notify, mode, showNames, showFabric
   const ovSeq = useRef(0)
   useEffect(() => {
     if (!showNames || !kit) { setOverlay(undefined); return }
-    setOverlay({ key: 'deco:' + ++ovSeq.current, img: decorationOverlay({ back: atlases.back, leg: atlases.leg, name: atlases.name, config: kit.config, playerName: sampleName, number: sampleNum, nameBelow: kit.numbers.nameBelow, badge, badgeSides: sides }) })
-  }, [atlases, showNames, sampleName, sampleNum, kit?.config, kit?.numbers.nameBelow, badge, sides]) // eslint-disable-line react-hooks/exhaustive-deps
+    setOverlay({ key: 'deco:' + ++ovSeq.current, img: decorationOverlay({ back: atlases.back, leg: atlases.leg, name: atlases.name, config: kit.config, playerName: sampleName, number: sampleNum, badge, badgeSides: sides }) })
+  }, [atlases, showNames, sampleName, sampleNum, kit?.config, badge, sides]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // shininess map for the 3D preview (only when some layer has its own shininess; refreshed once edits settle)
   const [shineMap, setShineMap] = useState<{ width: number; height: number; data: Uint8Array } | null>(null)
@@ -79,7 +79,7 @@ export function useKitRender({ kit, project, notify, mode, showNames, showFabric
     let alive = true
     const t = setTimeout(() => {
       // the preview name / numbers, one image per part, when they have their own shininess
-      const decos = kit.numberShine && showNames ? (['back', 'name', 'chest', 'leg'] as const).map((part) => ({ part, key: part + JSON.stringify([kit.config, sampleName, sampleNum, kit.numbers.nameBelow, Object.keys(atlases)]), img: decorationOverlay({ back: atlases.back, leg: atlases.leg, name: atlases.name, config: kit.config, playerName: sampleName, number: sampleNum, nameBelow: kit.numbers.nameBelow, only: part }) })) : []
+      const decos = kit.numberShine && showNames ? (['back', 'name', 'chest', 'leg'] as const).map((part) => ({ part, key: part + JSON.stringify([kit.config, sampleName, sampleNum, Object.keys(atlases)]), img: decorationOverlay({ back: atlases.back, leg: atlases.leg, name: atlases.name, config: kit.config, playerName: sampleName, number: sampleNum, only: part }) })) : []
       composeShine(kit, project.assets, 512, decos).then((m) => { if (alive) setShineMap(m) }).catch(() => undefined)
     }, 700)
     return () => { alive = false; clearTimeout(t) }

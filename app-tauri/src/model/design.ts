@@ -330,7 +330,6 @@ export interface NumbersSpec {
   mode: 'game' | 'recolor' | 'font' | 'file'
   backAsset?: string; legAsset?: string; nameAsset?: string // imported FTEX/PNG atlases (mode 'file')
   fileRecolor?: boolean // mode 'file': repaint the chosen set with `fill` (game / other teams' numbers recoloured)
-  nameBelow?: boolean
   font: string
   fill: string
   outline: string
@@ -502,7 +501,7 @@ export function defaultDesign(slot: string, c1 = '#1f4fb4', c2 = '#ffffff'): Kit
   return { ...d, fabric: MAIN_FABRIC, hemStitch: HEM_STITCH, shortsHem: SHORTS_HEM_STITCH, shortsMid: MID_STITCH, numberShine: { all: true, value: 90 }, logoShine: { all: false, value: 75 } }
 }
 
-/** Name / number defaults for new kits (the user's choice, 2026-11-14; the height sliders run inverted: shown 17 = BackNumberY 12, shown 7 = NameY 32). */
+/** Name / number defaults for new kits (the user's choice; higher BackNumberY / NameY = higher on the back). */
 export const NUMBER_DEFAULTS = { BackNumberY: 12, BackNumberSize: 24, BackNumberSpacing: 12, NameY: 32, NameSize: 5, NameStretch: 2, ShortsNumberSide: 1, ShortsNumberSize: 18, ShortsNumberX: 10, ShortsNumberY: 15 }
 
 export function defaultFabrics(): FabricLayer[] {

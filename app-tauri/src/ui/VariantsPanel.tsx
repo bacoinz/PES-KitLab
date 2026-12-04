@@ -37,7 +37,7 @@ export function VariantsPanel({ project, kit, assets, atlases, onCreate }: Props
     const t = setTimeout(async () => {
       try {
         const out: Item[] = []
-        const base = { back: atlases.back, leg: atlases.leg, chest: atlases.chest, name: atlases.name, config: kit.config, playerName: 'JOGADOR', number: '10', nameBelow: kit.numbers.nameBelow }
+        const base = { back: atlases.back, leg: atlases.leg, chest: atlases.chest, name: atlases.name, config: kit.config, playerName: 'JOGADOR', number: '10' }
         // what the kit itself already has: a variant is only held against parts that would read worse than now
         const own = checkContrast(await composeRgba(kit, assets, { size: 512 }), base, kit)
         const ownRatio = Object.fromEntries(own.map((r) => [r.part, r.ratio]))

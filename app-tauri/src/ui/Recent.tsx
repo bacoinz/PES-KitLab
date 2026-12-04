@@ -27,7 +27,7 @@ const loadTex = (p: TeamProject, at: string, kit: KitDesign, deco: Deco): Promis
     t = (async () => {
       if (!deco) return composeKit(kit, p.assets)
       const a = await loadAtlases(p.teamId, kit.slot, kit.numbers, p.assets).catch(() => ({}) as Record<string, undefined>)
-      const img = decorationOverlay({ back: a.back, leg: a.leg, name: a.name, config: kit.config, playerName: deco.name, number: deco.num, nameBelow: kit.numbers.nameBelow })
+      const img = decorationOverlay({ back: a.back, leg: a.leg, name: a.name, config: kit.config, playerName: deco.name, number: deco.num })
       return composeKit(kit, p.assets, { overlay: { key: 'deco:' + k, img } })
     })()
     texCache.set(k, t)
