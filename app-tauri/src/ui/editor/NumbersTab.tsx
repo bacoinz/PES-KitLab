@@ -147,7 +147,7 @@ export const NumbersTab = memo(function NumbersTab({ ctx, importAtlas, sampleNam
 
         <Row label="Perna"><Select value={String(cfg('ShortsNumberSide', NUMBER_DEFAULTS.ShortsNumberSide))} options={[['1', 'Direita'], ['0', 'Esquerda']]} onChange={(v) => setCfg('ShortsNumberSide', Number(v))} /></Row>
         <Row label="Tamanho (0 = sem)"><Slider value={cfg('ShortsNumberSize', NUMBER_DEFAULTS.ShortsNumberSize)} min={0} max={28} onChange={(v) => setCfg('ShortsNumberSize', v)} /></Row>
-        <Row label="Esquerda / direita"><Slider invert value={cfg('ShortsNumberX', NUMBER_DEFAULTS.ShortsNumberX)} min={0} max={14} onChange={(v) => setCfg('ShortsNumberX', v)} /></Row>
+        <Row label="Esquerda / direita"><Slider invert value={cfg('ShortsNumberX', NUMBER_DEFAULTS.ShortsNumberX)} min={0} max={31} onChange={(v) => setCfg('ShortsNumberX', v)} /></Row>
         <Row label="Baixo / cima"><Slider value={cfg('ShortsNumberY', NUMBER_DEFAULTS.ShortsNumberY)} min={0} max={15} onChange={(v) => setCfg('ShortsNumberY', v)} /></Row>
         {partNumBlock('leg')}
         <div className="muted small">O jogo só permite o número dos calções à frente.</div>
