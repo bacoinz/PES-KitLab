@@ -53,14 +53,16 @@ export type Fly =
 export const KC_DRAG = 'application/x-kitlab-layer'
 export const CAM_LABELS: Record<CamView, string> = { all: 'Kit completo', front: 'Camisola (frente)', back: 'Camisola (costas)', sleeve: 'Mangas', collar: 'Gola', shorts: 'Calções', socks: 'Meias', threeL: '¾ esquerda', side: 'Lado esquerdo', threeBack: '¾ costas', sideR: 'Lado direito', threeR: '¾ direita' }
 
-/** Neckline shapes → the game's collar models that have them (picked by eye from the model previews). */
+/** Collar categories → the game's collar models in them (picked by eye from the model previews; buttons win over the neckline shape). */
 export const COLLAR_SHAPES: [string, string, number[]][] = [
-  ['square', 'Decote quadrado', [56, 57, 30, 61]],
-  ['u', 'Decote em U largo', [35, 38, 39, 44, 85, 91]],
-  ['deep', 'Decote quadrado fundo', [114, 124, 18]],
-  ['v', 'Decote em V', [6, 20, 116, 87, 62, 7]],
-  ['henley', 'Decote com fenda (Henley)', [14, 101, 105, 24, 54, 41]],
-  ['point', 'Redondo com tecido em bico', [76, 121, 9, 28, 36, 65]]
+  ['round', 'Gola redonda', [1, 4, 11, 12, 13, 33, 35, 37, 39, 43, 44, 46, 48, 91, 92, 93, 109, 111, 112, 128, 129, 131, 132, 901, 905, 907]],
+  ['v', 'Gola em V', [2, 3, 10, 15, 16, 17, 21, 23, 27, 31, 32, 45, 47, 49, 50, 52, 54, 62, 68, 72, 87, 88, 96, 98, 116, 119, 124, 126, 130, 133, 135, 136, 137, 138, 902, 906]],
+  ['square', 'Gola quadrada', [19, 22, 38, 40, 56, 57, 61, 69, 908, 909, 910]],
+  ['flaps', 'Gola com abas', [5, 6, 8, 9, 18, 20, 25, 26, 28, 30, 36, 51, 55, 58, 59, 66, 73, 76, 78, 80, 84, 94, 95, 97, 113, 115, 117, 118, 121, 123, 903, 904, 913, 914, 915]],
+  ['asym', 'Gola assimétrica', [53, 120, 122]],
+  ['slit', 'Gola com fenda', [14, 24, 29, 34, 41, 42, 60, 65, 71, 75, 85, 99, 101, 104, 105, 127, 911]],
+  ['buttons', 'Gola com botões', [7, 63, 64, 67, 70, 77, 79, 81, 82, 83, 86, 89, 103, 106, 108, 110, 114, 125, 912]],
+  ['laces', 'Gola com cordões', [90, 100, 102, 107, 134]]
 ]
 
 export const TEXT_PLACEMENTS: [string, string][] = [
