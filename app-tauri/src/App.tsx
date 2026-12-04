@@ -1,3 +1,4 @@
+/// <reference types="vite/client" />
 import { Icon } from './ui/icons'
 import { DialogHost } from './ui/dialogs'
 import { installSliders } from './ui/sliders'
@@ -20,7 +21,8 @@ import { SbTab } from './ui/sb/SbTab'
 import { CommandPalette, ShortcutSheet } from './ui/CommandPalette'
 import { installShortcuts, registerHandlers, setUserKeys } from './ui/shortcuts'
 
-const NAV: [View, string][] = [['teams', 'Kits'], ['editor', 'Editor'], ['bulk', 'Gerador em massa'], ['analyzer', 'Analisador'], ['competitions', 'Competições'], ['sb', 'Scoreboards'], ['scoreboards', 'Scoreboards (old)'], ['library', 'Biblioteca'], ['settings', 'Definições']]
+// public releases leave the unfinished Scoreboards tabs out: build with VITE_NO_SB=1
+const NAV = ([['teams', 'Kits'], ['editor', 'Editor'], ['bulk', 'Gerador em massa'], ['analyzer', 'Analisador'], ['competitions', 'Competições'], ['sb', 'Scoreboards'], ['scoreboards', 'Scoreboards (old)'], ['library', 'Biblioteca'], ['settings', 'Definições']] as [View, string][]).filter(([v]) => import.meta.env.VITE_NO_SB !== '1' || (v !== 'sb' && v !== 'scoreboards'))
 
 function Wordmark(): JSX.Element {
   return <span className="wordmark">PES Kit<span>Lab</span></span>
