@@ -121,7 +121,7 @@ export const OriginTab = memo(function OriginTab({ ctx, kitPalette, swapColor, c
         }} />
       </Section>
       <Section group={tab} title="Copiar para todos os kits" open={false}>
-        <div className="muted small">Copia deste kit ({slotLabel(project.teamId, kit.slot)}) para os outros equipamentos da equipa. Os logos que um kit já tem ficam como estão; só se acrescenta o que falta.</div>
+        <div className="muted small">Copia deste kit ({slotLabel(project.teamId, kit.slot)}) para os outros equipamentos da equipa. Os logos que um kit já tem ficam com a posição e o tamanho deste; os que faltam são acrescentados.</div>
         <label className="check"><input type="checkbox" checked={copyColors} onChange={(e) => setCopyColors(e.target.checked)} /> Copiar também as cores</label>
         <div className="btn-row">
           <button className="btn small" onClick={async () => {

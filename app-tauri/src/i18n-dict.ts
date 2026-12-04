@@ -1499,7 +1499,7 @@ export const DICT: Record<string, [string, string]> = {
   'Claro': ['Light', 'Claro'],
   'Relva': ['Grass', 'Césped'],
   'Só muda a pré-visualização; o jogo usa a sua própria luz.': ['Only changes the preview; the game uses its own light.', 'Solo cambia la vista previa; el juego usa su propia luz.'],
-  ') para os outros equipamentos da equipa. Os logos que um kit já tem ficam como estão; só se acrescenta o que falta.': [') to the other kits of the team. The logos a kit already has stay as they are; only what is missing is added.', ') a las otras equipaciones del equipo. Los logos que una equipación ya tiene se quedan como están; solo se añade lo que falta.'],
+  ') para os outros equipamentos da equipa. Os logos que um kit já tem ficam com a posição e o tamanho deste; os que faltam são acrescentados.': [') to the other kits of the team. The logos a kit already has take the position and size of this one; the missing ones are added.', ') a las otras equipaciones del equipo. Los logos que una equipación ya tiene toman la posición y el tamaño de esta; los que faltan se añaden.'],
   'As alterações à braçadeira passam a valer para todos os equipamentos da equipa': ['Armband changes apply to every kit of the team', 'Los cambios del brazalete valen para todas las equipaciones del equipo'],
   'Brilho': ['Shine', 'Brillo'],
   '(geral)': ['(general)', '(general)'],

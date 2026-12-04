@@ -703,24 +703,30 @@ export const uid = (): string => Math.random().toString(36).slice(2, 10)
 export const slotOrder = (a: string, b: string): number => (a[0] === b[0] ? (Number(a.slice(1)) || 0) - (Number(b.slice(1)) || 0) : a[0] === 'p' ? -1 : 1)
 
 /**
- * "Copy to all kits" for logos: what the other kit already has (same image) stays as it is; what is missing is
- * added. Without colours, a logo that fills an empty place keeps that kit's own colour settings for it.
+ * "Copy to all kits" for logos: what the other kit already has (same image) takes this kit's position and size;
+ * what is missing is added. Colours are only copied when asked.
  */
 export function mergeLogos(to: Logos, from: Logos, withColors: boolean): Logos {
   const src = JSON.parse(JSON.stringify(from)) as Logos
   const look = (t: LogoPlacement, s: LogoPlacement): LogoPlacement => (withColors ? s : { ...s, tint: t.tint, color: t.color, outlineColor: t.outlineColor, outlineWidth: t.outlineWidth })
+  const place = (t: LogoPlacement, s: LogoPlacement): LogoPlacement => ({
+    ...t, size: s.size, dx: s.dx, dy: s.dy, rot: s.rot, side: s.side, spot: s.spot, place: s.place,
+    ...(withColors ? { tint: s.tint, color: s.color, outlineColor: s.outlineColor, outlineWidth: s.outlineWidth } : {})
+  })
   const one = (t: LogoPlacement | undefined, s: LogoPlacement | undefined): LogoPlacement | undefined => {
     if (!s) return t
     if (!t) return s
-    if (t.assetId && t.assetId === s.assetId && t.enabled) return withColors ? { ...t, tint: s.tint, color: s.color, outlineColor: s.outlineColor, outlineWidth: s.outlineWidth } : t
+    if (t.assetId && t.assetId === s.assetId && t.enabled) return place(t, s)
     return s.assetId || s.enabled ? look(t, s) : t
   }
   const list = (t: LogoPlacement[] | undefined, s: LogoPlacement[] | undefined): LogoPlacement[] => {
     const out = [...(t ?? [])]
+    const done = new Set<number>() // the same image used twice pairs one to one
     for (const x of s ?? []) {
-      const i = out.findIndex((y) => (x.brand ? y.brand : !!x.assetId && y.assetId === x.assetId))
+      const i = out.findIndex((y, n) => !done.has(n) && (x.brand ? y.brand : !!x.assetId && y.assetId === x.assetId))
+      done.add(i < 0 ? out.length : i)
       if (i < 0) out.push(withColors || x.tint === 'original' ? x : { ...x, tint: 'auto', color: undefined })
-      else if (withColors) out[i] = { ...out[i], tint: x.tint, color: x.color, outlineColor: x.outlineColor, outlineWidth: x.outlineWidth }
+      else out[i] = place(out[i], x)
     }
     return out
   }

@@ -4,6 +4,7 @@ All notable changes to PES KitLab. Newest first. Format based on [Keep a Changel
 
 ## [Unreleased]
 ### Changed
+- **Copy to all kits**, logos and sponsors: logos the other kits already have now take this kit's position, size and rotation (their colours only change with the colour box ticked). Missing ones are still added.
 - Numbers tab, shorts number **Left / right** now goes from 0 to 31 (was 0 to 14), so the number can be lined up with the crest. The game's own kits already use values up to 20.
 ### Added
 - **Scoreboards editor, undo / redo and history** like the kit editor (buttons, history panel, Ctrl+Z / Ctrl+Y), covering layer switches, options, background and image imports. Undoing an import puts the pack files back (last 20 imports).
