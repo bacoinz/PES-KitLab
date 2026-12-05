@@ -60,6 +60,7 @@ export function TexView({ tex, version, bg, showBg, islands, outline, tool, setT
   const [hover, setHover] = useState<string | null>(null)
   const { list: guides, show: showGuides, ruler, setList, setShow } = useGuides()
   const guideColor = useApp((s) => s.settings?.guideColor) ?? GUIDE_COLOR
+  const guideTags = useApp((s) => s.settings?.guideTags) ?? true
   const guideDrag = useRef<{ id: string; record: boolean } | null>(null) // record: the next change starts the undo step
   const [menu, setMenu] = useState<{ id: string; x: number; y: number } | null>(null) // right-click on a guide
   const [slot, setSlot] = useState<HTMLElement | null>(null)
@@ -133,6 +134,7 @@ export function TexView({ tex, version, bg, showBg, islands, outline, tool, setT
       if (!l.parts && segs.length === 1) line(at, 0, h ? size.w : size.h)
       else if (lines.every((x) => !x.segs.length)) { g.save(); g.globalAlpha = 0.35; g.setLineDash([4, 6]); line(at, 0, h ? size.w : size.h); g.restore() }
       for (const [i, x] of lines.entries()) if (l.parts || i || segs.length > 1) for (const [a, b] of x.segs) line(place(x.pos), o + a * scale, o + b * scale)
+      if (!guideTags) continue
       const text = guideTag(l), w = g.measureText(text).width + 8
       const start = l.parts && segs.length ? Math.max(R + 6, o + segs[0][0] * scale + 3) : R + (h ? 6 : 4)
       const x = h ? start : at + 3, y = h ? at - 15 : start
@@ -151,7 +153,7 @@ export function TexView({ tex, version, bg, showBg, islands, outline, tool, setT
       }
       g.fillStyle = '#151820'; g.fillRect(0, 0, R, R)
     }
-  }, [tex, version, size, scale, ox, oy, bg, showBg, bgLayer, outline, overlay, reference, guides, showGuides, ruler, guideColor])
+  }, [tex, version, size, scale, ox, oy, bg, showBg, bgLayer, outline, overlay, reference, guides, showGuides, ruler, guideColor, guideTags])
 
   const local = (e: { clientX: number; clientY: number }): { x: number; y: number } => {
     const r = cv.current!.getBoundingClientRect()

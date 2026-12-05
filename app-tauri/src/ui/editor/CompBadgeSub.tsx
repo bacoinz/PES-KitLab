@@ -16,7 +16,7 @@ export function CompBadgeSub({ ctx }: { ctx: TabCtx }): JSX.Element | null {
   const pick = useBadgePreview((s) => s.set)
   const shown = useBadgePreview((s) => s.sides[teamId] ?? DEFAULT_SIDES)
   const setSide = useBadgePreview((s) => s.setSide)
-  useEffect(() => { setComps([]); if (teamId >= 0) window.kc.listBadgeComps(teamId).then(setComps).catch(() => undefined) }, [teamId])
+  useEffect(() => { setComps([]); if (teamId >= 0) window.kc.listBadgeComps(teamId).then((l) => setComps([...l].sort((a, b) => a.label.localeCompare(b.label, 'pt')))).catch(() => undefined) }, [teamId])
   if (teamId < 0) return null
   const side = (left: boolean): JSX.Element => {
     const k = left ? 'Left' : 'Right'

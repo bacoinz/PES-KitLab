@@ -5,7 +5,7 @@ import { Emblem } from './Teams'
 import { Flag } from './Flag'
 import { Section } from './common'
 import { askConfirm } from './dialogs'
-import { ImagePick, PickModal, Prev, mem } from './comp/shared'
+import { ImagePick, PickModal, Prev, mem, forgetPreviews } from './comp/shared'
 import { TeamPanel } from './comp/TeamPanel'
 
 const INTL = ['Competições internacionais (seleções)', 'Competições internacionais (clubes)']
@@ -50,7 +50,7 @@ export function Competitions(): JSX.Element {
 
   const run = async (f: () => Promise<unknown>, ok?: string): Promise<void> => {
     setBusy(true)
-    try { await f(); setVer((v) => v + 1); await reload(); if (ok) notify('ok', ok) } catch (e) { notify('err', String((e as Error)?.message ?? e)) } finally { setBusy(false) }
+    try { await f(); forgetPreviews(); setVer((v) => v + 1); await reload(); if (ok) notify('ok', ok) } catch (e) { notify('err', String((e as Error)?.message ?? e)) } finally { setBusy(false) }
   }
   const set = (patch: CompPatch, ok?: string): Promise<void> => run(() => window.kc.compSet(cur!.id, patch), ok)
   const applyTeam = (id: number) => (p: TeamPatch, ok?: string): Promise<void> => run(async () => { await window.kc.compTeamSet(id, p); await refreshTeams() }, ok)

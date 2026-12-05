@@ -12,7 +12,7 @@ import { drawSeams, fabricTile, texturePaint, texturePaintShared, fabricPaint, T
 import { drawDesign } from './designs'
 import { stitchCanvas } from './stitch'
 import { collarModel } from '../three/comet'
-import { renderToCanvas, renderToRgba, renderToShared, hasRgba, type Pass, type MaskSrc, type ImageSource, type Clip } from './gpu'
+import { renderToCanvas, renderToRgba, renderToShared, hasRgba, onGpuReset, type Pass, type MaskSrc, type ImageSource, type Clip } from './gpu'
 
 type G = OffscreenCanvasRenderingContext2D
 
@@ -249,6 +249,7 @@ async function preloadMaskImages(layers: OverlayLayer[], assets: Record<string, 
   }
 }
 const tileCells = new Map<string, OffscreenCanvas>()
+onGpuReset(() => { tileCells.clear(); maskImgs.clear(); uvVecCache.clear(); grayCache.clear() })
 /** One repeat of a custom pattern: the motif fitted in a `size` box plus `gap` / `gapY` px of horizontal / vertical spacing. */
 function tileCell(L: OverlayLayer): OffscreenCanvas | null {
   const img = L.assetId ? tileImgs.get(L.assetId) : undefined

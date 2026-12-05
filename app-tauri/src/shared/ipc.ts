@@ -26,6 +26,8 @@ export interface Guide { id: string; axis: 'h' | 'v'; pos: number; label: string
 export interface Settings {
   guidePresets?: { name: string; guides: Guide[] }[]
   guideColor?: string
+  /** the name tags on the guides (default shown) */
+  guideTags?: boolean
   /** angle step (degrees) a drag locks to while Shift is held (default 45) */
   snapAngle?: number
   gameRoot?: string

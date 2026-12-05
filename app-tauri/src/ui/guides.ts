@@ -27,6 +27,20 @@ const LONG_UP = 560
 type Segs = [number, number][]
 export interface GuideLine { pos: number; segs: Segs }
 
+/** `a` without the stretches in `b` (both sorted). */
+function minus(a: Segs, b: Segs): Segs {
+  return a.flatMap(([from, to]) => {
+    const out: Segs = []
+    for (const [x, y] of b) {
+      if (y <= from || x >= to) continue
+      if (x > from) out.push([from, x])
+      from = y
+    }
+    if (from < to) out.push([from, to])
+    return out
+  })
+}
+
 /** The stretches of a line (along its own axis, texture px) that lie on these polygons. */
 function segmentsOn(axis: Guide['axis'], pos: number, polys: Pt[][]): Segs {
   const across = axis === 'h' ? 1 : 0, along = 1 - across
@@ -88,6 +102,8 @@ export function guideLines(g: Guide): GuideLine[] {
       main.push([from, S])
     }
   }
+  // the sleeve cap lies over the sides of the torso: a shirt guide without "Mangas" stops there
+  if (g.parts?.includes('shirt') && !has('sleeves')) main = minus(main, segmentsOn(g.axis, g.pos, SHORT))
   return [{ pos: g.pos, segs: main }, ...copies]
 }
 export const GUIDE_COLOR = '#00e5ff'
@@ -146,7 +162,7 @@ export const newGuide = (axis: Guide['axis'], pos: number, n: number): Guide => 
 export const guideTag = (g: Guide): string => g.label || String(g.pos)
 
 /** Lines and tags in texture px, for the 3D preview (a guide on every part repeats its tag so each part of the kit shows one). */
-export function paintGuidesOnTexture(g: OffscreenCanvasRenderingContext2D, list: Guide[], color: string): void {
+export function paintGuidesOnTexture(g: OffscreenCanvasRenderingContext2D, list: Guide[], color: string, tags = true): void {
   g.save()
   g.strokeStyle = color; g.lineWidth = 3
   g.font = 'bold 22px Arial'; g.textBaseline = 'middle'; g.textAlign = 'center'
@@ -155,7 +171,7 @@ export function paintGuidesOnTexture(g: OffscreenCanvasRenderingContext2D, list:
     for (const [i, { pos, segs }] of guideLines(l).entries()) {
       for (const [a, b] of segs) { g.beginPath(); if (h) { g.moveTo(a, pos); g.lineTo(b, pos) } else { g.moveTo(pos, a); g.lineTo(pos, b) } g.stroke() }
       const spots = l.parts || i ? segs.map(([a, b]) => (a + b) / 2) : h ? [180, 780, 1860] : [400, 1060, 1500]
-      for (const at of spots) {
+      if (tags) for (const at of spots) {
         const x = h ? at : pos + w / 2 + 3, y = h ? pos - 16 : at
         g.save()
         g.translate(x, y)

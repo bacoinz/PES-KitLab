@@ -334,7 +334,7 @@ cv.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,butt
 const pop=document.querySelector('.guide-pop'); out.push('popup '+!!pop+' boxes '+pop?.querySelectorAll('input[type=checkbox]').length)
 pop.querySelectorAll('input[type=checkbox]')[0].click(); await W(500); out.push('no shirt: '+desc()+' segs '+JSON.stringify(G.guideLines(glist()[0])[0].segs.map(x=>x.map(Math.round))))
 const show=(g)=>JSON.stringify(G.guideLines({id:'x',label:'',...g}).map(l=>[Math.round(l.pos),l.segs.map(x=>x.map(Math.round))]))
-for(const g of [{axis:'v',pos:200,parts:['socks']},{axis:'v',pos:100,parts:['shorts']},{axis:'v',pos:578,parts:['sleeves']},{axis:'h',pos:900,parts:['sleeves']},{axis:'v',pos:200,parts:['sleeves']},{axis:'h',pos:1300,parts:['shirt']},{axis:'v',pos:200}]) out.push(g.axis+g.pos+' '+(g.parts||'all')+' => '+show(g))
+for(const g of [{axis:'v',pos:200,parts:['socks']},{axis:'v',pos:100,parts:['shorts']},{axis:'v',pos:578,parts:['sleeves']},{axis:'h',pos:900,parts:['sleeves']},{axis:'v',pos:200,parts:['sleeves']},{axis:'h',pos:1300,parts:['shirt']},{axis:'v',pos:704,parts:['shirt']},{axis:'v',pos:1343,parts:['shirt']},{axis:'v',pos:200}]) out.push(g.axis+g.pos+' '+(g.parts||'all')+' => '+show(g))
 const ctl=(k)=>window.dispatchEvent(new KeyboardEvent('keydown',{key:k,code:'Key'+k.toUpperCase(),ctrlKey:true,bubbles:true}))
 document.activeElement.blur(); ctl('z'); await W(500); out.push('undo: '+desc()); ctl('z'); await W(500); out.push('undo 2: '+desc()); ctl('y'); await W(300); ctl('y'); await W(500); out.push('redo: '+desc())
 Array.from(document.querySelectorAll('.stage-bar button')).find(b=>b.title.startsWith('Histórico')).click(); await W(400)
@@ -739,6 +739,7 @@ let n=0; const t0=Date.now(); for(const x of cat.comps){ if(!x.siderIds.length||
 out.push('comp '+c.name+' ('+c.group+') team '+t.name+' badge before '+await window.kc.teamBadge(t.id))
 const st=await window.kc.compSet(c.id,{badgePath:'${root.split(String.fromCharCode(92)).join('/')}/public/logo.png'}); out.push('pending '+st.pending+' '+await window.kc.compPending())
 const code=await window.kc.teamBadge(t.id); const list=await window.kc.listBadgeComps(t.id); const img=await window.kc.readCompBadge(code)
+out.push('preview '+!!(await window.kc.compPreview('badge',String(c.id))))
 out.push('after '+code+' listed '+JSON.stringify(list.find(l=>l.code===code))+' image '+(img&&img.width))
 return out.join(' | ')`, 500),
     step(`const out=[]; const {t}=window.__c; const code=await window.kc.teamBadge(t.id)

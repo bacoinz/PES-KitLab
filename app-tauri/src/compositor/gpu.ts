@@ -346,8 +346,29 @@ function use(c: Ctx): WebGL2RenderingContext {
   return g
 }
 
+/**
+ * The graphics card can reset (driver timeout, video memory exhausted): every context and canvas loses its content, and
+ * the compositor used to go on drawing into the dead context until the app was restarted.
+ */
+const alive = (c: Ctx): boolean => !c.gl.isContextLost() && c.gl.isProgram(c.prog)
+const resetHooks: (() => void)[] = []
+/** Caches of canvases drawn by the caller: emptied when the graphics card has reset. */
+export function onGpuReset(f: () => void): void { resetHooks.push(f) }
+function wasReset(): void { resetHooks.forEach((f) => f()); window.dispatchEvent(new Event('kc-gpu-reset')) }
+/** The 3D view's context, rebuilt after a reset; false while there is none to draw into. */
+function sharedReady(): boolean {
+  if (!shared) return false
+  if (alive(shared)) return true
+  if (shared.gl.isContextLost()) return false
+  if (cur === shared) cur = null
+  shared = makeCtx(shared.gl, null)
+  wasReset()
+  return true
+}
+
 /** The compositor's own context (its canvas is what the 2D view shows). */
 function init(): WebGL2RenderingContext {
+  if (own && !alive(own)) { if (cur === own) cur = null; own = null; wasReset() }
   if (!own) {
     const canvas = document.createElement('canvas')
     canvas.width = canvas.height = S
@@ -358,7 +379,7 @@ function init(): WebGL2RenderingContext {
   return use(own)
 }
 /** For read-backs (exports, thumbnails, shininess): the 3D view's context when it is open (its caches are warm). */
-function active(): WebGL2RenderingContext { return shared ? use(shared) : init() }
+function active(): WebGL2RenderingContext { return sharedReady() ? use(shared!) : init() }
 
 /** The 3D view hands its WebGL2 context over (null when it closes). */
 export function attachSharedContext(g: WebGL2RenderingContext | null): void {
@@ -675,10 +696,9 @@ export function renderToCanvas(passes: Pass[], opt: RenderOptions = {}): HTMLCan
  * view is not open): the 3D model samples it directly.
  */
 export function renderToShared(passes: Pass[], opt: RenderOptions = {}): WebGLTexture | null {
-  if (!shared) return null
-  const g = use(shared)
+  if (!sharedReady()) return null
+  const c = shared!, g = use(c)
   const T = runPasses(passes, { ...opt, size: S })
-  const c = shared
   if (!c.out) {
     const tex = g.createTexture()!
     g.bindTexture(g.TEXTURE_2D, tex)

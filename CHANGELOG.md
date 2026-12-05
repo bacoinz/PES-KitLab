@@ -4,14 +4,19 @@ All notable changes to PES KitLab. Newest first. Format based on [Keep a Changel
 
 ## [Unreleased]
 ### Changed
+- The competition badge list of **Logos** is sorted A to Z.
 - **Competitions** changes (logos, sleeve badges, balls, stadiums, scoreboards, team data and imported packs) are now saved in the app only. They are written into the game with **Import to game** in the **Competitions** tab, or in the **Teams** bar with **Include competitions** ticked.
 - The competition badge preview is on the right sleeve by default, with each kit's positions for short and long sleeves, even with the sample name and numbers hidden.
 
 ### Fixed
+- The app recovers when the graphics card resets (it stayed frozen until restarted): the preview is redrawn and a notice is shown. Saving no longer waits forever for the thumbnails when the graphics card is in trouble.
+- **Competitions** no longer shows the old **no image** preview after leaving the tab and coming back to a competition whose badge, logo or other picture was just changed.
+- Guides limited to **Shirt** (without **Sleeves**) no longer run over the sleeve caps at the sides of the shirt.
 - A sleeve badge given to a competition that had none now shows at once in **Logos** (competition list and 3D preview).
 - Left sleeve badge preview defaults now match the ones of the kit's config (X 0, Y 31).
 
 ### Added
+- **Settings › Show guide tags** hides the name tags of the guides (texture and 3D).
 - **Texture view, guide lines**: **View › Ruler** shows rulers; drag from the top or left ruler to create a guide, drag it to move it, drop it back on the ruler to delete it, right-click it to change its tag, delete it or choose where it shows (**Shirt**, **Sleeves**, **Shorts**, **Socks**, **Collar**, **Captain**, in 2D and 3D). A guide on one sock, shorts leg or sleeve is mirrored on the other one; on the sleeves it also shows at the same place on the long sleeves (and the other way round). **Shirt** is the body only. Guide changes are part of undo / redo and the history. **View › Hide in 3D** keeps them on the texture only. The toolbar shows / hides the guides; **View** also has **Save preset**, the saved guide presets and **Clear guides**. Guides are also drawn on the 3D preview (never into the kit texture). Their colour is set in **Settings**.
 - **Texture view, name and numbers**: the sample name and numbers are now also previewed on the texture (not part of the exported kit).
 - **Texture view, selection follows the open tab**: Shirt, Shorts and Socks pick only their own layers; **Logos** moves, resizes and rotates logos; **Numbers** moves and resizes the name and numbers; **Armband** moves and resizes the armband picture.

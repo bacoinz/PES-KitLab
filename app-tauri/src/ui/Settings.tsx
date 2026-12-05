@@ -116,6 +116,7 @@ export function Settings(): JSX.Element {
         <label className="check"><input type="checkbox" checked={showBg} onChange={(e) => { setShowBg(e.target.checked); lsSet('kc.showTexBg', e.target.checked ? '1' : '0') }} /> Pintar o fundo (zonas que o jogo não usa)</label>
         <label className="check"><input type="checkbox" checked={outline} onChange={(e) => { setOutline(e.target.checked); lsSet('kc.tplOutline', e.target.checked ? '1' : '0') }} /> Mostrar os contornos do template</label>
         <div className="set-grid"><label>Cor do fundo</label><ColorInput value={texBg} onChange={(v) => { setTexBg(v); lsSet('kc.texBg', v) }} /></div>
+        <label className="check"><input type="checkbox" checked={settings?.guideTags ?? true} onChange={(e) => void save({ guideTags: e.target.checked })} /> Mostrar as etiquetas das guias</label>
         <div className="set-grid">
           <label>Cor das guias</label><ColorInput value={settings?.guideColor ?? GUIDE_COLOR} onChange={(guideColor) => void save({ guideColor })} />
           <label title="Ao mover na textura com Shift premido, o movimento fica preso a linhas com este ângulo">Ângulo do Shift</label>{sel(settings?.snapAngle ?? SNAP_ANGLE, [[15, '15°'], [30, '30°'], [45, '45°'], [90, '90° (só horizontal e vertical)']], (v) => void save({ snapAngle: Number(v) }))}

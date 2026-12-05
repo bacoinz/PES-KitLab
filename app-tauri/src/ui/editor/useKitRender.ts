@@ -25,17 +25,23 @@ export function useKitRender({ kit, project, notify, mode, showNames, showFabric
   // stitching kept while a slider moved: draw again once it stops
   const [staleTick, setStaleTick] = useState(0)
   useEffect(() => { onStaleRender(() => setStaleTick((v) => v + 1)); return () => onStaleRender(null) }, [])
+  useEffect(() => {
+    const reset = (): void => { notify('err', 'A placa gráfica reiniciou: a pré-visualização foi redesenhada. Guarda o trabalho.'); setStaleTick((v) => v + 1) }
+    window.addEventListener('kc-gpu-reset', reset)
+    return () => window.removeEventListener('kc-gpu-reset', reset)
+  }, [notify])
   const names = showNames ? overlay : undefined
   // guide lines go on top of the 3D preview only (the 2D view draws its own, sharp at any zoom)
   const guides = useGuides((s) => s.list), guidesOn = useGuides((s) => s.show && s.show3d)
   const guideColor = useApp((s) => s.settings?.guideColor) ?? GUIDE_COLOR
+  const guideTags = useApp((s) => s.settings?.guideTags) ?? true
   const live = useMemo(() => {
     if (mode !== '3d' || !guidesOn || !guides.length) return names
     const img = new OffscreenCanvas(2048, 2048), g = img.getContext('2d')!
     if (names) g.drawImage(names.img, 0, 0)
-    paintGuidesOnTexture(g, guides, guideColor)
-    return { key: 'guides:' + guideColor + JSON.stringify(guides) + (names?.key ?? ''), img }
-  }, [mode, names, guides, guidesOn, guideColor])
+    paintGuidesOnTexture(g, guides, guideColor, guideTags)
+    return { key: 'guides:' + guideColor + guideTags + JSON.stringify(guides) + (names?.key ?? ''), img }
+  }, [mode, names, guides, guidesOn, guideColor, guideTags])
   useEffect(() => {
     if (!kit || !project) return
     const seq = ++renderSeq.current

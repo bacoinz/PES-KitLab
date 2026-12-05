@@ -282,8 +282,10 @@ export const useApp = create<State>((set, get) => ({
     const p = get().project
     if (!p) return
     const thumbs: Record<string, string> = {}
-    for (const k of p.kits) thumbs[k.slot] = await canvasToDataUrl(frontThumb(await composeKit(k, p.assets, { scale: 0.25 }), 128))
-    await window.kc.saveDraft(p.teamId, JSON.stringify(p), thumbs)
+    const draw = async (): Promise<void> => { for (const k of p.kits) thumbs[k.slot] = await canvasToDataUrl(frontThumb(await composeKit(k, p.assets, { scale: 0.25 }), 128)) }
+    // the work is saved even when the thumbnails fail or never finish (graphics card in trouble)
+    await Promise.race([draw().catch((e) => console.error(e)), new Promise((r) => setTimeout(r, 10000))])
+    await window.kc.saveDraft(p.teamId, JSON.stringify(p), { ...thumbs })
     set({ savedProject: p })
     await get().refreshDrafts()
   },
