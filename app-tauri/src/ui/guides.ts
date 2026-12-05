@@ -9,6 +9,7 @@ import { useApp } from '../state'
 import { REGIONS, S, TORSO, rect, type Pt } from '../compositor/uv'
 import { askPrompt } from './dialogs'
 import { uid } from '../model/design'
+import { t } from '../i18n'
 import type { Guide, GuidePart } from '@shared/ipc'
 
 export type { Guide, GuidePart }
@@ -107,6 +108,23 @@ export function guideLines(g: Guide): GuideLine[] {
   return [{ pos: g.pos, segs: main }, ...copies]
 }
 export const GUIDE_COLOR = '#00e5ff'
+export const PRESET_COLOR = '#39ff14'
+/** Presets that come with the app (a saved preset of the same name takes their place). */
+export const BUILTIN_PRESETS: { name: string; guides: Guide[] }[] = [
+  { name: 'MAIN GUIDELINES', guides: [
+    { id: 'main-0', axis: 'h', pos: 1567, label: 'lateral', parts: ['shorts'] },
+    { id: 'main-1', axis: 'h', pos: 959, label: 'ombro', parts: ['shirt'] },
+    { id: 'main-2', axis: 'h', pos: 399, label: 'ombro', parts: ['sleeves'] },
+    { id: 'main-3', axis: 'v', pos: 258, label: 'meio', parts: ['armband'] },
+    { id: 'main-4', axis: 'v', pos: 1023, label: 'meio', parts: ['shirt'] },
+    { id: 'main-5', axis: 'v', pos: 170, label: 'lateral', parts: ['socks'] },
+    { id: 'main-6', axis: 'v', pos: 704, label: 'lateral', parts: ['shirt'] },
+    { id: 'main-7', axis: 'v', pos: 1343, label: 'lateral', parts: ['shirt'] },
+    { id: 'main-8', axis: 'v', pos: 256, label: 'meio', parts: ['socks'] },
+    { id: 'main-9', axis: 'v', pos: 85, label: 'meio', parts: ['socks'] },
+    { id: 'main-10', axis: 'v', pos: 337, label: 'lateral', parts: ['socks'] }
+  ] }
+]
 export const SNAP_ANGLE = 45
 
 const get = (k: string, d: string): string => { try { return localStorage.getItem(k) ?? d } catch { return d } }
@@ -155,19 +173,36 @@ export async function saveCurrentAsPreset(): Promise<void> {
   if (!name) return
   const old = useApp.getState().settings?.guidePresets ?? []
   // the same name replaces the preset
-  await savePresets([...old.filter((p) => p.name !== name), { name, guides: useGuides.getState().list }])
+  await savePresets([...old.filter((p) => p.name !== name), { name, guides: useGuides.getState().list.map(({ preset: _, ...g }) => g) }])
+}
+
+/** Puts a preset's guides on: they take the place of another preset's, the ones added by hand stay (except copies of these). */
+export function applyPreset(p: { name: string; guides: Guide[] }): void {
+  const own = useGuides.getState().list.filter((g) => !g.preset && !p.guides.some((q) => q.id === g.id || (q.axis === g.axis && q.pos === g.pos)))
+  useGuides.getState().setList([...own, ...p.guides.map((g) => ({ ...g, preset: p.name }))])
+  useGuides.getState().setShow(true)
+}
+
+/** A guide of a preset with its padlock closed: it does not move. */
+export const guideLocked = (g: Guide): boolean => !!g.preset && !!useApp.getState().settings?.guideLocked?.includes(g.preset)
+
+export async function togglePresetLock(name: string): Promise<void> {
+  const old = useApp.getState().settings?.guideLocked ?? []
+  useApp.setState({ settings: await window.kc.saveSettings({ guideLocked: old.includes(name) ? old.filter((x) => x !== name) : [...old, name] }) })
 }
 
 export const newGuide = (axis: Guide['axis'], pos: number, n: number): Guide => ({ id: uid(), axis, pos, label: String(n) })
-export const guideTag = (g: Guide): string => g.label || String(g.pos)
+/** Tags the dictionary knows (the built-in preset's) are shown in the app's language. */
+export const guideTag = (g: Guide): string => t(g.label) || String(g.pos)
 
 /** Lines and tags in texture px, for the 3D preview (a guide on every part repeats its tag so each part of the kit shows one). */
-export function paintGuidesOnTexture(g: OffscreenCanvasRenderingContext2D, list: Guide[], color: string, tags = true): void {
+export function paintGuidesOnTexture(g: OffscreenCanvasRenderingContext2D, list: Guide[], color: string, tags = true, presetColor = PRESET_COLOR): void {
   g.save()
-  g.strokeStyle = color; g.lineWidth = 3
+  g.lineWidth = 3
   g.font = 'bold 22px Arial'; g.textBaseline = 'middle'; g.textAlign = 'center'
   for (const l of list) {
-    const h = l.axis === 'h', text = guideTag(l), w = g.measureText(text).width + 12
+    const h = l.axis === 'h', text = guideTag(l), w = g.measureText(text).width + 12, own = l.preset ? presetColor : color
+    g.strokeStyle = own
     for (const [i, { pos, segs }] of guideLines(l).entries()) {
       for (const [a, b] of segs) { g.beginPath(); if (h) { g.moveTo(a, pos); g.lineTo(b, pos) } else { g.moveTo(pos, a); g.lineTo(pos, b) } g.stroke() }
       const spots = l.parts || i ? segs.map(([a, b]) => (a + b) / 2) : h ? [180, 780, 1860] : [400, 1060, 1500]
@@ -177,7 +212,7 @@ export function paintGuidesOnTexture(g: OffscreenCanvasRenderingContext2D, list:
         g.translate(x, y)
         // the back of the shirt is stored upside down above the shoulder seam
         if (y < 960 && x > 704 && x < 1344) g.rotate(Math.PI)
-        g.fillStyle = color; g.fillRect(-w / 2, -13, w, 26)
+        g.fillStyle = own; g.fillRect(-w / 2, -13, w, 26)
         g.fillStyle = '#000'; g.fillText(text, 0, 1)
         g.restore()
       }
@@ -187,4 +222,4 @@ export function paintGuidesOnTexture(g: OffscreenCanvasRenderingContext2D, list:
 }
 
 // hook for the automated UI scenarios
-;(window as unknown as { __kcGuides: object }).__kcGuides = { useGuides, guideLines }
+;(window as unknown as { __kcGuides: object }).__kcGuides = { useGuides, guideLines, guideTag }

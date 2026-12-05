@@ -10,7 +10,7 @@ import { composeKit } from '../../compositor/compose'
 import { Icon } from '../icons'
 import { Row, Pop, MenuList } from '../common'
 import { useDismiss } from './useOverlays'
-import { useGuides, savePresets, saveCurrentAsPreset } from '../guides'
+import { useGuides, savePresets, saveCurrentAsPreset, applyPreset, togglePresetLock, BUILTIN_PRESETS } from '../guides'
 
 export interface StageBarProps {
   stage: StageState; prefs: ViewPrefs; project: TeamProject; kit: KitDesign
@@ -22,6 +22,8 @@ export interface StageBarProps {
 function GuideMenu(): JSX.Element {
   const { list, show, show3d, setShow, setShow3d, setList } = useGuides()
   const presets = useApp((s) => s.settings?.guidePresets) ?? []
+  const locked = useApp((s) => s.settings?.guideLocked) ?? []
+  const all = [...BUILTIN_PRESETS.filter((b) => !presets.some((p) => p.name === b.name)).map((b) => ({ ...b, builtin: true })), ...presets.map((p) => ({ ...p, builtin: false }))]
   return (
     <div className="pop-body">
       <div className="btn-row">
@@ -29,13 +31,13 @@ function GuideMenu(): JSX.Element {
         <label className="check" title="As guias ficam só na textura 2D"><input type="checkbox" checked={!show3d} disabled={!show} onChange={(e) => setShow3d(!e.target.checked)} /> Esconder no 3D</label>
       </div>
       <div className="muted small">Presets de guias</div>
-      {presets.map((p) => (
+      {all.map((p) => (
         <div key={p.name} className="guide-preset">
-          <button className="btn small grow" data-notr onClick={() => { setList(p.guides); setShow(true) }}>{p.name}</button>
-          <button className="btn tiny ghost" aria-label="Apagar este preset" title="Apagar este preset" onClick={async () => { if (await askConfirm(`Apagar o preset de guias "${p.name}"?`, { ok: 'Apagar', danger: true })) await savePresets(presets.filter((x) => x.name !== p.name)) }}><Icon name="close" size={12} /></button>
+          <button className="btn small grow" data-notr onClick={() => applyPreset(p)}>{p.name}</button>
+          <button className={'btn tiny ' + (locked.includes(p.name) ? 'primary' : 'ghost')} aria-pressed={locked.includes(p.name)} aria-label="Bloquear as guias deste preset" title="Bloquear as guias deste preset (não se movem)" onClick={() => void togglePresetLock(p.name)}><Icon name="lock" size={12} /></button>
+          {!p.builtin && <button className="btn tiny ghost" aria-label="Apagar este preset" title="Apagar este preset" onClick={async () => { if (await askConfirm(`Apagar o preset de guias "${p.name}"?`, { ok: 'Apagar', danger: true })) await savePresets(presets.filter((x) => x.name !== p.name)) }}><Icon name="close" size={12} /></button>}
         </div>
       ))}
-      {!presets.length && <div className="muted small">Ainda não há presets.</div>}
       <div className="btn-row">
         <button className="btn small primary" disabled={!list.length} onClick={() => void saveCurrentAsPreset()}>Guardar preset</button>
         <button className="btn small ghost" disabled={!list.length} onClick={() => setList([])}>Limpar guias</button>

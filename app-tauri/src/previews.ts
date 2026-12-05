@@ -20,6 +20,12 @@ function memo(key: string, fn: () => Promise<string>): Promise<string> {
   return p
 }
 
+/**
+ * For grid loaders that read a file or compose a kit before their preview's own cache: the grids call them again on
+ * every change of the kit, which during a slider drag meant hundreds of file reads and PNG encodes.
+ */
+export const cachedPreview = memo
+
 const PREVIEW_SCALE = 0.25
 const noLogos = (k: KitDesign): KitDesign => ({ ...k, logos: { ...k.logos, sponsors: [], backSponsors: [], sleeveBadges: [], crest: { ...k.logos.crest, enabled: false }, brand: { ...k.logos.brand, enabled: false } } })
 const kitKey = (k: KitDesign): string => JSON.stringify([k.colors, k.torso, k.sleevePattern, k.shortsPattern, k.socksPattern])

@@ -21,11 +21,15 @@ export interface UpdateInfo { version: string; url: string; notes: string; size:
 
 /** A guide line of the 2D texture view: horizontal or vertical, at `pos` texture px, with a small tag. */
 export type GuidePart = 'shirt' | 'sleeves' | 'shorts' | 'socks' | 'collar' | 'armband'
-export interface Guide { id: string; axis: 'h' | 'v'; pos: number; label: string; /** the textures it shows on (none = everywhere) */ parts?: GuidePart[] }
+export interface Guide { id: string; axis: 'h' | 'v'; pos: number; label: string; /** the textures it shows on (none = everywhere) */ parts?: GuidePart[]; /** the preset it came from */ preset?: string }
 
 export interface Settings {
   guidePresets?: { name: string; guides: Guide[] }[]
   guideColor?: string
+  /** colour of the guides that came from a preset */
+  guidePresetColor?: string
+  /** names of the presets whose guides do not move */
+  guideLocked?: string[]
   /** the name tags on the guides (default shown) */
   guideTags?: boolean
   /** angle step (degrees) a drag locks to while Shift is held (default 45) */

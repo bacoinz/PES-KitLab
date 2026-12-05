@@ -9,7 +9,7 @@ import { useState } from 'react'
 import { useApp } from '../state'
 import { LIGHT_PRESETS, readLight } from '../three/KitViewer'
 import { ColorInput } from './common'
-import { GUIDE_COLOR, SNAP_ANGLE } from './guides'
+import { GUIDE_COLOR, PRESET_COLOR, SNAP_ANGLE } from './guides'
 import { Footer, KofiButton } from './Footer'
 import { ShortcutSettings } from './ShortcutSettings'
 import { checkForUpdates } from './UpdateModal'
@@ -119,6 +119,7 @@ export function Settings(): JSX.Element {
         <label className="check"><input type="checkbox" checked={settings?.guideTags ?? true} onChange={(e) => void save({ guideTags: e.target.checked })} /> Mostrar as etiquetas das guias</label>
         <div className="set-grid">
           <label>Cor das guias</label><ColorInput value={settings?.guideColor ?? GUIDE_COLOR} onChange={(guideColor) => void save({ guideColor })} />
+          <label>Cor das guias de presets</label><ColorInput value={settings?.guidePresetColor ?? PRESET_COLOR} onChange={(guidePresetColor) => void save({ guidePresetColor })} />
           <label title="Ao mover na textura com Shift premido, o movimento fica preso a linhas com este ângulo">Ângulo do Shift</label>{sel(settings?.snapAngle ?? SNAP_ANGLE, [[15, '15°'], [30, '30°'], [45, '45°'], [90, '90° (só horizontal e vertical)']], (v) => void save({ snapAngle: Number(v) }))}
         </div>
         <div className="set-sub">Pré-visualizações das grelhas</div>

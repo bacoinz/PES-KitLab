@@ -6,7 +6,7 @@ import { FABRICS } from '../../compositor/fabric'
 import { rgbaToCanvas } from '../../compositor/images'
 import { findBoxes } from '../../compositor/numbers'
 import { Flyout, PreviewGrid, type PreviewItem } from '../Picker'
-import { kitPreview3d, templatePreview, patternPreview, collarPreview, shirtModelPreview, fabricPreview, numberSetPreview } from '../../previews'
+import { kitPreview3d, templatePreview, patternPreview, collarPreview, shirtModelPreview, fabricPreview, numberSetPreview, cachedPreview } from '../../previews'
 import { SHIRT_MODELS, PATTERN_LISTS, type Fly, COLLAR_SHAPES } from './consts'
 import { stripLogos } from './helpers'
 import type { TabCtx } from './ctx'
@@ -86,18 +86,18 @@ export const FlyoutPanel = memo(function FlyoutPanel({ ctx, fly, collars, collar
     flyTitle = { both: 'Números e letras', numbers: 'Números', name: 'Letras do nome', chest: 'Número do peito', leg: 'Número dos calções' }[target] + ` — de qualquer equipa do jogo (${numberSets.length + withKits.length})`
     items = [
       ...numberSets.map((s) => ({
-        id: s.id, label: s.label, load: async () => {
+        id: s.id, label: s.label, load: () => cachedPreview('numset-load:' + s.id, async () => {
           const b = s.back ? await window.kc.decodeImageFile(s.back) : null
           const n = s.name ? await window.kc.decodeImageFile(s.name) : null
           return numberSetPreview(s.id, b ? rgbaToCanvas(b) : null, n ? rgbaToCanvas(n) : null, findBoxes('back', b), findBoxes('name', n))
-        }
+        })
       })),
       ...withKits.map((t) => ({
-        id: 'team:' + t.id, label: t.name, load: async () => {
+        id: 'team:' + t.id, label: t.name, load: () => cachedPreview('numset-load:team:' + t.id, async () => {
           const b = await window.kc.readKitTexture(t.id, 'p1', 'back', 0).catch(() => null)
           const n = await window.kc.readKitTexture(t.id, 'p1', 'name', 0).catch(() => null)
           return numberSetPreview('team:' + t.id, b ? rgbaToCanvas(b) : null, n ? rgbaToCanvas(n) : null, findBoxes('back', b), findBoxes('name', n))
-        }
+        })
       }))
     ]
     // search + favourites (★, kept in KitCreatorData/settings.json)

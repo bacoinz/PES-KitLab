@@ -11,7 +11,7 @@ import type { RefOverlay } from './reference'
 import { createPortal } from 'react-dom'
 import { useApp } from '../state'
 import { Icon } from './icons'
-import { GUIDE_COLOR, guideLines, guideTag, newGuide, useGuides } from './guides'
+import { GUIDE_COLOR, PRESET_COLOR, guideLocked, guideLines, guideTag, newGuide, useGuides } from './guides'
 import { GuidePopup } from './GuidePopup'
 
 export type Tool2D = 'hand' | 'select' | 'clean' | 'picker'
@@ -61,6 +61,7 @@ export function TexView({ tex, version, bg, showBg, islands, outline, tool, setT
   const { list: guides, show: showGuides, ruler, setList, setShow } = useGuides()
   const guideColor = useApp((s) => s.settings?.guideColor) ?? GUIDE_COLOR
   const guideTags = useApp((s) => s.settings?.guideTags) ?? true
+  const presetColor = useApp((s) => s.settings?.guidePresetColor) ?? PRESET_COLOR
   const guideDrag = useRef<{ id: string; record: boolean } | null>(null) // record: the next change starts the undo step
   const [menu, setMenu] = useState<{ id: string; x: number; y: number } | null>(null) // right-click on a guide
   const [slot, setSlot] = useState<HTMLElement | null>(null)
@@ -128,7 +129,8 @@ export function TexView({ tex, version, bg, showBg, islands, outline, tool, setT
       const h = l.axis === 'h', o = h ? ox : oy, lines = guideLines(l)
       const place = (pos: number): number => Math.round((h ? oy : ox) + pos * scale) + 0.5
       const at = place(l.pos), segs = lines[0].segs
-      g.strokeStyle = guideColor; g.lineWidth = 1
+      const color = l.preset ? presetColor : guideColor
+      g.strokeStyle = color; g.lineWidth = 1
       const line = (p: number, a: number, b: number): void => { g.beginPath(); if (h) { g.moveTo(a, p); g.lineTo(b, p) } else { g.moveTo(p, a); g.lineTo(p, b) } g.stroke() }
       // a guide of some parts only: solid over them; faint and dashed when it crosses none (so it can still be found)
       if (!l.parts && segs.length === 1) line(at, 0, h ? size.w : size.h)
@@ -138,7 +140,7 @@ export function TexView({ tex, version, bg, showBg, islands, outline, tool, setT
       const text = guideTag(l), w = g.measureText(text).width + 8
       const start = l.parts && segs.length ? Math.max(R + 6, o + segs[0][0] * scale + 3) : R + (h ? 6 : 4)
       const x = h ? start : at + 3, y = h ? at - 15 : start
-      g.fillStyle = guideColor; g.fillRect(x, y, w, 14)
+      g.fillStyle = color; g.fillRect(x, y, w, 14)
       g.fillStyle = '#000'; g.fillText(text, x + 4, y + 7.5)
     }
     if (ruler) {
@@ -153,7 +155,7 @@ export function TexView({ tex, version, bg, showBg, islands, outline, tool, setT
       }
       g.fillStyle = '#151820'; g.fillRect(0, 0, R, R)
     }
-  }, [tex, version, size, scale, ox, oy, bg, showBg, bgLayer, outline, overlay, reference, guides, showGuides, ruler, guideColor, guideTags])
+  }, [tex, version, size, scale, ox, oy, bg, showBg, bgLayer, outline, overlay, reference, guides, showGuides, ruler, guideColor, guideTags, presetColor])
 
   const local = (e: { clientX: number; clientY: number }): { x: number; y: number } => {
     const r = cv.current!.getBoundingClientRect()
@@ -185,7 +187,8 @@ export function TexView({ tex, version, bg, showBg, islands, outline, tool, setT
       return true
     }
     if (tool !== 'hand' && tool !== 'select') return false
-    const id = guideAt(e)
+    // a locked guide does not move: the drag goes to the tool underneath
+    const found = guideAt(e), id = guides.some((g) => g.id === found && guideLocked(g)) ? undefined : found
     guideDrag.current = id ? { id, record: true } : null
     return !!id
   }

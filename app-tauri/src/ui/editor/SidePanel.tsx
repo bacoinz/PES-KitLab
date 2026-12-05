@@ -8,7 +8,7 @@ import { composeKit, COLLAR_DESIGNS } from '../../compositor/compose'
 import { loadAsset } from '../../compositor/images'
 import { DESIGNS, designDef } from '../../compositor/designs'
 import { Flyout, CatGrid, type CatItem } from '../Picker'
-import { kitPreview3d, collarPreview } from '../../previews'
+import { kitPreview3d, collarPreview, cachedPreview } from '../../previews'
 import { SHAPES, DESIGN_CAT, SHAPE_CAT, PANEL_LABEL, PANELS, CUFF_STYLES } from './consts'
 import { stripLogos, catRank, graphicCat } from './helpers'
 import { patternMask } from './parts'
@@ -38,7 +38,7 @@ export const SidePanel = memo(function SidePanel({ ctx, texPick, setTexPick, use
           // PNG textures in KitCreatorData/templates: they become the kit's base image
           ...tplImgs.map((f) => ({
             id: 'img:' + f.path, label: f.name, category: f.category ? 'Texturas PNG · ' + f.category : 'Texturas PNG',
-            load: async () => { const a = await previewAssetFromFile(f.path, 1024); return kitPreview3d(stripLogos({ ...kit, layers: [], base: { kind: 'image', imageAssetId: a.id, recolor: [] } }), { ...assets, [a.id]: a }, 'torso', 'timg:' + f.path) }
+            load: () => cachedPreview('timg-load:' + f.path, async () => { const a = await previewAssetFromFile(f.path, 1024); return kitPreview3d(stripLogos({ ...kit, layers: [], base: { kind: 'image', imageAssetId: a.id, recolor: [] } }), { ...assets, [a.id]: a }, 'torso', 'timg:' + f.path) })
           }))
         ]} initialCategory="Guardados na app"
           tools={<button className="btn small" title="Põe aqui texturas PNG de 2048×2048 no layout do kit" onClick={async () => window.kc.openPath(await window.kc.templateDirPath())}>Abrir pasta</button>}
@@ -87,7 +87,7 @@ export const SidePanel = memo(function SidePanel({ ctx, texPick, setTexPick, use
     }
     const fileItems: CatItem[] = texLib.items.map((f) => ({
       id: 'file:' + f.path, label: f.name, category: f.category,
-      load: async () => {
+      load: () => cachedPreview(['file-load', texPick.kind, P, f.path, PV[0], PVB].join(), async () => {
         // previews from a small copy of the file (the library has hundreds of big images: out of memory)
         const a = await previewAssetFromFile(f.path)
         if (texPick.kind === 'patterns') {
@@ -98,7 +98,7 @@ export const SidePanel = memo(function SidePanel({ ctx, texPick, setTexPick, use
         const img = await loadAsset(a)
         const fit = Math.abs(img.width - img.height) < 4 ? 'uv' : 'part'
         return kitPreview3d({ ...stripLogos(pvKit), layers: [mk({ id: 'pv', kind: 'image', fit, assetId: a.id, color: PV[0] })] }, { ...assets, [a.id]: a }, P, 'gfile:' + f.path + PVB)
-      }
+      })
     }))
     const empty = texLib.categories.map((c) => ({ c }))
     void empty
@@ -132,11 +132,11 @@ export const SidePanel = memo(function SidePanel({ ctx, texPick, setTexPick, use
         }))),
         // the cuffs of the kit itself (one colour band at the end of every sleeve)
         ...(P === 'torso' ? CUFF_STYLES.filter(([id]) => id !== 'none').map(([id, label]) => ({ id: 'cuffs:' + id, label: 'Punho do kit · ' + label, category: 'Punhos', load: () => kitPreview3d({ ...stripLogos(pvKit), cuffs: { c1: PV[0], c2: PV[1], width: kit.cuffs?.width ?? 60, style: id as 'solid' } }, assets, 'cuff', 'cs:' + id + JSON.stringify([kit.cuffs?.width, PV, PVB])) })) : []),
-        ...(P === 'torso' ? COLLAR_DESIGNS.filter((c) => !c[3]).map(([id, label]) => ({ id: 'collar:' + id, label, category: 'Gola', load: async () => {
+        ...(P === 'torso' ? COLLAR_DESIGNS.filter((c) => !c[3]).map(([id, label]) => ({ id: 'collar:' + id, label, category: 'Gola', load: () => cachedPreview('collar-load:' + id + JSON.stringify([cfg('Collar', 66), PV, PVB]), async () => {
           const cs = { style: id, c1: PV[0], c2: PV[1], c3: PV[2] }
           const t = await composeKit({ ...stripLogos(pvKit), collar: cs }, assets, { scale: 0.25 })
           return collarPreview(cfg('Collar', 66), t, 'cd:' + id + JSON.stringify([cs, PVB]))
-        } })) : [])
+        }) })) : [])
       ]
     }
     const onPick = (id: string): void => {

@@ -1,7 +1,7 @@
 import type { KitDesign, TeamProject } from '../../model/design'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useApp } from '../../state'
-import { GUIDE_COLOR, paintGuidesOnTexture, useGuides } from '../guides'
+import { GUIDE_COLOR, PRESET_COLOR, paintGuidesOnTexture, useGuides } from '../guides'
 import { composeKit, composeLive, composeShine, composeRelief, composeSockCover, onStaleRender, composeLiveShared } from '../../compositor/compose'
 import { decorationOverlay, type GlyphAtlas } from '../../compositor/decorate'
 import { loadAtlases } from '../../compositor/atlases'
@@ -35,13 +35,15 @@ export function useKitRender({ kit, project, notify, mode, showNames, showFabric
   const guides = useGuides((s) => s.list), guidesOn = useGuides((s) => s.show && s.show3d)
   const guideColor = useApp((s) => s.settings?.guideColor) ?? GUIDE_COLOR
   const guideTags = useApp((s) => s.settings?.guideTags) ?? true
+  const presetColor = useApp((s) => s.settings?.guidePresetColor) ?? PRESET_COLOR
+  const language = useApp((s) => s.settings?.lang)
   const live = useMemo(() => {
     if (mode !== '3d' || !guidesOn || !guides.length) return names
     const img = new OffscreenCanvas(2048, 2048), g = img.getContext('2d')!
     if (names) g.drawImage(names.img, 0, 0)
-    paintGuidesOnTexture(g, guides, guideColor, guideTags)
-    return { key: 'guides:' + guideColor + guideTags + JSON.stringify(guides) + (names?.key ?? ''), img }
-  }, [mode, names, guides, guidesOn, guideColor, guideTags])
+    paintGuidesOnTexture(g, guides, guideColor, guideTags, presetColor)
+    return { key: 'guides:' + guideColor + guideTags + presetColor + language + JSON.stringify(guides) + (names?.key ?? ''), img }
+  }, [mode, names, guides, guidesOn, guideColor, guideTags, presetColor, language])
   useEffect(() => {
     if (!kit || !project) return
     const seq = ++renderSeq.current
