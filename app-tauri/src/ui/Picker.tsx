@@ -95,8 +95,23 @@ function Cell({ item, active, size, onPick, idx }: { item: PreviewItem; active: 
 
 export function PreviewGrid({ items, value, onPick }: { items: PreviewItem[]; value?: string; onPick: (id: string) => void }): JSX.Element {
   const [size] = useGridSize()
+  // arrows move from the focused design to its neighbour and apply it (categories only get the focus)
+  const arrows = (e: React.KeyboardEvent<HTMLDivElement>): void => {
+    if (e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return
+    const cells = Array.from(e.currentTarget.children) as HTMLElement[]
+    const i = cells.indexOf(e.target as HTMLElement)
+    const cols = cells.filter((x) => x.offsetTop === cells[0].offsetTop).length
+    const step = ({ ArrowLeft: -1, ArrowRight: 1, ArrowUp: -cols, ArrowDown: cols } as Record<string, number>)[e.key]
+    if (i < 0 || !step) return
+    e.preventDefault()
+    const j = i + step
+    if (!cells[j]) return
+    cells[j].focus()
+    cells[j].scrollIntoView({ block: 'nearest' })
+    if (!items[j].id.startsWith('cat:')) onPick(items[j].id)
+  }
   return (
-    <div className="pv-grid">
+    <div className="pv-grid" onKeyDown={arrows}>
       {items.map((it, i) => <Cell key={it.id} idx={i} item={it} size={size} active={it.id === value} onPick={() => onPick(it.id)} />)}
     </div>
   )
@@ -126,7 +141,6 @@ export type CatItem = PreviewItem & { category: string }
 export function CatGrid({ items, value, onPick, initialCategory, tools, empty }: { items: CatItem[]; value?: string; onPick: (id: string) => void; initialCategory?: string; tools?: ReactNode; empty?: (cat: string) => ReactNode }): JSX.Element {
   const [cat, setCat] = useState(initialCategory ?? '')
   const [q, setQ] = useState('')
-  useEffect(() => { setCat(initialCategory ?? '') }, [initialCategory])
   const cats: string[] = []
   for (const it of items) if (!cats.includes(it.category)) cats.push(it.category)
   const t = q.trim().toLowerCase()

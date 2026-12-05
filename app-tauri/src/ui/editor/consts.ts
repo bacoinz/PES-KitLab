@@ -55,12 +55,12 @@ export const CAM_LABELS: Record<CamView, string> = { all: 'Kit completo', front:
 
 /** Collar categories → the game's collar models in them (picked by eye from the model previews; buttons win over the neckline shape). */
 export const COLLAR_SHAPES: [string, string, number[]][] = [
-  ['round', 'Gola redonda', [1, 4, 11, 12, 13, 33, 35, 37, 39, 43, 44, 46, 48, 91, 92, 93, 109, 111, 112, 128, 129, 131, 132, 901, 905, 907]],
-  ['v', 'Gola em V', [2, 3, 10, 15, 16, 17, 21, 23, 27, 31, 32, 45, 47, 49, 50, 52, 54, 62, 68, 72, 87, 88, 96, 98, 116, 119, 124, 126, 130, 133, 135, 136, 137, 138, 902, 906]],
-  ['square', 'Gola quadrada', [19, 22, 38, 40, 56, 57, 61, 69, 908, 909, 910]],
+  ['round', 'Gola redonda', [1, 4, 13, 33, 37, 39, 43, 44, 48, 74, 91, 92, 109, 111, 128, 129, 132, 901, 905]],
+  ['v', 'Gola em V', [2, 3, 10, 11, 15, 16, 17, 21, 23, 27, 31, 32, 35, 45, 47, 50, 54, 62, 68, 72, 87, 96, 98, 116, 119, 124, 126, 130, 133, 135, 136, 137, 138, 902, 906]],
+  ['square', 'Gola quadrada', [12, 19, 22, 38, 40, 56, 57, 61, 69, 907, 908, 909, 910]],
   ['flaps', 'Gola com abas', [5, 6, 8, 9, 18, 20, 25, 26, 28, 30, 36, 51, 55, 58, 59, 66, 73, 76, 78, 80, 84, 94, 95, 97, 113, 115, 117, 118, 121, 123, 903, 904, 913, 914, 915]],
-  ['asym', 'Gola assimétrica', [53, 120, 122]],
-  ['slit', 'Gola com fenda', [14, 24, 29, 34, 41, 42, 60, 65, 71, 75, 85, 99, 101, 104, 105, 127, 911]],
+  ['asym', 'Gola assimétrica', [52, 53, 93, 112, 120, 122]],
+  ['slit', 'Gola com fenda', [14, 24, 29, 34, 41, 42, 46, 49, 60, 65, 71, 75, 85, 88, 99, 101, 104, 105, 127, 131, 911]],
   ['buttons', 'Gola com botões', [7, 63, 64, 67, 70, 77, 79, 81, 82, 83, 86, 89, 103, 106, 108, 110, 114, 125, 912]],
   ['laces', 'Gola com cordões', [90, 100, 102, 107, 134]]
 ]
@@ -80,6 +80,6 @@ export const ROT_SNAPS = [-180, -135, -90, -45, 0, 45, 90, 135, 180]
 export const FABRIC_ZONES: [FabricZone, string][] = [...ZONES, ['shorts', 'Calções'], ['socks', 'Meias']]
 export type ListKey = 'sponsors' | 'backSponsors' | 'sleeveBadges' | 'shortsSponsors' | 'socksSponsors'
 /** The graphics / patterns picker being shown: which kind, for which part, and the layer it replaces (if any). */
-export type TexPick = { kind: 'patterns' | 'graphics'; part: 'torso' | 'shorts' | 'socks'; category?: string; replace?: string }
+export type TexPick = { kind: 'patterns' | 'graphics'; part: 'torso' | 'shorts' | 'socks'; category?: string; replace?: string; /** what `replace` was when the panel opened ('' = adding), kept while the picks replace the layer */ from?: string }
 /** A template saved in the app (KitCreatorData). */
 export type UserTpl = { id: string; name: string; date: string; kit: KitDesign; assets: Record<string, Asset> }

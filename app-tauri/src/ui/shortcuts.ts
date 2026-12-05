@@ -119,6 +119,8 @@ function onKey(e: KeyboardEvent): void {
   if (RESERVED.includes(combo)) { e.preventDefault(); return }
   // dialogs with their own keys (colour picker, pen, eyedropper) keep them; the command palette is not one of them
   if (document.querySelector('.modal-bg, .cp-bg, .eyedrop-overlay')) return
+  // plain arrows on a design of a side panel browse the designs instead of nudging the layer
+  if (/^Arrow/.test(combo) && (e.target as HTMLElement | null)?.closest?.('.pv-grid')) return
   const typing = isTyping(e)
   for (const c of CATALOG) {
     if (keysOf(c.id) !== combo || !ctxActive(c.ctx) || (typing && !c.inInput)) continue

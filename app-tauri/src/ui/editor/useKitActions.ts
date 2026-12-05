@@ -1,5 +1,5 @@
 import { askConfirm } from '../dialogs'
-import { useMemo, useState } from 'react'
+import { useMemo, useState, useRef } from 'react'
 import { useApp, PRESET_TEAM, USER_TPL_TEAM, LAYERSET_TEAM } from '../../state'
 import type { TeamProject, KitDesign, OverlayLayer, Asset, LogoPlacement, Fill, Logos } from '../../model/design'
 import { SLOT_LABEL, isRefereeId, uid, contrastOn, slotOrder, solid, fillMain, cleanedAreas, areaCleanRects } from '../../model/design'
@@ -134,16 +134,20 @@ export function useKitActions({ kit, project, notify, setProject, updateKit, set
     addAsset(a)
     return a
   }
+  const nsSeq = useRef(0)
   const applyNumberSet = async (id: string, target: 'both' | 'numbers' | 'name' | 'chest' | 'leg'): Promise<void> => {
+    const n = ++nsSeq.current
     if (target === 'chest' || target === 'leg') {
       const a = await readSet(id, target === 'leg' ? 'leg' : 'back') ?? await readSet(id, 'back')
+      if (n !== nsSeq.current) return
       if (!a) return notify('err', 'Essa equipa não tem números')
       up((k) => ({ ...k, numbers: { ...k.numbers, [target]: { ...partSpec(k, target), mode: 'file', asset: a.id } } }))
       return
     }
     const ids: Partial<Record<'backAsset' | 'legAsset' | 'nameAsset', string>> = {}
     if (target !== 'name') { const b = await readSet(id, 'back'); if (b) ids.backAsset = b.id; const l = await readSet(id, 'leg'); if (l) ids.legAsset = l.id }
-    if (target !== 'numbers') { const n = await readSet(id, 'name'); if (n) ids.nameAsset = n.id }
+    if (target !== 'numbers') { const nm = await readSet(id, 'name'); if (nm) ids.nameAsset = nm.id }
+    if (n !== nsSeq.current) return
     if (!Object.keys(ids).length) return notify('err', 'Essa equipa não tem esses ficheiros')
     up((k) => ({ ...k, numbers: { ...k.numbers, mode: 'file', ...ids } }))
   }

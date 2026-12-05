@@ -1,4 +1,4 @@
-import { memo } from 'react'
+import { memo, useRef } from 'react'
 import { askConfirm } from '../dialogs'
 import { assetFromFile, rawAssetFromFile, previewAssetFromFile } from '../../state'
 import type { PanelStyle, PanelKind, KitDesign, OverlayLayer } from '../../model/design'
@@ -24,6 +24,7 @@ export const SidePanel = memo(function SidePanel({ ctx, texPick, setTexPick, use
   pvKit: KitDesign; PV: string[]; PVB: string
 }): JSX.Element | null {
   const { kit, assets, up, setProject, notify, addAsset, setLayer, cfg } = ctx
+  const seq = useRef(0) // arrows pick fast: only the latest pick that reads a file may apply
   let sidePanel: JSX.Element | null = null
   if (userTpl) {
     sidePanel = (
@@ -43,14 +44,15 @@ export const SidePanel = memo(function SidePanel({ ctx, texPick, setTexPick, use
           tools={<button className="btn small" title="Põe aqui texturas PNG de 2048×2048 no layout do kit" onClick={async () => window.kc.openPath(await window.kc.templateDirPath())}>Abrir pasta</button>}
           empty={(c) => <>{c.startsWith('Texturas') ? 'Põe texturas PNG (2048×2048, layout do kit) na pasta KitCreatorData\\templates.' : 'Ainda não guardaste nenhum template (Origem → Guardar como template…).'}</>}
           onPick={async (id) => {
+          const n = ++seq.current
           if (id.startsWith('img:')) {
             // a full kit texture: the kit's base becomes this image (logos, numbers and layers stay on top)
             const path = id.slice(4)
             const a = await rawAssetFromFile(path)
+            if (n !== seq.current) return
             addAsset(a)
             up((k) => ({ ...k, base: { kind: 'image', imageAssetId: a.id, recolor: [] } }))
             notify('ok', 'Template carregado: ' + (tplImgs.find((x) => x.path === path)?.name ?? ''))
-            setUserTpl(null)
             return
           }
           const t = userTpl.find((x) => x.id === id)
@@ -62,7 +64,6 @@ export const SidePanel = memo(function SidePanel({ ctx, texPick, setTexPick, use
             return { ...d, slot: k.slot, numbers: k.numbers, logos: { ...k.logos, brand: d.logos.brand, shortsBrand: d.logos.shortsBrand, socksBrand: d.logos.socksBrand, sleeveBadges: [...(k.logos.sleeveBadges ?? []).filter((b) => !b.brand), ...(d.logos.sleeveBadges ?? []).filter((b) => b.brand)] }, layers: d.layers.map((l) => ({ ...l })) }
           })
           notify('ok', 'Template carregado: ' + t.name)
-          setUserTpl(null)
         }} />
       </Flyout>
     )
@@ -77,10 +78,12 @@ export const SidePanel = memo(function SidePanel({ ctx, texPick, setTexPick, use
       if (target) {
         const keep = { id: target.id, visible: target.visible, opacity: target.opacity, color: target.color, colors: target.colors ?? L.colors, fill: target.fill, group: target.group, zones: target.zones, maskLayer: target.maskLayer, maskInvert: target.maskInvert, stitch: target.stitch, fabric: target.fabric, fabricSlots: target.fabricSlots, embroidery: target.embroidery, outlineRelief: target.outlineRelief, shine: target.shine, blend: target.blend, locked: target.locked }
         setLayer(target.id, () => ({ ...L, ...keep }))
-        setOpenLayer(target.id); close(); return
+        setOpenLayer(target.id); return
       }
       const withFab = L.part === 'socks' && !L.fabric && ['design', 'panel', 'shape', 'pattern', 'texture'].includes(L.kind) ? { ...L, fabric: SOCK_LAYER_FABRIC } : L.kind === 'panel' && L.panel === 'cuffs' && !L.fabric ? { ...L, fabric: CUFF_FABRIC } : L
-      up((k) => ({ ...k, layers: [...k.layers, withFab] })); setOpenLayer(L.id); close()
+      up((k) => ({ ...k, layers: [...k.layers, withFab] })); setOpenLayer(L.id)
+      // the panel stays open and the next picks swap this new layer
+      setTexPick({ ...texPick, replace: L.id, from: texPick.from ?? '' })
     }
     const fileItems: CatItem[] = texLib.items.map((f) => ({
       id: 'file:' + f.path, label: f.name, category: f.category,
@@ -99,16 +102,18 @@ export const SidePanel = memo(function SidePanel({ ctx, texPick, setTexPick, use
     }))
     const empty = texLib.categories.map((c) => ({ c }))
     void empty
-    const pickFile = async (path: string, name: string): Promise<void> => {
+    const pickFile = async (path: string, name: string, n: number): Promise<void> => {
       if (texPick.kind === 'patterns') {
         const a = await assetFromFile(path)
         const m = await patternMask(a)
+        if (n !== seq.current) return
         addAsset(m.asset)
         add(mk({ kind: 'image', fit: 'tile', assetId: m.asset.id, tileTint: m.mono ? 'color' : 'original', size: 160, gap: 0, name }))
       } else {
         const a = await rawAssetFromFile(path)
-        addAsset(a)
         const img = await loadAsset(a)
+        if (n !== seq.current) return
+        addAsset(a)
         add(mk({ kind: 'image', fit: Math.abs(img.width - img.height) < 4 ? 'uv' : 'part', assetId: a.id, name }))
       }
     }
@@ -135,7 +140,8 @@ export const SidePanel = memo(function SidePanel({ ctx, texPick, setTexPick, use
       ]
     }
     const onPick = (id: string): void => {
-      if (id.startsWith('file:')) { const f = texLib.items.find((x) => 'file:' + x.path === id); if (f) void pickFile(f.path, f.name); return }
+      const n = ++seq.current
+      if (id.startsWith('file:')) { const f = texLib.items.find((x) => 'file:' + x.path === id); if (f) void pickFile(f.path, f.name, n); return }
       if (texPick.kind === 'patterns') { add(mk({ kind: 'texture', pattern: id, color: contrastOn(kit.colors.shirt), opacity: 0.35 })); return }
       if (id.startsWith('design:')) {
         const d = designDef(id.slice(7))
@@ -151,7 +157,9 @@ export const SidePanel = memo(function SidePanel({ ctx, texPick, setTexPick, use
       if (id.startsWith('cuffs:')) {
         const style = id.slice(6) as NonNullable<KitDesign['cuffs']>['style']
         up((k) => ({ ...k, cuffs: { ...(k.cuffs ?? { c1: k.colors.cuffs, c2: '#ffffff', width: 60 }), style, c2: k.cuffs?.c2 ?? contrastOn(k.colors.cuffs), fabric: k.cuffs?.fabric ?? CUFF_FABRIC, stitch: k.cuffs?.stitch ?? STITCH_DEFAULT } }))
-        setOpenLayer('fixed:cuffs'); close(); return
+        // a layer the arrows added on the way here goes away again
+        if (texPick.from === '' && target) { up((k) => ({ ...k, layers: k.layers.filter((l) => l.id !== target.id) })); setTexPick({ ...texPick, replace: undefined, from: undefined }) }
+        setOpenLayer('fixed:cuffs'); return
       }
       if (id.startsWith('collar:')) {
         // a collar design is its own layer (the collar row keeps the model and the base colour)
@@ -177,7 +185,7 @@ export const SidePanel = memo(function SidePanel({ ctx, texPick, setTexPick, use
       : target.kind === 'texture' ? target.pattern : undefined
     const curCat = curId ? all.find((x) => x.id === curId)?.category : undefined
     sidePanel = (
-      <Flyout key={'tp:' + texPick.kind + texPick.part + (texPick.category ?? '') + (texPick.replace ?? '')} title={texPick.kind === 'patterns' ? (target ? 'Padrões — trocar' : 'Padrões') : target ? 'Designs — trocar' : 'Designs'} onClose={close}>
+      <Flyout key={'tp:' + texPick.kind + texPick.part + (texPick.category ?? '') + (texPick.from ?? texPick.replace ?? '')} title={texPick.kind === 'patterns' ? (target ? 'Padrões — trocar' : 'Padrões') : target ? 'Designs — trocar' : 'Designs'} onClose={close}>
         <CatGrid items={withEmpty.filter((x) => !x.id.startsWith('none:'))} initialCategory={texPick.category ?? curCat} onPick={onPick}
           value={!target ? undefined : target.kind === 'design' ? 'design:' + target.design : target.kind === 'panel' ? `panel:${target.panel}:${target.pstyle ?? 'solid'}${target.pcount && target.pstyle === 'stripes' && target.panel === 'cuffs' && (target.pcount === 2 || target.pcount === 3) ? ':' + target.pcount : ''}` : target.kind === 'shape' ? target.shape : target.kind === 'collar' ? 'collar:' + target.collarStyle : undefined}
           tools={<>
