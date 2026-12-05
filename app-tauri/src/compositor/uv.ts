@@ -26,6 +26,8 @@ const LONG_SLEEVE: Pt[] = [[0, 128], [700, 128], [700, 656], [640, 656], [0, 576
  *  that reaches x ≈ 761 (a straight edge at 704 left the cap with the shirt's design: stripes looked short). Only the
  *  part over the top of the arm: towards the armpit those texels show on the side of the shirt. */
 const SLEEVE: Pt[] = [[420, 684], [670, 684], [704, 693], [710, 740], [728, 790], [752, 840], [760, 880], [762, 932], [764, 1008], [763, 1050], [754, 1090], [730, 1130], [710, 1170], [704, 1211], [665, 1218], [420, 1218]]
+/** The armhole line of the left short sleeve (the cap's edge, from the back underarm over the top to the front one). */
+export const SLEEVE_CAP: Pt[] = SLEEVE.slice(1, -1)
 /** Strip shared by the sleeve cap and the torso side (under the arm / shoulder): x 704..760 and 1288..1344. */
 /** Raglan shoulders: armpit (side of the torso) → neckline, front (below the seam) and back (above it). */
 const RAGLAN_F: Pt[] = [[640, 960], [932, 960], [640, 1240]]

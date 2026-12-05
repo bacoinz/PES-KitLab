@@ -6,7 +6,7 @@ const KEY_LABEL: Record<string, string> = {
   layers: 'Camadas', logos: 'Logos e patrocínios', colors: 'Cores', fills: 'Cores', numbers: 'Números e nomes', armband: 'Braçadeira',
   collar: 'Gola', cuffs: 'Punhos', config: 'Configuração', base: 'Base do kit', sleevePattern: 'Mangas', shortsPattern: 'Calções',
   socksPattern: 'Meias', raglan: 'Mangas com ombros', sleeveAfter: 'Ordem das mangas', baseAfter: 'Ordem da base', fabric: 'Tecido',
-  shine: 'Brilho', logoShine: 'Brilho dos logos', numberShine: 'Brilho dos números', sleeveStitch: 'Costura das mangas', templateId: 'Template'
+  shine: 'Brilho', logoShine: 'Brilho dos logos', numberShine: 'Brilho dos números', sleeveStitch: 'Costura das mangas', sleeveTrim: 'Rebordo das mangas', templateId: 'Template'
 }
 
 function layerName(L: { name?: string; kind: string; text?: string }): string {

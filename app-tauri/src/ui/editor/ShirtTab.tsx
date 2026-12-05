@@ -12,7 +12,7 @@ import { kitPreview3d, collarPreview, shirtModelPreview } from '../../previews'
 import { SHIRT_MODELS, CUFF_STYLES, PATTERN_LISTS } from './consts'
 import { layerLabel } from './helpers'
 import { RecolorRows } from './RecolorRows'
-import { TextureRow, Toggle, ZonePicker, StitchEditor } from './parts'
+import { TextureRow, Toggle, ZonePicker, StitchEditor, Chip } from './parts'
 import type { TabCtx } from './ctx'
 import { stripLogos } from './helpers'
 import { LayerList, type ListProps } from './LayerList'
@@ -60,6 +60,8 @@ export const ShirtTab = memo(function ShirtTab({ ctx, partPal, smallTex, collarK
 
   const setRg = (patch: Partial<NonNullable<KitDesign['raglan']>>): void => up((k) => ({ ...k, raglan: { ...k.raglan, ...patch } }))
 
+  const setTrim = (patch: Partial<NonNullable<KitDesign['sleeveTrim']>>): void => up((k) => ({ ...k, sleeveTrim: { ...k.sleeveTrim!, ...patch } }))
+
   const sleevesBody = (<>
         {kit.base.kind === 'template' && <FillRow label="Cor" value={F.sleeves ?? solid(kit.colors.sleeves)} onChange={(f) => setFill('sleeves', f)} />}
         {kit.base.kind === 'template' && <Row label="Mangas"><Select value={rg ? 'with' : 'without'} options={[['without', 'Mangas sem ombros'], ['with', 'Mangas com ombros']]} onChange={(v) => up((k) => ({ ...k, raglan: v === 'with' ? { ...RAGLAN_DEFAULT } : undefined }))} /></Row>}
@@ -78,13 +80,28 @@ export const ShirtTab = memo(function ShirtTab({ ctx, partPal, smallTex, collarK
           </>
         )}
         {kit.base.kind === 'template' && <StitchEditor value={kit.sleeveStitch} onChange={(sleeveStitch) => up((k) => ({ ...k, sleeveStitch }))} />}
+        {kit.base.kind === 'template' && (
+          <Sub id="sleeve-design" title="Design" open>
+            <Toggle on={!!kit.sleeveTrim} label="Rebordo na linha das mangas" onChange={(v) => up((k) => ({ ...k, sleeveTrim: v ? { color: kit.colors.collar, width: 14 } : undefined }))} />
+            {kit.sleeveTrim && (
+              <>
+                <Row label="Cor do rebordo"><ColorInput value={kit.sleeveTrim.color} onChange={(color) => setTrim({ color })} /></Row>
+                <Row label="Espessura"><Slider value={kit.sleeveTrim.width} min={2} max={60} onChange={(width) => setTrim({ width })} /></Row>
+                <div className="chips">
+                  <Chip on={!!kit.sleeveTrim.noFront} label="Ocultar no peito" onChange={(v) => setTrim({ noFront: v || undefined })} />
+                  <Chip on={!!kit.sleeveTrim.noBack} label="Ocultar nas costas" onChange={(v) => setTrim({ noBack: v || undefined })} />
+                </div>
+              </>
+            )}
+          </Sub>
+        )}
         {kit.base.kind === 'template' && (rg || kit.sleevePattern.id !== 'none') && (
           <>
             <Row label="Máscara">
               <Select value={kit.sleevePattern.maskLayer ?? ''} options={[['', '—'], ...kit.layers.filter((x) => maskable(x) && (x.part === 'torso' || x.part === 'shirt')).map((x) => [x.id, layerLabel(x)] as [string, string])]} onChange={(maskLayer) => up((k) => ({ ...k, sleevePattern: { ...k.sleevePattern, maskLayer: maskLayer || undefined } }))} />
               {kit.sleevePattern.maskLayer && <label className="check"><input type="checkbox" checked={!!kit.sleevePattern.maskInvert} onChange={(e) => up((k) => ({ ...k, sleevePattern: { ...k.sleevePattern, maskInvert: e.target.checked || undefined } }))} /> Inverter</label>}
             </Row>
-            <div className="muted small">{kit.sleeveAfter === undefined ? 'Arrasta a linha "Mangas" para a pôr entre as camadas.' : kit.sleeveAfter === '' ? 'Por baixo de todas as camadas.' : 'Por cima de: ' + layerLabel(kit.layers.find((x) => x.id === kit.sleeveAfter) ?? kit.layers[0])}
+            <div className="muted small">{kit.sleeveAfter === undefined ? 'Arrasta a linha "Mangas" para a pôr entre as camadas.' : kit.sleeveAfter === '' ? 'Por baixo de todas as camadas.' : 'Por cima de: ' + layerLabel(kit.layers.find((x) => x.id === kit.sleeveAfter))}
               {kit.sleeveAfter !== undefined && <button className="btn tiny ghost" onClick={() => up((k) => ({ ...k, sleeveAfter: undefined }))}>Repor</button>}</div>
           </>
         )}
@@ -163,7 +180,7 @@ export const ShirtTab = memo(function ShirtTab({ ctx, partPal, smallTex, collarK
   return (
     <>
       <div className="layers-panel"><LayerList ctx={ctx} part="torso" {...listProps} fixed={[
-          { id: 'sleeves', label: 'Mangas', icon: 'sleeves', color: fillMain(F.sleeves, kit.colors.sleeves), setColor: (c) => setFill('sleeves', solid(c)), body: sleevesBody, cam: 'front', movable: kit.base.kind === 'template', mask: kit.sleevePattern.maskLayer ? layerLabel(kit.layers.find((x) => x.id === kit.sleevePattern.maskLayer) ?? kit.layers[0]) : undefined },
+          { id: 'sleeves', label: 'Mangas', icon: 'sleeves', color: fillMain(F.sleeves, kit.colors.sleeves), setColor: (c) => setFill('sleeves', solid(c)), body: sleevesBody, cam: 'front', movable: kit.base.kind === 'template', mask: kit.sleevePattern.maskLayer ? layerLabel(kit.layers.find((x) => x.id === kit.sleevePattern.maskLayer)) : undefined },
           ...(kit.base.kind === 'template' && kit.cuffs && kit.cuffs.style !== 'none' ? [{ id: 'cuffs', label: 'Punhos', icon: 'sleeves' as IconName, color: kit.cuffs.c1, setColor: (c1: string) => up((k) => ({ ...k, cuffs: { ...k.cuffs!, c1 }, colors: { ...k.colors, cuffs: c1 } })), body: cuffsBody, cam: 'sleeve' as CamView }] : []),
           { id: 'collar', label: `Gola ${kit.config.Collar ?? 66}`, icon: 'collar', color: kit.collar?.c1 ?? kit.colors.collar, setColor: (c1) => up((k) => ({ ...k, collar: { ...k.collar!, c1 }, colors: { ...k.colors, collar: c1 } })), body: collarBody, cam: 'collar' },
           { id: 'base', label: 'Base', icon: 'base', color: fillMain(F.shirt, kit.colors.shirt), setColor: (c) => setFill('shirt', solid(c)), body: baseBody },

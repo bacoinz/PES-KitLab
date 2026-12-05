@@ -5,7 +5,7 @@
  */
 import type { CollarStyle, CollarSpec, KitDesign, Asset, LogoPlacement, OverlayLayer, Fill, PatternSpec, TextureSpec, StitchSpec } from '../model/design'
 import { hexToRgb, contrastOn, migrateKit, solid, fillMain, luminance, resolveGroups, LOGO_BASE, shortsBase, NUMBER_DEFAULTS, RAGLAN_DEFAULT } from '../model/design'
-import { S, REGIONS, SPOTS, pathOf, TORSO, SEAM, SHORTS_FRAME, SOCK_FRAME, LEGS, sleeveSeam, SLEEVE_SEAMS, PANEL, NECK_HOLE, BACK_AXIS, backY, mirrorX, type Pt } from './uv'
+import { S, REGIONS, SPOTS, pathOf, TORSO, SEAM, SHORTS_FRAME, SOCK_FRAME, LEGS, sleeveSeam, SLEEVE_SEAMS, PANEL, NECK_HOLE, BACK_AXIS, backY, mirrorX, type Pt, SLEEVE_CAP } from './uv'
 import { drawTorsoPattern, drawSleevePattern, drawShortsPattern, drawSocksPattern, drawTexture } from './patterns'
 import { loadAsset, recolor, cleanRects, imgW, imgH, canvas, ctx2d, type Img } from './images'
 import { drawSeams, fabricTile, texturePaint, texturePaintShared, fabricPaint, TEXTURE_LOOK } from './fabric'
@@ -1606,7 +1606,7 @@ export function raglanBend(rg: NonNullable<KitDesign['raglan']>): number {
   const [N, A] = raglanEnds(rg, true)
   return Math.round((2 * Math.atan((2 * rg.curve) / (Math.hypot(A[0] - N[0], A[1] - N[1]) || 1)) * 180) / Math.PI)
 }
-function raglanPath(g: G, rg: NonNullable<KitDesign['raglan']>, front: boolean, flip: boolean): void {
+function raglanPath(g: G, rg: NonNullable<KitDesign['raglan']>, front: boolean, flip: boolean, seamOnly = false): void {
   const [N, A] = raglanEnds(rg, front)
   const dx = A[0] - N[0], dy = A[1] - N[1], len = Math.hypot(dx, dy) || 1
   let nx = dy / len, ny = -dx / len
@@ -1633,8 +1633,35 @@ function raglanPath(g: G, rg: NonNullable<KitDesign['raglan']>, front: boolean, 
     g.bezierCurveTo(X(h1[0]), h1[1], X(h2[0]), h2[1], X(K[0]), K[1])
     g.bezierCurveTo(X(h3[0]), h3[1], X(h4[0]), h4[1], X(A[0]), A[1])
   }
+  if (seamOnly) return
   g.lineTo(X(600), A[1]); g.lineTo(X(600), out)
   g.closePath()
+}
+
+/** The band along the sleeve line: on the raglan seam, or on the armhole of the short and long sleeves. */
+function sleeveTrimPasses(d: KitDesign): Pass[] {
+  const t = d.sleeveTrim
+  if (!t || d.base.kind === 'image' || (t.noFront && t.noBack)) return []
+  const rg = d.raglan
+  const line = (g: G): void => { g.strokeStyle = '#fff'; g.lineWidth = t.width; g.lineJoin = 'round' }
+  const pass = (clip: Clip, key: string, draw: (g: G) => void): Pass => ({ t: 'fill', fill: solid(t.color), clip, s2s: false, mask: { key: 'strim:' + key + JSON.stringify([t.width, t.noFront, t.noBack, rg ?? null]), draw } })
+  const sides = [true, false].filter((front) => !(front ? t.noFront : t.noBack))
+  if (rg) return sides.map((front) => pass(front ? 'front' : 'back', String(front), (g) => { line(g); for (const flip of [false, true]) { g.beginPath(); raglanPath(g, rg, front, flip, true); g.stroke() } }))
+  // the armhole: short sleeve and shirt share these texels; the long sleeve is the same line moved (see sleeveContinue)
+  return [pass('all', 'arm', (g) => {
+    const long = SLEEVE_CAP.map(([x, y]): Pt => [689 + 0.93 * (x - 759), y - 560])
+    for (const [pts, y0, mid, y1] of [[SLEEVE_CAP, 684, PANEL.shortTop, 1218], [long, 128, PANEL.longTop, 656]] as [Pt[], number, number, number][]) {
+      for (const right of [false, true]) for (const front of sides) {
+        g.save()
+        // front below the top of the arm, back above it; the long sleeve stays on its own island
+        const x1 = pts === long ? 700 : 800
+        g.beginPath(); g.rect(right ? S - x1 : 0, front ? mid : y0, x1, front ? y1 - mid : mid - y0); g.clip()
+        line(g); g.beginPath()
+        pts.forEach(([x, y], i) => g[i ? 'lineTo' : 'moveTo'](right ? S - x : x, y))
+        g.stroke(); g.restore()
+      }
+    }
+  })]
 }
 
 /** Cuffs: a band at the end of each sleeve (short x≈490 / 1558, long x≈8 / 2040). */
@@ -1969,6 +1996,7 @@ export async function buildPasses(design: KitDesign, assets: Record<string, Asse
   // the sleeves row placed among the layers: the sleeves themselves (their colour) also go there, over the layers
   // below it (e.g. stripes on the sleeves)
   if (d.sleeveAfter !== undefined && d.base.kind !== 'image') sleeveOver = [{ t: 'fill', fill: F.sleeves ?? solid(c.sleeves), clip: 'sleeves', s2s: false }, ...sleeveOver]
+  sleeveOver = [...sleeveOver, ...sleeveTrimPasses(d)]
   if (d.sleeveStitch && d.base.kind !== 'image') {
     // round the raglan seam, or round the sleeve islands (armhole and cuffs)
     const cov: Pass[] = raglan.length ? raglan : [{ t: 'fill', fill: solid('#fff'), clip: 'sleeves', mask: { key: 'sleeveIslands', draw: (g) => { g.fill(pathOf([...REGIONS.sleeves, ...REGIONS.longSleeves])) } } }]

@@ -190,7 +190,7 @@ export const useApp = create<State>((set, get) => ({
             k.config[key] = Number.isFinite(Number(val)) ? Number(val) : val
           }
           // a game kit is edited as it is: no extra fabric or stitching until the user switches them on
-          k.fabric = null; k.hemStitch = null; k.shortsHem = null; k.shortsMid = null; k.socksFabric = null; k.fabricShorts = false; k.sleeveStitch = undefined
+          k.fabric = null; k.hemStitch = null; k.shortsHem = null; k.shortsMid = null; k.socksFabric = null; k.fabricShorts = false; k.sleeveStitch = undefined; k.sleeveTrim = undefined
           k.fabrics = (k.fabrics ?? []).map((f) => ({ ...f, visible: false }))
         }
       }

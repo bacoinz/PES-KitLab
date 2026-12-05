@@ -19,7 +19,8 @@ export function graphicCat(c: string): string {
   if (/^(padr|formas?)/.test(k)) return 'Padrões & Formas'
   return c
 }
-export function layerLabel(L: OverlayLayer): string {
+export function layerLabel(L: OverlayLayer | undefined): string {
+  if (!L) return '—' // a row still anchored to a layer that was deleted
   if (L.name) return L.name
   if (L.kind === 'panel') return PANELS.find((p) => p[0] === L.panel)?.[1] ?? 'Painel'
   if (L.kind === 'group') return 'Grupo'

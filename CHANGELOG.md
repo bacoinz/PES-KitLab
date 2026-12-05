@@ -10,6 +10,7 @@ All notable changes to PES KitLab. Newest first. Format based on [Keep a Changel
 - The competition badge preview is on the right sleeve by default, with each kit's positions for short and long sleeves, even with the sample name and numbers hidden.
 
 ### Fixed
+- The editor no longer goes blank when the **Sleeves** row is placed over a layer and every layer is then deleted.
 - The arrow of an open subgroup in the layer settings (**Position and size**, **Mirrors**, **Finish**…) points down again.
 - The editor no longer gets very slow when a layer slider is moved with a pattern, graphic, collar or number set grid open beside it: the grid read its files again on every step (about a thousand file reads in a two second drag).
 - Stitching (sleeve seams, layers, cuffs, hems) no longer draws a dark line beside it, very visible at the largest scale: the shadow now only appears with **Relief** 1 or more.
@@ -20,6 +21,7 @@ All notable changes to PES KitLab. Newest first. Format based on [Keep a Changel
 - Left sleeve badge preview defaults now match the ones of the kit's config (X 0, Y 31).
 
 ### Added
+- **Sleeves › Design**: a band along the sleeve line (the shoulder seam with shoulders, the armhole without), with its colour and thickness, and **Hide on the chest** / **Hide on the back**.
 - Layers: **Flip horizontally** and **Flip vertically** turn a pattern, picture or design over where it is; **Do not mirror on the back** (patterns and designs, which come out mirrored on the back of the shirt) keeps them the same way round as on the front.
 - Guide presets: the **MAIN GUIDELINES** preset comes with the app; a padlock beside each preset in **View** locks its guides in place; guides from a preset are drawn in their own colour (green, **Settings › Preset guide colour**) and applying a preset keeps the guides added by hand; the tags of the built-in preset follow the app language.
 - **Settings › Show guide tags** hides the name tags of the guides (texture and 3D).

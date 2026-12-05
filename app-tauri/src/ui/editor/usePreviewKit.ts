@@ -10,7 +10,7 @@ export function usePreviewKit(kit: KitDesign, assets: Record<string, Asset>) {
   const PV = useMemo(() => settings?.previewColors ?? ['#ff1493', '#39ff14', '#00e5ff'], [settings?.previewColors])
   const PVB = settings?.previewBase ?? '#eeeeee'
   const pvKit: KitDesign = useMemo(() => ({
-    ...kit, layers: [], fills: {}, fabrics: [], raglan: undefined, sleeveStitch: undefined,
+    ...kit, layers: [], fills: {}, fabrics: [], raglan: undefined, sleeveStitch: undefined, sleeveTrim: undefined,
     colors: { ...kit.colors, shirt: PVB, sleeves: PVB, shorts: PVB, socks: PVB, cuffs: PVB, collar: '#cfcfcf' },
     sleevePattern: { ...kit.sleevePattern, id: 'none' }, shortsPattern: { ...kit.shortsPattern, id: 'none' }, socksPattern: { ...kit.socksPattern, id: 'none' },
     cuffs: { ...(kit.cuffs ?? { c1: PVB, c2: PVB, width: 60 }), style: 'none' }, collar: { style: 'solid', c1: '#cfcfcf', c2: PV[1], c3: PV[2] }

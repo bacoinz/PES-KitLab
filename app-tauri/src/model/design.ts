@@ -383,6 +383,8 @@ export interface KitDesign {
   raglan?: { sharp?: number /* 0 … 100: how sharp the corner of the seam is (0 = smooth curve) */; curve?: number; bend?: number /* seam bend as an angle in degrees (replaces `curve`, in px, of older kits) */; neck?: number; arm?: number; down?: number; armX?: number /* armpit point X */; neckB?: number; downB?: number /* neck point of the back (X / Y); unset = like the front */ }
   /** stitching along the sleeves (the raglan seam, or the armhole) */
   sleeveStitch?: StitchSpec
+  /** v17: a band along the sleeve line (the raglan seam, or the armhole), off on the chest and / or the back */
+  sleeveTrim?: { color: string; width: number /* texture px */; noFront?: boolean; noBack?: boolean }
   /** 3D shininess of the logos: one value for all (`all`), or each logo's own `shine` */
   logoShine?: { all: boolean; value: number }
   /** 3D shininess of the preview name and numbers: one value, or one per part */
@@ -396,7 +398,7 @@ export interface KitDesign {
   fabricShorts?: boolean // the kit's main fabric on the shorts too (default yes)
   shortsHem?: StitchSpec | null
   shortsMid?: StitchSpec | null
-  v?: 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16
+  v?: 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17
 }
 
 export interface Asset { id: string; name: string; dataUrl: string; w?: number; h?: number }
@@ -520,8 +522,13 @@ export function defaultFabrics(): FabricLayer[] {
 export function migrateKit(k: KitDesign): KitDesign {
   let d = (k.v ?? 0) >= 3 ? k : migrateV3(k)
   // each step runs only on kits older than it: running an old one twice moves logos and swaps the shorts number leg
-  for (const [i, step] of [toV4, toV5, toV6, toV7, toV8, toV9, toV10, toV11, toV12, toV13, toV14, toV15, toV16].entries()) if (d.v! < i + 4) d = step(d)
+  for (const [i, step] of [toV4, toV5, toV6, toV7, toV8, toV9, toV10, toV11, toV12, toV13, toV14, toV15, toV16, toV17].entries()) if (d.v! < i + 4) d = step(d)
   return d
+}
+
+/** v17 (0.6.128): a band along the sleeve line (`sleeveTrim`); nothing to convert. */
+function toV17(k: KitDesign): KitDesign {
+  return { ...k, v: 17 }
 }
 
 /** v16 (0.6.126): patterns and pictures can be flipped where they are (`flipImgX` / `flipImgY`); nothing to convert. */
