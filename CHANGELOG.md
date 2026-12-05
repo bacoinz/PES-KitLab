@@ -9,6 +9,7 @@ All notable changes to PES KitLab. Newest first. Format based on [Keep a Changel
 - The competition badge preview is on the right sleeve by default, with each kit's positions for short and long sleeves, even with the sample name and numbers hidden.
 
 ### Fixed
+- Stitching (sleeve seams, layers, cuffs, hems) no longer draws a dark line beside it, very visible at the largest scale: the shadow now only appears with **Relief** 1 or more.
 - The app recovers when the graphics card resets (it stayed frozen until restarted): the preview is redrawn and a notice is shown. Saving no longer waits forever for the thumbnails when the graphics card is in trouble.
 - **Competitions** no longer shows the old **no image** preview after leaving the tab and coming back to a competition whose badge, logo or other picture was just changed.
 - Guides limited to **Shirt** (without **Sleeves**) no longer run over the sleeve caps at the sides of the shirt.

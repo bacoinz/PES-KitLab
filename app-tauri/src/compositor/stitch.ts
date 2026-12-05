@@ -1,8 +1,8 @@
 /**
  * Stitching along the edge of a layer's shape ("Costura" in the layer panel): the shape's coverage is blurred once and
  * traced at an iso level (marching squares), which gives a smooth line a few px inside or outside the edge; the
- * line is then drawn as stitches (dashes, double row, dots, solid, zig-zag, cross stitch) with a shadow and a light
- * thread so it reads on light and dark colours.
+ * line is then drawn as stitches (dashes, double row, dots, solid, zig-zag, cross stitch) in the thread's colour (a soft
+ * light by default), with a shadow under them only when the stitching has relief.
  */
 import type { StitchSpec } from '../model/design'
 
@@ -113,9 +113,9 @@ export function stitchCanvas(cov: OffscreenCanvas, sp: StitchSpec): OffscreenCan
   c.lineCap = 'round'; c.lineJoin = 'round'
   const thread = sp.color
   const pathOf = (l: Line, dx = 0, dy = 0): void => { c.beginPath(); l.forEach(([x, y], i) => (i ? c.lineTo(x + dx, y + dy) : c.moveTo(x + dx, y + dy))) }
-  // shadow under the thread, then the thread (own colour or a soft light), slightly up-left
+  // with "Relevo" a shadow under the thread; then the thread (own colour or a soft light)
   const layer = (draw: (dx: number, dy: number) => void): void => {
-    c.strokeStyle = c.fillStyle = 'rgba(0,0,0,0.55)'; draw(1.2 * k, 1.2 * k)
+    if (sp.relief) { c.strokeStyle = c.fillStyle = 'rgba(0,0,0,0.55)'; draw(1.2 * k, 1.2 * k) }
     c.strokeStyle = c.fillStyle = thread ?? 'rgba(255,255,255,0.55)'; draw(0, 0)
   }
   const w = 2.6 * k
