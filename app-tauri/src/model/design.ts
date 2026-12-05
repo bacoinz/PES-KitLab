@@ -61,6 +61,8 @@ export interface OverlayLayer {
   // 0.2.4
   name?: string // user label in the layer list
   flipX?: boolean // mirror left ↔ right
+  flipImgX?: boolean // the pattern / picture itself flipped left ↔ right, where it is
+  flipImgY?: boolean // the same, upside down
   mirrorCenter?: boolean // add a mirrored copy (symmetric about the centre)
   mirrorBack?: boolean // back zone: mirror left ↔ right instead of repeating the front
   mirrorLegs?: boolean // socks: on the right sock the layer goes on the opposite side of the leg (mirror image of the left sock)
@@ -394,7 +396,7 @@ export interface KitDesign {
   fabricShorts?: boolean // the kit's main fabric on the shorts too (default yes)
   shortsHem?: StitchSpec | null
   shortsMid?: StitchSpec | null
-  v?: 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15
+  v?: 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16
 }
 
 export interface Asset { id: string; name: string; dataUrl: string; w?: number; h?: number }
@@ -518,8 +520,13 @@ export function defaultFabrics(): FabricLayer[] {
 export function migrateKit(k: KitDesign): KitDesign {
   let d = (k.v ?? 0) >= 3 ? k : migrateV3(k)
   // each step runs only on kits older than it: running an old one twice moves logos and swaps the shorts number leg
-  for (const [i, step] of [toV4, toV5, toV6, toV7, toV8, toV9, toV10, toV11, toV12, toV13, toV14, toV15].entries()) if (d.v! < i + 4) d = step(d)
+  for (const [i, step] of [toV4, toV5, toV6, toV7, toV8, toV9, toV10, toV11, toV12, toV13, toV14, toV15, toV16].entries()) if (d.v! < i + 4) d = step(d)
   return d
+}
+
+/** v16 (0.6.126): patterns and pictures can be flipped where they are (`flipImgX` / `flipImgY`); nothing to convert. */
+function toV16(k: KitDesign): KitDesign {
+  return { ...k, v: 16 }
 }
 
 /** v15 (0.6.117): custom patterns can space vertically on its own (`gapY`); nothing to convert, old kits only get the new number. */

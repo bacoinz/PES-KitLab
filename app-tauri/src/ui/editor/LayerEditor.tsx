@@ -24,7 +24,7 @@ export const LayerEditor = memo(function LayerEditor({ ctx, L, part, setTexPick,
     const free = L.kind === 'text' || L.kind === 'image'
     // back to the defaults: everything about placement and look, keeping what the layer is (design, colours, zones…)
     const resetLayer = (): void => ch({
-      zoom: undefined, sx: undefined, sy: undefined, rotation: 0, dx: 0, dy: 0, flipX: undefined, mirrorCenter: undefined, mirrorBack: undefined,
+      zoom: undefined, sx: undefined, sy: undefined, rotation: 0, dx: 0, dy: 0, flipX: undefined, flipImgX: undefined, flipImgY: undefined, mirrorCenter: undefined, mirrorBack: undefined,
       warp: undefined, blur: undefined, opacity: 1, blend: undefined, shine: undefined, stitch: undefined, shortOnly: undefined,
       ...(L.kind === 'text' ? { x: 1024, y: 1350 } : L.kind === 'image' && L.fit !== 'part' && L.fit !== 'tile' ? { x: 1024, y: 1300 } : {}),
       ...(L.kind === 'design' ? { p: {} } : {})
@@ -417,9 +417,13 @@ export const LayerEditor = memo(function LayerEditor({ ctx, L, part, setTexPick,
             </div>
             )}
             <div className="chips">
+              {!['text', 'panel', 'freeform'].includes(L.kind) && <>
+                <Chip on={!!L.flipImgX} label="Inverter horizontal" onChange={(v) => ch({ flipImgX: v || undefined })} />
+                <Chip on={!!L.flipImgY} label="Inverter vertical" onChange={(v) => ch({ flipImgY: v || undefined })} />
+              </>}
               <Chip on={!!L.flipX} label="Espelhar" onChange={(v) => ch({ flipX: v || undefined })} />
               <Chip on={!!L.mirrorCenter} label="Espelhar (centro)" onChange={(v) => ch({ mirrorCenter: v || undefined })} />
-              {part === 'torso' && <Chip on={!!L.mirrorBack} label="Espelhar nas costas" onChange={(v) => ch({ mirrorBack: v || undefined })} />}
+              {part === 'torso' && <Chip on={!!L.mirrorBack} label={L.kind === 'text' || (L.kind === 'image' && L.fit !== 'tile') || !(L.zones ?? ['back']).includes('back') ? 'Espelhar nas costas' : 'Não inverter nas costas'} onChange={(v) => ch({ mirrorBack: v || undefined })} />}
               {part === 'socks' && <Chip on={!!L.mirrorLegs} label="Espelhar para o outro lado da meia" onChange={(v) => ch({ mirrorLegs: v || undefined })} />}
             </div>
 

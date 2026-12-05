@@ -394,6 +394,7 @@ function frontContent(l: G, L: OverlayLayer): void {
       l.save()
       l.translate(part ? 1024 + (L.dx ?? 0) : L.x ?? 1024, part ? (SEAM + TORSO.hem) / 2 + (L.dy ?? 0) : L.y ?? 1300)
       l.rotate(((L.rotation ?? 0) * Math.PI) / 180)
+      l.scale(L.flipImgX ? -1 : 1, L.flipImgY ? -1 : 1)
       l.drawImage(m, -w / 2, -h / 2, w, h)
       l.restore()
     }
@@ -664,6 +665,12 @@ function blurred(L: OverlayLayer, draw: (g: G) => void): (g: G) => void {
   }
 }
 
+/** "Inverter horizontal / vertical": the content flipped about the layer's own centre. */
+function flipContent(g: G, L: OverlayLayer, x: number, y: number): void {
+  if (!L.flipImgX && !L.flipImgY) return
+  g.translate(x, y); g.scale(L.flipImgX ? -1 : 1, L.flipImgY ? -1 : 1); g.translate(-x, -y)
+}
+
 function drawFrontLayer(l: G, L: OverlayLayer): void {
   withMirror(l, L, (m) => drawFrontLayerRaw(m, L))
 }
@@ -675,10 +682,12 @@ function drawFrontLayerRaw(l: G, L: OverlayLayer): void {
     if (L.kind === 'pattern' && L.pattern) {
       transform(g, L, FRONT_CENTER.x, FRONT_CENTER.y)
       g.beginPath(); g.rect(-4000, SEAM, 10000, 6000); g.clip()
+      flipContent(g, L, FRONT_CENTER.x, FRONT_CENTER.y)
       drawTorsoPattern(g, { id: L.pattern, color: '#fff', count: L.count ?? 3, width: L.width ?? 40, stripeW: L.stripeW, gap: L.gap, offset: L.offset })
     } else if (L.kind === 'texture' || L.kind === 'shape' || L.kind === 'design' || L.kind === 'vector' || (L.kind === 'image' && L.fit === 'tile')) {
       const [px, py] = pivot(L)
       transform(g, L, px, py)
+      flipContent(g, L, px, py)
       frontContent(g, L)
     } else frontContent(g, L)
     g.restore()
@@ -1258,6 +1267,9 @@ async function layerPassesRaw(out: Pass[], L: OverlayLayer, all: OverlayLayer[],
       const r = blurredImg(img, (L.blur! * iw) / Math.max(1, Math.abs(w)))
       img = r.img; w *= r.grow; h *= r.grow
     }
+    // negative size = flipped picture
+    if (L.flipImgX) w = -w
+    if (L.flipImgY) h = -h
     // mirror options: copies flipped left ↔ right about the centre line (negative width = flipped image)
     const copies: { x: number; w: number; rot: number }[] = []
     if (L.flipX) copies.push({ x: 2 * FRONT_CENTER.x - x, w: -w, rot: -rot }); else copies.push({ x, w, rot })
