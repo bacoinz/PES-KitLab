@@ -296,7 +296,7 @@ return out.join(' | ')`, 500),
   // texture view: tools in the top bar, per-tab selection, Shift lock, names on the texture, ruler guides, camera keys
   texguides: () => [
     step(`${OPEN}\n${LAYERS}\nreturn 'layers '+L().length`, 1500),
-    step(`const out=[]; const key=(k)=>window.dispatchEvent(new KeyboardEvent('keydown',{key:k,code:'Digit'+k,bubbles:true}))
+    step(`const out=[]; window.__out=out; const key=(k)=>window.dispatchEvent(new KeyboardEvent('keydown',{key:k,code:'Digit'+k,bubbles:true}))
 key('6'); await W(600); out.push('cam key 6: '+document.querySelector('.cam-buttons .icon-cam.active')?.title)
 Array.from(document.querySelectorAll('.seg button')).find(b=>/Textura/.test(b.innerText)).click(); await W(1500)
 out.push('tools in bar '+!!document.querySelector('.stage-bar .tex-tools')+' buttons '+Array.from(document.querySelectorAll('.tex-tools button')).map(b=>b.dataset.tool||b.title.slice(0,8)).join(','))
@@ -329,6 +329,14 @@ ptr('pointerdown',left); await W(100); ptr('pointermove',at(900,1300)); await W(
 out.push('guides '+localStorage.getItem('kc.guides').replace(/"id":"[^"]+",/g,''))
 const L2=window.__kcSelect.lockAngle(0,0,100,10,45), L3=window.__kcSelect.lockAngle(0,0,60,50,45)
 out.push('lock '+L2.map(Math.round)+' / '+L3.map(Math.round))
+const G=window.__kcGuides, glist=()=>G.useGuides.getState().list, desc=()=>glist().map(g=>g.axis+g.pos+':'+g.label+':'+(g.parts||'all')).join(' ')
+cv.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,button:2,...at(500,1300)})); await W(400)
+const pop=document.querySelector('.guide-pop'); out.push('popup '+!!pop+' boxes '+pop?.querySelectorAll('input[type=checkbox]').length)
+pop.querySelectorAll('input[type=checkbox]')[0].click(); await W(500); out.push('no shirt: '+desc()+' segs '+JSON.stringify(G.guideSegments(glist()[0]).map(x=>x.map(Math.round))))
+const ctl=(k)=>window.dispatchEvent(new KeyboardEvent('keydown',{key:k,code:'Key'+k.toUpperCase(),ctrlKey:true,bubbles:true}))
+document.activeElement.blur(); ctl('z'); await W(500); out.push('undo: '+desc()); ctl('z'); await W(500); out.push('undo 2: '+desc()); ctl('y'); await W(300); ctl('y'); await W(500); out.push('redo: '+desc())
+Array.from(document.querySelectorAll('.stage-bar button')).find(b=>b.title.startsWith('Histórico')).click(); await W(400)
+out.push('history '+Array.from(document.querySelectorAll('.hist-item span:first-child')).slice(0,4).map(x=>x.textContent).join(', ')); document.body.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}))
 out.push('bar rows '+new Set(Array.from(document.querySelector('.stage-bar').children).map(c=>Math.round((c.getBoundingClientRect().top+c.getBoundingClientRect().height/2)/20))).size+' height '+document.querySelector('.stage-bar').offsetHeight+' width '+document.querySelector('.stage-bar').offsetWidth)
 return out.join(' | ')`, 500),
     step(`Array.from(document.querySelectorAll('.stage-bar button')).find(b=>/Vista/.test(b.innerText)).click(); await W(600); return 'menu'`, 300),
@@ -337,7 +345,7 @@ Array.from(document.querySelectorAll('.seg button')).find(b=>b.innerText.trim()=
 window.dispatchEvent(new KeyboardEvent('keydown',{key:'2',code:'Digit2',bubbles:true})); await W(3000)
 let out3; const btn=(re)=>Array.from(document.querySelectorAll('button')).find(b=>re.test(b.innerText))
 Array.from(document.querySelectorAll('.stage-bar button')).find(b=>/Exportar/.test(b.innerText)).click(); await W(800); out3=btn(/PNG da vista/); if(!out3) return 'no item: '+Array.from(document.querySelectorAll('button')).slice(-8).map(b=>b.innerText).join(';'); out3.click(); await W(3000)
-return 'toast '+window.__kc.getState().toast?.text+' | errors '+JSON.stringify(window.__errs)`, 500),
+return 'toast '+window.__kc.getState().toast?.text+' | trace '+(window.__out||['none']).join(' | ')+' | errors '+JSON.stringify(window.__errs)`, 500),
     { wait: 300, quit: true }
   ],
   handles2d: () => [

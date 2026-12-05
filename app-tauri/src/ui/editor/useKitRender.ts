@@ -27,7 +27,7 @@ export function useKitRender({ kit, project, notify, mode, showNames, showFabric
   useEffect(() => { onStaleRender(() => setStaleTick((v) => v + 1)); return () => onStaleRender(null) }, [])
   const names = showNames ? overlay : undefined
   // guide lines go on top of the 3D preview only (the 2D view draws its own, sharp at any zoom)
-  const guides = useGuides((s) => s.list), guidesOn = useGuides((s) => s.show)
+  const guides = useGuides((s) => s.list), guidesOn = useGuides((s) => s.show && s.show3d)
   const guideColor = useApp((s) => s.settings?.guideColor) ?? GUIDE_COLOR
   const live = useMemo(() => {
     if (mode !== '3d' || !guidesOn || !guides.length) return names

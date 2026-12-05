@@ -11,7 +11,8 @@ import type { RefOverlay } from './reference'
 import { createPortal } from 'react-dom'
 import { useApp } from '../state'
 import { Icon } from './icons'
-import { GUIDE_COLOR, guideTag, newGuide, renameGuide, useGuides } from './guides'
+import { GUIDE_COLOR, guideSegments, guideTag, newGuide, useGuides } from './guides'
+import { GuidePopup } from './GuidePopup'
 
 export type Tool2D = 'hand' | 'select' | 'clean' | 'picker'
 
@@ -59,7 +60,8 @@ export function TexView({ tex, version, bg, showBg, islands, outline, tool, setT
   const [hover, setHover] = useState<string | null>(null)
   const { list: guides, show: showGuides, ruler, setList, setShow } = useGuides()
   const guideColor = useApp((s) => s.settings?.guideColor) ?? GUIDE_COLOR
-  const guideDrag = useRef<string | null>(null)
+  const guideDrag = useRef<{ id: string; record: boolean } | null>(null) // record: the next change starts the undo step
+  const [menu, setMenu] = useState<{ id: string; x: number; y: number } | null>(null) // right-click on a guide
   const [slot, setSlot] = useState<HTMLElement | null>(null)
   useEffect(() => setSlot(document.getElementById('tex-tool-slot')), [])
   const bgLayer = useMemo(() => {
@@ -124,9 +126,15 @@ export function TexView({ tex, version, bg, showBg, islands, outline, tool, setT
     if (showGuides) for (const l of guides) {
       const h = l.axis === 'h', at = Math.round((h ? oy : ox) + l.pos * scale) + 0.5
       g.strokeStyle = guideColor; g.lineWidth = 1
-      g.beginPath(); if (h) { g.moveTo(0, at); g.lineTo(size.w, at) } else { g.moveTo(at, 0); g.lineTo(at, size.h) } g.stroke()
+      const line = (a: number, b: number): void => { g.beginPath(); if (h) { g.moveTo(a, at); g.lineTo(b, at) } else { g.moveTo(at, a); g.lineTo(at, b) } g.stroke() }
+      // a guide of some parts only: solid over them; faint and dashed when it crosses none (so it can still be found)
+      const segs = guideSegments(l), o = h ? ox : oy
+      if (!l.parts) line(0, h ? size.w : size.h)
+      else if (segs.length) for (const [a, b] of segs) line(o + a * scale, o + b * scale)
+      else { g.save(); g.globalAlpha = 0.35; g.setLineDash([4, 6]); line(0, h ? size.w : size.h); g.restore() }
       const text = guideTag(l), w = g.measureText(text).width + 8
-      const x = h ? R + 6 : at + 3, y = h ? at - 15 : R + 4
+      const start = l.parts && segs.length ? Math.max(R + 6, o + segs[0][0] * scale + 3) : R + (h ? 6 : 4)
+      const x = h ? start : at + 3, y = h ? at - 15 : start
       g.fillStyle = guideColor; g.fillRect(x, y, w, 14)
       g.fillStyle = '#000'; g.fillText(text, x + 4, y + 7.5)
     }
@@ -152,7 +160,11 @@ export function TexView({ tex, version, bg, showBg, islands, outline, tool, setT
   const guideAt = (e: { clientX: number; clientY: number }): string | undefined => {
     if (!showGuides) return undefined
     const p = local(e)
-    return guides.find((l) => Math.abs(l.axis === 'h' ? p.y - (oy + l.pos * scale) : p.x - (ox + l.pos * scale)) <= 5)?.id
+    return guides.find((l) => {
+      const h = l.axis === 'h', t = ((h ? p.x - ox : p.y - oy)) / scale, segs = guideSegments(l)
+      // a guide of some parts is only caught where it is drawn (anywhere along it near the ruler, where its tag may be)
+      return Math.abs(h ? p.y - (oy + l.pos * scale) : p.x - (ox + l.pos * scale)) <= 5 && (!segs.length || segs.some(([a, b]) => t >= a - 60 / scale && t <= b))
+    })?.id
   }
   const startGuide = (e: React.PointerEvent): boolean => {
     if (e.button !== 0 || space.current) return false
@@ -163,22 +175,27 @@ export function TexView({ tex, version, bg, showBg, islands, outline, tool, setT
       const t = toTex(e)
       const n = newGuide(axis, Math.round(axis === 'h' ? t.y : t.x), guides.length + 1)
       setList([...guides, n]); setShow(true)
-      guideDrag.current = n.id
+      guideDrag.current = { id: n.id, record: false }
       return true
     }
     if (tool !== 'hand' && tool !== 'select') return false
-    guideDrag.current = guideAt(e) ?? null
-    return !!guideDrag.current
+    const id = guideAt(e)
+    guideDrag.current = id ? { id, record: true } : null
+    return !!id
   }
   const dragGuide = (e: React.PointerEvent): void => {
-    const t = toTex(e)
-    setList(useGuides.getState().list.map((l) => (l.id === guideDrag.current ? { ...l, pos: Math.max(0, Math.min(2048, Math.round(l.axis === 'h' ? t.y : t.x))) } : l)))
+    const t = toTex(e), d = guideDrag.current!, all = useGuides.getState().list
+    const l = all.find((x) => x.id === d.id)
+    const pos = l && Math.max(0, Math.min(2048, Math.round(l.axis === 'h' ? t.y : t.x)))
+    if (!l || pos === l.pos) return
+    setList(all.map((x) => (x === l ? { ...x, pos: pos! } : x)), d.record)
+    d.record = false
   }
   /** let go on the ruler or outside the view: the guide is removed */
   const endGuide = (e: React.PointerEvent): void => {
-    const p = local(e), all = useGuides.getState().list, l = all.find((x) => x.id === guideDrag.current)
+    const p = local(e), all = useGuides.getState().list, d = guideDrag.current!, l = all.find((x) => x.id === d.id)
     const edge = ruler ? RULER : 0
-    if (l && (l.axis === 'h' ? p.y < edge || p.y > size.h : p.x < edge || p.x > size.w)) setList(all.filter((x) => x.id !== l.id))
+    if (l && (l.axis === 'h' ? p.y < edge || p.y > size.h : p.x < edge || p.x > size.w)) setList(all.filter((x) => x.id !== l.id), d.record)
     guideDrag.current = null
   }
 
@@ -231,8 +248,11 @@ export function TexView({ tex, version, bg, showBg, islands, outline, tool, setT
       zoomAt(e.clientX - r.left, e.clientY - r.top, e.deltaY < 0 ? 1.15 : 1 / 1.15)
     }}>
       <canvas ref={cv} style={{ width: size.w, height: size.h }}
-        onDoubleClick={(e) => { const id = guideAt(e); if (id) void renameGuide(id) }}
+        onContextMenu={(e) => { e.preventDefault(); const id = guideAt(e); setMenu(id ? { id, ...local(e) } : null) }}
+        onDoubleClick={(e) => { const id = guideAt(e); if (id) setMenu({ id, ...local(e) }) }}
         onPointerDown={(e) => {
+          setMenu(null)
+          if (e.button === 2) return
           try { (e.target as HTMLElement).setPointerCapture(e.pointerId) } catch { /* synthetic events */ }
           if (startGuide(e)) return
           const pan = tool === 'hand' || e.button === 1 || space.current
@@ -258,6 +278,7 @@ export function TexView({ tex, version, bg, showBg, islands, outline, tool, setT
           drag.current = null
           if (d && !d.pan && (tool === 'select' || tool === 'clean')) onSelect?.({ type: 'up', ...toTex(e), shift: e.shiftKey, tol: 10 / scale })
         }} />
+      {menu && <GuidePopup id={menu.id} x={Math.min(menu.x, size.w - 200)} y={Math.min(menu.y, size.h - 210)} onClose={() => setMenu(null)} />}
       {slot && createPortal(
         <div className="tex-tools">
           {([['hand', 'hand', 'Mão / navegar (M) — roda = zoom, arrastar = mover'], ['select', 'move', 'Selecionar / transformar (V): mexe no que a aba aberta edita; Shift prende o ângulo'], ['picker', 'picker', 'Conta-gotas (I): copia a cor para o último campo de cor usado']] as const).map(([t, icon, title]) => <button key={t} data-tool={t} className={tool === t ? 'active' : ''} title={title} aria-label={title} onClick={() => setTool(t)}><Icon name={icon} /></button>)}

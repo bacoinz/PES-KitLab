@@ -4,7 +4,7 @@ All notable changes to PES KitLab. Newest first. Format based on [Keep a Changel
 
 ## [Unreleased]
 ### Added
-- **Texture view, guide lines**: **View › Ruler** shows rulers; drag from the top or left ruler to create a guide, drag it to move it, drop it back on the ruler to delete it, double-click it to change its tag. The toolbar shows / hides the guides; **View** also has **Save preset**, the saved guide presets and **Clear guides**. Guides are also drawn on the 3D preview (never into the kit texture). Their colour is set in **Settings**.
+- **Texture view, guide lines**: **View › Ruler** shows rulers; drag from the top or left ruler to create a guide, drag it to move it, drop it back on the ruler to delete it, right-click it to change its tag, delete it or choose where it shows (**Shirt**, **Shorts**, **Socks**, **Collar**, **Captain**, in 2D and 3D). Guide changes are part of undo / redo and the history. **View › Hide in 3D** keeps them on the texture only. The toolbar shows / hides the guides; **View** also has **Save preset**, the saved guide presets and **Clear guides**. Guides are also drawn on the 3D preview (never into the kit texture). Their colour is set in **Settings**.
 - **Texture view, name and numbers**: the sample name and numbers are now also previewed on the texture (not part of the exported kit).
 - **Texture view, selection follows the open tab**: Shirt, Shorts and Socks pick only their own layers; **Logos** moves, resizes and rotates logos; **Numbers** moves and resizes the name and numbers; **Armband** moves and resizes the armband picture.
 - **Shift while dragging** locks the movement to horizontal, vertical or 45° lines; the angle can be changed in **Settings** (**Shift angle**).

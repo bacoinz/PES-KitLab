@@ -408,6 +408,8 @@ export interface TeamProject {
   updateGameEmblem: boolean
   kits: KitDesign[]
   assets: Record<string, Asset>
+  /** the editor's guide lines, here so they are part of undo / redo (the current set is the same for every team, see ui/guides.ts) */
+  guides?: import('@shared/ipc').Guide[]
 }
 
 // ---------------------------------------------------------------- colour utils

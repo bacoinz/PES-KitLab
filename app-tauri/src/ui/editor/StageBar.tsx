@@ -20,11 +20,14 @@ export interface StageBarProps {
 
 /** Guide lines in the View menu: show them, and the saved presets. */
 function GuideMenu(): JSX.Element {
-  const { list, show, setShow, setList } = useGuides()
+  const { list, show, show3d, setShow, setShow3d, setList } = useGuides()
   const presets = useApp((s) => s.settings?.guidePresets) ?? []
   return (
     <div className="pop-body">
-      <label className="check"><input type="checkbox" checked={show} onChange={(e) => setShow(e.target.checked)} /> Mostrar guias</label>
+      <div className="btn-row">
+        <label className="check"><input type="checkbox" checked={show} onChange={(e) => setShow(e.target.checked)} /> Mostrar guias</label>
+        <label className="check" title="As guias ficam só na textura 2D"><input type="checkbox" checked={!show3d} disabled={!show} onChange={(e) => setShow3d(!e.target.checked)} /> Esconder no 3D</label>
+      </div>
       <div className="muted small">Presets de guias</div>
       {presets.map((p) => (
         <div key={p.name} className="guide-preset">
@@ -63,7 +66,7 @@ export function StageBar({ stage, prefs, project, kit, ab, setAb, busy, dirty, d
             {() => (<>
               {mode === '2d' ? (
               <MenuList items={[
-                { label: 'Régua', checked: ruler, keep: true, title: 'Arrasta a partir da régua de cima ou da esquerda para criar uma guia. Duplo clique numa guia muda a etiqueta; larga-a na régua para a apagar.', onClick: () => setRuler(!ruler) },
+                { label: 'Régua', checked: ruler, keep: true, title: 'Arrasta a partir da régua de cima ou da esquerda para criar uma guia. Botão direito numa guia muda a etiqueta e onde aparece; larga-a na régua para a apagar.', onClick: () => setRuler(!ruler) },
                 { label: 'Malha 3D', checked: showMesh, keep: true, title: 'Mostrar ou esconder a malha (contornos) do modelo 3D sobre a textura', onClick: () => setShowMesh(!showMesh) },
                 { label: 'Mostrar tecidos', checked: showFabric, keep: true, title: 'Mostrar ou esconder a textura dos tecidos (no 3D e na textura)', onClick: () => setShowFabric(!showFabric) },
                 { label: 'Mostrar costuras', checked: showStitch, keep: true, title: 'Mostrar ou esconder as costuras (no 3D e na textura)', onClick: () => setShowStitch(!showStitch) }

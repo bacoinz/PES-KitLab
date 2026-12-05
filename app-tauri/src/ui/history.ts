@@ -39,5 +39,9 @@ export function describeStep(a: TeamProject | undefined, b: TeamProject): string
     if (ka !== kb && JSON.stringify(ka) !== JSON.stringify(kb)) return (SLOT_LABEL[kb.slot] ?? kb.slot) + ' · ' + kitChange(ka, kb)
   }
   if (a.crestAssetId !== b.crestAssetId) return 'Emblema'
+  if (a.guides !== b.guides) {
+    const n = b.guides?.length ?? 0, m = a.guides?.length ?? 0
+    return n > m ? 'Guia adicionada' : n < m ? 'Guia apagada' : 'Guia alterada'
+  }
   return 'Alteração'
 }
