@@ -16,6 +16,8 @@ const LI = { en: 0, es: 1 } as const
 /** Messages with values: [regex, en, es]; $1.. are the captured groups (translated too when they are known). */
 const RULES: [RegExp, string, string][] = [
   [/^Apagar o preset de guias "(.+)"\?$/, 'Delete the guide preset "$1"?', '¿Borrar el preset de guías "$1"?'],
+  [/^Importar (\d+) equipa\(s\) com alterações e as competições para o jogo\? Os originais podem ser repostos em "Versões"\.$/, 'Import $1 team(s) with changes and the competitions into the game? Originals can be restored in "Versions".', '¿Importar $1 equipo(s) con cambios y las competiciones al juego? Los originales se pueden restaurar en "Versiones".'],
+  [/^Importar as competições para o jogo\? Os originais podem ser repostos em "Versões"\.$/, 'Import the competitions into the game? Originals can be restored in "Versions".', '¿Importar las competiciones al juego? Los originales se pueden restaurar en "Versiones".'],
   [/^(Esquerda|Direita) · (.+)$/, '$1 · $2', '$1 · $2'],
   [/^Mostrar: (.+)$/, 'Show: $1', 'Mostrar: $1'],
   [/^Esconder: (.+)$/, 'Hide: $1', 'Ocultar: $1'],

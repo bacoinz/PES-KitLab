@@ -727,6 +727,40 @@ return out.join(' | ')`, 500),
     { quit: true }
   ],
   // General tab > Competição: the picker lists the game's competitions, sets and clears kit.competition (no export, nothing is written to the game)
+  // a badge given to a competition without one: saved in the app only, listed in the editor and on the right sleeve (writes nothing into the game)
+  compbadge: ({ root }) => [
+    step(`const out=[]; await until(()=>window.__kc.getState().teams.length>0,60000)
+const cat=await window.kc.compList(); const teams=window.__kc.getState().teams
+let c, t
+let n=0; const t0=Date.now(); for(const x of cat.comps){ if(!x.siderIds.length||/Competições/.test(x.group)) continue; const y=teams.find(y=>x.teams.includes(y.id)&&y.slots.length); if(!y) continue; n++; if(await window.kc.compPreview('badge',String(x.id))) continue; t=y; c=x; break } window.__c={c,t}; return 'tried '+n+' in '+(Date.now()-t0)+'ms found '+(c&&c.name)`, 500),
+    step(`const out=[]; const {c,t}=window.__c
+out.push('comp '+c.name+' ('+c.group+') team '+t.name+' badge before '+await window.kc.teamBadge(t.id))
+const st=await window.kc.compSet(c.id,{badgePath:'${root.split(String.fromCharCode(92)).join('/')}/public/logo.png'}); out.push('pending '+st.pending+' '+await window.kc.compPending())
+const code=await window.kc.teamBadge(t.id); const list=await window.kc.listBadgeComps(t.id); const img=await window.kc.readCompBadge(code)
+out.push('after '+code+' listed '+JSON.stringify(list.find(l=>l.code===code))+' image '+(img&&img.width))
+return out.join(' | ')`, 500),
+    step(`const out=[]; const {t}=window.__c; const code=await window.kc.teamBadge(t.id)
+window.__kc.setState(st=>({teamsFilter:{...st.teamsFilter,recent:false}})); window.__kc.getState().setView('teams'); await W(2000); out.push('teams bar: '+(document.querySelector('.sel-bar')||{}).textContent)
+return out.join(' | ')`, 500),
+    step(`const out=[]; const {t}=window.__c; const code=await window.kc.teamBadge(t.id)
+window.__kc.getState().setView('competitions'); await W(2500); out.push('comp import button '+Array.from(document.querySelectorAll('.toolbar button')).filter(b=>/Importar para o jogo/.test(b.innerText)).map(b=>b.disabled?'off':'on'))
+return out.join(' | ')`, 500),
+    step(`const out=[]; const {t}=window.__c; const code=await window.kc.teamBadge(t.id)
+await window.__kc.getState().openTeam(t,{fromGame:true}); window.__kc.getState().setView('editor'); await W(5000)
+return out.join(' | ')`, 500),
+    step(`const out=[]; const {t}=window.__c; const code=await window.kc.teamBadge(t.id)
+Array.from(document.querySelectorAll('.icon-tab')).find(x=>/Logos/.test(x.title)).click(); await W(1500)
+const sub=Array.from(document.querySelectorAll('button,summary,h3,h4')).find(x=>/Badge de competição/.test(x.innerText)); if(sub){sub.click(); await W(800)}
+const sel=Array.from(document.querySelectorAll('select')).find(x=>Array.from(x.options).some(o=>/A da equipa/.test(o.text)))
+out.push('select has it '+(sel&&Array.from(sel.options).some(o=>o.value===code))+' sliders '+Array.from(document.querySelectorAll('.row')).filter(r=>/à volta do braço/.test(r.innerText)).length)
+return out.join(' | ')`, 1500),
+    step(`window.dispatchEvent(new KeyboardEvent('keydown',{key:'4',code:'Digit4',bubbles:true})); await W(3000)
+const v=window.__kcGetView(); const m=(p)=>[-p[0],p[1],p[2]]; window.__kcView(m(v[0]),m(v[1])); await W(2500)
+const b=Array.from(document.querySelectorAll('.stage-bar button')).find(x=>/Exportar/.test(x.innerText)); b.click(); await W(500)
+Array.from(document.querySelectorAll('[role=menuitem]')).find(x=>/PNG da vista 3D/.test(x.innerText)).click(); await W(5000)
+return 'errors '+JSON.stringify(window.__errs)`, 500),
+    { quit: true }
+  ],
   competition: () => [
     step(`${OPEN}\ndocument.querySelectorAll('.icon-tab')[0].click(); await W(900); return 'tab '+(document.querySelector('.icon-tab.active')||{}).title`, 1000),
     step(`const out=[]; const row=()=>Array.from(document.querySelectorAll('label.row')).find(r=>/Usar só em/.test(r.innerText)); const sel=row()&&row().querySelector('select'); out.push('picker '+!!sel); if(!sel) return out.join(' | ')

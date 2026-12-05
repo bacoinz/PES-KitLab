@@ -94,6 +94,19 @@ export function Teams(): JSX.Element {
   const draftOf = new Map(drafts.map((d) => [d.teamId, d]))
   const pendingIds = drafts.filter((d) => !d.exportedAt || d.savedAt > d.exportedAt).map((d) => d.teamId)
   const isPending = (id: number): boolean => pendingIds.includes(id)
+  // changes of the Competitions tab still only in the app; they can go into the game with the teams
+  const [compPending, setCompPending] = useState(false)
+  const [withComps, setWithComps] = useState(true)
+  const comps = compPending && withComps
+  useEffect(() => { window.kc.compPending().then(setCompPending).catch(() => undefined) }, [])
+  const importAll = async (): Promise<void> => {
+    const what = [pendingIds.length ? `${pendingIds.length} equipa(s) com alterações` : '', comps ? 'as competições' : ''].filter(Boolean).join(' e ')
+    if (!await askConfirm(`Importar ${what} para o jogo? Os originais podem ser repostos em "Versões".`, { ok: 'Importar' })) return
+    try {
+      if (comps) { await window.kc.compApply(); setCompPending(false); await refreshTeams(); if (!pendingIds.length) notify('ok', 'Competições importadas para o jogo') }
+      if (pendingIds.length) await exportTeams(pendingIds)
+    } catch (e) { notify('err', String((e as Error)?.message ?? e)) }
+  }
   // filters live in the app store so they survive switching to the editor and back
   const f = useApp((st) => st.teamsFilter)
   const setF = (patch: Partial<typeof f>): void => useApp.setState((st) => ({ teamsFilter: { ...st.teamsFilter, ...patch } }))
@@ -309,15 +322,14 @@ export function Teams(): JSX.Element {
           )}
           {filtered.length > list.length && <div className="muted small team-more">{`A mostrar ${list.length} de ${filtered.length} equipas — refina a pesquisa.`}</div>}
         </div>
-        {(bulkSelection.length > 0 || pendingIds.length > 0) && (
+        {(bulkSelection.length > 0 || pendingIds.length > 0 || compPending) && (
           <div className="sel-wrap">
             <div className="sel-bar">
-              <b>{bulkSelection.length > 0 ? `${bulkSelection.length} selecionada(s)` : `${pendingIds.length} equipa(s) com alterações por importar`}</b>
+              <b>{bulkSelection.length > 0 ? `${bulkSelection.length} selecionada(s)` : pendingIds.length || !compPending ? `${pendingIds.length} equipa(s) com alterações por importar` : 'Competições com alterações por importar'}</b>
               {bulkSelection.length > 0 && <button className="btn small ghost" onClick={() => setBulk([])}>Limpar seleção</button>}
               <div className="grow" />
-              <button className={'btn' + (bulkSelection.length ? '' : ' primary')} disabled={!pendingIds.length || !!progress} title="Escreve no jogo todas as equipas com alterações guardadas" onClick={async () => {
-                if (await askConfirm(`Importar ${pendingIds.length} equipa(s) com alterações para o jogo? Os originais podem ser repostos em "Versões".`, { ok: 'Importar' })) exportTeams(pendingIds)
-              }}><Icon name="upload" size={14} /> Importar para o jogo ({pendingIds.length})</button>
+              {compPending && <label className="small" title="Importa também as alterações do separador Competições (logos, badges, bolas, estádios, scoreboards, equipas e pacotes importados)"><input type="checkbox" checked={withComps} onChange={(e) => setWithComps(e.target.checked)} /> Incluir competições</label>}
+              <button className={'btn' + (bulkSelection.length ? '' : ' primary')} disabled={(!pendingIds.length && !comps) || !!progress} title="Escreve no jogo todas as equipas com alterações guardadas" onClick={() => void importAll()}><Icon name="upload" size={14} /> Importar para o jogo{pendingIds.length || !comps ? ` (${pendingIds.length})` : ''}</button>
               {bulkSelection.length > 0 && <button className="btn" disabled={!!progress} title="Guarda os kits das equipas selecionadas numa pasta (uma pasta por clube), no formato do Sider kit-server" onClick={() => exportKitserverTeams(bulkSelection)}>Exportar para o Sider ({bulkSelection.length})</button>}
               {bulkSelection.length > 0 && <button className="btn primary" onClick={() => setView('bulk')}>Gerar em massa ({bulkSelection.length}) →</button>}
             </div>

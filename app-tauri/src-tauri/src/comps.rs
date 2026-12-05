@@ -1,5 +1,6 @@
 //! Competitions tab: per-competition stadium / scoreboard / ball / logo / sleeve badge and per-team stadium, written to the Sider content maps
-//! (our section only, see game/sidermaps.rs) and to our livecpk root. Choices live in KitCreatorData\competitions.json and are replayed by `apply`.
+//! (our section only, see game/sidermaps.rs) and to our livecpk root. Choices live in KitCreatorData\competitions.json, only in the app, until
+//! `comps_import` ("Importar para o jogo") replays them into the game.
 use crate::game::sidermaps::{self as sm, BallPick, StadiumPick};
 use crate::game::tex::{decode_ftex, encode_ftex, ftex_info, TexFormat};
 use crate::store::{b64, encode_png, write_zip, Store};
@@ -30,6 +31,17 @@ pub struct CompState {
     pub comps: BTreeMap<u32, CompAssign>,
     pub team_stadiums: BTreeMap<u32, StadiumPick>,
     pub teams: BTreeMap<u32, TeamEdit>,
+    /// changes saved here that the game does not have yet
+    pub pending: bool,
+    /// teams whose crest the game has from here (while pending), so a crest removed here is removed there
+    pub applied_emblems: BTreeSet<u32>,
+}
+impl CompState {
+    fn emblem_teams(&self) -> BTreeSet<u32> { self.teams.iter().filter(|(_, e)| e.emblem).map(|(t, _)| *t).collect() }
+    /// Call before changing anything: the choices stop matching the game.
+    fn touch(&mut self) {
+        if !self.pending { self.applied_emblems = self.emblem_teams(); self.pending = true; }
+    }
 }
 
 /// Edits of a team's Team.bin / Coach.bin / Derby.bin rows (written to a copy of the tables in our livecpk root).
@@ -56,6 +68,8 @@ pub const CUSTOM_COACH: u32 = 200_000;
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CompRow {
+    /// the Sider competition code (SleeveBadge folder of the game), when the table knows it
+    pub code: Option<String>,
     /// Competition.bin id (the logo `emb_<id>` and the teams belong to it)
     pub id: u32, pub name: String, pub file_name: String, pub teams: Vec<u32>,
     /// sidebar group (a country, or one of the two international ones) and the order inside it
@@ -219,9 +233,9 @@ impl Store {
             let code = entry.map(|e| e.code.clone());
             // a competition that already owns the ids (several Competition.bin rows can map to the same Sider code) leaves them alone
             if let Some(c) = &code { if !taken.insert(c.clone()) { ids.clear(); } }
-            out.push(CompRow { id: m.id, name, file_name: m.file, teams: m.teams.into_iter().filter(|t| team_ids.contains(t)).collect(), group, order, sider_ids: ids, now: Default::default() });
+            out.push(CompRow { code, id: m.id, name, file_name: m.file, teams: m.teams.into_iter().filter(|t| team_ids.contains(t)).collect(), group, order, sider_ids: ids, now: Default::default() });
         }
-        out.push(CompRow { id: EXHIBITION, name: "Exibição (jogos amigáveis)".into(), file_name: "EXHIBITION".into(), teams: vec![], group: cm::INTL_NATIONAL.into(), order: 99, sider_ids: vec![EXHIBITION], now: Default::default() });
+        out.push(CompRow { code: None, id: EXHIBITION, name: "Exibição (jogos amigáveis)".into(), file_name: "EXHIBITION".into(), teams: vec![], group: cm::INTL_NATIONAL.into(), order: 99, sider_ids: vec![EXHIBITION], now: Default::default() });
         Ok(out)
     }
 
@@ -282,6 +296,8 @@ impl Store {
                 Some(p) => { let d = sm::read_dds(&p).ok_or_else(|| anyhow!("preview inválida"))?; Some(png_url(&thumb_png(d.data, d.width, d.height, 256)?)) }
                 None => None,
             },
+            "emblem" if self.comps_dir().join(format!("emblem_{}.png", key.parse::<u32>()?)).exists() => Some(png_url(&fs::read(self.comps_dir().join(format!("emblem_{}.png", key.parse::<u32>()?)))?)),
+            "coach" if key.parse::<u32>()? >= CUSTOM_COACH && self.comps_dir().join(format!("coach_{}.png", key.parse::<u32>()? - CUSTOM_COACH)).exists() => Some(png_url(&fs::read(self.comps_dir().join(format!("coach_{}.png", key.parse::<u32>()? - CUSTOM_COACH)))?)),
             "emblem" => { let id: u32 = key.parse()?; let g = self.gi.read().unwrap(); let b = crate::game::teams::EMBLEM_SUFFIXES.iter().find_map(|s| g.read(&crate::game::teams::emblem_path(id, s))); b.map(|b| png_url(&b)) }
             "coach" => self.gi.read().unwrap().read(&format!("common/render/symbol/coach/coach_{}.png", key.parse::<u32>()?)).map(|b| png_url(&b)),
             "logo" => {
@@ -312,6 +328,7 @@ impl Store {
     /// `patch`: keys present are applied (null clears): stadium, scoreboard, ball, logoPath, badgePath, reset.
     pub fn comp_set(&self, id: u32, patch: &serde_json::Value) -> Result<CompState> {
         let mut st = self.comp_state();
+        st.touch();
         let a = st.comps.entry(id).or_default();
         if patch["reset"].as_bool().unwrap_or(false) { *a = CompAssign::default(); }
         if let Some(v) = patch.get("stadium") { a.stadium = serde_json::from_value(v.clone()).ok(); }
@@ -330,21 +347,21 @@ impl Store {
         if patch["reset"].as_bool().unwrap_or(false) { for f in [format!("logo_{id}.png"), format!("badge_{id}.png")] { let _ = fs::remove_file(self.comps_dir().join(f)); } }
         if st.comps.get(&id).map(|a| a.is_empty()).unwrap_or(false) { st.comps.remove(&id); }
         self.save_comp_state(&st)?;
-        self.comps_apply(&st)?;
         Ok(st)
     }
 
     pub fn comp_team_stadium(&self, team_id: u32, pick: Option<StadiumPick>) -> Result<CompState> {
         let mut st = self.comp_state();
+        st.touch();
         match pick { Some(p) => { st.team_stadiums.insert(team_id, p); } None => { st.team_stadiums.remove(&team_id); } }
         self.save_comp_state(&st)?;
-        self.comps_apply(&st)?;
         Ok(st)
     }
 
     /// `patch` keys present are applied (null clears): name, abbr, coachKey, coachName, coachPhotoPath, rivals, reset.
     pub fn comp_team_set(&self, team_id: u32, patch: &serde_json::Value) -> Result<CompState> {
         let mut st = self.comp_state();
+        st.touch();
         let e = st.teams.entry(team_id).or_default();
         let reset = patch["reset"].as_bool().unwrap_or(false);
         if reset { *e = TeamEdit::default(); let _ = fs::remove_file(self.comps_dir().join(format!("coach_{team_id}.png"))); }
@@ -366,17 +383,16 @@ impl Store {
             let dest = self.comps_dir().join(format!("emblem_{team_id}.png"));
             match v.as_str() {
                 Some(p) => { let rgba = fit_square(Path::new(p), 512)?; fs::write(&dest, encode_png(&rgba, 512, 512)?)?; e.emblem = true; }
-                None => { let _ = fs::remove_file(&dest); e.emblem = false; self.remove_emblem_files(team_id); }
+                None => { let _ = fs::remove_file(&dest); e.emblem = false; }
             }
         }
-        if patch["reset"].as_bool().unwrap_or(false) { self.remove_emblem_files(team_id); let _ = fs::remove_file(self.comps_dir().join(format!("emblem_{team_id}.png"))); }
+        if patch["reset"].as_bool().unwrap_or(false) { let _ = fs::remove_file(self.comps_dir().join(format!("emblem_{team_id}.png"))); }
         if let Some(v) = txt("color1") { e.color1 = v; }
         if let Some(v) = txt("color2") { e.color2 = v; }
         if let Some(v) = patch.get("rivals") { e.rivals = v.as_array().map(|a| a.iter().filter_map(|x| x.as_u64().map(|x| x as u32)).take(3).collect()); }
         if e.coach_photo && e.coach_name.is_none() { e.coach_photo = false; }
         if e.is_empty() { st.teams.remove(&team_id); }
         self.save_comp_state(&st)?;
-        self.comps_apply(&st)?;
         Ok(st)
     }
 
@@ -494,6 +510,7 @@ impl Store {
     pub fn comps_apply(&self, st: &CompState) -> Result<()> {
         self.apply_pesdb(st)?;
         self.apply_uniform(st)?;
+        for id in st.applied_emblems.difference(&st.emblem_teams()) { self.remove_emblem_files(*id); }
         self.apply_emblems(st)?;
         let content = self.content_dir()?;
         let ids = |f: &dyn Fn(&CompAssign) -> bool| -> BTreeSet<u32> { st.comps.iter().filter(|(_, a)| f(a)).map(|(i, _)| *i).collect() };
@@ -569,11 +586,34 @@ impl Store {
         Ok(())
     }
 
+    /// Writes the saved choices into the game.
+    pub fn comps_import(&self) -> Result<()> {
+        let mut st = self.comp_state();
+        self.comps_apply(&st)?;
+        st.pending = false;
+        st.applied_emblems.clear();
+        self.save_comp_state(&st)
+    }
+
+    /// The badges chosen here: (code the editor asks for, png, competition). A competition without a Sider code goes by the folder it gets in the game.
+    pub fn app_badges(&self, team_ids: &BTreeSet<u32>) -> Vec<(String, PathBuf, CompRow)> {
+        let st = self.comp_state();
+        if !st.comps.values().any(|a| a.badge) { return vec![]; }
+        let Ok(table) = self.comp_table(team_ids) else { return vec![] };
+        table.into_iter().filter(|r| st.comps.get(&r.id).map_or(false, |a| a.badge)).filter_map(|r| {
+            let png = self.comps_dir().join(format!("badge_{}.png", r.id));
+            let code = r.code.clone().unwrap_or_else(|| format!("KitCreator_{}", r.id));
+            png.exists().then_some((code, png, r))
+        }).collect()
+    }
+
     /// Puts everything back as the game had it.
     pub fn comps_reset_all(&self) -> Result<()> {
-        for (id, e) in &self.comp_state().teams { if e.emblem { self.remove_emblem_files(*id); } }
-        let st = CompState::default();
+        let old = self.comp_state();
+        let mine = if old.pending { old.applied_emblems.clone() } else { old.emblem_teams() };
+        let st = CompState { applied_emblems: mine, ..Default::default() };
         self.comps_apply(&st)?;
+        let st = CompState::default();
         self.save_comp_state(&st)?;
         let _ = fs::remove_dir_all(self.comps_dir());
         Ok(())
@@ -624,6 +664,7 @@ impl Store {
         let have_sb: BTreeSet<String> = sm::list_scoreboards(&content).into_iter().map(|s| s.folder).collect();
         let mut warn = BTreeSet::new();
         let mut st = self.comp_state();
+        st.touch();
         for (id, a) in inc.comps {
             if let Some(s) = &a.stadium { if !have_st.contains(&s.folder) { warn.insert(format!("Estádio em falta: {}", s.folder)); } }
             if let Some(b) = &a.ball { if !have_ball.contains(&b.folder) { warn.insert(format!("Bola em falta: {}", b.folder)); } }
@@ -636,7 +677,6 @@ impl Store {
             st.team_stadiums.insert(id, s);
         }
         self.save_comp_state(&st)?;
-        self.comps_apply(&st)?;
         Ok(warn.into_iter().collect())
     }
 }

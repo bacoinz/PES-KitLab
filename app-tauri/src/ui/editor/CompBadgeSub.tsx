@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Row, Select, Slider, Sub } from '../common'
 import { Toggle } from './parts'
-import { useBadgePreview } from './badgePreview'
+import { DEFAULT_SIDES, useBadgePreview } from './badgePreview'
 import type { TabCtx } from './ctx'
 
 /**
@@ -14,7 +14,7 @@ export function CompBadgeSub({ ctx }: { ctx: TabCtx }): JSX.Element | null {
   const [comps, setComps] = useState<{ code: string; label: string }[]>([])
   const picked = useBadgePreview((s) => s.code[teamId] ?? '')
   const pick = useBadgePreview((s) => s.set)
-  const shown = useBadgePreview((s) => s.sides[teamId] ?? { left: false, right: false })
+  const shown = useBadgePreview((s) => s.sides[teamId] ?? DEFAULT_SIDES)
   const setSide = useBadgePreview((s) => s.setSide)
   useEffect(() => { setComps([]); if (teamId >= 0) window.kc.listBadgeComps(teamId).then(setComps).catch(() => undefined) }, [teamId])
   if (teamId < 0) return null

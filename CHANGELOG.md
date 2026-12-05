@@ -3,6 +3,14 @@
 All notable changes to PES KitLab. Newest first. Format based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
+### Changed
+- **Competitions** changes (logos, sleeve badges, balls, stadiums, scoreboards, team data and imported packs) are now saved in the app only. They are written into the game with **Import to game** in the **Competitions** tab, or in the **Teams** bar with **Include competitions** ticked.
+- The competition badge preview is on the right sleeve by default, with each kit's positions for short and long sleeves, even with the sample name and numbers hidden.
+
+### Fixed
+- A sleeve badge given to a competition that had none now shows at once in **Logos** (competition list and 3D preview).
+- Left sleeve badge preview defaults now match the ones of the kit's config (X 0, Y 31).
+
 ### Added
 - **Texture view, guide lines**: **View › Ruler** shows rulers; drag from the top or left ruler to create a guide, drag it to move it, drop it back on the ruler to delete it, right-click it to change its tag, delete it or choose where it shows (**Shirt**, **Shorts**, **Socks**, **Collar**, **Captain**, in 2D and 3D). Guide changes are part of undo / redo and the history. **View › Hide in 3D** keeps them on the texture only. The toolbar shows / hides the guides; **View** also has **Save preset**, the saved guide presets and **Clear guides**. Guides are also drawn on the 3D preview (never into the kit texture). Their colour is set in **Settings**.
 - **Texture view, name and numbers**: the sample name and numbers are now also previewed on the texture (not part of the exported kit).

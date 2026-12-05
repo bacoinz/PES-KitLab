@@ -1981,4 +1981,10 @@ export const DICT: Record<string, [string, string]> = {
   'Guia adicionada': ['Guide added', 'Guía añadida'],
   'Guia apagada': ['Guide deleted', 'Guía borrada'],
   'Guia alterada': ['Guide changed', 'Guía cambiada'],
+  'Competições com alterações por importar': ['Competitions with changes to import', 'Competiciones con cambios por importar'],
+  'Incluir competições': ['Include competitions', 'Incluir competiciones'],
+  'Importa também as alterações do separador Competições (logos, badges, bolas, estádios, scoreboards, equipas e pacotes importados)': ['Also imports the changes of the Competitions tab (logos, badges, balls, stadiums, scoreboards, teams and imported packs)', 'Importa también los cambios de la pestaña Competiciones (logos, parches, balones, estadios, marcadores, equipos y paquetes importados)'],
+  'Escreve no jogo as alterações de competições, equipas e estádios': ['Writes the competition, team and stadium changes into the game', 'Escribe en el juego los cambios de competiciones, equipos y estadios'],
+  'Competições importadas para o jogo': ['Competitions imported into the game', 'Competiciones importadas al juego'],
+  'Junta um .kcpack de outra pessoa às tuas alterações': ["Merges someone else's .kcpack into your changes", 'Une un .kcpack de otra persona a tus cambios'],
 }

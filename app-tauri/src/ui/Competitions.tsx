@@ -88,8 +88,10 @@ export function Competitions(): JSX.Element {
         <div className="toolbar">
           <b>{cur?.name ?? 'Competições'}</b>{cur && <span className="muted small">ID {cur.id}</span>}
           <div className="grow" />
+          {cat.state.pending && <span className="pending">● alterações por importar</span>}
+          <button className={'btn small' + (cat.state.pending ? ' primary' : '')} disabled={busy || !cat.state.pending} title="Escreve no jogo as alterações de competições, equipas e estádios" onClick={() => run(async () => { await window.kc.compApply(); await refreshTeams() }, 'Competições importadas para o jogo')}>Importar para o jogo</button>
           <button className="btn small" disabled={busy} title="Guarda as tuas alterações num ficheiro .kcpack para partilhar" onClick={() => run(async () => { const p = await window.kc.compExport(); if (p) notify('ok', 'Pacote guardado: ' + p) })}>Exportar pacote</button>
-          <button className="btn small" disabled={busy} title="Aplica um .kcpack de outra pessoa (junta às tuas alterações)" onClick={() => run(async () => { const w = await window.kc.compImport(); await refreshTeams(); if (w) notify(w.length ? 'err' : 'ok', w.length ? 'Pacote importado. Em falta neste jogo: ' + w.join('; ') : 'Pacote importado') })}>Importar pacote</button>
+          <button className="btn small" disabled={busy} title="Junta um .kcpack de outra pessoa às tuas alterações" onClick={() => run(async () => { const w = await window.kc.compImport(); await refreshTeams(); if (w) notify(w.length ? 'err' : 'ok', w.length ? 'Pacote importado. Em falta neste jogo: ' + w.join('; ') : 'Pacote importado') })}>Importar pacote</button>
           <button className="btn small danger" disabled={busy} onClick={async () => { if (await askConfirm('Repor todas as alterações de competições, equipas e estádios? Os ficheiros do Sider e as tabelas do jogo voltam ao que tinham.', { ok: 'Repor tudo', danger: true })) await run(async () => { await window.kc.compResetAll(); await refreshTeams() }, 'Competições repostas') }}>Repor tudo</button>
         </div>
         {cur && (

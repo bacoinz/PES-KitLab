@@ -64,8 +64,10 @@ export function TeamPanel({ cat, teamId, ver, busy, hasStadium, apply, stadium, 
   const { teams } = useApp()
   const t = teams.find((x) => x.id === teamId)!
   const ed = cat.state.teams[teamId] ?? {}
-  const [name, setName] = useState(t.name)
-  const [abbr, setAbbr] = useState(t.abbr)
+  // what was chosen here shows even before it is imported into the game
+  const shownName = ed.name ?? t.name, shownAbbr = ed.abbr ?? t.abbr
+  const [name, setName] = useState(shownName)
+  const [abbr, setAbbr] = useState(shownAbbr)
   const [cq, setCq] = useState('')
   const [rq, setRq] = useState('')
   const [custom, setCustom] = useState('')
@@ -82,26 +84,26 @@ export function TeamPanel({ cat, teamId, ver, busy, hasStadium, apply, stadium, 
   useEffect(() => { if (d2 !== cur2 && /^#[0-9a-f]{6}$/i.test(d2)) void apply({ color2: d2.toLowerCase() }, 'Cor 2 alterada') }, [d2])
   const [colors, setColors0] = useState(mem.colors && mem.team === teamId)
   const setColors = (v: boolean): void => { mem.colors = v; setColors0(v) }
-  useEffect(() => { setName(t.name); setAbbr(t.abbr); setCq(''); setRq(''); setCustom('') }, [teamId, t.name, t.abbr])
-  const key = cat.teamCoach[teamId]
+  useEffect(() => { setName(shownName); setAbbr(shownAbbr); setCq(''); setRq(''); setCustom('') }, [teamId, shownName, shownAbbr])
+  const key = ed.coachKey ?? cat.teamCoach[teamId]
   const coachName = cat.coaches.find((c) => c[0] === key)?.[1] ?? '—'
   const coachList = useMemo(() => { const n = cq.trim().toLowerCase(); return n ? cat.coaches.filter((c) => c[1].toLowerCase().includes(n)).slice(0, 40) : [] }, [cq, cat.coaches])
   const stadiumNow = cat.current.teamStadiumFolders[teamId] ?? ''
-  const rivals = cat.rivals[teamId] ?? []
+  const rivals = ed.rivals ?? cat.rivals[teamId] ?? []
   const byId = new Map(teams.map((x) => [x.id, x]))
   const rivalList = useMemo(() => { const n = rq.trim().toLowerCase(); return n.length < 2 ? [] : teams.filter((x) => x.id < 990000 && x.id !== teamId && !rivals.includes(x.id) && x.name.toLowerCase().includes(n)).slice(0, 30) }, [rq, teams, teamId, rivals])
   const blur = (e: React.KeyboardEvent): void => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }
   return (
     <div className="comp-team-panel">
-      <div className="comp-team-head"><Emblem id={teamId} size={28} /><b>{t.name}</b><span className="muted small">ID {teamId}</span></div>
+      <div className="comp-team-head">{ed.emblem ? <Prev kind="emblem" id={String(teamId)} ver={ver} size={28} /> : <Emblem id={teamId} size={28} />}<b>{shownName}</b><span className="muted small">ID {teamId}</span></div>
       <div className="comp-team-grid">
         <div className="comp-box">
           <ImagePick kind="emblem" id={String(teamId)} ver={ver} has={!!ed.emblem} label="Escolher emblema…"
             onPick={(p) => { forgetEmblem(teamId); void apply({ emblemPath: p }, 'Emblema alterado') }} onClear={() => { forgetEmblem(teamId); void apply({ emblemPath: null }, 'Emblema reposto') }} />
         </div>
         <div className="comp-box">
-          <Row label="Nome completo"><input className="search" value={name} maxLength={60} onChange={(e) => setName(e.target.value)} onBlur={() => name.trim() && name !== t.name && apply({ name }, 'Nome alterado')} onKeyDown={blur} /></Row>
-          <Row label="Nome curto (3 letras)"><input className="search" style={{ width: 80 }} value={abbr} maxLength={3} onChange={(e) => setAbbr(e.target.value.toUpperCase())} onBlur={() => abbr.trim() && abbr !== t.abbr && apply({ abbr }, 'Nome curto alterado')} onKeyDown={blur} /></Row>
+          <Row label="Nome completo"><input className="search" value={name} maxLength={60} onChange={(e) => setName(e.target.value)} onBlur={() => name.trim() && name !== shownName && apply({ name }, 'Nome alterado')} onKeyDown={blur} /></Row>
+          <Row label="Nome curto (3 letras)"><input className="search" style={{ width: 80 }} value={abbr} maxLength={3} onChange={(e) => setAbbr(e.target.value.toUpperCase())} onBlur={() => abbr.trim() && abbr !== shownAbbr && apply({ abbr }, 'Nome curto alterado')} onKeyDown={blur} /></Row>
           <Row label="Cor da equipa 1"><ColorInput value={c1} onChange={setC1} /></Row>
           <Row label="Cor da equipa 2"><ColorInput value={c2} onChange={setC2} /></Row>
           <button className="btn small" onClick={() => setColors(true)}>Cores dos kits…</button>
@@ -117,7 +119,7 @@ export function TeamPanel({ cat, teamId, ver, busy, hasStadium, apply, stadium, 
           ) : <div className="muted small">Servidor de estádios do Sider não encontrado.</div>}
         </div>
         <div className="comp-box comp-coach">
-          <Prev kind="coach" id={String(key ?? 0)} ver={ver} size={72} />
+          <Prev kind="coach" id={String(ed.coachPhoto ? 200000 + teamId : key ?? 0)} ver={ver} size={72} />
           <div className="comp-img-btns">
             <b>Treinador: {ed.coachName ?? coachName}</b>
             <input className="search comp-wide-search" placeholder="Procurar treinador…" value={cq} onChange={(e) => setCq(e.target.value)} />

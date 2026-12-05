@@ -738,6 +738,12 @@ async fn read_referee_folder(folder: String, n: u32, mip: u32) -> R<Response> {
 async fn read_comp_badge(app: AppHandle, code: String) -> R<Response> {
     blocking(move || {
         if code.is_empty() || !code.chars().all(|c| c.is_alphanumeric() || c == '_' || c == '-') { return Ok(Response::new(vec![])); }
+        // a badge chosen in the Competitions tab wins, whether or not it is in the game yet
+        let ours = app.state::<AppState>().store().map(|s| s.app_badges(&Default::default())).unwrap_or_default();
+        if let Some((_, p, _)) = ours.iter().find(|b| b.0.eq_ignore_ascii_case(&code)) {
+            let img = image::open(p).map_err(e2s)?.to_rgba8();
+            return Ok(rgba_response(img.width(), img.height(), img.into_raw()));
+        }
         let Some(kr) = app.state::<AppState>().gi().ok().and_then(|g| g.read().unwrap().paths.kits_root.clone()) else { return Ok(Response::new(vec![])) };
         let Some(p) = crate::game::sidermaps::badge_file(&kr.parent().unwrap_or(&kr).join("SleeveBadge").join(&code)) else { return Ok(Response::new(vec![])) };
         let Some(b) = std::fs::read(&p).ok() else { return Ok(Response::new(vec![])) };
@@ -746,20 +752,23 @@ async fn read_comp_badge(app: AppHandle, code: String) -> R<Response> {
     }).await
 }
 /// The sleeve badge folder of the competition a team plays in: its country's league in the SleeveBadge table (first division = the league entry,
-/// second = the one ending in 2), only when the game has the badge file. None for lower divisions and teams without a league.
+/// second = the one ending in 2), only when there is a badge file. A competition of the team given a badge in the app comes first.
 #[tauri::command]
 async fn team_badge(app: AppHandle, team_id: u32) -> R<Option<String>> {
     blocking(move || {
         let st = app.state::<AppState>();
         let found = { let g = st.teams.lock().unwrap(); g.iter().find(|t| t.id == team_id).cloned() };
         let Some(t) = found else { return Ok(None) };
+        let ours = st.store().map(|s| s.app_badges(&[team_id].into())).unwrap_or_default();
+        let intl = |g: &str| g == crate::game::competitions::INTL_CLUBS || g == crate::game::competitions::INTL_NATIONAL;
+        if let Some(b) = ours.iter().filter(|b| b.2.teams.contains(&team_id) && !intl(&b.2.group)).min_by_key(|b| b.2.order) { return Ok(Some(b.0.clone())); }
         let Some(tier) = t.tier else { return Ok(None) };
         let comps = || crate::game::competitions::COMPS.iter().filter(|c| c.group == t.country);
         let code = match tier { 1 => comps().next(), 2 => comps().find(|c| c.code.ends_with('2')), _ => None };
         let Some(code) = code.map(|c| c.code) else { return Ok(None) };
         let gi = st.gi().map_err(e2s)?;
         let Some(kr) = gi.read().unwrap().paths.kits_root.clone() else { return Ok(None) };
-        let ok = crate::game::sidermaps::badge_file(&kr.parent().unwrap_or(&kr).join("SleeveBadge").join(code)).is_some();
+        let ok = ours.iter().any(|b| b.0 == code) || crate::game::sidermaps::badge_file(&kr.parent().unwrap_or(&kr).join("SleeveBadge").join(code)).is_some();
         Ok(ok.then(|| code.to_string()))
     }).await
 }
@@ -784,7 +793,7 @@ async fn list_badge_comps(app: AppHandle, team_id: u32) -> R<Vec<BadgeComp>> {
             use crate::game::continents::{EUROPE, SOUTH, ASIA_OCEANIA};
             match code { "UCL" | "UEL" | "USC" => Some(EUROPE), "lib" => Some(SOUTH), "ACL" => Some(ASIA_OCEANIA), _ => None }
         };
-        Ok(COMPS.iter()
+        let mut out: Vec<BadgeComp> = COMPS.iter()
             .filter(|c| crate::game::sidermaps::badge_file(&base.join(c.code)).is_some())
             .filter(|c| match c.group {
                 g if g == INTL_NATIONAL => national,
@@ -792,7 +801,14 @@ async fn list_badge_comps(app: AppHandle, team_id: u32) -> R<Vec<BadgeComp>> {
                 _ => true,
             })
             .map(|c| BadgeComp { code: c.code.to_string(), label: if c.group == INTL_NATIONAL || c.group == INTL_CLUBS { c.name.to_string() } else { format!("{} · {}", c.group, c.name) } })
-            .collect())
+            .collect();
+        // competitions given a badge in the app that the game has none for
+        for (code, _, r) in st.store().map(|s| s.app_badges(&Default::default())).unwrap_or_default() {
+            if out.iter().any(|c| c.code.eq_ignore_ascii_case(&code)) { continue; }
+            let label = if r.group == INTL_NATIONAL || r.group == INTL_CLUBS { r.name } else { format!("{} · {}", r.group, r.name) };
+            out.push(BadgeComp { code, label });
+        }
+        Ok(out)
     }).await
 }
 // ---------------------------------------------------------------- scoreboards tab (see sb.rs)
@@ -923,6 +939,14 @@ async fn comp_team_set(app: AppHandle, team_id: u32, patch: Value) -> R<comps::C
 #[tauri::command]
 async fn comp_reset_all(app: AppHandle) -> R<()> {
     blocking(move || app.state::<AppState>().store()?.comps_reset_all().map_err(e2s)).await
+}
+#[tauri::command]
+async fn comp_pending(app: AppHandle) -> R<bool> {
+    blocking(move || Ok(app.state::<AppState>().store()?.comp_state().pending)).await
+}
+#[tauri::command]
+async fn comp_apply(app: AppHandle) -> R<()> {
+    blocking(move || app.state::<AppState>().store()?.comps_import().map_err(e2s)).await
 }
 #[tauri::command]
 async fn comp_export(app: AppHandle) -> R<Option<String>> {
@@ -1192,7 +1216,7 @@ pub fn run() {
             read_emblem, read_model, list_collars, list_number_sets, read_file, list_fonts, user_font_files, decode_image_file, fetch_url, list_library, list_textures, export_team,
             restore_original, list_snapshots, save_snapshot, rename_snapshot, delete_snapshot, activate_snapshot, load_snapshot_project,
             export_snapshot_zip, list_stored_teams, read_stored_kit, remap_teams, list_map_lines, list_kit_folders, read_comp_badge, team_badge, list_badge_comps, read_referee_folder, list_comp_groups, check_kits, read_folder_kit, map_folders, backup_original_zip, open_path, save_draft, load_draft, delete_draft, list_drafts, launch_game, save_user_template, export_kitlab, read_kitlab, analyze_texture, vectorize_mask, list_user_templates, delete_user_template, save_user_layers, list_user_layers, delete_user_layers, list_template_images, template_dir_path, screen_pixel, licence_hint,
-            comp_list, comp_preview, comp_set, comp_team_stadium, comp_team_set, comp_reset_all, comp_export, comp_import,
+            comp_list, comp_preview, comp_set, comp_team_stadium, comp_team_set, comp_reset_all, comp_pending, comp_apply, comp_export, comp_import,
             sb_files, sb_inspect, sb_texture, sb_make_copy, sb_import, sb_variants, sb_team_colors, sb_add_variant_file, sb_replace_texture, sb_export_texture, sb_plate_colors, sb_recolor, sb_set_uv, sb_set_shape, sb_scene, sb_anim, sb_export_images, sb_pieces, sb_export_psd, sb_import_images, sb_swap_images, sb_image_usage,
             script_result
         ])

@@ -87,7 +87,7 @@ function drawSleeveBadges(g: OffscreenCanvasRenderingContext2D, inp: DecorateInp
   const sides = [{ x: 'RightShortX', y: 'RightShortY', lx: 'RightLongX', ly: 'RightLongY', left: false }, { x: 'LeftShortX', y: 'LeftShortY', lx: 'LeftLongX', ly: 'LeftLongY', left: true }]
   for (const s of sides) for (const long of [false, true]) {
     if (!inp.badgeSides?.[s.left ? 'left' : 'right']) continue
-    const bx = cx(num(c, long ? s.lx : s.x, 14)), by = cy(num(c, long ? s.ly : s.y, 12))
+    const bx = cx(num(c, long ? s.lx : s.x, s.left ? 0 : 14)), by = cy(num(c, long ? s.ly : s.y, s.left ? 31 : 12))
     const short = 740 - STEP_Y * by, round = 975 + (bx - 14) * STEP_X
     // long sleeve: the same spot on the arm, 0.93× along it and 560 px up in the island
     const along = long ? 691 - 0.93 * (762 - short) : short, y = long ? round - 560 : round

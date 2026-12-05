@@ -6,7 +6,7 @@ import { composeKit, composeLive, composeShine, composeRelief, composeSockCover,
 import { decorationOverlay, type GlyphAtlas } from '../../compositor/decorate'
 import { loadAtlases } from '../../compositor/atlases'
 import { canvas, rgbaToCanvas } from '../../compositor/images'
-import { useBadgePreview } from './badgePreview'
+import { DEFAULT_SIDES, useBadgePreview } from './badgePreview'
 
 /** The live preview of the kit: texture (GPU), name / number overlay, atlases, shininess, relief, sock cover and the small copy for the pickers. */
 export function useKitRender({ kit, project, notify, mode, showNames, showFabric, showStitch, sampleName, sampleNum }: {
@@ -65,7 +65,7 @@ export function useKitRender({ kit, project, notify, mode, showNames, showFabric
   const [badge, setBadge] = useState<OffscreenCanvas | undefined>(undefined)
   const teamId = project?.teamId
   const picked = useBadgePreview((s) => (teamId === undefined ? '' : s.code[teamId] ?? ''))
-  const sides = useBadgePreview((s) => (teamId === undefined ? undefined : s.sides[teamId]))
+  const sides = useBadgePreview((s) => (teamId === undefined ? undefined : s.sides[teamId])) ?? DEFAULT_SIDES
   const comp = picked || kit?.competition
   useEffect(() => {
     setBadge(undefined)
@@ -79,8 +79,9 @@ export function useKitRender({ kit, project, notify, mode, showNames, showFabric
   // preview name / numbers: a transparent overlay, rebuilt only when they change
   const ovSeq = useRef(0)
   useEffect(() => {
-    if (!showNames || !kit) { setOverlay(undefined); return }
-    setOverlay({ key: 'deco:' + ++ovSeq.current, img: decorationOverlay({ back: atlases.back, leg: atlases.leg, name: atlases.name, config: kit.config, playerName: sampleName, number: sampleNum, badge, badgeSides: sides }) })
+    // the competition badge shows with or without the sample name and numbers
+    if (!kit || (!showNames && !badge)) { setOverlay(undefined); return }
+    setOverlay({ key: 'deco:' + ++ovSeq.current, img: decorationOverlay({ back: atlases.back, leg: atlases.leg, name: atlases.name, config: kit.config, playerName: sampleName, number: sampleNum, badge, badgeSides: sides, only: showNames ? undefined : 'badge' }) })
   }, [atlases, showNames, sampleName, sampleNum, kit?.config, badge, sides]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // shininess map for the 3D preview (only when some layer has its own shininess; refreshed once edits settle)
