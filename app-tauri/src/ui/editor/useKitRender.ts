@@ -1,5 +1,7 @@
 import type { KitDesign, TeamProject } from '../../model/design'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { useApp } from '../../state'
+import { GUIDE_COLOR, paintGuidesOnTexture, useGuides } from '../guides'
 import { composeKit, composeLive, composeShine, composeRelief, composeSockCover, onStaleRender, composeLiveShared } from '../../compositor/compose'
 import { decorationOverlay, type GlyphAtlas } from '../../compositor/decorate'
 import { loadAtlases } from '../../compositor/atlases'
@@ -22,9 +24,18 @@ export function useKitRender({ kit, project, notify, mode, showNames, showFabric
   const sharedTexRef = useRef<WebGLTexture | null>(null)
   // stitching kept while a slider moved: draw again once it stops
   const [staleTick, setStaleTick] = useState(0)
-  const [dbgTick, setDbgTick] = useState(0) // debug paint changed
   useEffect(() => { onStaleRender(() => setStaleTick((v) => v + 1)); return () => onStaleRender(null) }, [])
-  const live = mode === '3d' && showNames ? overlay : undefined
+  const names = showNames ? overlay : undefined
+  // guide lines go on top of the 3D preview only (the 2D view draws its own, sharp at any zoom)
+  const guides = useGuides((s) => s.list), guidesOn = useGuides((s) => s.show)
+  const guideColor = useApp((s) => s.settings?.guideColor) ?? GUIDE_COLOR
+  const live = useMemo(() => {
+    if (mode !== '3d' || !guidesOn || !guides.length) return names
+    const img = new OffscreenCanvas(2048, 2048), g = img.getContext('2d')!
+    if (names) g.drawImage(names.img, 0, 0)
+    paintGuidesOnTexture(g, guides, guideColor)
+    return { key: 'guides:' + guideColor + JSON.stringify(guides) + (names?.key ?? ''), img }
+  }, [mode, names, guides, guidesOn, guideColor])
   useEffect(() => {
     if (!kit || !project) return
     const seq = ++renderSeq.current
@@ -39,7 +50,7 @@ export function useKitRender({ kit, project, notify, mode, showNames, showFabric
         .catch((e) => notify('err', 'Erro a desenhar: ' + e))
     })
     return () => cancelAnimationFrame(raf)
-  }, [kit, project, notify, live, showFabric, showStitch, staleTick, mode, dbgTick])
+  }, [kit, project, notify, live, showFabric, showStitch, staleTick, mode])
 
   const numKey = kit ? JSON.stringify([project?.teamId, kit.slot, kit.numbers]) : ''
   useEffect(() => {
@@ -113,5 +124,5 @@ export function useKitRender({ kit, project, notify, mode, showNames, showFabric
     return () => { alive = false; clearTimeout(t) }
   }, [kit, project])
 
-  return { tex, texV, atlases, sharedTexRef, setDbgTick, shineMap, reliefMap, sockCover, smallTex }
+  return { tex, texV, atlases, sharedTexRef, shineMap, reliefMap, sockCover, smallTex }
 }

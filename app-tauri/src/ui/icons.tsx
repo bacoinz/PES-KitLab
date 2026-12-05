@@ -1,7 +1,7 @@
 /** Small line icons for the layer list (inline SVG: emoji fonts are not always available in the WebView). */
 export type IconName = 'eye' | 'eyeOff' | 'lock' | 'mask' | 'design' | 'freeform' | 'graphic' | 'pattern' | 'text' | 'tile' | 'logo' | 'panel' | 'group'
   | 'fabric' | 'collar' | 'sleeves' | 'kit' | 'armband' | 'base' | 'gear' | 'shorts' | 'sock' | 'number' | 'camera' | 'back' | 'rotL' | 'rotR' | 'sideL' | 'sideR' | 'spin' | 'sun' | 'save' | 'image'
-  | 'chevR' | 'chevD' | 'undo' | 'redo' | 'history' | 'close' | 'more' | 'copy' | 'trash' | 'crop' | 'wand' | 'refresh' | 'play' | 'upload' | 'download' | 'folder' | 'star' | 'hand' | 'select' | 'picker' | 'fit' | 'check' | 'plus' | 'swap' | 'paste' | 'dotsH'
+  | 'chevR' | 'chevD' | 'undo' | 'redo' | 'history' | 'close' | 'more' | 'copy' | 'trash' | 'crop' | 'wand' | 'refresh' | 'play' | 'upload' | 'download' | 'folder' | 'star' | 'hand' | 'select' | 'picker' | 'fit' | 'check' | 'plus' | 'minus' | 'move' | 'guides' | 'swap' | 'paste' | 'dotsH'
 
 const P: Record<IconName, JSX.Element> = {
   eye: <><path d="M1.5 8s2.5-4.5 6.5-4.5S14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8z" /><circle cx="8" cy="8" r="2" /></>,
@@ -58,10 +58,13 @@ const P: Record<IconName, JSX.Element> = {
   star: <><path d="M8 2l1.8 3.7 4 .6-2.9 2.8.7 4L8 11.2 4.4 13.1l.7-4L2.2 6.3l4-.6z" /></>,
   hand: <><path d="M5.5 8V3.5a1 1 0 0 1 2 0V7M7.5 7V2.5a1 1 0 0 1 2 0V7M9.5 7V3.5a1 1 0 0 1 2 0V9a4.5 4.5 0 0 1-4.5 4.5c-2 0-3-1-4-2.5L2 8.5a1 1 0 0 1 1.7-1l1.8 1.7" /></>,
   select: <><rect x="2.5" y="2.5" width="11" height="11" rx="1" strokeDasharray="2.4 2" /></>,
-  picker: <><path d="M10.5 2.5l3 3-1.5 1.5-3-3zM9 4l-6 6v2.5H5.5l6-6M3 12.5l-1 1" /></>,
+  picker: <><path d="M9.2 4.2l2.6 2.6M10.5 5.5l1.9-1.9a1.4 1.4 0 0 0-2-2L8.5 3.5M9.5 6.5l-5.2 5.2-2 .6.6-2 5.2-5.2" /><circle cx="2.6" cy="14.2" r=".9" fill="currentColor" stroke="none" /></>,
   fit: <><path d="M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10" /></>,
   check: <><path d="M3 8.5l3.2 3.2L13 4.8" /></>,
   plus: <><path d="M8 3v10M3 8h10" /></>,
+  minus: <><path d="M3 8h10" /></>,
+  move: <><path d="M7 1.5v11M1.5 7h11M5.3 3.2L7 1.5l1.7 1.7M5.3 10.8L7 12.5l1.7-1.7M3.2 5.3L1.5 7l1.7 1.7M10.8 5.3L12.5 7l-1.7 1.7" /><path d="M15.5 11.5v4h-4z" fill="currentColor" stroke="none" /></>,
+  guides: <><path d="M5 1.5v13M11 1.5v13M1.5 5h13M1.5 11h13" /></>,
   swap: <><path d="M3 5.5h9.5M10 3l2.5 2.5L10 8M13 10.5H3.5M6 8l-2.5 2.5L6 13" /></>
 }
 

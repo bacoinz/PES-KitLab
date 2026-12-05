@@ -19,7 +19,14 @@ export type PresetType = 'home' | 'away' | 'third' | 'fourth' | 'gk'
 
 export interface UpdateInfo { version: string; url: string; notes: string; size: number }
 
+/** A guide line of the 2D texture view: horizontal or vertical, at `pos` texture px, with a small tag. */
+export interface Guide { id: string; axis: 'h' | 'v'; pos: number; label: string }
+
 export interface Settings {
+  guidePresets?: { name: string; guides: Guide[] }[]
+  guideColor?: string
+  /** angle step (degrees) a drag locks to while Shift is held (default 45) */
+  snapAngle?: number
   gameRoot?: string
   /** "id:name" of stored teams the user told the world-mismatch check to leave alone */
   worldIgnored?: string[]

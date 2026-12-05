@@ -2,14 +2,18 @@
  * 2D texture view: zoom (wheel, around the cursor), pan (drag with the hand tool, middle button or Space),
  * eyedropper (click copies the colour and applies it to the last colour field used).
  * Tools: M = hand, V = select / transform (handled by the editor overlay), I = eyedropper.
+ * The toolbar sits in the stage bar (#tex-tool-slot). With the ruler on, dragging out of it makes a guide line.
  */
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { REGIONS, pathOf } from '../compositor/uv'
 import { rgbToHex } from '../model/design'
 import type { RefOverlay } from './reference'
-import { debugPaint } from '../compositor/debugPaint'
+import { createPortal } from 'react-dom'
+import { useApp } from '../state'
+import { Icon } from './icons'
+import { GUIDE_COLOR, guideTag, newGuide, renameGuide, useGuides } from './guides'
 
-export type Tool2D = 'hand' | 'select' | 'clean' | 'picker' | 'dbgBrush' | 'dbgErase'
+export type Tool2D = 'hand' | 'select' | 'clean' | 'picker'
 
 export interface TexViewProps {
   tex: HTMLCanvasElement | OffscreenCanvas | null
@@ -26,11 +30,11 @@ export interface TexViewProps {
   /** select tool: pointer events in texture px (0..2048) */
   onSelect?: (e: { type: 'down' | 'move' | 'up'; x: number; y: number; shift: boolean; tol: number }) => void
   overlay?: (g: CanvasRenderingContext2D, px: number) => void // draws selection boxes (in texture px, scale = px)
-  /** debug paint changed (stroke ended / cleared): the editor draws the texture again */
-  onDebug?: () => void
   /** reference image shown over / under the kit (editor only; never part of the texture) */
   reference?: { img: HTMLImageElement; o: RefOverlay } | null
 }
+
+const RULER = 18 // screen px
 
 /** The reference picture in texture px: fitted into the 2048 square, then scaled, moved and turned. */
 function paintRef(g: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D, r: { img: HTMLImageElement; o: RefOverlay }): void {
@@ -45,7 +49,7 @@ function paintRef(g: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2
   g.restore()
 }
 
-export function TexView({ tex, version, bg, showBg, islands, outline, tool, setTool, onPick, onSelect, onDebug, overlay, reference }: TexViewProps): JSX.Element {
+export function TexView({ tex, version, bg, showBg, islands, outline, tool, setTool, onPick, onSelect, overlay, reference }: TexViewProps): JSX.Element {
   const host = useRef<HTMLDivElement>(null)
   const cv = useRef<HTMLCanvasElement>(null)
   const [view, setView] = useState({ z: 0, x: 0, y: 0 }) // z = 0 → fit
@@ -53,10 +57,11 @@ export function TexView({ tex, version, bg, showBg, islands, outline, tool, setT
   const drag = useRef<{ x: number; y: number; vx: number; vy: number; pan: boolean } | null>(null)
   const space = useRef(false)
   const [hover, setHover] = useState<string | null>(null)
-  // Debug tools (brush / eraser painted over the texture, see compositor/debugPaint.ts)
-  const [dbg, setDbg] = useState({ color: '#ff00ff', size: 24 })
-  const [dTick, setDTick] = useState(0)
-  const dStroke = useRef<{ x: number; y: number } | null>(null)
+  const { list: guides, show: showGuides, ruler, setList, setShow } = useGuides()
+  const guideColor = useApp((s) => s.settings?.guideColor) ?? GUIDE_COLOR
+  const guideDrag = useRef<string | null>(null)
+  const [slot, setSlot] = useState<HTMLElement | null>(null)
+  useEffect(() => setSlot(document.getElementById('tex-tool-slot')), [])
   const bgLayer = useMemo(() => {
     if (!islands) return null
     const c = new OffscreenCanvas(2048, 2048), g = c.getContext('2d')!
@@ -107,14 +112,75 @@ export function TexView({ tex, version, bg, showBg, islands, outline, tool, setT
       g.restore()
     }
     if (ref?.o.above) paintRef(g, ref)
-    { const dc = debugPaint.canvas; if (dc) g.drawImage(dc, 0, 0) }
     if (outline) { g.save(); g.globalAlpha = 0.55; g.drawImage(outline, 0, 0); g.restore() }
     g.strokeStyle = 'rgba(255,255,255,0.25)'
     g.lineWidth = 1 / scale
     g.strokeRect(0, 0, 2048, 2048)
     overlay?.(g, scale)
     g.restore()
-  }, [tex, version, size, scale, ox, oy, bg, showBg, bgLayer, outline, overlay, reference, dTick])
+    // guides and ruler in screen px, so lines and tags stay sharp at any zoom
+    g.font = '11px Arial'; g.textBaseline = 'middle'
+    const R = ruler ? RULER : 0
+    if (showGuides) for (const l of guides) {
+      const h = l.axis === 'h', at = Math.round((h ? oy : ox) + l.pos * scale) + 0.5
+      g.strokeStyle = guideColor; g.lineWidth = 1
+      g.beginPath(); if (h) { g.moveTo(0, at); g.lineTo(size.w, at) } else { g.moveTo(at, 0); g.lineTo(at, size.h) } g.stroke()
+      const text = guideTag(l), w = g.measureText(text).width + 8
+      const x = h ? R + 6 : at + 3, y = h ? at - 15 : R + 4
+      g.fillStyle = guideColor; g.fillRect(x, y, w, 14)
+      g.fillStyle = '#000'; g.fillText(text, x + 4, y + 7.5)
+    }
+    if (ruler) {
+      g.fillStyle = '#151820'; g.fillRect(0, 0, size.w, R); g.fillRect(0, 0, R, size.h)
+      g.fillStyle = g.strokeStyle = '#8b93a3'; g.font = '9px Arial'; g.lineWidth = 1
+      const major = [10, 20, 50, 100, 200, 500].find((s) => s * scale >= 45) ?? 1000
+      for (let i = 0; (i * major) / 5 <= 2048; i++) {
+        const v = (i * major) / 5, big = i % 5 === 0, len = big ? R : 5
+        const px = ox + v * scale, py = oy + v * scale
+        if (px > R) { g.beginPath(); g.moveTo(px, R); g.lineTo(px, R - len); g.stroke(); if (big) g.fillText(String(v), px + 3, 6) }
+        if (py > R) { g.beginPath(); g.moveTo(R, py); g.lineTo(R - len, py); g.stroke(); if (big) { g.save(); g.translate(6, py + 3); g.rotate(Math.PI / 2); g.fillText(String(v), 0, 0); g.restore() } }
+      }
+      g.fillStyle = '#151820'; g.fillRect(0, 0, R, R)
+    }
+  }, [tex, version, size, scale, ox, oy, bg, showBg, bgLayer, outline, overlay, reference, guides, showGuides, ruler, guideColor])
+
+  const local = (e: { clientX: number; clientY: number }): { x: number; y: number } => {
+    const r = cv.current!.getBoundingClientRect()
+    return { x: e.clientX - r.left, y: e.clientY - r.top }
+  }
+  /** the guide under the pointer (screen px) */
+  const guideAt = (e: { clientX: number; clientY: number }): string | undefined => {
+    if (!showGuides) return undefined
+    const p = local(e)
+    return guides.find((l) => Math.abs(l.axis === 'h' ? p.y - (oy + l.pos * scale) : p.x - (ox + l.pos * scale)) <= 5)?.id
+  }
+  const startGuide = (e: React.PointerEvent): boolean => {
+    if (e.button !== 0 || space.current) return false
+    const p = local(e)
+    if (ruler && (p.x < RULER || p.y < RULER)) {
+      if (p.x < RULER && p.y < RULER) return true
+      const axis = p.y < RULER ? 'h' : 'v'
+      const t = toTex(e)
+      const n = newGuide(axis, Math.round(axis === 'h' ? t.y : t.x), guides.length + 1)
+      setList([...guides, n]); setShow(true)
+      guideDrag.current = n.id
+      return true
+    }
+    if (tool !== 'hand' && tool !== 'select') return false
+    guideDrag.current = guideAt(e) ?? null
+    return !!guideDrag.current
+  }
+  const dragGuide = (e: React.PointerEvent): void => {
+    const t = toTex(e)
+    setList(useGuides.getState().list.map((l) => (l.id === guideDrag.current ? { ...l, pos: Math.max(0, Math.min(2048, Math.round(l.axis === 'h' ? t.y : t.x))) } : l)))
+  }
+  /** let go on the ruler or outside the view: the guide is removed */
+  const endGuide = (e: React.PointerEvent): void => {
+    const p = local(e), all = useGuides.getState().list, l = all.find((x) => x.id === guideDrag.current)
+    const edge = ruler ? RULER : 0
+    if (l && (l.axis === 'h' ? p.y < edge || p.y > size.h : p.x < edge || p.x > size.w)) setList(all.filter((x) => x.id !== l.id))
+    guideDrag.current = null
+  }
 
   const toTex = (e: { clientX: number; clientY: number }): { x: number; y: number } => {
     const r = cv.current!.getBoundingClientRect()
@@ -165,8 +231,10 @@ export function TexView({ tex, version, bg, showBg, islands, outline, tool, setT
       zoomAt(e.clientX - r.left, e.clientY - r.top, e.deltaY < 0 ? 1.15 : 1 / 1.15)
     }}>
       <canvas ref={cv} style={{ width: size.w, height: size.h }}
+        onDoubleClick={(e) => { const id = guideAt(e); if (id) void renameGuide(id) }}
         onPointerDown={(e) => {
           try { (e.target as HTMLElement).setPointerCapture(e.pointerId) } catch { /* synthetic events */ }
+          if (startGuide(e)) return
           const pan = tool === 'hand' || e.button === 1 || space.current
           drag.current = { x: e.clientX, y: e.clientY, vx: ox, vy: oy, pan }
           if (pan) return
@@ -174,45 +242,34 @@ export function TexView({ tex, version, bg, showBg, islands, outline, tool, setT
           // the exact texture colour; the screen pixel when the texture can't be read
           if (tool === 'picker') { const c = sample(p.x, p.y); if (c) onPick(c); else window.kc.screenPixel().then(onPick).catch(() => undefined) }
           else if (tool === 'select' || tool === 'clean') onSelect?.({ type: 'down', ...p, shift: e.shiftKey, tol: 10 / scale })
-          else if (tool === 'dbgBrush' || tool === 'dbgErase') { dStroke.current = p; debugPaint.stroke(p.x, p.y, p.x, p.y, dbg.color, dbg.size, tool === 'dbgErase'); setDTick((t) => t + 1) }
         }}
         onPointerMove={(e) => {
           const p = toTex(e)
+          if (guideDrag.current) { dragGuide(e); return }
           if (tool === 'picker') setHover(sample(p.x, p.y))
           const d = drag.current
           if (!d) return
           if (d.pan) setView({ z: scale, x: d.vx + e.clientX - d.x, y: d.vy + e.clientY - d.y })
           else if (tool === 'select' || tool === 'clean') onSelect?.({ type: 'move', ...p, shift: e.shiftKey, tol: 10 / scale })
-          else if ((tool === 'dbgBrush' || tool === 'dbgErase') && dStroke.current) { debugPaint.stroke(dStroke.current.x, dStroke.current.y, p.x, p.y, dbg.color, dbg.size, tool === 'dbgErase'); dStroke.current = p; setDTick((t) => t + 1) }
         }}
         onPointerUp={(e) => {
+          if (guideDrag.current) { endGuide(e); drag.current = null; return }
           const d = drag.current
           drag.current = null
           if (d && !d.pan && (tool === 'select' || tool === 'clean')) onSelect?.({ type: 'up', ...toTex(e), shift: e.shiftKey, tol: 10 / scale })
-          if (dStroke.current) { dStroke.current = null; debugPaint.commit(); onDebug?.() }
         }} />
-      <div className="tex-tools">
-        <button className={tool === 'hand' ? 'active' : ''} title="Mão / navegar (M) — roda = zoom, arrastar = mover" onClick={() => setTool('hand')}>✋</button>
-        <button className={tool === 'select' ? 'active' : ''} title="Selecionar / transformar camadas (V)" onClick={() => setTool('select')}>⬚</button>
-        <button className={tool === 'picker' ? 'active' : ''} title="Conta-gotas (I): copia a cor para o último campo de cor usado" onClick={() => setTool('picker')}>💧</button>
-        <span className="sep" />
-        <button className={tool === 'dbgBrush' ? 'active' : ''} title="Debug: pincel. Pinta por cima da textura (2D e 3D) para mostrar onde cai no modelo. Não é guardado." onClick={() => setTool('dbgBrush')}>🖌</button>
-        <button className={tool === 'dbgErase' ? 'active' : ''} title="Debug: borracha (só apaga o que o pincel de debug pintou)" onClick={() => setTool('dbgErase')}>🧽</button>
-        {(tool === 'dbgBrush' || tool === 'dbgErase') && (
-          <>
-            <input type="color" value={dbg.color} title="Cor do pincel de debug" onChange={(e) => setDbg({ ...dbg, color: e.target.value })} style={{ width: 28, height: 24, padding: 0, border: 0, background: 'none' }} />
-            <input type="range" min={2} max={200} value={dbg.size} title={'Tamanho: ' + dbg.size + ' px'} onChange={(e) => setDbg({ ...dbg, size: Number(e.target.value) })} style={{ width: 80 }} />
-            <button title="Limpar tudo o que foi pintado com o debug" onClick={() => { debugPaint.clear(); setDTick((t) => t + 1); onDebug?.() }}>Limpar</button>
-            <button title="Guardar a pintura de debug como PNG (2048 × 2048, fundo transparente)" onClick={() => { void debugPaint.png().then((b) => (b ? window.kc.saveFile('debug-paint.png', b) : undefined)) }}>PNG</button>
-          </>
-        )}
-        <span className="sep" />
-        <button title="Afastar" onClick={() => zoomAt(size.w / 2, size.h / 2, 1 / 1.25)}>−</button>
-        <span className="zoom">{Math.round((scale / fit) * 100)}%</span>
-        <button title="Aproximar" onClick={() => zoomAt(size.w / 2, size.h / 2, 1.25)}>+</button>
-        <button title="Ajustar à janela (0)" onClick={() => setView({ z: 0, x: 0, y: 0 })}>⤢</button>
-        {tool === 'picker' && hover && <span className="swatch" style={{ background: hover }} title={hover} />}
-      </div>
+      {slot && createPortal(
+        <div className="tex-tools">
+          {([['hand', 'hand', 'Mão / navegar (M) — roda = zoom, arrastar = mover'], ['select', 'move', 'Selecionar / transformar (V): mexe no que a aba aberta edita; Shift prende o ângulo'], ['picker', 'picker', 'Conta-gotas (I): copia a cor para o último campo de cor usado']] as const).map(([t, icon, title]) => <button key={t} data-tool={t} className={tool === t ? 'active' : ''} title={title} aria-label={title} onClick={() => setTool(t)}><Icon name={icon} /></button>)}
+          <span className="sep" />
+          <button data-tool="guides" className={showGuides ? 'active' : ''} title="Mostrar / esconder as guias" aria-label="Mostrar / esconder as guias" onClick={() => setShow(!showGuides)}><Icon name="guides" /></button>
+          <span className="sep" />
+          <button title="Afastar" aria-label="Afastar" onClick={() => zoomAt(size.w / 2, size.h / 2, 1 / 1.25)}><Icon name="minus" /></button>
+          <span className="zoom">{Math.round((scale / fit) * 100)}%</span>
+          <button title="Aproximar" aria-label="Aproximar" onClick={() => zoomAt(size.w / 2, size.h / 2, 1.25)}><Icon name="plus" /></button>
+          <button title="Ajustar à janela (0)" aria-label="Ajustar à janela (0)" onClick={() => setView({ z: 0, x: 0, y: 0 })}><Icon name="fit" /></button>
+          {tool === 'picker' && hover && <span className="swatch" style={{ background: hover }} title={hover} />}
+        </div>, slot)}
     </div>
   )
 }

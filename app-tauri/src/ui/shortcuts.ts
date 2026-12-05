@@ -14,6 +14,9 @@ export const GROUPS = ['Geral', 'Editor', 'Camadas', 'Equipas em massa'] as cons
 
 const TAB_NAMES = ['Configurações', 'Camisola', 'Calções', 'Meias', 'Braçadeira', 'Logos', 'Números']
 
+/** The camera buttons of the 3D view, in their order. */
+export const CAM_SHORTCUTS = [['all', 'Kit completo'], ['front', 'Camisola (frente)'], ['back', 'Camisola (costas)'], ['sleeve', 'Mangas'], ['collar', 'Gola'], ['shorts', 'Calções'], ['socks', 'Meias']] as const
+
 export const CATALOG: CmdDef[] = [
   { id: 'palette.open', label: 'Painel de comandos', group: 'Geral', ctx: 'global', keys: 'Ctrl+K', inInput: true },
   { id: 'help.open', label: 'Mostrar os atalhos', group: 'Geral', ctx: 'global', keys: '?' },
@@ -24,6 +27,7 @@ export const CATALOG: CmdDef[] = [
   { id: 'tab.prev', label: 'Aba anterior', group: 'Editor', ctx: 'editor', keys: 'Ctrl+Shift+ArrowLeft' },
   { id: 'tab.next', label: 'Aba seguinte', group: 'Editor', ctx: 'editor', keys: 'Ctrl+Shift+ArrowRight' },
   ...TAB_NAMES.map((n, i): CmdDef => ({ id: 'tab.' + (i + 1), label: 'Ir para a aba ' + n, group: 'Editor', ctx: 'editor', keys: 'Alt+' + (i + 1), inInput: true })),
+  ...CAM_SHORTCUTS.map(([, n], i): CmdDef => ({ id: 'cam.' + (i + 1), label: 'Câmara: ' + n, group: 'Editor', ctx: 'editor', keys: String(i + 1) })),
   { id: 'layer.left', label: 'Mover a camada 1 px para a esquerda', group: 'Camadas', ctx: 'editor', keys: 'ArrowLeft' },
   { id: 'layer.right', label: 'Mover a camada 1 px para a direita', group: 'Camadas', ctx: 'editor', keys: 'ArrowRight' },
   { id: 'layer.up', label: 'Mover a camada 1 px para cima', group: 'Camadas', ctx: 'editor', keys: 'ArrowUp' },

@@ -4,6 +4,11 @@ All notable changes to PES KitLab. Newest first. Format based on [Keep a Changel
 
 ## [Unreleased]
 ### Added
+- **Texture view, guide lines**: **View › Ruler** shows rulers; drag from the top or left ruler to create a guide, drag it to move it, drop it back on the ruler to delete it, double-click it to change its tag. The toolbar shows / hides the guides; **View** also has **Save preset**, the saved guide presets and **Clear guides**. Guides are also drawn on the 3D preview (never into the kit texture). Their colour is set in **Settings**.
+- **Texture view, name and numbers**: the sample name and numbers are now also previewed on the texture (not part of the exported kit).
+- **Texture view, selection follows the open tab**: Shirt, Shorts and Socks pick only their own layers; **Logos** moves, resizes and rotates logos; **Numbers** moves and resizes the name and numbers; **Armband** moves and resizes the armband picture.
+- **Shift while dragging** locks the movement to horizontal, vertical or 45° lines; the angle can be changed in **Settings** (**Shift angle**).
+- **Keys 1 to 7** switch between the 3D camera views (can be changed in the keyboard shortcuts of **Settings**).
 - **Scoreboards editor, undo / redo and history** like the kit editor (buttons, history panel, Ctrl+Z / Ctrl+Y), covering layer switches, options, background and image imports. Undoing an import puts the pack files back (last 20 imports).
 - **Scoreboards editor, PNG download per layer and sub-layer**: only the pieces that layer draws, cropped to their content (downloading **Panel** gives the panel, not the whole sheet); importing puts each one back in its place.
 - **Export PSD…**: the screen as shown, with one layer folder per app layer and each piece in its place. **Import PNGs / PSD…** reads it back and writes only the layers that changed. Pixels are the pack's own (without the tint the game applies); scaled pieces are resampled.
@@ -35,6 +40,7 @@ All notable changes to PES KitLab. Newest first. Format based on [Keep a Changel
 - **Scoreboards tab** (between Competitions and Library, first version): opens any scoreboard pack of the game and shows what is inside its `.bin` files (scoreboard, pause menu, lineups, results, licence textures): every texture with the **named plates** (UV rectangles such as `score-plateMain`, `player-plateLarge`, the score digits) drawn over it, and the shapes with their vertex count. **Create editable copy…** copies a pack to `content\scoreboards\KitCreator_<name>` (the game's own packs are never written) so it shows up in Competitions › Scoreboard; there, **Replace texture…** swaps a texture for a PNG of the same size and **Export texture…** saves it as PNG to edit elsewhere. Reads and rewrites the game's AFP files natively (WESYS, LZSS-compressed or stored textures, ARGB pixels, UV and shape tables) and was checked against all 3,387 files of the installed packs.
 
 ### Changed
+- The texture toolbar moved to the top bar, with line icons; the debug brush and eraser were removed.
 - **Custom pattern** layers: **Spacing** is now two sliders, **Horizontal spacing** and **Vertical spacing**. Existing kits look the same.
 - **Side panels with designs** (collars, patterns, designs, templates, shirt model, fabric textures, numbers): after clicking one, the **arrow keys** move to the next and apply it. **Designs**, **Patterns** and saved templates now stay open after a click (close with **Esc** or ✕); when adding a layer, the following picks swap that new layer.
 - Some collars moved to a better category; **Other collars** is now empty and hidden.

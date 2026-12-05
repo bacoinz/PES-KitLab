@@ -10,6 +10,7 @@ import { composeKit } from '../../compositor/compose'
 import { Icon } from '../icons'
 import { Row, Pop, MenuList } from '../common'
 import { useDismiss } from './useOverlays'
+import { useGuides, savePresets, saveCurrentAsPreset } from '../guides'
 
 export interface StageBarProps {
   stage: StageState; prefs: ViewPrefs; project: TeamProject; kit: KitDesign
@@ -17,11 +18,35 @@ export interface StageBarProps {
   busy: boolean; dirty: boolean; doSave: () => Promise<void>; exportKitlabNow: () => Promise<void>
 }
 
+/** Guide lines in the View menu: show them, and the saved presets. */
+function GuideMenu(): JSX.Element {
+  const { list, show, setShow, setList } = useGuides()
+  const presets = useApp((s) => s.settings?.guidePresets) ?? []
+  return (
+    <div className="pop-body">
+      <label className="check"><input type="checkbox" checked={show} onChange={(e) => setShow(e.target.checked)} /> Mostrar guias</label>
+      <div className="muted small">Presets de guias</div>
+      {presets.map((p) => (
+        <div key={p.name} className="guide-preset">
+          <button className="btn small grow" data-notr onClick={() => { setList(p.guides); setShow(true) }}>{p.name}</button>
+          <button className="btn tiny ghost" aria-label="Apagar este preset" title="Apagar este preset" onClick={async () => { if (await askConfirm(`Apagar o preset de guias "${p.name}"?`, { ok: 'Apagar', danger: true })) await savePresets(presets.filter((x) => x.name !== p.name)) }}><Icon name="close" size={12} /></button>
+        </div>
+      ))}
+      {!presets.length && <div className="muted small">Ainda não há presets.</div>}
+      <div className="btn-row">
+        <button className="btn small primary" disabled={!list.length} onClick={() => void saveCurrentAsPreset()}>Guardar preset</button>
+        <button className="btn small ghost" disabled={!list.length} onClick={() => setList([])}>Limpar guias</button>
+      </div>
+    </div>
+  )
+}
+
 /** The bar above the preview: 3D / texture, the View menu, undo / redo / history, export, more actions, save and close. */
 export function StageBar({ stage, prefs, project, kit, ab, setAb, busy, dirty, doSave, exportKitlabNow }: StageBarProps): JSX.Element {
   const { mode, setMode, longSleeves, setLongSleeves, shot3d } = stage
   const { showNames, setShowNames, sampleName, setSampleName, sampleNum, setSampleNum, showFabric, setShowFabric, showStitch, setShowStitch, tucked, setTucked, showMesh, setShowMesh, view3d, setView3d } = prefs
   const { savedProject, past, future, undo, redo, jumpHistory, notify, setProject, setActiveSlot, discardAll, setView } = useApp()
+  const ruler = useGuides((s) => s.ruler), setRuler = useGuides((s) => s.setRuler)
   const isReferee = isRefereeId(project.teamId) // no captain armband and no sample name / number on a referee
   const presetMode = project.teamId === PRESET_TEAM, tplMode = project.teamId === USER_TPL_TEAM, lsMode = project.teamId === LAYERSET_TEAM
   const [histOpen, setHistOpen] = useState(false)
@@ -35,8 +60,10 @@ export function StageBar({ stage, prefs, project, kit, ab, setAb, busy, dirty, d
           </div>
 
           <Pop label="Vista" icon="eye" title="Mostrar ou esconder partes, luz e fundo da pré-visualização">
-            {() => mode === '2d' ? (
+            {() => (<>
+              {mode === '2d' ? (
               <MenuList items={[
+                { label: 'Régua', checked: ruler, keep: true, title: 'Arrasta a partir da régua de cima ou da esquerda para criar uma guia. Duplo clique numa guia muda a etiqueta; larga-a na régua para a apagar.', onClick: () => setRuler(!ruler) },
                 { label: 'Malha 3D', checked: showMesh, keep: true, title: 'Mostrar ou esconder a malha (contornos) do modelo 3D sobre a textura', onClick: () => setShowMesh(!showMesh) },
                 { label: 'Mostrar tecidos', checked: showFabric, keep: true, title: 'Mostrar ou esconder a textura dos tecidos (no 3D e na textura)', onClick: () => setShowFabric(!showFabric) },
                 { label: 'Mostrar costuras', checked: showStitch, keep: true, title: 'Mostrar ou esconder as costuras (no 3D e na textura)', onClick: () => setShowStitch(!showStitch) }
@@ -50,6 +77,8 @@ export function StageBar({ stage, prefs, project, kit, ab, setAb, busy, dirty, d
                   { label: 'Esconder calções', checked: view3d.hideShorts, keep: true, onClick: () => setView3d({ hideShorts: !view3d.hideShorts }) },
                   { label: 'Esconder meias', checked: view3d.hideSocks, keep: true, onClick: () => setView3d({ hideSocks: !view3d.hideSocks }) }
                 ]} />
+              </>
+            )}
                 {!isReferee && <><div className="pop-sep" />
                 <div className="pop-body">
                   <label className="check"><input type="checkbox" checked={showNames} onChange={(e) => setShowNames(e.target.checked)} /> Nome e número</label>
@@ -60,10 +89,12 @@ export function StageBar({ stage, prefs, project, kit, ab, setAb, busy, dirty, d
                     </>
                   )}
                 </div></>}
-              </>
-            )}
+              <div className="pop-sep" />
+              <GuideMenu />
+            </>)}
           </Pop>
           <div className="grow" />
+          {mode === '2d' && <><div id="tex-tool-slot" /><div className="grow" /></>}
           <button className="btn ghost" disabled={!past.length} onClick={undo} title="Desfazer (Ctrl+Z)" aria-label="Desfazer"><Icon name="undo" size={16} /></button>
           <button className="btn ghost" disabled={!future.length} onClick={redo} title="Refazer (Ctrl+Y)" aria-label="Refazer"><Icon name="redo" size={16} /></button>
           <span className="hist-wrap">

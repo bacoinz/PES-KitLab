@@ -109,6 +109,13 @@ export function handleAt(b: Box, z: Zone2D, L: OverlayLayer, x: number, y: numbe
   return inside(b, fx, fy) ? 'move' : null
 }
 
+/** Shift: the drag from (x0, y0) is locked to the nearest line at a multiple of `step` degrees (45 = horizontal, vertical, diagonals). */
+export function lockAngle(x0: number, y0: number, x: number, y: number, step: number): [number, number] {
+  const s = (step * Math.PI) / 180, a = Math.round(Math.atan2(y - y0, x - x0) / s) * s
+  const d = (x - x0) * Math.cos(a) + (y - y0) * Math.sin(a)
+  return [x0 + d * Math.cos(a), y0 + d * Math.sin(a)]
+}
+
 export interface DragStart { L: OverlayLayer; z: Zone2D; h: Handle; fx: number; fy: number; box: Box }
 
 /** New layer values for a drag from `s` to texture point (x, y). */
@@ -140,4 +147,4 @@ export function dragTo(s: DragStart, x: number, y: number, shift: boolean): Part
 }
 
 // hook for the automated UI scenarios (scripts/ui-verify): where the handles of a selected layer are
-;(window as unknown as { __kcSelect: object }).__kcSelect = { layerBox, boxOutline }
+;(window as unknown as { __kcSelect: object }).__kcSelect = { layerBox, boxOutline, lockAngle }

@@ -15,6 +15,7 @@ const LI = { en: 0, es: 1 } as const
 
 /** Messages with values: [regex, en, es]; $1.. are the captured groups (translated too when they are known). */
 const RULES: [RegExp, string, string][] = [
+  [/^Apagar o preset de guias "(.+)"\?$/, 'Delete the guide preset "$1"?', '¿Borrar el preset de guías "$1"?'],
   [/^(Esquerda|Direita) · (.+)$/, '$1 · $2', '$1 · $2'],
   [/^Mostrar: (.+)$/, 'Show: $1', 'Mostrar: $1'],
   [/^Esconder: (.+)$/, 'Hide: $1', 'Ocultar: $1'],

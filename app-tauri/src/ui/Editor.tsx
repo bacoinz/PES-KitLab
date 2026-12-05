@@ -79,7 +79,7 @@ function EditorBody(): JSX.Element {
 
   const { busy, up, addAsset, setLayer, setLogos, setCfg, cfg, setFill, swapColor, kitPalette, exportKitlabNow, doSave, addSlot, copyFrom, importAtlas, applyNumberSet, toOtherKits, ab, setAb } =
     useKitActions({ kit, project, notify, setProject, updateKit, setActiveSlot, saveProject, numberSets: pk.numberSets })
-  useEditorShortcuts({ kit, tab, setTab, go, setFly: pk.setFly, sel, setSel, openLayer, setOpenLayer, dims, up, setLayer, setMode })
+  useEditorShortcuts({ kit, tab, setTab, go, setFly: pk.setFly, sel, setSel, openLayer, setOpenLayer, dims, up, setLayer, setMode, mode, setSpin: stage.setSpin })
   const { teamColors, onPickColor, colorCtx } = useColorCtx(kit, project, notify, swapColor)
   const { PV, PVB, pvKit, pv3 } = usePreviewKit(kit, assets)
   const dirty = project !== savedProject
@@ -126,7 +126,7 @@ function EditorBody(): JSX.Element {
 
       <section className="stage">
         <StageBar stage={stage} prefs={prefs} project={project} kit={kit} ab={ab} setAb={setAb} busy={busy} dirty={dirty} doSave={doSave} exportKitlabNow={exportKitlabNow} />
-        <Viewport stage={stage} prefs={prefs} kit={kit} ab={ab} render={render} cfg={cfg} openLayer={openLayer} setOpenLayer={setOpenLayer} sel={sel} setSel={setSel} dims={dims} teamColors={teamColors} onPickColor={onPickColor} />
+        <Viewport tab={tab} stage={stage} prefs={prefs} kit={kit} ab={ab} render={render} cfg={cfg} openLayer={openLayer} setOpenLayer={setOpenLayer} sel={sel} setSel={setSel} dims={dims} teamColors={teamColors} onPickColor={onPickColor} />
       </section>
     </div>
     </ColorCtx.Provider>

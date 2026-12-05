@@ -1,6 +1,6 @@
 import { askConfirm } from '../dialogs'
 import { useEffect, useRef } from 'react'
-import { registerHandlers } from '../shortcuts'
+import { registerHandlers, CAM_SHORTCUTS } from '../shortcuts'
 import { useRef2 } from '../reference'
 import { nudgeLayer, resizeLayer, rotateLayer, reorderLayer, duplicateLayer } from '../layerKeys'
 import { TABS } from './consts'
@@ -10,7 +10,8 @@ import type { CamView } from '../../three/KitViewer'
 import type { Zone2D } from '../select2d'
 
 /** The keyboard shortcuts of the editor: tabs, reference image, and the keys that act on the selected / open layer. */
-export function useEditorShortcuts({ kit, tab, setTab, go, setFly, sel, setSel, openLayer, setOpenLayer, dims, up, setLayer, setMode }: {
+export function useEditorShortcuts({ kit, tab, setTab, go, setFly, sel, setSel, openLayer, setOpenLayer, dims, up, setLayer, setMode, mode, setSpin }: {
+  mode: '3d' | '2d'; setSpin: (v: boolean) => void
   kit: KitDesign; tab: Tab; setTab: (t: Tab) => void; go: (view: CamView, force?: boolean) => void; setFly: (f: Fly | null) => void
   sel: { id: string; z: Zone2D } | null; setSel: (s: null) => void; openLayer: string | null; setOpenLayer: (id: string | null) => void
   dims: Record<string, { w: number; h: number }>; up: (fn: (k: KitDesign) => KitDesign) => void; setLayer: (id: string, fn: (l: OverlayLayer) => OverlayLayer) => void
@@ -48,6 +49,6 @@ export function useEditorShortcuts({ kit, tab, setTab, go, setFly, sel, setSel, 
     'layer.rotate': onLayer((L) => { setLayer(L.id, (x) => ({ ...x, ...rotateLayer(x) })) })
   }
   TABS.forEach((_, i) => { k['tab.' + (i + 1)] = () => goTab(i) })
-  kbd.current = k
+  CAM_SHORTCUTS.forEach(([view], i) => { k['cam.' + (i + 1)] = () => { if (mode !== '3d') return false; setSpin(false); go(view, true) } })
   kbd.current = k
 }

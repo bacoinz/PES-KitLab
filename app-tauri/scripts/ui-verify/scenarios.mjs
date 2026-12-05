@@ -293,6 +293,53 @@ return out.join(' | ')`, 500),
     { quit: true }
   ],
   // 2D view handles of a selected layer (resize by the corner, rotate by the round handle) and the eyedropper, with real pointer events on the canvas
+  // texture view: tools in the top bar, per-tab selection, Shift lock, names on the texture, ruler guides, camera keys
+  texguides: () => [
+    step(`${OPEN}\n${LAYERS}\nreturn 'layers '+L().length`, 1500),
+    step(`const out=[]; const key=(k)=>window.dispatchEvent(new KeyboardEvent('keydown',{key:k,code:'Digit'+k,bubbles:true}))
+key('6'); await W(600); out.push('cam key 6: '+document.querySelector('.cam-buttons .icon-cam.active')?.title)
+Array.from(document.querySelectorAll('.seg button')).find(b=>/Textura/.test(b.innerText)).click(); await W(1500)
+out.push('tools in bar '+!!document.querySelector('.stage-bar .tex-tools')+' buttons '+Array.from(document.querySelectorAll('.tex-tools button')).map(b=>b.dataset.tool||b.title.slice(0,8)).join(','))
+Array.from(document.querySelectorAll('.icon-tab')).find(x=>/Logos/.test(x.title)).click(); await W(1500)
+const cv=document.querySelector('.texview canvas'); const r=()=>cv.getBoundingClientRect()
+const fit=()=>Math.min(r().width,r().height)/2048*0.96, ox=()=>(r().width-2048*fit())/2, oy=()=>(r().height-2048*fit())/2
+const at=(x,y)=>({clientX:r().left+ox()+x*fit(),clientY:r().top+oy()+y*fit()})
+const ptr=(t,p,more)=>cv.dispatchEvent(new PointerEvent(t,{bubbles:true,cancelable:true,pointerId:1,button:0,...p,...more}))
+const kit=()=>window.__kc.getState().project.kits.find(k=>k.slot===window.__kc.getState().activeSlot)
+document.querySelector('.tex-tools [data-tool=select]').click(); await W(400)
+const layers0=JSON.stringify(kit().layers), c0=kit().logos.crest
+ptr('pointerdown',at(1151,1126)); await W(100); ptr('pointermove',at(1171,1186),{shiftKey:true}); await W(300); ptr('pointerup',at(1171,1186)); await W(600)
+const c1=kit().logos.crest
+out.push('crest '+c0.dx+','+c0.dy+' -> '+c1.dx+','+c1.dy+' layers same '+(layers0===JSON.stringify(kit().layers)))
+Array.from(document.querySelectorAll('.icon-tab')).find(x=>/Números/.test(x.title)).click(); await W(1500)
+const n0=kit().config.BackNumberY??'def'
+ptr('pointerdown',at(1024,700)); ptr('pointerup',at(1024,700))
+const cfg=(k,d)=>Number(kit().config[k]??d)
+const y=cfg('BackNumberY',17), h=108+cfg('BackNumberSize',17)*9.33, cy=960-(455-y*13.35+h/2)
+await W(300); ptr('pointerdown',at(1024,cy)); await W(100); ptr('pointermove',at(1024,cy+80)); await W(300); ptr('pointerup',at(1024,cy+80)); await W(600)
+out.push('BackNumberY '+n0+' -> '+kit().config.BackNumberY)
+// ruler: View menu, then drag a horizontal guide out of the top ruler
+Array.from(document.querySelectorAll('.stage-bar button')).find(b=>/Vista/.test(b.innerText)).click(); await W(400)
+Array.from(document.querySelectorAll('button')).find(b=>/Régua/.test(b.innerText)).click(); await W(400)
+document.body.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true})); await W(300)
+const top={clientX:r().left+300,clientY:r().top+8}
+ptr('pointerdown',top); await W(100); ptr('pointermove',at(1024,1300)); await W(200); ptr('pointerup',at(1024,1300)); await W(500)
+const left={clientX:r().left+8,clientY:r().top+300}
+ptr('pointerdown',left); await W(100); ptr('pointermove',at(900,1300)); await W(200); ptr('pointerup',at(900,1300)); await W(500)
+out.push('guides '+localStorage.getItem('kc.guides').replace(/"id":"[^"]+",/g,''))
+const L2=window.__kcSelect.lockAngle(0,0,100,10,45), L3=window.__kcSelect.lockAngle(0,0,60,50,45)
+out.push('lock '+L2.map(Math.round)+' / '+L3.map(Math.round))
+out.push('bar rows '+new Set(Array.from(document.querySelector('.stage-bar').children).map(c=>Math.round((c.getBoundingClientRect().top+c.getBoundingClientRect().height/2)/20))).size+' height '+document.querySelector('.stage-bar').offsetHeight+' width '+document.querySelector('.stage-bar').offsetWidth)
+return out.join(' | ')`, 500),
+    step(`Array.from(document.querySelectorAll('.stage-bar button')).find(b=>/Vista/.test(b.innerText)).click(); await W(600); return 'menu'`, 300),
+    step(`document.body.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true})); await W(300)
+Array.from(document.querySelectorAll('.seg button')).find(b=>b.innerText.trim()==='3D').click(); await W(500)
+window.dispatchEvent(new KeyboardEvent('keydown',{key:'2',code:'Digit2',bubbles:true})); await W(3000)
+let out3; const btn=(re)=>Array.from(document.querySelectorAll('button')).find(b=>re.test(b.innerText))
+Array.from(document.querySelectorAll('.stage-bar button')).find(b=>/Exportar/.test(b.innerText)).click(); await W(800); out3=btn(/PNG da vista/); if(!out3) return 'no item: '+Array.from(document.querySelectorAll('button')).slice(-8).map(b=>b.innerText).join(';'); out3.click(); await W(3000)
+return 'toast '+window.__kc.getState().toast?.text+' | errors '+JSON.stringify(window.__errs)`, 500),
+    { wait: 300, quit: true }
+  ],
   handles2d: () => [
     step(`${OPEN}\n${LAYERS}\nreturn 'layers '+L().length`, 1500),
     step(`const out=[]; const btnT=(re)=>Array.from(document.querySelectorAll('button')).find(x=>re.test(x.title)||re.test(x.innerText))
@@ -896,7 +943,7 @@ return miss.length?'missing: '+miss.join(' | '):'selectors ok'`, 500),
     step(`${OPEN}\n${LAYERS}\nreturn 'layers '+L().length`, 1500),
     step(`const out=[]; const closeF=async()=>{document.querySelectorAll('.flyout').forEach(f=>{const b=f.querySelector('.flyout-head button'); if(b) b.click()}); await W(250)}
 const rep=async(label)=>{await W(900); const f=document.querySelectorAll('.flyout'); out.push(label+' => '+f.length+' fly: '+Array.from(f).map(x=>(x.querySelector('.flyout-head')||{innerText:'?'}).innerText.slice(0,34)+' imgs '+x.querySelectorAll('img').length).join(' ; ')); await closeF()}
-const btn=(re)=>Array.from(document.querySelectorAll('button')).find(x=>re.test(x.innerText))
+let out3; const btn=(re)=>Array.from(document.querySelectorAll('button')).find(x=>re.test(x.innerText))
 for(const ti of [0,1,2,3]){document.querySelectorAll('.icon-tab')[ti].click(); await W(900)
  let i=0; for(const b of Array.from(document.querySelectorAll('.thumb-btn'))){ b.click(); await rep('tab'+ti+' thumb'+(i++)) }
  const n=document.querySelectorAll('.lrow').length

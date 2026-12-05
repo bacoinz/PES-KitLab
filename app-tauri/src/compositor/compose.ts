@@ -12,7 +12,6 @@ import { drawSeams, fabricTile, texturePaint, texturePaintShared, fabricPaint, T
 import { drawDesign } from './designs'
 import { stitchCanvas } from './stitch'
 import { collarModel } from '../three/comet'
-import { debugPaint } from './debugPaint'
 import { renderToCanvas, renderToRgba, renderToShared, hasRgba, type Pass, type MaskSrc, type ImageSource, type Clip } from './gpu'
 
 type G = OffscreenCanvasRenderingContext2D
@@ -533,6 +532,9 @@ function tintOf(lp: LogoPlacement, bg: string): { tint: 'original' | 'color' | '
   }
 }
 
+/** The spot each logo picture was placed at (the 2D select tool maps drags back through it). */
+const spotOf = new WeakMap<object, Spot>()
+
 async function logoPassesOne(out: Pass[], lp: LogoPlacement | undefined, assets: Record<string, Asset>, spots: Spot[], bg: string, clip: Clip): Promise<void> {
   if (!lp?.enabled || !lp.assetId || !assets[lp.assetId]) return
   const img = await loadAsset(assets[lp.assetId])
@@ -547,6 +549,7 @@ async function logoPassesOne(out: Pass[], lp: LogoPlacement | undefined, assets:
     const f = fitted(img, s.x + dx * c - dy * sn, s.y + dx * sn + dy * c, lp.size, s.rot + own)
     f.h *= s.ky ?? 1
     const place = { img, ...f, ...t, outlineWidth: ow, outlineColor: lp.outlineColor ?? contrastOn(bg) }
+    spotOf.set(place, s)
     out.push({ t: 'image', clip, place })
     // sleeves: the island's top and bottom edges are the underarm seam, so a logo that crosses one edge
     // continues from the other (otherwise that part lands on texels the model never shows and looks cut)
@@ -2040,9 +2043,6 @@ export async function buildPasses(design: KitDesign, assets: Record<string, Asse
     shortsSeamPasses(out, d.shortsHem, d.shortsMid)
   }
   await fabricPasses(out, d, assets)
-  // Debug tools: what the user painted by hand on the 2D view (never saved)
-  const dbg = debugPaint.canvas
-  if (dbg) out.push({ t: 'rgba', key: 'dbgpaint:' + debugPaint.version, img: dbg, clip: 'all' })
   if (opt.overlay) out.push({ t: 'rgba', key: opt.overlay.key, img: opt.overlay.img, clip: 'all' })
   return { passes: out, s2s: false }
 }
@@ -2087,6 +2087,14 @@ async function allLogoPasses(d: KitDesign, assets: Record<string, Asset>): Promi
     for (const ss of L.socksSponsors ?? []) await logoPasses(out, ss, assets, socksSpots(ss.side === 'left' || ss.side === 'right' ? ss.side : 'both'), c.socks, 'socks')
   }
   return res
+}
+
+/** Where every logo sits on the texture (one box per place it is drawn), for the 2D select tool. */
+export async function logoBoxes(d: KitDesign, assets: Record<string, Asset>): Promise<{ lp: LogoPlacement; boxes: { cx: number; cy: number; w: number; h: number; rot: number; spot: { rot: number; flipDx?: boolean; ky?: number } }[] }[]> {
+  return (await allLogoPasses(d, assets)).map(({ lp, passes }) => ({
+    lp,
+    boxes: passes.flatMap((p) => { if (p.t !== 'image') return []; const spot = spotOf.get(p.place); const { cx, cy, w, h, rot } = p.place; return spot ? [{ cx, cy, w, h, rot, spot }] : [] })
+  }))
 }
 
 /** Live render for the editor: returns the shared GL canvas (2048²), which the 3D viewer uses as its texture. */
