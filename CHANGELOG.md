@@ -58,6 +58,7 @@ All notable changes to PES KitLab. Newest first. Format based on [Keep a Changel
 - The scoreboard is drawn opaque (not in the game's see-through mode), with a sample clock (two digits of minutes by default) and dark scores.
 
 ### Fixed
+- **Layer list colour**: changing the small colour of a collar layer now changes the layer (it did nothing after its colour had been set inside the layer).
 - Referee card (**Walking onto the pitch**): the panel was not drawn and the texts did not line up with it. It now sits where the game puts it.
 - Final result: the panel design was missing. The last image of every pack file lost its name, so it was never drawn; this also affects any other screen that used such an image.
 - Card, goal, substitution and stats notices were invisible on most packs (the previous version only fitted packs that place them at the bottom of the screen). They now appear wherever each pack puts them.

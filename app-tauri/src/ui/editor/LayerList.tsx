@@ -115,7 +115,7 @@ export const LayerList = memo(function LayerList({ ctx, part, fixed, openLayer, 
                         ? { ...x, stops: (x.stops ?? []).map((st, k) => (k === i ? { ...st, c: v } : st)) }
                         : { ...x, colors: Array.from({ length: designDef(x.design).colors }, (_, k) => (k === i ? v : x.colors?.[k] ?? x.color)), color: i === 0 ? v : x.color })} />
                     ))}</span>
-                  : <span onClick={(e) => e.stopPropagation()}><Swatch value={fillMain(L.fill, L.color)} title={layerLabel(L)} onChange={(c) => setLayer(L.id, (x) => ({ ...x, color: c, fill: undefined }))} className="swatch-btn lr-sw" /></span>}
+                  : <span onClick={(e) => e.stopPropagation()}><Swatch value={L.kind === 'collar' ? L.colors?.[0] ?? L.color : fillMain(L.fill, L.color)} title={layerLabel(L)} onChange={(c) => setLayer(L.id, (x) => ({ ...x, color: c, fill: undefined, colors: x.colors && [c, ...x.colors.slice(1)] }))} className="swatch-btn lr-sw" /></span>}
             <span className="lr-ico"><Icon name={iconOf(L)} /></span>
             <span className="lr-name">{layerLabel(L)}{isGroup ? ` (${count})` : ''}</span>
             {L.maskLayer && <button className="lr-mask" title={'Máscara: ' + (L.maskLayer === '__sleeves' ? 'Mangas' : layerLabel(kit.layers.find((x) => x.id === L.maskLayer) ?? L)) + ' — clica para tirar'} onClick={(e) => { e.stopPropagation(); setLayer(L.id, (x) => ({ ...x, maskLayer: undefined, maskInvert: undefined })) }}>◐</button>}
