@@ -391,6 +391,18 @@ export const LayerEditor = memo(function LayerEditor({ ctx, L, part, setTexPick,
           </>
         )}
         {showColor && <FillRow label="Cor" value={L.fill ?? solid(L.color)} onChange={(f) => ch({ fill: f.kind === 'solid' ? undefined : f, color: fillMain(f, L.color) })} />}
+        {L.kind === 'text' && (
+          <>
+            <Toggle on={!!L.border} label="Contorno" onChange={(v) => ch({ border: v || undefined })} />
+            {L.border && (
+              <>
+                <Row label="Cor do contorno"><ColorInput value={L.borderColor ?? contrastOn(fillMain(L.fill, L.color))} onChange={(borderColor) => ch({ borderColor })} /></Row>
+                <Row label="Espessura do contorno"><Slider value={L.borderW ?? 2} min={1} max={8} onChange={(borderW) => ch({ borderW })} /></Row>
+                <Row label="Relevo"><Slider value={L.outlineRelief ?? 0} min={0} max={100} onChange={(outlineRelief) => ch({ outlineRelief: outlineRelief || undefined })} /></Row>
+              </>
+            )}
+          </>
+        )}
 
         {!noTransform && (
           <Sub id="pos" title="Posição e tamanho" open>
@@ -445,18 +457,6 @@ export const LayerEditor = memo(function LayerEditor({ ctx, L, part, setTexPick,
         <Row label="Modo de mistura"><BlendSelect value={(L.blend ?? 'source-over') as string} onChange={(b) => ch({ blend: b as GlobalCompositeOperation })} /></Row>
         <Row label="Opacidade"><Slider value={Math.round(L.opacity * 100)} min={0} max={100} onChange={(o) => ch({ opacity: o / 100 })} /></Row>
         <Row label="Desfoque"><Slider value={L.blur ?? 0} min={0} max={100} onChange={(blur) => ch({ blur: blur || undefined })} /></Row>
-        {L.kind === 'text' && (
-          <>
-            <Toggle on={!!L.border} label="Contorno" onChange={(v) => ch({ border: v || undefined })} />
-            {L.border && (
-              <>
-                <Row label="Cor do contorno"><ColorInput value={L.borderColor ?? contrastOn(fillMain(L.fill, L.color))} onChange={(borderColor) => ch({ borderColor })} /></Row>
-                <Row label="Espessura do contorno"><Slider value={L.borderW ?? 2} min={1} max={8} onChange={(borderW) => ch({ borderW })} /></Row>
-                <Row label="Relevo"><Slider value={L.outlineRelief ?? 0} min={0} max={100} onChange={(outlineRelief) => ch({ outlineRelief: outlineRelief || undefined })} /></Row>
-              </>
-            )}
-          </>
-        )}
         {stitchRow}
         {embroRow}
         {fabricRow}

@@ -4,11 +4,13 @@ All notable changes to PES KitLab. Newest first. Format based on [Keep a Changel
 
 ## [Unreleased]
 ### Changed
+- Text layers: **Outline** (with its colour, width and relief) sits right under **Colour** instead of inside the closed **Finish** group.
 - The competition badge list of **Logos** is sorted A to Z.
 - **Competitions** changes (logos, sleeve badges, balls, stadiums, scoreboards, team data and imported packs) are now saved in the app only. They are written into the game with **Import to game** in the **Competitions** tab, or in the **Teams** bar with **Include competitions** ticked.
 - The competition badge preview is on the right sleeve by default, with each kit's positions for short and long sleeves, even with the sample name and numbers hidden.
 
 ### Fixed
+- The arrow of an open subgroup in the layer settings (**Position and size**, **Mirrors**, **Finish**…) points down again.
 - The editor no longer gets very slow when a layer slider is moved with a pattern, graphic, collar or number set grid open beside it: the grid read its files again on every step (about a thousand file reads in a two second drag).
 - Stitching (sleeve seams, layers, cuffs, hems) no longer draws a dark line beside it, very visible at the largest scale: the shadow now only appears with **Relief** 1 or more.
 - The app recovers when the graphics card resets (it stayed frozen until restarted): the preview is redrawn and a notice is shown. Saving no longer waits forever for the thumbnails when the graphics card is in trouble.

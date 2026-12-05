@@ -772,7 +772,7 @@ nav[data-ind]::after { content: ''; position: absolute; left: 0; bottom: 0; heig
 .sub-head { display: flex; align-items: center; gap: 6px; width: 100%; background: none; border: 0; color: var(--muted); font-size: 11px; font-weight: 600; padding: 7px 0 6px; cursor: pointer; text-align: left; }
 .sub-head:hover { color: var(--text); }
 .sub-head svg { transition: transform 200ms var(--ease-out); }
-.sub.open > .sub-head svg { transform: rotate(90deg); }
+.sub.open > .sub-bar > .sub-head svg { transform: rotate(90deg); }
 .sub-body { display: flex; flex-direction: column; gap: 6px; padding-bottom: 6px; animation: kc-reveal 180ms var(--ease-out); }
 .btn.primary.active { background: var(--accent2); border-color: var(--accent); }
 .lr-tools .pop-wrap > .btn { padding: 2px 4px; }
