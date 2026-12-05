@@ -6,39 +6,89 @@
  */
 import { create } from 'zustand'
 import { useApp } from '../state'
-import { REGIONS, TORSO, rect, type Pt } from '../compositor/uv'
+import { REGIONS, S, TORSO, rect, type Pt } from '../compositor/uv'
 import { askPrompt } from './dialogs'
 import { uid } from '../model/design'
 import type { Guide, GuidePart } from '@shared/ipc'
 
 export type { Guide, GuidePart }
-export const GUIDE_PARTS: [GuidePart, string][] = [['shirt', 'Camisola'], ['shorts', 'Calções'], ['socks', 'Meias'], ['collar', 'Gola'], ['armband', 'Capitão']]
+export const GUIDE_PARTS: [GuidePart, string][] = [['shirt', 'Camisola'], ['sleeves', 'Mangas'], ['shorts', 'Calções'], ['socks', 'Meias'], ['collar', 'Gola'], ['armband', 'Capitão']]
+const SHORT = REGIONS.sleeves, LONG = REGIONS.longSleeves
 const PART_POLYS: Record<GuidePart, Pt[][]> = {
   // the torso stops where the collar strip starts
-  shirt: [rect(TORSO.x0, 0, TORSO.x1, 1866), ...REGIONS.sleeves, ...REGIONS.longSleeves],
+  shirt: [rect(TORSO.x0, 0, TORSO.x1, 1866)], sleeves: [...SHORT, ...LONG],
   shorts: REGIONS.shorts, socks: REGIONS.socks, collar: REGIONS.collar, armband: REGIONS.armband
 }
+// the same place on the arm of the short and of the long sleeve (left islands; measured, see drawSleeveBadges in decorate.ts)
+const toLong = (x: number): number => 691 - 0.93 * (762 - x)
+const toShort = (x: number): number => 762 - (691 - x) / 0.93
+const LONG_UP = 560
 
-/** The stretches of a guide (along its own axis, texture px) that lie on its parts. */
-export function guideSegments(g: Guide): [number, number][] {
-  if (!g.parts) return [[0, 2048]]
-  const across = g.axis === 'h' ? 1 : 0, along = 1 - across
-  const found: [number, number][] = []
-  for (const poly of g.parts.flatMap((p) => PART_POLYS[p] ?? [])) {
+type Segs = [number, number][]
+export interface GuideLine { pos: number; segs: Segs }
+
+/** The stretches of a line (along its own axis, texture px) that lie on these polygons. */
+function segmentsOn(axis: Guide['axis'], pos: number, polys: Pt[][]): Segs {
+  const across = axis === 'h' ? 1 : 0, along = 1 - across
+  const found: Segs = []
+  for (const poly of polys) {
     const cuts: number[] = []
     poly.forEach((a, i) => {
       const b = poly[(i + 1) % poly.length]
-      if ((a[across] <= g.pos) !== (b[across] <= g.pos)) cuts.push(a[along] + ((g.pos - a[across]) / (b[across] - a[across])) * (b[along] - a[along]))
+      if ((a[across] <= pos) !== (b[across] <= pos)) cuts.push(a[along] + ((pos - a[across]) / (b[across] - a[across])) * (b[along] - a[along]))
     })
     cuts.sort((x, y) => x - y)
     for (let i = 0; i + 1 < cuts.length; i += 2) found.push([cuts[i], cuts[i + 1]])
   }
-  const out: [number, number][] = []
+  const out: Segs = []
   for (const [a, b] of found.sort((x, y) => x[0] - y[0])) {
     const last = out[out.length - 1]
     if (last && a <= last[1] + 1) last[1] = Math.max(last[1], b); else out.push([a, b])
   }
   return out
+}
+
+/**
+ * Where a guide is drawn: itself first, then its copies — the other sock / shorts leg / sleeve (mirrored) and the same
+ * place on the other sleeve length. A vertical line left of x 420 (mirrored: right of 1628) is read as a long sleeve one.
+ */
+export function guideLines(g: Guide): GuideLine[] {
+  const has = (p: GuidePart): boolean => !g.parts || g.parts.includes(p)
+  const copies: GuideLine[] = []
+  const copy = (pos: number, polys: Pt[][]): void => {
+    if (Math.abs(pos - g.pos) < 0.5 || copies.some((c) => Math.abs(c.pos - pos) < 0.5 && c.segs.length === 0)) return
+    const segs = segmentsOn(g.axis, pos, polys)
+    if (segs.length) copies.push({ pos, segs })
+  }
+  const own = (g.parts ?? []).filter((p) => p !== 'sleeves').flatMap((p) => PART_POLYS[p] ?? [])
+  let main: Segs = [[0, S]]
+  if (g.axis === 'h') {
+    // socks, shorts and both sleeves of a length share their y, so only the other sleeve length needs a copy
+    if (has('sleeves')) {
+      if (g.pos >= 684 && g.pos <= 1218) copy(g.pos - LONG_UP, LONG)
+      if (g.pos >= 128 && g.pos <= 656) copy(g.pos + LONG_UP, SHORT)
+    }
+    if (g.parts) main = segmentsOn('h', g.pos, has('sleeves') ? [...own, ...PART_POLYS.sleeves] : own)
+  } else {
+    const u = g.pos < S / 2 ? g.pos : S - g.pos, short = u >= 420
+    if (has('shorts')) copy(S - g.pos, REGIONS.shorts)
+    if (has('socks')) copy(S - g.pos, REGIONS.socks)
+    if (has('sleeves')) {
+      copy(S - g.pos, short ? SHORT : LONG)
+      const other = short ? toLong(u) : toShort(u)
+      copy(other, short ? LONG : SHORT)
+      copy(S - other, short ? LONG : SHORT)
+    }
+    if (g.parts) main = segmentsOn('v', g.pos, has('sleeves') ? [...own, ...(short ? SHORT : LONG)] : own)
+    // a line on every texture leaves out the long sleeves when its place there is the copy's
+    else if (short) {
+      let from = 0
+      main = []
+      for (const [a, b] of segmentsOn('v', g.pos, LONG)) { main.push([from, a]); from = b }
+      main.push([from, S])
+    }
+  }
+  return [{ pos: g.pos, segs: main }, ...copies]
 }
 export const GUIDE_COLOR = '#00e5ff'
 export const SNAP_ANGLE = 45
@@ -102,22 +152,23 @@ export function paintGuidesOnTexture(g: OffscreenCanvasRenderingContext2D, list:
   g.font = 'bold 22px Arial'; g.textBaseline = 'middle'; g.textAlign = 'center'
   for (const l of list) {
     const h = l.axis === 'h', text = guideTag(l), w = g.measureText(text).width + 12
-    const segs = guideSegments(l)
-    for (const [a, b] of segs) { g.beginPath(); if (h) { g.moveTo(a, l.pos); g.lineTo(b, l.pos) } else { g.moveTo(l.pos, a); g.lineTo(l.pos, b) } g.stroke() }
-    const spots = l.parts ? segs.map(([a, b]) => (a + b) / 2) : h ? [180, 780, 1860] : [400, 1060, 1500]
-    for (const at of spots) {
-      const x = h ? at : l.pos + w / 2 + 3, y = h ? l.pos - 16 : at
-      g.save()
-      g.translate(x, y)
-      // the back of the shirt is stored upside down above the shoulder seam
-      if (y < 960 && x > 704 && x < 1344) g.rotate(Math.PI)
-      g.fillStyle = color; g.fillRect(-w / 2, -13, w, 26)
-      g.fillStyle = '#000'; g.fillText(text, 0, 1)
-      g.restore()
+    for (const [i, { pos, segs }] of guideLines(l).entries()) {
+      for (const [a, b] of segs) { g.beginPath(); if (h) { g.moveTo(a, pos); g.lineTo(b, pos) } else { g.moveTo(pos, a); g.lineTo(pos, b) } g.stroke() }
+      const spots = l.parts || i ? segs.map(([a, b]) => (a + b) / 2) : h ? [180, 780, 1860] : [400, 1060, 1500]
+      for (const at of spots) {
+        const x = h ? at : pos + w / 2 + 3, y = h ? pos - 16 : at
+        g.save()
+        g.translate(x, y)
+        // the back of the shirt is stored upside down above the shoulder seam
+        if (y < 960 && x > 704 && x < 1344) g.rotate(Math.PI)
+        g.fillStyle = color; g.fillRect(-w / 2, -13, w, 26)
+        g.fillStyle = '#000'; g.fillText(text, 0, 1)
+        g.restore()
+      }
     }
   }
   g.restore()
 }
 
 // hook for the automated UI scenarios
-;(window as unknown as { __kcGuides: object }).__kcGuides = { useGuides, guideSegments }
+;(window as unknown as { __kcGuides: object }).__kcGuides = { useGuides, guideLines }

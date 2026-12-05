@@ -20,7 +20,7 @@ export type PresetType = 'home' | 'away' | 'third' | 'fourth' | 'gk'
 export interface UpdateInfo { version: string; url: string; notes: string; size: number }
 
 /** A guide line of the 2D texture view: horizontal or vertical, at `pos` texture px, with a small tag. */
-export type GuidePart = 'shirt' | 'shorts' | 'socks' | 'collar' | 'armband'
+export type GuidePart = 'shirt' | 'sleeves' | 'shorts' | 'socks' | 'collar' | 'armband'
 export interface Guide { id: string; axis: 'h' | 'v'; pos: number; label: string; /** the textures it shows on (none = everywhere) */ parts?: GuidePart[] }
 
 export interface Settings {

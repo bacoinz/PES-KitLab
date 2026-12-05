@@ -11,7 +11,7 @@ import type { RefOverlay } from './reference'
 import { createPortal } from 'react-dom'
 import { useApp } from '../state'
 import { Icon } from './icons'
-import { GUIDE_COLOR, guideSegments, guideTag, newGuide, useGuides } from './guides'
+import { GUIDE_COLOR, guideLines, guideTag, newGuide, useGuides } from './guides'
 import { GuidePopup } from './GuidePopup'
 
 export type Tool2D = 'hand' | 'select' | 'clean' | 'picker'
@@ -124,14 +124,15 @@ export function TexView({ tex, version, bg, showBg, islands, outline, tool, setT
     g.font = '11px Arial'; g.textBaseline = 'middle'
     const R = ruler ? RULER : 0
     if (showGuides) for (const l of guides) {
-      const h = l.axis === 'h', at = Math.round((h ? oy : ox) + l.pos * scale) + 0.5
+      const h = l.axis === 'h', o = h ? ox : oy, lines = guideLines(l)
+      const place = (pos: number): number => Math.round((h ? oy : ox) + pos * scale) + 0.5
+      const at = place(l.pos), segs = lines[0].segs
       g.strokeStyle = guideColor; g.lineWidth = 1
-      const line = (a: number, b: number): void => { g.beginPath(); if (h) { g.moveTo(a, at); g.lineTo(b, at) } else { g.moveTo(at, a); g.lineTo(at, b) } g.stroke() }
+      const line = (p: number, a: number, b: number): void => { g.beginPath(); if (h) { g.moveTo(a, p); g.lineTo(b, p) } else { g.moveTo(p, a); g.lineTo(p, b) } g.stroke() }
       // a guide of some parts only: solid over them; faint and dashed when it crosses none (so it can still be found)
-      const segs = guideSegments(l), o = h ? ox : oy
-      if (!l.parts) line(0, h ? size.w : size.h)
-      else if (segs.length) for (const [a, b] of segs) line(o + a * scale, o + b * scale)
-      else { g.save(); g.globalAlpha = 0.35; g.setLineDash([4, 6]); line(0, h ? size.w : size.h); g.restore() }
+      if (!l.parts && segs.length === 1) line(at, 0, h ? size.w : size.h)
+      else if (lines.every((x) => !x.segs.length)) { g.save(); g.globalAlpha = 0.35; g.setLineDash([4, 6]); line(at, 0, h ? size.w : size.h); g.restore() }
+      for (const [i, x] of lines.entries()) if (l.parts || i || segs.length > 1) for (const [a, b] of x.segs) line(place(x.pos), o + a * scale, o + b * scale)
       const text = guideTag(l), w = g.measureText(text).width + 8
       const start = l.parts && segs.length ? Math.max(R + 6, o + segs[0][0] * scale + 3) : R + (h ? 6 : 4)
       const x = h ? start : at + 3, y = h ? at - 15 : start
@@ -161,9 +162,12 @@ export function TexView({ tex, version, bg, showBg, islands, outline, tool, setT
     if (!showGuides) return undefined
     const p = local(e)
     return guides.find((l) => {
-      const h = l.axis === 'h', t = ((h ? p.x - ox : p.y - oy)) / scale, segs = guideSegments(l)
-      // a guide of some parts is only caught where it is drawn (anywhere along it near the ruler, where its tag may be)
-      return Math.abs(h ? p.y - (oy + l.pos * scale) : p.x - (ox + l.pos * scale)) <= 5 && (!segs.length || segs.some(([a, b]) => t >= a - 60 / scale && t <= b))
+      const h = l.axis === 'h', t = ((h ? p.x - ox : p.y - oy)) / scale, lines = guideLines(l)
+      // caught on the line itself or its mirror image (dragging that one is the same guide)
+      return lines.some((x, i) => (i === 0 || (!h && Math.abs(x.pos - (2048 - l.pos)) < 1)) &&
+        Math.abs(h ? p.y - (oy + x.pos * scale) : p.x - (ox + x.pos * scale)) <= 5 &&
+        // a guide of some parts is only caught where it is drawn (anywhere along it near the ruler, where its tag may be)
+        (!x.segs.length || x.segs.some(([a, b]) => t >= a - 60 / scale && t <= b)))
     })?.id
   }
   const startGuide = (e: React.PointerEvent): boolean => {
@@ -278,7 +282,7 @@ export function TexView({ tex, version, bg, showBg, islands, outline, tool, setT
           drag.current = null
           if (d && !d.pan && (tool === 'select' || tool === 'clean')) onSelect?.({ type: 'up', ...toTex(e), shift: e.shiftKey, tol: 10 / scale })
         }} />
-      {menu && <GuidePopup id={menu.id} x={Math.min(menu.x, size.w - 200)} y={Math.min(menu.y, size.h - 210)} onClose={() => setMenu(null)} />}
+      {menu && <GuidePopup id={menu.id} x={Math.min(menu.x, size.w - 200)} y={Math.min(menu.y, size.h - 235)} onClose={() => setMenu(null)} />}
       {slot && createPortal(
         <div className="tex-tools">
           {([['hand', 'hand', 'Mão / navegar (M) — roda = zoom, arrastar = mover'], ['select', 'move', 'Selecionar / transformar (V): mexe no que a aba aberta edita; Shift prende o ângulo'], ['picker', 'picker', 'Conta-gotas (I): copia a cor para o último campo de cor usado']] as const).map(([t, icon, title]) => <button key={t} data-tool={t} className={tool === t ? 'active' : ''} title={title} aria-label={title} onClick={() => setTool(t)}><Icon name={icon} /></button>)}
