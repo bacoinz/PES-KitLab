@@ -53,6 +53,7 @@ export interface OverlayLayer {
   blend?: GlobalCompositeOperation
   // 0.2
   stripeW?: number; gap?: number; offset?: number // stripes / hoops: own width and spacing per stripe (px), shift
+  gapY?: number // custom pattern (tile): vertical spacing; `gap` is the horizontal one (and both while this is unset)
   warp?: { kind: 'none' | 'arc' | 'flag' | 'wave'; amount: number }
   fit?: 'free' | 'part' | 'tile' | 'uv' // 'uv' = a full texture in the kit layout (graphics library); image layers: 'part' stretches the image over the whole part, 'tile' repeats it (custom pattern)
   maskLayer?: string // show only where another layer is (clipping mask)…
@@ -393,7 +394,7 @@ export interface KitDesign {
   fabricShorts?: boolean // the kit's main fabric on the shorts too (default yes)
   shortsHem?: StitchSpec | null
   shortsMid?: StitchSpec | null
-  v?: 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14
+  v?: 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15
 }
 
 export interface Asset { id: string; name: string; dataUrl: string; w?: number; h?: number }
@@ -515,8 +516,13 @@ export function defaultFabrics(): FabricLayer[] {
 export function migrateKit(k: KitDesign): KitDesign {
   let d = (k.v ?? 0) >= 3 ? k : migrateV3(k)
   // each step runs only on kits older than it: running an old one twice moves logos and swaps the shorts number leg
-  for (const [i, step] of [toV4, toV5, toV6, toV7, toV8, toV9, toV10, toV11, toV12, toV13, toV14].entries()) if (d.v! < i + 4) d = step(d)
+  for (const [i, step] of [toV4, toV5, toV6, toV7, toV8, toV9, toV10, toV11, toV12, toV13, toV14, toV15].entries()) if (d.v! < i + 4) d = step(d)
   return d
+}
+
+/** v15 (0.6.117): custom patterns can space vertically on its own (`gapY`); nothing to convert, old kits only get the new number. */
+function toV15(k: KitDesign): KitDesign {
+  return { ...k, v: 15 }
 }
 
 /** v14 (0.6.48): a selection to erase can be a lasso outline (`pts`); nothing to convert, old kits only get the new number. */
@@ -750,7 +756,7 @@ export function copyNumbers(to: NumbersSpec, from: NumbersSpec, withColors: bool
 // ---------------------------------------------------------------- assets used by a kit (templates, .kitlab files)
 const ASSET_KEYS = ['assetId', 'imageAssetId', 'backAsset', 'legAsset', 'nameAsset', 'asset']
 /** The newest kit format (`KitDesign.v`); a file with a higher number was made by a newer app. */
-export const KIT_VERSION = 14
+export const KIT_VERSION = 15
 
 /** Every asset id the kit uses: image layers, logos, base texture, imported number sets, the armband image and fabric layers (`asset:<id>`). */
 export function kitAssetIds(kit: KitDesign): Set<string> {

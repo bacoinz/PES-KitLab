@@ -250,7 +250,7 @@ async function preloadMaskImages(layers: OverlayLayer[], assets: Record<string, 
   }
 }
 const tileCells = new Map<string, OffscreenCanvas>()
-/** One repeat of a custom pattern: the motif fitted in a `size` box plus `gap` px of spacing. */
+/** One repeat of a custom pattern: the motif fitted in a `size` box plus `gap` / `gapY` px of horizontal / vertical spacing. */
 function tileCell(L: OverlayLayer): OffscreenCanvas | null {
   const img = L.assetId ? tileImgs.get(L.assetId) : undefined
   if (!img) return null
@@ -258,8 +258,8 @@ function tileCell(L: OverlayLayer): OffscreenCanvas | null {
   // up from a small copy; the pattern is then scaled back by `tileScale` (cellK)
   const z = ((L.zoom ?? 100) / 100) * Math.max(L.sx ?? 1, L.sy ?? 1)
   const k = Math.max(1, Math.min(6, z))
-  const size = Math.max(8, (L.size ?? 160) * k), gap = Math.max(0, (L.gap ?? 0) * k)
-  const key = [L.assetId, Math.round(size), Math.round(gap)].join(':')
+  const size = Math.max(8, (L.size ?? 160) * k), gap = Math.max(0, (L.gap ?? 0) * k), gapY = Math.max(0, (L.gapY ?? L.gap ?? 0) * k)
+  const key = [L.assetId, Math.round(size), Math.round(gap), Math.round(gapY)].join(':')
   let c = tileCells.get(key)
   if (!c) {
     const iw = imgW(img), ih = imgH(img), r = Math.min(size / Math.max(1, iw), size / Math.max(1, ih))
@@ -271,10 +271,10 @@ function tileCell(L: OverlayLayer): OffscreenCanvas | null {
       tg.imageSmoothingQuality = 'high'; tg.drawImage(src, 0, 0, nw, nh)
       src = t; sw = nw; sh = nh
     }
-    c = new OffscreenCanvas(w + Math.round(gap), h + Math.round(gap))
+    c = new OffscreenCanvas(w + Math.round(gap), h + Math.round(gapY))
     const cg = c.getContext('2d')!
     cg.imageSmoothingQuality = 'high'
-    cg.drawImage(src, gap / 2, gap / 2, w, h)
+    cg.drawImage(src, gap / 2, gapY / 2, w, h)
     if (tileCells.size > 40) tileCells.clear()
     tileCells.set(key, c)
   }

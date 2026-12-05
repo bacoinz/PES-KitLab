@@ -478,6 +478,8 @@ export const DICT: Record<string, [string, string]> = {
   'Altura': ['Height', 'Altura'],
   'Escala': ['Scale', 'Escala'],
   'Espaçamento': ['Spacing', 'Espaciado'],
+  'Espaçamento horizontal': ['Horizontal spacing', 'Espaciado horizontal'],
+  'Espaçamento vertical': ['Vertical spacing', 'Espaciado vertical'],
   'Quantidade': ['Amount', 'Cantidad'],
   'Espessura': ['Thickness', 'Grosor'],
   'Espessura contorno': ['Outline thickness', 'Grosor del contorno'],

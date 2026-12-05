@@ -382,7 +382,10 @@ export const LayerEditor = memo(function LayerEditor({ ctx, L, part, setTexPick,
             )}
             <Row label="Modo"><Select value={L.fit ?? 'free'} options={[['free', 'Imagem solta'], ['part', 'Ocupar a peça inteira'], ['tile', 'Padrão (repetir em mosaico)'], ['uv', 'Textura completa (só a parte desta aba)']]}
               onChange={(fit) => ch(fit === 'tile' ? { fit: 'tile', size: 160, gap: L.gap ?? 0, dx: 0, dy: 0 } : { fit: fit as 'free' | 'part' })} /></Row>
-            {L.fit === 'tile' && <Row label="Espaçamento"><Slider value={L.gap ?? 0} min={0} max={600} onChange={(gap) => ch({ gap })} /></Row>}
+            {L.fit === 'tile' && <>
+              <Row label="Espaçamento horizontal"><Slider value={L.gap ?? 0} min={0} max={600} onChange={(gap) => ch({ gap, gapY: L.gapY ?? L.gap ?? 0 })} /></Row>
+              <Row label="Espaçamento vertical"><Slider value={L.gapY ?? L.gap ?? 0} min={0} max={600} onChange={(gapY) => ch({ gapY })} /></Row>
+            </>}
             <Row label="Cores"><Select value={L.tileTint ?? 'original'} options={[['original', 'Originais da imagem'], ['color', L.fit === 'tile' ? 'Uma cor (ou gradiente)' : 'Uma cor']]} onChange={(v) => ch({ tileTint: v as 'original' | 'color' })} /></Row>
             {L.fit !== 'tile' && L.tileTint === 'color' && <Row label="Cor"><ColorInput value={fillMain(L.fill, L.color)} onChange={(color) => ch({ color, fill: undefined })} /></Row>}
           </>
