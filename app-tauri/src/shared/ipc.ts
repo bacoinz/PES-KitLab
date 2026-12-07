@@ -90,6 +90,8 @@ export interface KcApi {
   readModel(name: string): Promise<MeshDto[]>
   listCollars(): Promise<number[]>
   listNumberSets(): Promise<NumberSet[]>
+  /** teams whose number textures are identical, as one list of team ids per group */
+  listNumberGroups(): Promise<number[][]>
 
   listFonts(): Promise<string[]>
   userFontFiles(): Promise<[string, boolean, string][]>

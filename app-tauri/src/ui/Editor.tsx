@@ -122,7 +122,7 @@ function EditorBody(): JSX.Element {
       </aside>
 
       <SidePanel ctx={tctx} texPick={pk.texPick} setTexPick={pk.setTexPick} userTpl={pk.userTpl} setUserTpl={pk.setUserTpl} tplImgs={pk.tplImgs} texLib={pk.texLib} setOpenLayer={setOpenLayer} loadUserTpls={pk.loadUserTpls} pv3={sPv3} pvKit={pvKit} PV={PV} PVB={PVB} />
-      <FlyoutPanel ctx={tctx} fly={pk.fly} collars={pk.collars} collarShape={pk.collarShape} setCollarShape={pk.setCollarShape} smallTex={render.smallTex} collarKey={collarKey} numberSets={pk.numberSets} nsQ={pk.nsQ} setNsQ={pk.setNsQ} favOnly={pk.favOnly} setFavOnly={pk.setFavOnly} favs={pk.favs} toggleFav={pk.toggleFav} applyNumberSet={applyNumberSet} pvKit={pvKit} PV={PV} PVB={PVB} />
+      <FlyoutPanel ctx={tctx} fly={pk.fly} collars={pk.collars} collarShape={pk.collarShape} setCollarShape={pk.setCollarShape} smallTex={render.smallTex} collarKey={collarKey} numberSets={pk.numberSets} numberGroups={pk.numberGroups} nsQ={pk.nsQ} setNsQ={pk.setNsQ} nsCat={pk.nsCat} setNsCat={pk.setNsCat} favOnly={pk.favOnly} setFavOnly={pk.setFavOnly} favs={pk.favs} toggleFav={pk.toggleFav} applyNumberSet={applyNumberSet} pvKit={pvKit} PV={PV} PVB={PVB} />
 
       <section className="stage">
         <StageBar stage={stage} prefs={prefs} project={project} kit={kit} ab={ab} setAb={setAb} busy={busy} dirty={dirty} doSave={doSave} exportKitlabNow={exportKitlabNow} />

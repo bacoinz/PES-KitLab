@@ -14,10 +14,10 @@ import type { NumberSet } from '@shared/ipc'
 import type { KitDesign } from '../../model/design'
 import { useApp } from '../../state'
 
-export const FlyoutPanel = memo(function FlyoutPanel({ ctx, fly, collars, collarShape, setCollarShape, smallTex, collarKey, numberSets, nsQ, setNsQ, favOnly, setFavOnly, favs, toggleFav, applyNumberSet, pvKit, PV, PVB }: {
+export const FlyoutPanel = memo(function FlyoutPanel({ ctx, fly, collars, collarShape, setCollarShape, smallTex, collarKey, numberSets, numberGroups, nsQ, setNsQ, nsCat, setNsCat, favOnly, setFavOnly, favs, toggleFav, applyNumberSet, pvKit, PV, PVB }: {
   ctx: TabCtx; fly: Fly | null; collars: number[]; collarShape: string; setCollarShape: (s: string) => void
-  smallTex: OffscreenCanvas | null; collarKey: string; numberSets: NumberSet[]
-  nsQ: string; setNsQ: (s: string) => void; favOnly: boolean; setFavOnly: (v: boolean) => void; favs: string[]; toggleFav: (id: string) => void
+  smallTex: OffscreenCanvas | null; collarKey: string; numberSets: NumberSet[]; numberGroups: number[][]
+  nsQ: string; setNsQ: (s: string) => void; nsCat: string; setNsCat: (s: string) => void; favOnly: boolean; setFavOnly: (v: boolean) => void; favs: string[]; toggleFav: (id: string) => void
   applyNumberSet: (id: string, target: 'both' | 'numbers' | 'name' | 'chest' | 'leg') => void
   pvKit: KitDesign; PV: string[]; PVB: string
 }): JSX.Element | null {
@@ -26,6 +26,7 @@ export const FlyoutPanel = memo(function FlyoutPanel({ ctx, fly, collars, collar
   const F = kit.fills ?? {}
   let flyTitle = ''
   let flyExtra: JSX.Element | undefined
+  let flyChips: JSX.Element | undefined
   let items: PreviewItem[] = []
   let value: string | undefined
   let pick: (id: string) => void = () => undefined
@@ -82,30 +83,48 @@ export const FlyoutPanel = memo(function FlyoutPanel({ ctx, fly, collars, collar
     pick = (id) => up((k) => ({ ...k, fabrics: (k.fabrics ?? []).map((f) => (f.id === fid ? { ...f, source: id, blend: id === 'seams' ? 'multiply' : f.blend === 'multiply' ? 'soft-light' : f.blend } : f)) }))
   } else if (fly?.kind === 'numberSet') {
     const target = fly.target
-    const withKits = teams.filter((t) => t.slots.some((sl) => sl.slot === 'p1'))
-    flyTitle = { both: 'Números e letras', numbers: 'Números', name: 'Letras do nome', chest: 'Número do peito', leg: 'Número dos calções' }[target] + ` — de qualquer equipa do jogo (${numberSets.length + withKits.length})`
+    const byId = new Map(teams.map((t) => [t.id, t]))
+    // one entry per group of teams with identical numbers (the league sets are shared by many); a country chip lists the groups it has a team in
+    const groups = numberGroups.map((g) => g.map((id) => byId.get(id)).filter((t): t is NonNullable<typeof t> => !!t)).filter((g) => g.length)
+    const KITSERVER = 'Pastas do kit-server'
+    flyTitle = { both: 'Números e letras', numbers: 'Números', name: 'Letras do nome', chest: 'Número do peito', leg: 'Número dos calções' }[target] + ` — de qualquer equipa do jogo (${numberSets.length + groups.length})`
+    const countries = [...new Set(groups.flatMap((g) => g.map((t) => t.country)))].sort((a, b) => a.localeCompare(b, 'pt'))
+    const cats = numberSets.length ? [...countries, KITSERVER] : countries
+    const keys = new Map<string, string>()
     items = [
-      ...numberSets.map((s) => ({
+      ...(nsCat && nsCat !== KITSERVER ? [] : numberSets.map((s) => ({
         id: s.id, label: s.label, load: () => cachedPreview('numset-load:' + s.id, async () => {
           const b = s.back ? await window.kc.decodeImageFile(s.back) : null
           const n = s.name ? await window.kc.decodeImageFile(s.name) : null
           return numberSetPreview(s.id, b ? rgbaToCanvas(b) : null, n ? rgbaToCanvas(n) : null, findBoxes('back', b), findBoxes('name', n))
         })
-      })),
-      ...withKits.map((t) => ({
-        id: 'team:' + t.id, label: t.name, load: () => cachedPreview('numset-load:team:' + t.id, async () => {
-          const b = await window.kc.readKitTexture(t.id, 'p1', 'back', 0).catch(() => null)
-          const n = await window.kc.readKitTexture(t.id, 'p1', 'name', 0).catch(() => null)
-          return numberSetPreview('team:' + t.id, b ? rgbaToCanvas(b) : null, n ? rgbaToCanvas(n) : null, findBoxes('back', b), findBoxes('name', n))
-        })
+      }))),
+      ...(nsCat === KITSERVER ? [] : groups.flatMap((g) => {
+        const shown = nsCat ? g.filter((t) => t.country === nsCat) : g
+        if (!shown.length) return []
+        const id = 'team:' + g[0].id
+        keys.set(id, g.map((t) => t.name).join(' ').toLowerCase())
+        return [{
+          id, label: shown[0].name + (g.length > 1 ? ` +${g.length - 1}` : ''), load: () => cachedPreview('numset-load:' + id, async () => {
+            const b = await window.kc.readKitTexture(g[0].id, 'p1', 'back', 0).catch(() => null)
+            const n = await window.kc.readKitTexture(g[0].id, 'p1', 'name', 0).catch(() => null)
+            return numberSetPreview(id, b ? rgbaToCanvas(b) : null, n ? rgbaToCanvas(n) : null, findBoxes('back', b), findBoxes('name', n))
+          })
+        }]
       }))
     ]
     // search + favourites (★, kept in KitCreatorData/settings.json)
     const q = nsQ.trim().toLowerCase()
     items = items
-      .filter((it) => (!q || it.label.toLowerCase().includes(q) || it.id.toLowerCase().includes(q)) && (!favOnly || favs.includes(it.id)))
+      .filter((it) => (!q || it.label.toLowerCase().includes(q) || it.id.toLowerCase().includes(q) || (keys.get(it.id) ?? '').includes(q)) && (!favOnly || favs.includes(it.id)))
       .map((it) => ({ ...it, starred: favs.includes(it.id), onStar: () => toggleFav(it.id) }))
       .sort((a, b) => Number(b.starred) - Number(a.starred))
+    flyChips = (
+      <div className="tp-chips">
+        <button className={!nsCat ? 'on' : ''} onClick={() => setNsCat('')}>Todos</button>
+        {cats.map((c) => <button key={c} className={nsCat === c ? 'on' : ''} onClick={() => setNsCat(c)}>{c}</button>)}
+      </div>
+    )
     flyExtra = (
       <>
         <input className="fly-search" placeholder="Pesquisar…" value={nsQ} onChange={(e) => setNsQ(e.target.value)} />
@@ -117,8 +136,9 @@ export const FlyoutPanel = memo(function FlyoutPanel({ ctx, fly, collars, collar
   if (!fly) return null
   return (
     <Flyout title={flyTitle} onClose={() => setFly(null)} extra={flyExtra}>
+      {flyChips}
       <PreviewGrid items={items} value={value} onPick={pick} />
-      {fly.kind === 'numberSet' && !numberSets.length && <div className="muted pad">Não encontrei conjuntos de números nas pastas do kit-server.</div>}
+      {fly.kind === 'numberSet' && !items.length && <div className="muted pad">Nada encontrado.</div>}
     </Flyout>
   )
 })

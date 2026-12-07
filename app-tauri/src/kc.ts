@@ -77,6 +77,7 @@ export const kc: KcApi & { launchGame(): Promise<string> } = {
   },
   listCollars: () => call('list_collars'),
   listNumberSets: () => call('list_number_sets'),
+  listNumberGroups: () => call('list_number_groups'),
 
   listFonts: () => call<string[]>('list_fonts'),
   userFontFiles: () => call<[string, boolean, string][]>('user_font_files'),

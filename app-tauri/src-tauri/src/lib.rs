@@ -15,7 +15,7 @@ use game::teams::{emblem_path, kit_tex_name, load_teams, TeamInfo, KIT_TEX_DIR};
 use regex::Regex;
 use serde::Serialize;
 use serde_json::{json, Value};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, RwLock};
@@ -323,9 +323,35 @@ fn read_kit_file(st: &AppState, team_id: u32, slot: &str, part: &str) -> R<Optio
             if let Some(f) = f { if let Ok(b) = fs::read(f) { return Ok(Some(b)); } }
         }
     }
-    let suffix = if part == "kit" { String::new() } else { format!("_{part}") };
+    let kit = kit_tex_name(team_id, slot);
     let g = gi.read().unwrap();
-    Ok(g.read(&format!("{KIT_TEX_DIR}{}{suffix}.ftex", kit_tex_name(team_id, slot))))
+    if part == "kit" { return Ok(g.read(&format!("{KIT_TEX_DIR}{kit}.ftex"))); }
+    // the record's own file first (shared league sets), then the plain `<kit>_<part>`
+    Ok(g.read(&format!("{KIT_TEX_DIR}{}.ftex", crate::game::teams::number_file(&kit, &part))).or_else(|| g.read(&format!("{KIT_TEX_DIR}{kit}_{part}.ftex"))))
+}
+
+/// Teams grouped by identical number textures (back, chest, leg, name of the first kit): the picker shows one entry per group.
+#[tauri::command]
+async fn list_number_groups(app: AppHandle) -> R<Vec<Vec<u32>>> {
+    blocking(move || {
+        use std::hash::{Hash, Hasher};
+        let st = app.state::<AppState>();
+        let ids: Vec<u32> = st.teams.lock().unwrap().iter().filter(|t| t.slots.iter().any(|s| s.slot == "p1")).map(|t| t.id).collect();
+        let mut by_hash: HashMap<u64, usize> = HashMap::new();
+        let mut groups: Vec<Vec<u32>> = vec![];
+        for id in ids {
+            let mut h = std::collections::hash_map::DefaultHasher::new();
+            let mut any = false;
+            for part in ["back", "chest", "leg", "name"] {
+                let b = read_kit_file(&st, id, "p1", part)?;
+                any |= b.is_some();
+                b.hash(&mut h);
+            }
+            if !any { continue; }
+            match by_hash.get(&h.finish()) { Some(&g) => groups[g].push(id), None => { by_hash.insert(h.finish(), groups.len()); groups.push(vec![id]); } }
+        }
+        Ok(groups)
+    }).await
 }
 
 #[tauri::command]
@@ -396,6 +422,14 @@ async fn list_number_sets(app: AppHandle) -> R<Vec<NumberSet>> {
         });
         let mut v: Vec<NumberSet> = sets.into_values().filter(|s| s.back.is_some() || s.name.is_some()).collect();
         v.sort_by_key(|s| s.label.to_lowercase());
+        // sets under different names with the very same files are one
+        let mut seen = std::collections::HashSet::new();
+        v.retain(|s| {
+            use std::hash::{Hash, Hasher};
+            let mut h = std::collections::hash_map::DefaultHasher::new();
+            for p in [&s.back, &s.leg, &s.name] { p.as_ref().and_then(|p| fs::read(p).ok()).hash(&mut h); }
+            seen.insert(h.finish())
+        });
         Ok(v)
     }).await
 }
@@ -1213,7 +1247,7 @@ pub fn run() {
         .manage(AppState { data_dir: dir, settings: Mutex::new(settings), gi: Mutex::new(None), teams: Mutex::new(vec![]) })
         .invoke_handler(tauri::generate_handler![
             get_settings, get_version, check_update, install_update, save_settings, pick_folder, export_kitserver, pick_files, save_file, open_game, list_teams, read_kit_texture,
-            read_emblem, read_model, list_collars, list_number_sets, read_file, list_fonts, user_font_files, decode_image_file, fetch_url, list_library, list_textures, export_team,
+            read_emblem, read_model, list_collars, list_number_sets, list_number_groups, read_file, list_fonts, user_font_files, decode_image_file, fetch_url, list_library, list_textures, export_team,
             restore_original, list_snapshots, save_snapshot, rename_snapshot, delete_snapshot, activate_snapshot, load_snapshot_project,
             export_snapshot_zip, list_stored_teams, read_stored_kit, remap_teams, list_map_lines, list_kit_folders, read_comp_badge, team_badge, list_badge_comps, read_referee_folder, list_comp_groups, check_kits, read_folder_kit, map_folders, backup_original_zip, open_path, save_draft, load_draft, delete_draft, list_drafts, launch_game, save_user_template, export_kitlab, read_kitlab, analyze_texture, vectorize_mask, list_user_templates, delete_user_template, save_user_layers, list_user_layers, delete_user_layers, list_template_images, template_dir_path, screen_pixel, licence_hint,
             comp_list, comp_preview, comp_set, comp_team_stadium, comp_team_set, comp_reset_all, comp_pending, comp_apply, comp_export, comp_import,

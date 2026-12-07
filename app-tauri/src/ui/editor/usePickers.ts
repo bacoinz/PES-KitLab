@@ -16,6 +16,8 @@ export function usePickers() {
   const [numberSets, setNumberSets] = useState<NumberSet[]>([])
   // number sets: search + favourites (★, kept in KitCreatorData/settings.json)
   const [nsQ, setNsQ] = useState('')
+  const [nsCat, setNsCat] = useState('')
+  const [numberGroups, setNumberGroups] = useState<number[][]>([])
   const [favOnly, setFavOnly] = useState(false)
   const [favs, setFavs] = useState<string[]>([])
 
@@ -44,7 +46,8 @@ export function usePickers() {
   useEffect(() => {
     window.kc.listCollars().then(setCollars).catch(() => setCollars([]))
     window.kc.listNumberSets().then(setNumberSets).catch(() => setNumberSets([]))
+    window.kc.listNumberGroups().then(setNumberGroups).catch(() => setNumberGroups([]))
     window.kc.getSettings().then((s) => setFavs(((s as unknown as { favNumberSets?: string[] }).favNumberSets) ?? [])).catch(() => undefined)
   }, [])
-  return { fly, setFly, texPick, setTexPick, collarShape, setCollarShape, userTpl, setUserTpl, tplImgs, texLib, collars, numberSets, nsQ, setNsQ, favOnly, setFavOnly, favs, toggleFav, loadUserTpls }
+  return { fly, setFly, texPick, setTexPick, collarShape, setCollarShape, userTpl, setUserTpl, tplImgs, texLib, collars, numberSets, numberGroups, nsQ, setNsQ, nsCat, setNsCat, favOnly, setFavOnly, favs, toggleFav, loadUserTpls }
 }

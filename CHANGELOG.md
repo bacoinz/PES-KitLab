@@ -10,6 +10,9 @@ All notable changes to PES KitLab. Newest first. Format based on [Keep a Changel
 - The competition badge preview is on the right sleeve by default, with each kit's positions for short and long sleeves, even with the sample name and numbers hidden.
 
 ### Fixed
+- English clubs (Man United, Arsenal, Chelsea, Liverpool, Leeds, West Ham, Newcastle, Aston Villa, Man City and all other clubs using the league number sets) now show their numbers and names in **Game FTEX files**: the number files are read from each team's game record.
+- **Game FTEX files** number sets: country chips group the list by country, sets with identical content are merged into one, and the search matches every team that shares a set.
+- Names have a **Position** option: **Above number** or **Below number**; the **Arc** option is hidden when the name is below the number.
 - The editor no longer goes blank when the **Sleeves** row is placed over a layer and every layer is then deleted.
 - The arrow of an open subgroup in the layer settings (**Position and size**, **Mirrors**, **Finish**…) points down again.
 - The editor no longer gets very slow when a layer slider is moved with a pattern, graphic, collar or number set grid open beside it: the grid read its files again on every step (about a thousand file reads in a two second drag).

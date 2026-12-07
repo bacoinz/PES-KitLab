@@ -31,6 +31,22 @@ const num = (c: Record<string, number | string>, k: string, d: number): number =
   return Number.isFinite(v) ? v : d
 }
 
+/** Back number box and name height in the back's own units (the same ones `draw` uses): the name is under the number when its centre is lower. */
+const backLayout = (get: (k: string, d: number) => number): { numTop: number; numH: number; nameH: number } => {
+  const numH = 108 + get('BackNumberSize', ND.BackNumberSize) * 9.33
+  return { numTop: 455 - get('BackNumberY', ND.BackNumberY) * 13.35, numH, nameH: 60 + get('NameSize', ND.NameSize) * 4 }
+}
+export const nameBelow = (get: (k: string, d: number) => number): boolean => {
+  const { numTop, numH } = backLayout(get)
+  return 855 - get('NameY', ND.NameY) * 19.3 > numTop + numH / 2
+}
+/** NameY that puts the name just above / under the back number. */
+export const nameYFor = (below: boolean, get: (k: string, d: number) => number): number => {
+  const { numTop, numH, nameH } = backLayout(get)
+  const centre = below ? numTop + numH + nameH / 2 + 20 : numTop - nameH / 2 - 20
+  return Math.max(0, Math.min(39, Math.round((855 - centre) / 19.3)))
+}
+
 /**
  * Draw a string from an atlas, centred on (0,0) of the current transform. `h` is the height of the glyphs, or with
  * `cell` of the whole atlas row, as the game scales it (the file's own margins above and below the glyphs show).

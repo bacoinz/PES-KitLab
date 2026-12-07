@@ -230,6 +230,7 @@ pub fn country_name(key: &str) -> Option<&'static str> { country_key(key) }
 /// triples that starts at byte 8; the kit file name `u0107p1` is at byte 40 and the collar model at byte 20, the
 /// winter collar at 21: checked on Aston Villa / Greece / Hull City against the game). A livecpk copy wins over the game's.
 fn game_collars(gi: &GameIndex) -> HashMap<String, u8> {
+    let mut files: HashMap<String, [String; 4]> = HashMap::new();
     const NAME: &str = "common/character0/model/character/uniform/team/UniformParameter.bin";
     let mut out = HashMap::new();
     let roots = gi.paths.livecpk_roots.clone();
@@ -243,12 +244,26 @@ fn game_collars(gi: &GameIndex) -> HashMap<String, u8> {
             let r = &b[o..o + s];
             if r.len() > 48 && r[40] == b'u' {
                 let name = cstr(&r[40..r.len().min(56)]).to_lowercase();
+                // number files of the record, 16 bytes each from byte 56 (back, chest, leg, name)
+                if r.len() >= 120 { files.insert(name.clone(), std::array::from_fn(|i| cstr(&r[56 + 16 * i..72 + 16 * i]))); }
                 out.entry(name).or_insert(r[20]);
             }
             i += 1;
         }
     }
+    *NUMBER_FILES.lock().unwrap() = Some(files);
     out
+}
+
+/// Kit name (`u0100p1`) to the number files its `UniformParameter.bin` record names (back, chest, leg, name): the English, Serie A… clubs
+/// share league sets (`EPL_whi_back`) instead of having `<kit>_back` files of their own.
+static NUMBER_FILES: std::sync::Mutex<Option<HashMap<String, [String; 4]>>> = std::sync::Mutex::new(None);
+
+/// File name (without extension) of a game kit's number texture: `part` is back / chest / leg / name.
+pub fn number_file(kit: &str, part: &str) -> String {
+    let i = match part { "back" => 0, "chest" => 1, "leg" => 2, _ => 3 };
+    let named = NUMBER_FILES.lock().unwrap().as_ref().and_then(|m| m.get(&kit.to_lowercase()).map(|f| f[i].clone())).filter(|f| !f.is_empty());
+    named.unwrap_or_else(|| format!("{kit}_{part}"))
 }
 
 /// Sidebar category of a team. National teams (the game's "Seleções" and any team named after a country) go to "Internacional" and

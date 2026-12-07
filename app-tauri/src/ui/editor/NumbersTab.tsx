@@ -3,6 +3,7 @@ import type { KitDesign, Asset } from '../../model/design'
 import { uid, NUMBER_DEFAULTS } from '../../model/design'
 import { rgbaToCanvas, canvasToDataUrl } from '../../compositor/images'
 import { registerFont } from '../../compositor/numbers'
+import { nameBelow, nameYFor } from '../../compositor/decorate'
 import { addUserFont } from '../../fonts'
 import { ContrastPanel } from '../ContrastPanel'
 import { Row, ColorInput, Slider, Select, Pop, MenuList } from '../common'
@@ -13,6 +14,7 @@ import type { TabCtx } from './ctx'
 
 export const NumbersTab = memo(function NumbersTab({ ctx, importAtlas, sampleName, sampleNum }: { ctx: TabCtx; importAtlas: (part: 'backAsset' | 'legAsset' | 'nameAsset') => Promise<void>; sampleName: string; sampleNum: string }): JSX.Element {
   const { kit, assets, atlases, up, notify, addAsset, setFly, cfg, setCfg, at } = ctx
+  const below = nameBelow(cfg)
   const partNumBlock = (part: 'chest' | 'leg'): JSX.Element => {
     const sp = partSpec(kit, part)
     const ch = (patch: Partial<PartNumSpec>): void => up((k) => ({ ...k, numbers: { ...k.numbers, [part]: { ...partSpec(k, part), ...patch } } }))
@@ -132,10 +134,11 @@ export const NumbersTab = memo(function NumbersTab({ ctx, importAtlas, sampleNam
         )}
         <div className="sub-title">Nome</div>
         <Row label="Mostrar nome"><Select value={String(cfg('Name', 0))} options={[['0', 'Sim'], ['1', 'Não']]} onChange={(v) => setCfg('Name', Number(v))} /></Row>
+        <Row label="Posição"><Select value={below ? 'below' : 'above'} options={[['above', 'Acima do número'], ['below', 'Abaixo do número']]} onChange={(v) => { setCfg('NameY', nameYFor(v === 'below', cfg)); if (v === 'below') setCfg('NameShape', 0) }} /></Row>
         <Row label="Altura"><Slider value={cfg('NameY', NUMBER_DEFAULTS.NameY)} min={0} max={39} onChange={(v) => setCfg('NameY', v)} /></Row>
         <Row label="Tamanho"><Slider value={cfg('NameSize', NUMBER_DEFAULTS.NameSize)} min={0} max={20} onChange={(v) => setCfg('NameSize', v)} /></Row>
         <Row label="Espaçamento"><Slider value={cfg('NameStretch', NUMBER_DEFAULTS.NameStretch)} min={0} max={3} onChange={(v) => setCfg('NameStretch', v)} /></Row>
-        <Row label="Arco"><Select value={String(cfg('NameShape', 1))} options={[['0', 'Reto'], ['1', 'Curva ligeira'], ['2', 'Curva média'], ['3', 'Curva forte']]} onChange={(v) => setCfg('NameShape', Number(v))} /></Row>
+        {!below && <Row label="Arco"><Select value={String(cfg('NameShape', 1))} options={[['0', 'Reto'], ['1', 'Curva ligeira'], ['2', 'Curva média'], ['3', 'Curva forte']]} onChange={(v) => setCfg('NameShape', Number(v))} /></Row>}
         <div className="sub-title">Número nas costas</div>
         <Row label="Altura"><Slider value={cfg('BackNumberY', NUMBER_DEFAULTS.BackNumberY)} min={0} max={29} onChange={(v) => setCfg('BackNumberY', v)} /></Row>
         <Row label="Tamanho"><Slider value={cfg('BackNumberSize', NUMBER_DEFAULTS.BackNumberSize)} min={0} max={28} onChange={(v) => setCfg('BackNumberSize', v)} /></Row>
