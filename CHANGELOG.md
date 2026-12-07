@@ -3,43 +3,7 @@
 All notable changes to PES KitLab. Newest first. Format based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
-### Changed
-- Text layers: **Outline** (with its colour, width and relief) sits right under **Colour** instead of inside the closed **Finish** group.
-- The competition badge list of **Logos** is sorted A to Z.
-- **Competitions** changes (logos, sleeve badges, balls, stadiums, scoreboards, team data and imported packs) are now saved in the app only. They are written into the game with **Import to game** in the **Competitions** tab, or in the **Teams** bar with **Include competitions** ticked.
-- The competition badge preview is on the right sleeve by default, with each kit's positions for short and long sleeves, even with the sample name and numbers hidden.
-
-### Fixed
-- Left-leg shorts number: the side (X) slider and the drag handle moved the preview number the wrong way; it now follows the game (higher X = further back), measured on in-game ruler kits.
-- Logo **Outline** is now a true round band around the logo, like Photoshop's outside stroke: no scalloped edges, double lines or gaps when it is thick.
-- The shorts number **Left / right** slider stops at 28: in game, 29 and above wrap round or disappear (measured on ruler kits on both legs).
-- The chest number preview is now placed as in the game, measured on national-team ruler kits: a higher **Height** moves it up (it moved down before) and the scale matches; the drag handle follows.
-- The shorts number **Down / up** slider goes up to 27 (the game honours values above 15).
-- Number sets whose textures are DXT1 (the Mod Studio league kits: Vizela, Leiria, Leixões, Lusitânia, Portimonense, Farense, Chaves…) are decoded with their 1-bit transparency, so the black rectangles around the digits are gone.
-- Number set previews with dark digits (e.g. black numbers) are drawn on a light card instead of disappearing on the dark one.
-- English clubs (Man United, Arsenal, Chelsea, Liverpool, Leeds, West Ham, Newcastle, Aston Villa, Man City and all other clubs using the league number sets) now show their numbers and names in **Game FTEX files**: the number files are read from each team's game record.
-- **Game FTEX files** number sets: country chips group the list by country, sets with identical content are merged into one, and the search matches every team that shares a set.
-- Names have a **Position** option: **Above number** or **Below number**; the **Arc** option is hidden when the name is below the number.
-- The editor no longer goes blank when the **Sleeves** row is placed over a layer and every layer is then deleted.
-- The arrow of an open subgroup in the layer settings (**Position and size**, **Mirrors**, **Finish**…) points down again.
-- The editor no longer gets very slow when a layer slider is moved with a pattern, graphic, collar or number set grid open beside it: the grid read its files again on every step (about a thousand file reads in a two second drag).
-- Stitching (sleeve seams, layers, cuffs, hems) no longer draws a dark line beside it, very visible at the largest scale: the shadow now only appears with **Relief** 1 or more.
-- The app recovers when the graphics card resets (it stayed frozen until restarted): the preview is redrawn and a notice is shown. Saving no longer waits forever for the thumbnails when the graphics card is in trouble.
-- **Competitions** no longer shows the old **no image** preview after leaving the tab and coming back to a competition whose badge, logo or other picture was just changed.
-- Guides limited to **Shirt** (without **Sleeves**) no longer run over the sleeve caps at the sides of the shirt.
-- A sleeve badge given to a competition that had none now shows at once in **Logos** (competition list and 3D preview).
-- Left sleeve badge preview defaults now match the ones of the kit's config (X 0, Y 31).
-
 ### Added
-- **Sleeves › Design**: a band along the sleeve line (the shoulder seam with shoulders, the armhole without), with its colour and thickness, and **Hide on the chest** / **Hide on the back**.
-- Layers: **Flip horizontally** and **Flip vertically** turn a pattern, picture or design over where it is; **Do not mirror on the back** (patterns and designs, which come out mirrored on the back of the shirt) keeps them the same way round as on the front.
-- Guide presets: the **MAIN GUIDELINES** preset comes with the app; a padlock beside each preset in **View** locks its guides in place; guides from a preset are drawn in their own colour (green, **Settings › Preset guide colour**) and applying a preset keeps the guides added by hand; the tags of the built-in preset follow the app language.
-- **Settings › Show guide tags** hides the name tags of the guides (texture and 3D).
-- **Texture view, guide lines**: **View › Ruler** shows rulers; drag from the top or left ruler to create a guide, drag it to move it, drop it back on the ruler to delete it, right-click it to change its tag, delete it or choose where it shows (**Shirt**, **Sleeves**, **Shorts**, **Socks**, **Collar**, **Captain**, in 2D and 3D). A guide on one sock, shorts leg or sleeve is mirrored on the other one; on the sleeves it also shows at the same place on the long sleeves (and the other way round). **Shirt** is the body only. Guide changes are part of undo / redo and the history. **View › Hide in 3D** keeps them on the texture only. The toolbar shows / hides the guides; **View** also has **Save preset**, the saved guide presets and **Clear guides**. Guides are also drawn on the 3D preview (never into the kit texture). Their colour is set in **Settings**.
-- **Texture view, name and numbers**: the sample name and numbers are now also previewed on the texture (not part of the exported kit).
-- **Texture view, selection follows the open tab**: Shirt, Shorts and Socks pick only their own layers; **Logos** moves, resizes and rotates logos; **Numbers** moves and resizes the name and numbers; **Armband** moves and resizes the armband picture.
-- **Shift while dragging** locks the movement to horizontal, vertical or 45° lines; the angle can be changed in **Settings** (**Shift angle**).
-- **Keys 1 to 7** switch between the 3D camera views (can be changed in the keyboard shortcuts of **Settings**).
 - **Scoreboards editor, undo / redo and history** like the kit editor (buttons, history panel, Ctrl+Z / Ctrl+Y), covering layer switches, options, background and image imports. Undoing an import puts the pack files back (last 20 imports).
 - **Scoreboards editor, PNG download per layer and sub-layer**: only the pieces that layer draws, cropped to their content (downloading **Panel** gives the panel, not the whole sheet); importing puts each one back in its place.
 - **Export PSD…**: the screen as shown, with one layer folder per app layer and each piece in its place. **Import PNGs / PSD…** reads it back and writes only the layers that changed. Pixels are the pack's own (without the tint the game applies); scaled pieces are resampled.
@@ -71,11 +35,6 @@ All notable changes to PES KitLab. Newest first. Format based on [Keep a Changel
 - **Scoreboards tab** (between Competitions and Library, first version): opens any scoreboard pack of the game and shows what is inside its `.bin` files (scoreboard, pause menu, lineups, results, licence textures): every texture with the **named plates** (UV rectangles such as `score-plateMain`, `player-plateLarge`, the score digits) drawn over it, and the shapes with their vertex count. **Create editable copy…** copies a pack to `content\scoreboards\KitCreator_<name>` (the game's own packs are never written) so it shows up in Competitions › Scoreboard; there, **Replace texture…** swaps a texture for a PNG of the same size and **Export texture…** saves it as PNG to edit elsewhere. Reads and rewrites the game's AFP files natively (WESYS, LZSS-compressed or stored textures, ARGB pixels, UV and shape tables) and was checked against all 3,387 files of the installed packs.
 
 ### Changed
-- The texture toolbar moved to the top bar, with line icons; the debug brush and eraser were removed.
-- **Custom pattern** layers: **Spacing** is now two sliders, **Horizontal spacing** and **Vertical spacing**. Existing kits look the same.
-- **Side panels with designs** (collars, patterns, designs, templates, shirt model, fabric textures, numbers): after clicking one, the **arrow keys** move to the next and apply it. **Designs**, **Patterns** and saved templates now stay open after a click (close with **Esc** or ✕); when adding a layer, the following picks swap that new layer.
-- Some collars moved to a better category; **Other collars** is now empty and hidden.
-- **Collar categories** redone: **Round collar**, **V-neck collar**, **Square collar**, **Collar with flaps**, **Asymmetric collar**, **Slit collar**, **Buttoned collar**, **Laced collar** and **Other collars**. All game collars are now sorted (buttons win over the neckline shape). The collars themselves do not change.
 - **Scoreboards editor, live screen**: layer order is now **TV logo**, **Panel**, **Clock** and **Extras** (aggregate score, cards, card, goal, substitution and stats), followed by the competition emblem.
 - **Tactics** moved inside each player (**Left** / **Right**), with **Tactic buttons**, **Arrows** and **Balloon**, plus a **Yellow card** sub-layer. They are drawn by the player plate itself, so they sit where each pack puts them (the separate tactic layers were misplaced).
 - Result and referee screens have a background without the game's own panel or texts.
@@ -89,7 +48,6 @@ All notable changes to PES KitLab. Newest first. Format based on [Keep a Changel
 - The scoreboard is drawn opaque (not in the game's see-through mode), with a sample clock (two digits of minutes by default) and dark scores.
 
 ### Fixed
-- **Layer list colour**: changing the small colour of a collar layer now changes the layer (it did nothing after its colour had been set inside the layer).
 - Referee card (**Walking onto the pitch**): the panel was not drawn and the texts did not line up with it. It now sits where the game puts it.
 - Final result: the panel design was missing. The last image of every pack file lost its name, so it was never drawn; this also affects any other screen that used such an image.
 - Card, goal, substitution and stats notices were invisible on most packs (the previous version only fitted packs that place them at the bottom of the screen). They now appear wherever each pack puts them.
@@ -98,6 +56,52 @@ All notable changes to PES KitLab. Newest first. Format based on [Keep a Changel
 - Card, goal, substitution and stats notices never appeared (drawn outside the preview area).
 - The screen jumped and flickered when switching layers; changes start sooner (the pack is read once and animation frames are drawn in parallel).
 - TV logo and panel can be switched off separately, including packs that paint the logo into the panel image. A competition emblem painted into the panel image can only be removed by editing that PNG.
+
+## [0.6.134] - 2026-12-07
+### Added
+- **Interface in French, German and Italian**: pick **Français**, **Deutsch** or **Italiano** in **Settings › General** (the app was already available in Portuguese, English and Spanish).
+- **Sleeves › Design**: a band along the sleeve line (the shoulder seam with shoulders, the armhole without), with its colour and thickness, and **Hide on the chest** / **Hide on the back**.
+- Layers: **Flip horizontally** and **Flip vertically** turn a pattern, picture or design over where it is; **Do not mirror on the back** (patterns and designs, which come out mirrored on the back of the shirt) keeps them the same way round as on the front.
+- Guide presets: the **MAIN GUIDELINES** preset comes with the app; a padlock beside each preset in **View** locks its guides in place; guides from a preset are drawn in their own colour (green, **Settings › Preset guide colour**) and applying a preset keeps the guides added by hand; the tags of the built-in preset follow the app language.
+- **Settings › Show guide tags** hides the name tags of the guides (texture and 3D).
+- **Texture view, guide lines**: **View › Ruler** shows rulers; drag from the top or left ruler to create a guide, drag it to move it, drop it back on the ruler to delete it, right-click it to change its tag, delete it or choose where it shows (**Shirt**, **Sleeves**, **Shorts**, **Socks**, **Collar**, **Captain**, in 2D and 3D). A guide on one sock, shorts leg or sleeve is mirrored on the other one; on the sleeves it also shows at the same place on the long sleeves (and the other way round). **Shirt** is the body only. Guide changes are part of undo / redo and the history. **View › Hide in 3D** keeps them on the texture only. The toolbar shows / hides the guides; **View** also has **Save preset**, the saved guide presets and **Clear guides**. Guides are also drawn on the 3D preview (never into the kit texture). Their colour is set in **Settings**.
+- **Texture view, name and numbers**: the sample name and numbers are now also previewed on the texture (not part of the exported kit).
+- **Texture view, selection follows the open tab**: Shirt, Shorts and Socks pick only their own layers; **Logos** moves, resizes and rotates logos; **Numbers** moves and resizes the name and numbers; **Armband** moves and resizes the armband picture.
+- **Shift while dragging** locks the movement to horizontal, vertical or 45° lines; the angle can be changed in **Settings** (**Shift angle**).
+- **Keys 1 to 7** switch between the 3D camera views (can be changed in the keyboard shortcuts of **Settings**).
+
+### Changed
+- Text layers: **Outline** (with its colour, width and relief) sits right under **Colour** instead of inside the closed **Finish** group.
+- The competition badge list of **Logos** is sorted A to Z.
+- **Competitions** changes (logos, sleeve badges, balls, stadiums, scoreboards, team data and imported packs) are now saved in the app only. They are written into the game with **Import to game** in the **Competitions** tab, or in the **Teams** bar with **Include competitions** ticked.
+- The competition badge preview is on the right sleeve by default, with each kit's positions for short and long sleeves, even with the sample name and numbers hidden.
+- The texture toolbar moved to the top bar, with line icons; the debug brush and eraser were removed.
+- **Custom pattern** layers: **Spacing** is now two sliders, **Horizontal spacing** and **Vertical spacing**. Existing kits look the same.
+- **Side panels with designs** (collars, patterns, designs, templates, shirt model, fabric textures, numbers): after clicking one, the **arrow keys** move to the next and apply it. **Designs**, **Patterns** and saved templates now stay open after a click (close with **Esc** or ✕); when adding a layer, the following picks swap that new layer.
+- Some collars moved to a better category; **Other collars** is now empty and hidden.
+- **Collar categories** redone: **Round collar**, **V-neck collar**, **Square collar**, **Collar with flaps**, **Asymmetric collar**, **Slit collar**, **Buttoned collar**, **Laced collar** and **Other collars**. All game collars are now sorted (buttons win over the neckline shape). The collars themselves do not change.
+
+### Fixed
+- Left-leg shorts number: the side (X) slider and the drag handle moved the preview number the wrong way; it now follows the game (higher X = further back), measured on in-game ruler kits.
+- Logo **Outline** is now a true round band around the logo, like Photoshop's outside stroke: no scalloped edges, double lines or gaps when it is thick.
+- The shorts number **Left / right** slider stops at 28: in game, 29 and above wrap round or disappear (measured on ruler kits on both legs).
+- The chest number preview is now placed as in the game, measured on national-team ruler kits: a higher **Height** moves it up (it moved down before) and the scale matches; the drag handle follows.
+- The shorts number **Down / up** slider goes up to 27 (the game honours values above 15).
+- Number sets whose textures are DXT1 (the Mod Studio league kits: Vizela, Leiria, Leixões, Lusitânia, Portimonense, Farense, Chaves…) are decoded with their 1-bit transparency, so the black rectangles around the digits are gone.
+- Number set previews with dark digits (e.g. black numbers) are drawn on a light card instead of disappearing on the dark one.
+- English clubs (Man United, Arsenal, Chelsea, Liverpool, Leeds, West Ham, Newcastle, Aston Villa, Man City and all other clubs using the league number sets) now show their numbers and names in **Game FTEX files**: the number files are read from each team's game record.
+- **Game FTEX files** number sets: country chips group the list by country, sets with identical content are merged into one, and the search matches every team that shares a set.
+- Names have a **Position** option: **Above number** or **Below number**; the **Arc** option is hidden when the name is below the number.
+- The editor no longer goes blank when the **Sleeves** row is placed over a layer and every layer is then deleted.
+- The arrow of an open subgroup in the layer settings (**Position and size**, **Mirrors**, **Finish**…) points down again.
+- The editor no longer gets very slow when a layer slider is moved with a pattern, graphic, collar or number set grid open beside it: the grid read its files again on every step (about a thousand file reads in a two second drag).
+- Stitching (sleeve seams, layers, cuffs, hems) no longer draws a dark line beside it, very visible at the largest scale: the shadow now only appears with **Relief** 1 or more.
+- The app recovers when the graphics card resets (it stayed frozen until restarted): the preview is redrawn and a notice is shown. Saving no longer waits forever for the thumbnails when the graphics card is in trouble.
+- **Competitions** no longer shows the old **no image** preview after leaving the tab and coming back to a competition whose badge, logo or other picture was just changed.
+- Guides limited to **Shirt** (without **Sleeves**) no longer run over the sleeve caps at the sides of the shirt.
+- A sleeve badge given to a competition that had none now shows at once in **Logos** (competition list and 3D preview).
+- Left sleeve badge preview defaults now match the ones of the kit's config (X 0, Y 31).
+- **Layer list colour**: changing the small colour of a collar layer now changes the layer (it did nothing after its colour had been set inside the layer).
 
 ## [0.6.113] - 2026-12-04
 ### Fixed

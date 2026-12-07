@@ -12,7 +12,7 @@ App portátil para Windows para o SP Football Life 2027 (base PES 2021) e o kit-
 </div>
 
 > [!NOTE]
-> **A interface está escrita em português de Portugal e traduzida para inglês e espanhol.** Escolhe a língua em Definições → Geral.
+> **A interface está escrita em português de Portugal e traduzida para inglês, espanhol, francês, alemão e italiano.** Escolhe a língua em Definições → Geral.
 
 ## Porquê o PES KitLab
 

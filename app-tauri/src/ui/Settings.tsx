@@ -43,7 +43,7 @@ export function Settings(): JSX.Element {
       <section className="set-card">
         <h3>Geral</h3>
         <div className="set-sub" data-notr>Idioma · Language</div>
-        {sel(settings?.lang ?? 'pt', [['pt', 'Português'], ['en', 'English'], ['es', 'Español']], (lang) => { void save({ lang: lang as S['lang'] }); notify('ok', lang === 'pt' ? 'Idioma: Português' : lang === 'en' ? 'Language: English' : 'Idioma: Español') })}
+        {sel(settings?.lang ?? 'pt', [['pt', 'Português'], ['en', 'English'], ['es', 'Español'], ['fr', 'Français'], ['de', 'Deutsch'], ['it', 'Italiano']], (lang) => { void save({ lang: lang as S['lang'] }); notify('ok', lang === 'pt' ? 'Idioma: Português' : lang === 'en' ? 'Language: English' : lang === 'fr' ? 'Langue : français' : lang === 'de' ? 'Sprache: Deutsch' : lang === 'it' ? 'Lingua: italiano' : 'Idioma: Español') })}
 
         <div className="set-sub">Pasta do jogo</div>
         <div className="set-row"><code className="grow">{settings?.gameRoot ?? status?.root ?? '—'}</code>

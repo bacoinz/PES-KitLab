@@ -1,17 +1,23 @@
 /**
- * Interface translation (PT → EN / ES). The UI is written in Portuguese; this layer watches the DOM and swaps text
+ * Interface translation (PT → EN / ES / FR / DE / IT). The UI is written in Portuguese; this layer watches the DOM and swaps text
  * nodes and the title / placeholder / aria-label attributes by exact match (after trimming and setting aside
  * decorations such as "…", "▸", "✓", ":"). Messages built with values use RULES; native confirm/alert/prompt are
  * wrapped too. 'pt' = nothing changes (the original text is put back).
  */
 import { DICT } from './i18n-dict'
+import { FR } from './i18n-fr'
+import { DE } from './i18n-de'
+import { IT } from './i18n-it'
+import { RULES_X } from './i18n-rules-x'
 
-export type Lang = 'pt' | 'en' | 'es'
+export type Lang = 'pt' | 'en' | 'es' | 'fr' | 'de' | 'it'
 let lang: Lang = 'pt'
 /** Strings seen without a translation (for checking coverage: window.__i18nMiss). */
 const MISS = new Set<string>()
 ;(window as unknown as { __i18nMiss: Set<string> }).__i18nMiss = MISS
 const LI = { en: 0, es: 1 } as const
+const EXTRA: Record<'fr' | 'de' | 'it', Record<string, string>> = { fr: FR, de: DE, it: IT }
+const XI = { fr: 0, de: 1, it: 2 } as const
 
 /** Messages with values: [regex, en, es]; $1.. are the captured groups (translated too when they are known). */
 const RULES: [RegExp, string, string][] = [
@@ -133,9 +139,9 @@ const PRE = /^([+●🎲▶·—⟳✎📁⬆\-]+\s*)/u
 const SUF = /(\s*(?:…|\.\.\.|▸|✓|:|·|\(\d+\)))+$/
 
 function look(s: string): string | undefined {
-  const e = DICT[s]
-  if (e && lang !== 'pt') return e[LI[lang as 'en' | 'es']]
-  return undefined
+  if (lang === 'pt') return undefined
+  if (lang === 'en' || lang === 'es') return DICT[s]?.[LI[lang]]
+  return EXTRA[lang][s]
 }
 
 /** Translate one string (already PT). Returns the same string when nothing is known. */
@@ -159,9 +165,10 @@ function tr(s: string, depth = 0): string | undefined {
     const c = look(core) ?? (depth < 2 ? tr(core, depth + 1) : undefined)
     if (c !== undefined) return p + c + sf
   }
-  for (const [re, en, es] of RULES) {
+  for (let ri = 0; ri < RULES.length; ri++) {
+    const [re, en, es] = RULES[ri]
     const m = s.match(re)
-    if (m) return (lang === 'en' ? en : es).replace(/\$(\d)/g, (_, i) => { const g = m[Number(i)] ?? ''; return look(g) ?? g })
+    if (m) return (lang === 'en' ? en : lang === 'es' ? es : (RULES_X[ri]?.[XI[lang as 'fr' | 'de' | 'it']] ?? en)).replace(/\$(\d)/g, (_, i) => { const g = m[Number(i)] ?? ''; return look(g) ?? g })
   }
   if (depth < 2) {
     for (const sep of [' · ', ' — ', ': ', ' → ', ' / ']) {
@@ -251,7 +258,7 @@ function wrapDialogs(): void {
 export function getLang(): Lang { return lang }
 
 export function setLang(l: Lang | undefined): void {
-  const next: Lang = l === 'en' || l === 'es' ? l : 'pt'
+  const next: Lang = l === 'en' || l === 'es' || l === 'fr' || l === 'de' || l === 'it' ? l : 'pt'
   if (next === lang && (obs || next === 'pt')) return
   restore(document.body)
   lang = next

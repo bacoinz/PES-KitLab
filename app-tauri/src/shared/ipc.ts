@@ -40,7 +40,7 @@ export interface Settings {
   logoFolders: string[]
   defaultFormat: 'DXT5' | 'BC7'
   exportSize?: 512 | 1024 | 2048 | 4096 // kit texture size written for the game (default 2048)
-  lang: 'pt' | 'en' | 'es'
+  lang: 'pt' | 'en' | 'es' | 'fr' | 'de' | 'it'
   /** default folder for "Exportar" (kit-server layout) and whether to ask each time (undefined = ask) */
   kitExportDir?: string
   kitExportAsk?: boolean

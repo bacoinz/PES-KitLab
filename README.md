@@ -12,7 +12,7 @@ A portable Windows app for SP Football Life 2027 (PES 2021 base) and Sider's kit
 </div>
 
 > [!NOTE]
-> **The interface is written in European Portuguese and translated to English and Spanish.** Pick the language in Settings → General.
+> **The interface is written in European Portuguese and translated to English, Spanish, French, German and Italian.** Pick the language in Settings → General.
 
 ## Why PES KitLab
 
