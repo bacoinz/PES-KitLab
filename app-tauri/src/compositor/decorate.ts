@@ -178,7 +178,7 @@ function draw(g: OffscreenCanvasRenderingContext2D, inp: DecorateInput): void {
     const left = num(c, 'ShortsNumberSide', ND.ShortsNumberSide) === 0
     g.save()
     const up = (num(c, 'ShortsNumberY', ND.ShortsNumberY) - 7) * 13, aside = (num(c, 'ShortsNumberX', ND.ShortsNumberX) - 7) * 8.4
-    if (left) { g.translate(1875 - up, 1774 + aside); g.rotate(-Math.PI / 2) }
+    if (left) { g.translate(1875 - up, 1774 - aside); g.rotate(-Math.PI / 2) }
     else { g.translate(173 + up, 1774 - aside); g.rotate(Math.PI / 2) }
     drawString(g, legAtlas, inp.number, h, 2, 1, Infinity, true)
     g.restore()

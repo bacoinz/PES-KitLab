@@ -72,8 +72,8 @@ export function numberItems(kit: KitDesign, name: string, number: string): TexIt
     const left = cfg('ShortsNumberSide', ND.ShortsNumberSide) === 0
     const x = cfg('ShortsNumberX', ND.ShortsNumberX), y = cfg('ShortsNumberY', ND.ShortsNumberY)
     const h = 68 + shorts * 3.6, up = (y - 7) * 13, aside = (x - 7) * 8.4, dir = left ? -1 : 1
-    add('num:shorts', { cx: left ? 1875 - up : 173 + up, cy: 1774 - dir * aside, w: h, h: h * 0.62 * digits, rot: 0 }, 'ShortsNumberSize', shorts, 68, 3.6, 28,
-      (dx, dy) => put({ ShortsNumberY: step(y + (dir * dx) / 13, 27), ShortsNumberX: step(x - (dir * dy) / 8.4, 28) }))
+    add('num:shorts', { cx: left ? 1875 - up : 173 + up, cy: 1774 - aside, w: h, h: h * 0.62 * digits, rot: 0 }, 'ShortsNumberSize', shorts, 68, 3.6, 28,
+      (dx, dy) => put({ ShortsNumberY: step(y + (dir * dx) / 13, 27), ShortsNumberX: step(x - dy / 8.4, 28) }))
   }
   return out
 }
