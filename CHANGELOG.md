@@ -10,6 +10,7 @@ All notable changes to PES KitLab. Newest first. Format based on [Keep a Changel
 - The competition badge preview is on the right sleeve by default, with each kit's positions for short and long sleeves, even with the sample name and numbers hidden.
 
 ### Fixed
+- The shorts number **Left / right** slider stops at 28: in game, 29 and above wrap round or disappear (measured on ruler kits on both legs).
 - The chest number preview is now placed as in the game, measured on national-team ruler kits: a higher **Height** moves it up (it moved down before) and the scale matches; the drag handle follows.
 - The shorts number **Down / up** slider goes up to 27 (the game honours values above 15).
 - Number sets whose textures are DXT1 (the Mod Studio league kits: Vizela, Leiria, Leixões, Lusitânia, Portimonense, Farense, Chaves…) are decoded with their 1-bit transparency, so the black rectangles around the digits are gone.
