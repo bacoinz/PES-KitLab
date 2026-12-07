@@ -230,7 +230,16 @@ export function fabricPreview(id: string, color: string, opacity: number, blend:
 export function numberSetPreview(key: string, back: OffscreenCanvas | null, name: OffscreenCanvas | null, backBoxes: { x0: number; y0: number; x1: number; y1: number }[], nameBoxes: { x0: number; y0: number; x1: number; y1: number }[]): Promise<string> {
   return memo(`numset:${key}`, async () => {
     const c = canvas(256, 256), g = ctx2d(c)
-    g.fillStyle = '#3a3f4b'; g.fillRect(0, 0, 256, 256)
+    // dark glyphs would vanish on the dark card: give them a light one
+    const sample = back ?? name
+    let dark = false
+    if (sample) {
+      const d = ctx2d(sample).getImageData(0, 0, sample.width, sample.height).data
+      let n = 0, l = 0
+      for (let i = 0; i < d.length; i += 16) if (d[i + 3] > 128) { n++; l += d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11 }
+      dark = n > 0 && l / n < 70
+    }
+    g.fillStyle = dark ? '#c9ced8' : '#3a3f4b'; g.fillRect(0, 0, 256, 256)
     const draw = (img: OffscreenCanvas, b: { x0: number; y0: number; x1: number; y1: number }, x: number, y: number, h: number): number => {
       const w = ((b.x1 - b.x0) / Math.max(1, b.y1 - b.y0)) * h
       g.drawImage(img, b.x0, b.y0, b.x1 - b.x0, b.y1 - b.y0, x, y, w, h)

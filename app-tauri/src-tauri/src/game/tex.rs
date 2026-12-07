@@ -61,6 +61,18 @@ pub fn decode_texture(f: TexFormat, data: &[u8], w: usize, h: usize) -> Result<V
                 _ => unreachable!(),
             };
             if let Err(e) = r { bail!("decode error: {e}"); }
+            if f == TexFormat::Dxt1 {
+                // DXT1 has 1-bit alpha: a block with c0 <= c1 makes index 3 transparent (the decoder above keeps it opaque black)
+                let bw = pw / 4;
+                for (bi, b) in src.chunks_exact(8).take(bw * (ph / 4)).enumerate() {
+                    if le16(b, 0) > le16(b, 2) { continue; }
+                    let bits = u32::from_le_bytes([b[4], b[5], b[6], b[7]]);
+                    let (bx, by) = ((bi % bw) * 4, (bi / bw) * 4);
+                    for t in 0..16 {
+                        if (bits >> (2 * t)) & 3 == 3 { px[(by + t / 4) * pw + bx + t % 4] = 0; }
+                    }
+                }
+            }
             for y in 0..h {
                 for x in 0..w {
                     let v = px[y * pw + x]; // 0xAARRGGBB

@@ -10,6 +10,8 @@ All notable changes to PES KitLab. Newest first. Format based on [Keep a Changel
 - The competition badge preview is on the right sleeve by default, with each kit's positions for short and long sleeves, even with the sample name and numbers hidden.
 
 ### Fixed
+- Number sets whose textures are DXT1 (the Mod Studio league kits: Vizela, Leiria, Leixões, Lusitânia, Portimonense, Farense, Chaves…) are decoded with their 1-bit transparency, so the black rectangles around the digits are gone.
+- Number set previews with dark digits (e.g. black numbers) are drawn on a light card instead of disappearing on the dark one.
 - English clubs (Man United, Arsenal, Chelsea, Liverpool, Leeds, West Ham, Newcastle, Aston Villa, Man City and all other clubs using the league number sets) now show their numbers and names in **Game FTEX files**: the number files are read from each team's game record.
 - **Game FTEX files** number sets: country chips group the list by country, sets with identical content are merged into one, and the search matches every team that shares a set.
 - Names have a **Position** option: **Above number** or **Below number**; the **Arc** option is hidden when the name is below the number.
