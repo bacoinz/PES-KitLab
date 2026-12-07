@@ -212,29 +212,48 @@ export function canvasRgba(c: OffscreenCanvas): Uint8Array {
   return new Uint8Array(d.buffer, d.byteOffset, d.length)
 }
 
+/** Squared Euclidean distance to the nearest `1` of `on` (Felzenszwalb & Huttenlocher), one value per cell. */
+function distSq(on: Uint8Array, w: number, h: number): Float32Array {
+  const INF = 1e12, d = new Float32Array(w * h)
+  for (let i = 0; i < d.length; i++) d[i] = on[i] ? 0 : INF
+  const n = Math.max(w, h), f = new Float32Array(n), z = new Float32Array(n + 1), v = new Int32Array(n)
+  const pass = (len: number, at: (i: number) => number, set: (i: number, x: number) => void): void => {
+    for (let i = 0; i < len; i++) f[i] = at(i)
+    let k = 0; v[0] = 0; z[0] = -INF; z[1] = INF
+    for (let q = 1; q < len; q++) {
+      let s = ((f[q] + q * q) - (f[v[k]] + v[k] * v[k])) / (2 * q - 2 * v[k])
+      while (s <= z[k]) { k--; s = ((f[q] + q * q) - (f[v[k]] + v[k] * v[k])) / (2 * q - 2 * v[k]) }
+      k++; v[k] = q; z[k] = s; z[k + 1] = INF
+    }
+    k = 0
+    for (let q = 0; q < len; q++) { while (z[k + 1] < q) k++; set(q, (q - v[k]) * (q - v[k]) + f[v[k]]) }
+  }
+  for (let x = 0; x < w; x++) pass(h, (y) => d[y * w + x], (y, val) => { d[y * w + x] = val })
+  for (let y = 0; y < h; y++) pass(w, (x) => d[y * w + x], (x, val) => { d[y * w + x] = val })
+  return d
+}
+
 /**
- * Add a solid outline around a logo. `width` is in texture pixels for a logo drawn into a `box`-sized square,
- * converted here to the image's own pixels.
+ * The outline of a logo as its own picture, like Photoshop's outside stroke: a round band exactly `radius` image pixels
+ * wide (true distance, so no scallops or gaps however thick). The result is `pad` px larger on every side
+ * (`pad = outlinePad(radius)`); draw it under the logo, scaled by the same factor.
  */
-export function outlineLogo(img: Img, color: string, width: number, box: number): Img {
-  const w = imgW(img), h = imgH(img)
-  const r = Math.max(w, h) / Math.max(1, box)
-  const pad = Math.max(1, Math.ceil(width * r))
-  const sil = canvas(w, h), sg = ctx2d(sil)
-  sg.drawImage(img as CanvasImageSource, 0, 0)
-  sg.globalCompositeOperation = 'source-in'
-  sg.fillStyle = color
-  sg.fillRect(0, 0, w, h)
-  const out = canvas(w + pad * 2, h + pad * 2), g = ctx2d(out)
-  const steps = Math.max(16, Math.min(48, pad * 4))
-  for (let i = 0; i < steps; i++) {
-    const a = (i / steps) * Math.PI * 2
-    g.drawImage(sil, pad + Math.cos(a) * pad, pad + Math.sin(a) * pad)
+export const outlinePad = (radius: number): number => Math.ceil(radius) + 2
+export function outlineImage(img: Img, color: string, radius: number): OffscreenCanvas {
+  const w = imgW(img), h = imgH(img), pad = outlinePad(radius), W = w + pad * 2, H = h + pad * 2
+  const src = canvas(W, H), sg = ctx2d(src)
+  sg.drawImage(img as CanvasImageSource, pad, pad)
+  const px = sg.getImageData(0, 0, W, H).data
+  const on = new Uint8Array(W * H)
+  for (let i = 0; i < on.length; i++) on[i] = px[i * 4 + 3] > 127 ? 1 : 0
+  const d = distSq(on, W, H)
+  const cc = ctx2d(canvas(1, 1)); cc.fillStyle = color; cc.fillRect(0, 0, 1, 1)
+  const [r, g, b] = cc.getImageData(0, 0, 1, 1).data
+  const out = ctx2d(canvas(W, H)), id = out.createImageData(W, H), o = id.data
+  for (let i = 0; i < on.length; i++) {
+    const a = Math.max(0, Math.min(1, radius + 0.5 - Math.sqrt(d[i])))
+    o[i * 4] = r; o[i * 4 + 1] = g; o[i * 4 + 2] = b; o[i * 4 + 3] = Math.round(a * 255)
   }
-  for (let rr = pad - 1; rr > 0; rr -= Math.max(1, pad / 3)) for (let i = 0; i < 16; i++) {
-    const a = (i / 16) * Math.PI * 2
-    g.drawImage(sil, pad + Math.cos(a) * rr, pad + Math.sin(a) * rr)
-  }
-  g.drawImage(img as CanvasImageSource, pad, pad)
-  return out
+  out.putImageData(id, 0, 0)
+  return out.canvas as OffscreenCanvas
 }

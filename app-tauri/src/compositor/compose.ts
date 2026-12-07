@@ -7,7 +7,7 @@ import type { CollarStyle, CollarSpec, KitDesign, Asset, LogoPlacement, OverlayL
 import { hexToRgb, contrastOn, migrateKit, solid, fillMain, luminance, resolveGroups, LOGO_BASE, shortsBase, NUMBER_DEFAULTS, RAGLAN_DEFAULT } from '../model/design'
 import { S, REGIONS, SPOTS, pathOf, TORSO, SEAM, SHORTS_FRAME, SOCK_FRAME, LEGS, sleeveSeam, SLEEVE_SEAMS, PANEL, NECK_HOLE, BACK_AXIS, backY, mirrorX, type Pt, SLEEVE_CAP } from './uv'
 import { drawTorsoPattern, drawSleevePattern, drawShortsPattern, drawSocksPattern, drawTexture } from './patterns'
-import { loadAsset, recolor, cleanRects, imgW, imgH, canvas, ctx2d, type Img } from './images'
+import { loadAsset, outlineImage, recolor, cleanRects, imgW, imgH, canvas, ctx2d, type Img } from './images'
 import { drawSeams, fabricTile, texturePaint, texturePaintShared, fabricPaint, TEXTURE_LOOK } from './fabric'
 import { drawDesign } from './designs'
 import { stitchCanvas } from './stitch'
@@ -537,6 +537,17 @@ function tintOf(lp: LogoPlacement, bg: string): { tint: 'original' | 'color' | '
 /** The spot each logo picture was placed at (the 2D select tool maps drags back through it). */
 const spotOf = new WeakMap<object, Spot>()
 
+const outlines = new WeakMap<object, Map<string, OffscreenCanvas>>()
+/** Outline pictures by logo, colour and radius (rounded up to a quarter pixel so a slider drag does not rebuild each frame twice). */
+function outlineCached(img: ImageSource, color: string, radius: number): OffscreenCanvas {
+  let m = outlines.get(img as object)
+  if (!m) { m = new Map(); outlines.set(img as object, m) }
+  const r = Math.min(Math.ceil(radius * 4) / 4, 400), key = color + '|' + r
+  let c = m.get(key)
+  if (!c) { if (m.size > 6) m.clear(); c = outlineImage(img as ImageBitmap, color, r); m.set(key, c) }
+  return c
+}
+
 async function logoPassesOne(out: Pass[], lp: LogoPlacement | undefined, assets: Record<string, Asset>, spots: Spot[], bg: string, clip: Clip): Promise<void> {
   if (!lp?.enabled || !lp.assetId || !assets[lp.assetId]) return
   const img = await loadAsset(assets[lp.assetId])
@@ -550,8 +561,16 @@ async function logoPassesOne(out: Pass[], lp: LogoPlacement | undefined, assets:
     const own = (((lp.rot ?? 0) * Math.PI) / 180) * (s.flipDx ? -1 : 1)
     const f = fitted(img, s.x + dx * c - dy * sn, s.y + dx * sn + dy * c, lp.size, s.rot + own)
     f.h *= s.ky ?? 1
-    const place = { img, ...f, ...t, outlineWidth: ow, outlineColor: lp.outlineColor ?? contrastOn(bg) }
+    const place = { img, ...f, ...t }
     spotOf.set(place, s)
+    // the outline is its own picture (true distance band) drawn under the logo, so it can be thick without artefacts
+    let under: import('./gpu').ImagePlacement | null = null
+    if (ow > 0) {
+      const radius = ow * imgW(img as ImageBitmap) / Math.max(1, Math.abs(f.w))
+      const ob = outlineCached(img, lp.outlineColor ?? contrastOn(bg), radius)
+      under = { img: ob, cx: f.cx, cy: f.cy, w: f.w * ob.width / imgW(img as ImageBitmap), h: f.h * ob.height / imgH(img as ImageBitmap), rot: f.rot, tint: 'original' }
+      out.push({ t: 'image', clip, place: under })
+    }
     out.push({ t: 'image', clip, place })
     // sleeves: the island's top and bottom edges are the underarm seam, so a logo that crosses one edge
     // continues from the other (otherwise that part lands on texels the model never shows and looks cut)
@@ -559,8 +578,11 @@ async function logoPassesOne(out: Pass[], lp: LogoPlacement | undefined, assets:
     if (seam) {
       const hy = (Math.abs(f.w * Math.sin(f.rot)) + Math.abs(f.h * Math.cos(f.rot))) / 2 + ow
       const period = seam.bottom - seam.top
-      if (f.cy - hy < seam.top) out.push({ t: 'image', clip, place: { ...place, cy: f.cy + period } })
-      if (f.cy + hy > seam.bottom) out.push({ t: 'image', clip, place: { ...place, cy: f.cy - period } })
+      for (const dy of [f.cy - hy < seam.top ? period : 0, f.cy + hy > seam.bottom ? -period : 0]) {
+        if (!dy) continue
+        if (under) out.push({ t: 'image', clip, place: { ...under, cy: f.cy + dy } })
+        out.push({ t: 'image', clip, place: { ...place, cy: f.cy + dy } })
+      }
     }
   }
 }
