@@ -1,7 +1,7 @@
 /**
  * Preview-only: paints a sample name and numbers on a kit texture the way the game overlays them
  * (the game draws them at runtime from the _back/_leg/_name textures + config.txt, they are not part of the kit texture).
- * Back name / number and shorts number were measured in game on ruler-grid kits (chest number: still an estimate).
+ * Back name / number and shorts number were measured in game on ruler-grid kits (chest number measured on national-team ruler kits: Y 0 = texture y 1600, 17.25 px per step up; X 14 px per step).
  */
 import type { Box } from './numbers'
 import { NUMBER_DEFAULTS as ND } from '../model/design'
@@ -163,7 +163,7 @@ function draw(g: OffscreenCanvasRenderingContext2D, inp: DecorateInput): void {
   if (chestAtlas && inp.number && chestSize > 0 && want('chest')) {
     const h = 30 + chestSize * 5
     g.save()
-    g.translate(1024 + (num(c, 'ChestNumberX', 15) - 15) * 14, SEAM + 120 + num(c, 'ChestNumberY', 15) * 6)
+    g.translate(1024 + (num(c, 'ChestNumberX', 15) - 15) * 14, 1600 - num(c, 'ChestNumberY', 15) * 17.25)
     drawString(g, chestAtlas, inp.number, h, spacing * (h / numH))
     g.restore()
   }

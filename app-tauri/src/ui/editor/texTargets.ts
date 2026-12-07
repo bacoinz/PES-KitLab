@@ -64,8 +64,8 @@ export function numberItems(kit: KitDesign, name: string, number: string): TexIt
   if (chest > 0) {
     const x = cfg('ChestNumberX', 15), y = cfg('ChestNumberY', 15)
     const h = 30 + chest * 5
-    add('num:chest', { cx: 1024 + (x - 15) * 14, cy: SEAM + 120 + y * 6, w: h * 0.62 * digits, h, rot: 0 }, 'ChestNumberSize', chest, 30, 5, 28,
-      (dx, dy) => put({ ChestNumberX: step(x + dx / 14, 29), ChestNumberY: step(y + dy / 6, 29) }))
+    add('num:chest', { cx: 1024 + (x - 15) * 14, cy: 1600 - y * 17.25, w: h * 0.62 * digits, h, rot: 0 }, 'ChestNumberSize', chest, 30, 5, 28,
+      (dx, dy) => put({ ChestNumberX: step(x + dx / 14, 29), ChestNumberY: step(y - dy / 17.25, 29) }))
   }
   const shorts = cfg('ShortsNumberSize', ND.ShortsNumberSize)
   if (shorts > 0) {
@@ -73,7 +73,7 @@ export function numberItems(kit: KitDesign, name: string, number: string): TexIt
     const x = cfg('ShortsNumberX', ND.ShortsNumberX), y = cfg('ShortsNumberY', ND.ShortsNumberY)
     const h = 68 + shorts * 3.6, up = (y - 7) * 13, aside = (x - 7) * 8.4, dir = left ? -1 : 1
     add('num:shorts', { cx: left ? 1875 - up : 173 + up, cy: 1774 - dir * aside, w: h, h: h * 0.62 * digits, rot: 0 }, 'ShortsNumberSize', shorts, 68, 3.6, 28,
-      (dx, dy) => put({ ShortsNumberY: step(y + (dir * dx) / 13, 15), ShortsNumberX: step(x - (dir * dy) / 8.4, 31) }))
+      (dx, dy) => put({ ShortsNumberY: step(y + (dir * dx) / 13, 27), ShortsNumberX: step(x - (dir * dy) / 8.4, 31) }))
   }
   return out
 }
