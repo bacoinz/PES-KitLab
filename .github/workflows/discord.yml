@@ -11,7 +11,11 @@ on:
     inputs:
       tag:
         description: Release tag to post again (e.g. v0.6.134)
-        required: true
+        required: false
+      all_changelogs:
+        description: Post every release's notes to #changelog, oldest first (no #download post)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -26,14 +30,20 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.tag }}
+          ALL: ${{ inputs.all_changelogs }}
         run: |
           if [ "$GITHUB_EVENT_NAME" = release ]; then
             jq .release "$GITHUB_EVENT_PATH" > release.json
+          elif [ "$ALL" = true ]; then
+            # Oldest first, so the newest post ends up on top of the forum.
+            gh api --paginate "repos/$GITHUB_REPOSITORY/releases" | jq -s 'add | map(select(.draft | not)) | sort_by(.published_at)' > releases.json
           else
             gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" > release.json
           fi
+          [ -f releases.json ] || jq -s . release.json > releases.json
 
       - name: Post to #download
+        if: ${{ !inputs.all_changelogs }}
         env:
           HOOK: ${{ secrets.DISCORD_WEBHOOK_DOWNLOAD }}
           GH_TOKEN: ${{ github.token }}
@@ -68,13 +78,14 @@ jobs:
         run: |
           # #changelog is a forum: one post per version. Embed descriptions hold 4096 characters,
           # so long notes continue as replies inside the same post.
-          jq -c '. as $r | (.body // "No notes.") as $b
+          for i in $(seq 0 $(($(jq length releases.json) - 1))); do
+          jq ".[$i]" releases.json | jq -c '. as $r | (.body // "No notes.") as $b
             | [range(0; $b | length; 4000) as $i | $b[$i:$i + 4000]] | to_entries[] | {
               username: "PES KitLab",
               avatar_url: "https://raw.githubusercontent.com/bacoinz/PES-KitLab/main/app-tauri/public/logo.png",
               embeds: [{ color: 2278750, description: .value }
                 + (if .key == 0 then { title: ($r.name // $r.tag_name), url: $r.html_url } else {} end)]
-            } + (if .key == 0 then { thread_name: ($r.name // $r.tag_name | .[0:100]) } else {} end)' release.json > parts.jsonl
+            } + (if .key == 0 then { thread_name: ($r.name // $r.tag_name | .[0:100]) } else {} end)' > parts.jsonl
           thread=
           while IFS= read -r msg; do
             if [ -z "$thread" ]; then
@@ -84,6 +95,8 @@ jobs:
             fi
             sleep 1
           done < parts.jsonl
+          sleep 2
+          done
 
   issue:
     if: github.event_name == 'issues'
