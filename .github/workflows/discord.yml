@@ -15,6 +15,7 @@ on:
 
 permissions:
   contents: read
+  actions: read  # to read the id of the last #download post from earlier runs' logs
 
 jobs:
   release:
@@ -35,7 +36,14 @@ jobs:
       - name: Post to #download
         env:
           HOOK: ${{ secrets.DISCORD_WEBHOOK_DOWNLOAD }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
+          # The previous post's id is in the log of the last run that made one (shortcut: logs last 90 days).
+          old=$(gh run list --workflow discord.yml --status success -L 20 --json databaseId -q '.[].databaseId' \
+            | grep -vx "$GITHUB_RUN_ID" | while read -r id; do
+                gh run view "$id" --log 2>/dev/null | grep -oE 'DOWNLOAD_MSG_ID=[0-9]+' | head -1 | cut -d= -f2 | grep . && break
+              done | head -1 || true)
           jq '. as $r | {
             username: "PES KitLab",
             embeds: [{
@@ -47,7 +55,11 @@ jobs:
               timestamp: .published_at
             }]
           }' release.json > msg.json
-          curl -fsS -H 'Content-Type: application/json' --data @msg.json "$HOOK"
+          new=$(curl -fsS -H 'Content-Type: application/json' --data @msg.json "$HOOK?wait=true" | jq -r .id)
+          echo "DOWNLOAD_MSG_ID=$new"
+          if [ -n "$old" ] && [ "$old" != "$new" ]; then
+            curl -fsS -X DELETE "$HOOK/messages/$old" || echo "Previous post $old already gone"
+          fi
 
       - name: Post to #changelog
         env:
