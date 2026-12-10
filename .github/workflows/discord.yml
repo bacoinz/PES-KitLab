@@ -46,6 +46,7 @@ jobs:
               done | head -1 || true)
           jq '. as $r | {
             username: "PES KitLab",
+            avatar_url: "https://raw.githubusercontent.com/bacoinz/PES-KitLab/main/app-tauri/public/logo.png",
             embeds: [{
               title: "\(.name // .tag_name) is out",
               url: .html_url,
@@ -70,6 +71,7 @@ jobs:
           jq -c '. as $r | (.body // "No notes.") as $b
             | [range(0; $b | length; 4000) as $i | $b[$i:$i + 4000]] | to_entries[] | {
               username: "PES KitLab",
+              avatar_url: "https://raw.githubusercontent.com/bacoinz/PES-KitLab/main/app-tauri/public/logo.png",
               embeds: [{ color: 2278750, description: .value }
                 + (if .key == 0 then { title: ($r.name // $r.tag_name), url: $r.html_url } else {} end)]
             } + (if .key == 0 then { thread_name: ($r.name // $r.tag_name | .[0:100]) } else {} end)' release.json > parts.jsonl
