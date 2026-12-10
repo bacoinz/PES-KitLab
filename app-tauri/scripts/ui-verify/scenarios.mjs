@@ -112,20 +112,33 @@ return out.join(' | ')`),
     step(`return 'errors '+JSON.stringify(window.__errs)`),
     { quit: true }
   ],
-  // .kitlab without the file dialogs (the ZIP itself is covered by the Rust tests): build from the open kit, import it through the import modal
+  // .kitlab without the file dialogs (the ZIP itself is covered by the Rust tests): several kits in one manifest, read back,
+  // the export dialog (kits to tick), and the import dialog (team, kits) that stores a new version of the team without touching the game
   kitlab: () => [
     step(`${OPEN}\n${LAYERS}\nreturn 'layers '+L().length`, 1500),
-    step(`const K=window.__kcKitlab; const out=[]; const st=window.__kc.getState(); const p=st.project; const kit=p.kits.find(k=>k.slot===st.activeSlot)
-const b=K.buildKitlab(p,kit,'test'); const m=JSON.parse(b.manifest); out.push('built '+b.fileName+' assets '+b.assets.length+' layers '+m.kit.layers.length+' format '+m.format)
-const assets={}; for(const a of b.assets) assets[a.id]={id:a.id,name:a.id,dataUrl:a.dataUrl}
-const lg=m.kit.logos; const parsed={name:m.name||kit.slot,team:'',slot:m.kit.slot,kit:m.kit,assets,crestId:lg.crest&&lg.crest.assetId,brandId:lg.brand&&lg.brand.assetId,sponsors:(lg.sponsors||[]).length,missingFonts:[],missingAssets:0}
-K.usePendingKitlab.getState().set(parsed); await W(1500)
-const modal=document.querySelector('.modal.kitlab-import'); out.push('modal '+!!modal)
-const imp=modal&&Array.from(modal.querySelectorAll('button')).find(x=>x.classList.contains('primary')); out.push('import button '+(imp?imp.innerText:'none'))
-const before=window.__kc.getState().project.kits.map(k=>k.slot+':'+k.layers.length).join(',')
-if(imp){imp.click(); await W(1200)}
-out.push('kits '+before+' -> '+window.__kc.getState().project.kits.map(k=>k.slot+':'+k.layers.length).join(',')+' | modal closed '+!document.querySelector('.modal.kitlab-import'))
-return out.join(' | ')`),
+    step(`const K=window.__kcKitlab; const out=[]; const st=window.__kc.getState(); const p=st.project
+const slots=p.kits.map(k=>k.slot); const b=K.buildKitlab(p,slots,'test'); const m=JSON.parse(b.manifest)
+out.push('built '+b.fileName+' format '+m.formatVersion+' kits '+m.kits.length+'/'+slots.length+' assets '+b.assets.length)
+const raw={kit:m,assets:Object.fromEntries(b.assets.map(a=>[a.id,{name:a.id,dataUrl:a.dataUrl,w:1,h:1}]))}
+const f=K.checkKitlab(raw); out.push('parsed kits '+f.kits.map(k=>k.slot).join(',')+' missing '+f.missingAssets)
+const v1=K.checkKitlab({kit:{format:'kitlab',formatVersion:1,kit:m.kits[0].kit},assets:raw.assets}); out.push('format 1 kits '+v1.kits.length)
+let newer='no error'; try{K.checkKitlab({kit:{...m,formatVersion:99},assets:{}})}catch(e){newer=e.message.slice(0,30)} out.push('newer: '+newer)
+const ap=K.applyKitlab(p,f,[{kit:0,slot:'p5'}],{crest:true,brand:true,sponsors:false}); out.push('apply p5 '+ap.kits.map(k=>k.slot).join(','))
+K.useKitlabUi.setState({exp:{project:p,slots:[st.activeSlot]}}); await W(1500)
+const em=document.querySelector('.modal.kitlab-import'); out.push('export dialog '+!!em+' kits '+(em?em.querySelectorAll('.kitlab-kit').length:0)+' ticked '+(em?em.querySelectorAll('.kitlab-kit input:checked').length:0))
+K.useKitlabUi.setState({exp:null}); await W(300)
+window.__kitlabFile=f; return out.join(' | ')`),
+    step(`const K=window.__kcKitlab; const out=[]; const st=window.__kc.getState(); const id=st.project.teamId
+const before=(await window.kc.listSnapshots(id)).length
+K.useKitlabUi.setState({imp:{file:window.__kitlabFile,teamId:id}}); await W(1500)
+const modal=document.querySelector('.modal.kitlab-import'); out.push('import dialog '+!!modal+' kits '+(modal?modal.querySelectorAll('.kitlab-kit').length:0)+' team '+(modal&&modal.querySelector('.kitlab-team select').value))
+const imp=modal&&Array.from(modal.querySelectorAll('button')).find(x=>x.classList.contains('primary')); out.push('import enabled '+(imp&&!imp.disabled))
+if(imp){imp.click(); for(let i=0;i<120&&!document.querySelector('.snap-grid');i++) await W(500)}
+const snaps=await window.kc.listSnapshots(id); out.push('versions '+before+' -> '+snaps.length+' newest '+(snaps[1]&&snaps[1].name)+' active '+(snaps[1]&&!!snaps[1].active))
+out.push('versions dialog '+!!document.querySelector('.snap-grid')+' | toast '+(window.__kc.getState().toast||{}).text)
+const pj=JSON.parse(await window.kc.loadSnapshotProject(id,snaps[1].id)); out.push('version kits '+pj.kits.map(k=>k.slot).join(','))
+await window.kc.deleteSnapshot(id,snaps[1].id); K.useKitlabUi.setState({imp:null})
+return out.join(' | ')`, 500),
     step(`return 'errors '+JSON.stringify(window.__errs)`),
     { quit: true }
   ],
@@ -275,7 +288,9 @@ Array.from(document.querySelectorAll('.seg button')).find(b=>/3D/.test(b.innerTe
 const pick=async(re)=>{for(let i=0;i<8;i++){ if(!document.querySelector('[role=menuitem]')){exp().click(); await W(600)} const it=item(re); if(it&&!it.disabled){it.click(); return true} document.body.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true})); await W(600)} return false}
 out.push('texture item '+await pick(/PNG da textura/)); out.push('texture png -> '+await toastOf()); await W(4500)
 out.push('3d item '+await pick(/PNG da vista 3D/)); out.push('3d png -> '+await toastOf()); await W(4500)
-out.push('kitlab item '+await pick(/\\.kitlab/)); out.push('kitlab -> '+await toastOf())
+out.push('kitlab item '+await pick(/\\.kitlab/)); await W(1200)
+const ex=document.querySelector('.modal.kitlab-import'); const go=ex&&Array.from(ex.querySelectorAll('button')).find(x=>x.classList.contains('primary')); out.push('export dialog '+!!ex)
+window.__kc.setState({toast:null}); if(go) go.click(); out.push('kitlab -> '+await toastOf()); window.__kitlabPath=((window.__kc.getState().toast||{}).text||'').replace(/^.*?: /,'')
 return out.join(' | ')`, 500),
     step(`const out=[]; const K=window.__kcKitlab; const st=window.__kc.getState()
 document.querySelectorAll('.icon-tab')[0].click(); await W(1000)
@@ -283,11 +298,19 @@ const sec=Array.from(document.querySelectorAll('*')).find(x=>x.children.length==
 const findImp=()=>Array.from(document.querySelectorAll('button')).find(b=>/Importar \\.kitlab/.test(b.innerText))
 let imp=findImp(); for(let i=0;i<6&&!imp;i++){ await W(500); imp=findImp(); if(!imp&&i===2&&sec){sec.click()} }
 out.push('import button '+!!imp)
-const before=st.project.kits.map(k=>k.slot+':'+k.layers.length).join(',')
+const before=(await window.kc.listSnapshots(st.project.teamId)).length
 if(imp){imp.click(); await W(2500)}
 const modal=document.querySelector('.modal.kitlab-import'); out.push('modal '+!!modal+' '+(modal?modal.innerText.slice(0,40).replace(/\\n/g,' '):''))
-const ok=modal&&Array.from(modal.querySelectorAll('button')).find(x=>x.classList.contains('primary')); if(ok){ok.click(); await W(1500)}
-out.push('kits '+before+' -> '+window.__kc.getState().project.kits.map(k=>k.slot+':'+k.layers.length).join(','))
+const ok=modal&&Array.from(modal.querySelectorAll('button')).find(x=>x.classList.contains('primary')); if(ok){ok.click(); for(let i=0;i<120&&!document.querySelector('.snap-grid');i++) await W(500)}
+out.push('versions '+before+' -> '+(await window.kc.listSnapshots(st.project.teamId)).length+' | dialog '+!!document.querySelector('.snap-grid'))
+window.__kcKitlab.useKitlabUi.setState({imp:null}); await W(500)
+// the top bar button (file from KC_PICK_FILE): the team comes from the file's team name
+const top=Array.from(document.querySelectorAll('.topbar button')).find(b=>/Importar \\.kitlab/.test(b.innerText)); out.push('top button '+!!top); if(top){top.click(); await W(2000)}
+let m2=document.querySelector('.modal.kitlab-import'); out.push('top dialog '+!!m2+' team '+(m2&&m2.querySelector('.kitlab-team select').value)); window.__kcKitlab.useKitlabUi.setState({imp:null}); await W(500)
+// a .kitlab dropped on the window
+const bytes=await window.kc.readFile(window.__kitlabPath); const dt=new DataTransfer(); dt.items.add(new File([bytes],'x.kitlab'))
+document.querySelector('.topbar').dispatchEvent(new DragEvent('drop',{bubbles:true,cancelable:true,dataTransfer:dt})); await W(2000)
+m2=document.querySelector('.modal.kitlab-import'); out.push('drop dialog '+!!m2+' kits '+(m2?m2.querySelectorAll('.kitlab-kit').length:0)); window.__kcKitlab.useKitlabUi.setState({imp:null})
 return out.join(' | ')`, 500),
     step(`return 'errors '+JSON.stringify(window.__errs)`),
     { quit: true }

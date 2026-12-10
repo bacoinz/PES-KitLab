@@ -139,62 +139,7 @@ export const useApp = create<State>((set, get) => ({
   openTeam: async (team, opts = {}) => {
     set({ progress: 'A preparar ' + team.name })
     try {
-      const assets: Record<string, Asset> = {}
-      let crestId: string | undefined
-      let colors: [string, string, string] = ['#1f4fb4', '#ffffff', '#111111']
-      const emb = await window.kc.readEmblem(team.id)
-      if (emb) {
-        crestId = 'crest'
-        assets.crest = { id: 'crest', name: team.name, dataUrl: await dataUrlFromBytes(emb, 'image/png') }
-        colors = teamColorsFromPalette(palette(trim(await loadAsset(assets.crest)), 5))
-      }
-      // always three outfield kits: when the game defines a third kit for the team and the kit-server has none, the game shows
-      // one of another team's instead (the Sider kit-server only replaces the kits it has); an unused third kit is ignored
-      const slots = [...new Set([...(team.slots.length ? team.slots.map((s) => s.slot) : ['g1']), 'p1', 'p2', 'p3'])].sort(slotOrder)
-      // the team's real home kit is the best source for its colours
-      const kitColors = await gameKitColors(team.id).catch(() => null)
-      if (kitColors) colors = kitColors
-      else if (team.id >= 990000) colors = ['#f5d90a', '#111111', '#111111'] // referee sets: yellow shirt, black trim
-      // derive colours from the team's current config when available
-      const cfg = team.slots.find((s) => s.slot === 'p1')?.config
-      if (!kitColors && cfg?.ShirtColor1 && /^#[0-9a-f]{6}$/i.test(cfg.ShirtColor1)) colors = [cfg.ShirtColor1, cfg.ShirtColor2 && cfg.ShirtColor2 !== cfg.ShirtColor1 ? cfg.ShirtColor2 : colors[1], colors[2]]
-      const logos: Logos = defaultLogos()
-      logos.crest.assetId = crestId
-      logos.shortsCrest.assetId = crestId
-      const def = get().settings?.defaults ?? {}
-      const T = def.templates ?? {}
-      let kits = generateSet({ c1: colors[0], c2: colors[1], c3: colors[2], slots, logos, templates: { home: T.home || 'classic', away: T.away || 'classic', third: T.third || 'modern', gk: T.gk || 'classic' } })
-      // own templates (made in the editor, per kit type) or the open kit saved as preset: their design, with their
-      // colours swapped for the team's
-      kits = kits.map((k) => { const pre = presetFor(def, k.slot); return pre ? applyPreset(k, pre, true) : k })
-      for (const k of kits) {
-        // chest number: off for clubs, on for national teams (unless the settings say otherwise)
-        k.config.ChestNumberSize = def.chestNumber === 'always' ? 14 : def.chestNumber === 'never' ? 0 : team.country === 'Internacional' ? 14 : 0
-        if (def.collar) { k.config.Collar = def.collar; k.config.WinterCollar = def.collar }
-        if (def.shortsModel) k.config.ShortsModel = def.shortsModel
-        if (def.tight !== undefined) k.config.TightKit = def.tight ? 1 : 0
-        if (def.shine) k.shine = def.shine
-      }
-      if (opts.fromGame) {
-        for (const k of kits) {
-          const tex = await window.kc.readKitTexture(team.id, k.slot, 'kit', 0)
-          if (!tex) continue
-          const id = 'game_' + k.slot
-          assets[id] = { id, name: `${team.name} ${k.slot} (jogo)`, dataUrl: await canvasToDataUrl(rgbaToCanvas(tex)) }
-          k.base = { kind: 'image', imageAssetId: id, cleanLogos: false, recolor: [] }
-          k.logos = { ...k.logos, crest: { ...k.logos.crest, enabled: false }, brand: { ...k.logos.brand, enabled: false }, sponsor: { ...k.logos.sponsor, enabled: false }, shortsCrest: { ...k.logos.shortsCrest, enabled: false }, shortsBrand: { ...k.logos.shortsBrand, enabled: false } }
-          // the team's own settings (collar, shirt / shorts model, name and number sizes and positions, shorts number leg)
-          const c = team.slots.find((s) => s.slot === k.slot)?.config
-          for (const [key, val] of Object.entries(c ?? {})) {
-            if ((/File$|Color/i.test(key) && key !== 'UndershirtColor') || val === '') continue
-            k.config[key] = Number.isFinite(Number(val)) ? Number(val) : val
-          }
-          // a game kit is edited as it is: no extra fabric or stitching until the user switches them on
-          k.fabric = null; k.hemStitch = null; k.shortsHem = null; k.shortsMid = null; k.socksFabric = null; k.fabricShorts = false; k.sleeveStitch = undefined; k.sleeveTrim = undefined
-          k.fabrics = (k.fabrics ?? []).map((f) => ({ ...f, visible: false }))
-        }
-      }
-      get().loadProject({ version: 1, teamId: team.id, teamName: team.name, league: team.league, crestAssetId: crestId, updateGameEmblem: false, kits, assets }, null)
+      get().loadProject(await newTeamProject(team, opts), null)
       set({ view: 'editor' })
     } finally {
       set({ progress: '' })
@@ -471,6 +416,66 @@ export async function libraryAsset(item: LibraryItem, max = MAX_IMAGE): Promise<
   return assetFromFile(item.path, max)
 }
 
+/** A new project for a team: generated kits in its colours, or (fromGame) the game's own kits as images to edit. */
+export async function newTeamProject(team: TeamInfo, opts: { fromGame?: boolean } = {}): Promise<TeamProject> {
+  const assets: Record<string, Asset> = {}
+  let crestId: string | undefined
+  let colors: [string, string, string] = ['#1f4fb4', '#ffffff', '#111111']
+  const emb = await window.kc.readEmblem(team.id)
+  if (emb) {
+    crestId = 'crest'
+    assets.crest = { id: 'crest', name: team.name, dataUrl: await dataUrlFromBytes(emb, 'image/png') }
+    colors = teamColorsFromPalette(palette(trim(await loadAsset(assets.crest)), 5))
+  }
+  // always three outfield kits: when the game defines a third kit for the team and the kit-server has none, the game shows
+  // one of another team's instead (the Sider kit-server only replaces the kits it has); an unused third kit is ignored
+  const slots = [...new Set([...(team.slots.length ? team.slots.map((s) => s.slot) : ['g1']), 'p1', 'p2', 'p3'])].sort(slotOrder)
+  // the team's real home kit is the best source for its colours
+  const kitColors = await gameKitColors(team.id).catch(() => null)
+  if (kitColors) colors = kitColors
+  else if (team.id >= 990000) colors = ['#f5d90a', '#111111', '#111111'] // referee sets: yellow shirt, black trim
+  // derive colours from the team's current config when available
+  const cfg = team.slots.find((s) => s.slot === 'p1')?.config
+  if (!kitColors && cfg?.ShirtColor1 && /^#[0-9a-f]{6}$/i.test(cfg.ShirtColor1)) colors = [cfg.ShirtColor1, cfg.ShirtColor2 && cfg.ShirtColor2 !== cfg.ShirtColor1 ? cfg.ShirtColor2 : colors[1], colors[2]]
+  const logos: Logos = defaultLogos()
+  logos.crest.assetId = crestId
+  logos.shortsCrest.assetId = crestId
+  const def = useApp.getState().settings?.defaults ?? {}
+  const T = def.templates ?? {}
+  let kits = generateSet({ c1: colors[0], c2: colors[1], c3: colors[2], slots, logos, templates: { home: T.home || 'classic', away: T.away || 'classic', third: T.third || 'modern', gk: T.gk || 'classic' } })
+  // own templates (made in the editor, per kit type) or the open kit saved as preset: their design, with their
+  // colours swapped for the team's
+  kits = kits.map((k) => { const pre = presetFor(def, k.slot); return pre ? applyPreset(k, pre, true) : k })
+  for (const k of kits) {
+    // chest number: off for clubs, on for national teams (unless the settings say otherwise)
+    k.config.ChestNumberSize = def.chestNumber === 'always' ? 14 : def.chestNumber === 'never' ? 0 : team.country === 'Internacional' ? 14 : 0
+    if (def.collar) { k.config.Collar = def.collar; k.config.WinterCollar = def.collar }
+    if (def.shortsModel) k.config.ShortsModel = def.shortsModel
+    if (def.tight !== undefined) k.config.TightKit = def.tight ? 1 : 0
+    if (def.shine) k.shine = def.shine
+  }
+  if (opts.fromGame) {
+    for (const k of kits) {
+      const tex = await window.kc.readKitTexture(team.id, k.slot, 'kit', 0)
+      if (!tex) continue
+      const id = 'game_' + k.slot
+      assets[id] = { id, name: `${team.name} ${k.slot} (jogo)`, dataUrl: await canvasToDataUrl(rgbaToCanvas(tex)) }
+      k.base = { kind: 'image', imageAssetId: id, cleanLogos: false, recolor: [] }
+      k.logos = { ...k.logos, crest: { ...k.logos.crest, enabled: false }, brand: { ...k.logos.brand, enabled: false }, sponsor: { ...k.logos.sponsor, enabled: false }, shortsCrest: { ...k.logos.shortsCrest, enabled: false }, shortsBrand: { ...k.logos.shortsBrand, enabled: false } }
+      // the team's own settings (collar, shirt / shorts model, name and number sizes and positions, shorts number leg)
+      const c = team.slots.find((s) => s.slot === k.slot)?.config
+      for (const [key, val] of Object.entries(c ?? {})) {
+        if ((/File$|Color/i.test(key) && key !== 'UndershirtColor') || val === '') continue
+        k.config[key] = Number.isFinite(Number(val)) ? Number(val) : val
+      }
+      // a game kit is edited as it is: no extra fabric or stitching until the user switches them on
+      k.fabric = null; k.hemStitch = null; k.shortsHem = null; k.shortsMid = null; k.socksFabric = null; k.fabricShorts = false; k.sleeveStitch = undefined; k.sleeveTrim = undefined
+      k.fabrics = (k.fabrics ?? []).map((f) => ({ ...f, visible: false }))
+    }
+  }
+  return { version: 1, teamId: team.id, teamName: team.name, league: team.league, crestAssetId: crestId, updateGameEmblem: false, kits, assets }
+}
+
 // ---------------------------------------------------------------- export
 async function numbersFor(team: TeamProject, k: KitDesign, part: NumberPart): Promise<{ width: number; height: number; data: Uint8Array } | undefined> {
   if (k.numbers.mode === 'game') return undefined
@@ -515,9 +520,9 @@ async function buildTeamExport(p: TeamProject, onStep?: (m: string) => void): Pr
   return { t: { teamId: p.teamId, teamName: p.teamName, league: p.league, kits, emblem: await emblemImage(p) }, thumb }
 }
 
-export async function exportProject(p: TeamProject, onStep?: (m: string) => void): Promise<string> {
+export async function exportProject(p: TeamProject, onStep?: (m: string) => void, keepAs?: string): Promise<string> {
   const { t, thumb } = await buildTeamExport(p, onStep)
-  const r = await window.kc.exportTeam(t, JSON.stringify(p), thumb)
+  const r = await window.kc.exportTeam(t, JSON.stringify(p), thumb, keepAs)
   return r.message
 }
 

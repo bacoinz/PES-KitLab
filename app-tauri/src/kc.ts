@@ -91,11 +91,11 @@ export const kc: KcApi & { launchGame(): Promise<string> } = {
   listLibrary: () => call('list_library'),
   listTextures: (kind) => call('list_textures', { kind }),
 
-  exportTeam: (t: TeamExport, projectJson, thumbPng) => {
+  exportTeam: (t: TeamExport, projectJson, thumbPng, keepAs) => {
     const { team, blobs } = packTeam(t)
     let thumb: number | undefined
     if (thumbPng) { blobs.push(thumbPng); thumb = blobs.length - 1 }
-    return invoke('export_team', pack({ team, project: projectJson, thumb }, blobs))
+    return invoke('export_team', pack({ team, project: projectJson, thumb, keepAs }, blobs))
   },
   exportKitserver: (t: TeamExport, dest) => {
     const { team, blobs } = packTeam(t)
@@ -162,6 +162,7 @@ export const kc: KcApi & { launchGame(): Promise<string> } = {
   saveUserTemplate: (id, json) => call('save_user_template', { id, json }),
   exportKitlab: (name, manifest, assets) => call('export_kitlab', { name, manifest, assets }),
   readKitlab: (path) => call('read_kitlab', { path }),
+  readKitlabBytes: (data) => invoke('read_kitlab_bytes', data),
   vectorizeMask: (dataUrl, opts) => call('vectorize_mask', { dataUrl, opts }),
   analyzeTexture: (dataUrl, opts) => call('analyze_texture', { dataUrl, opts }),
   listUserTemplates: () => call('list_user_templates'),

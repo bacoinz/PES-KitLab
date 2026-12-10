@@ -4,7 +4,7 @@ import { useApp, PRESET_TEAM, USER_TPL_TEAM, LAYERSET_TEAM } from '../../state'
 import type { TeamProject, KitDesign, OverlayLayer, Asset, LogoPlacement, Fill, Logos } from '../../model/design'
 import { SLOT_LABEL, isRefereeId, uid, contrastOn, slotOrder, solid, fillMain, cleanedAreas, areaCleanRects } from '../../model/design'
 import { rgbaToCanvas, canvasToDataUrl } from '../../compositor/images'
-import { exportKitlab } from '../../kitlab'
+import { useKitlabUi } from '../../kitlab'
 import { CLEAN_AREAS, type ListKey } from './consts'
 import { partSpec } from './helpers'
 import type { NumberSet } from '@shared/ipc'
@@ -47,18 +47,8 @@ export function useKitActions({ kit, project, notify, setProject, updateKit, set
       [kit.sleevePattern, kit.shortsPattern, kit.socksPattern].filter((p) => p.id !== 'none'), kit.layers.filter((l) => l.kind !== 'group' && visible(l))])
     return [...n].sort((a, b) => b[1] - a[1]).map(([c]) => c)
   }, [kit])
-  const exportKitlabNow = async (): Promise<void> => {
-    try {
-      if (!localStorage.getItem('kc.kitlabWarned')) {
-        if (!(await askConfirm('O ficheiro .kitlab leva o emblema, a marca e todas as imagens deste kit. Logótipos e marcas oficiais podem ter direitos de autor: partilha-o só se tiveres esse direito. Exportar?', { ok: 'Exportar' }))) return
-        localStorage.setItem('kc.kitlabWarned', '1')
-      }
-    } catch { /* no storage: ask every time */ if (!(await askConfirm('O ficheiro .kitlab leva o emblema, a marca e todas as imagens deste kit. Logótipos e marcas oficiais podem ter direitos de autor: partilha-o só se tiveres esse direito. Exportar?', { ok: 'Exportar' }))) return }
-    try {
-      const r = await exportKitlab(project, kit, await window.kc.getVersion())
-      if (r.path) notify('ok', 'Kit exportado: ' + r.path)
-    } catch (e) { notify('err', String((e as Error).message ?? e)) }
-  }
+  // the .kitlab dialog: the open kit ticked, the other kits of the team to add
+  const exportKitlabNow = async (): Promise<void> => { useKitlabUi.setState({ exp: { project, slots: [kit.slot] } }) }
   const doSave = async (): Promise<void> => {
     setBusy(true)
     if (lsMode) {

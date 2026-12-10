@@ -1,4 +1,4 @@
-//! `.kitlab`: one shareable kit. A ZIP with `kit.json` (the manifest + the kit design, read and checked by the UI)
+//! `.kitlab`: shareable kits (one or more of a team). A ZIP with `kit.json` (the manifest + the kit designs, read and checked by the UI)
 //! and `assets/<id>.<png|jpg|webp|gif|bmp>`. Reading treats the file as untrusted: only those entry names, size
 //! limits everywhere, every image must really be one of the allowed formats, and nothing in it is ever executed.
 use crate::store::{b64, write_zip};

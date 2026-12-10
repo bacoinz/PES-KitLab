@@ -310,7 +310,8 @@ impl Store {
         Ok(())
     }
 
-    pub fn export_team(&self, t: &TeamExport, blobs: &[&[u8]], project_json: &str, thumb_png: Option<&[u8]>, default_format: &str, progress: &(dyn Fn(&str) + Sync)) -> Result<ExportResult> {
+    /// `keep` = only store the version (named `name`), without writing it to the game (imported .kitlab kits).
+    pub fn export_team(&self, t: &TeamExport, blobs: &[&[u8]], project_json: &str, thumb_png: Option<&[u8]>, default_format: &str, progress: &(dyn Fn(&str) + Sync), keep: Option<&str>) -> Result<ExportResult> {
         let snap_id = now_id();
         let dir = self.snap_dir(t.team_id, &snap_id);
         fs::create_dir_all(&dir)?;
@@ -329,7 +330,7 @@ impl Store {
             if let Some(th) = thumb_png { fs::write(dir.join("thumb.png"), th)?; }
             let meta = SnapMeta {
                 id: snap_id.clone(), team_id: t.team_id, team_name: t.team_name.clone(), league: t.league.clone(),
-                name: format!("Versão {}", chrono::Local::now().format("%d/%m/%Y, %H:%M:%S")),
+                name: keep.map(str::to_string).unwrap_or_else(|| format!("Versão {}", chrono::Local::now().format("%d/%m/%Y, %H:%M:%S"))),
                 created_at: chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Millis, true),
             };
             fs::write(dir.join("meta.json"), serde_json::to_vec_pretty(&meta)?)?;
@@ -339,6 +340,7 @@ impl Store {
             let _ = fs::remove_dir_all(&dir);
             return Err(e);
         }
+        if keep.is_some() { return Ok(ExportResult { ok: true, message: format!("Versão de {} guardada", t.team_name), folder: None, snapshot_id: Some(snap_id) }); }
         let mut r = self.activate_snapshot(t.team_id, &snap_id)?;
         r.snapshot_id = Some(snap_id);
         if t.team_id < REFEREE_BASE { if let Some(h) = self.unlicensed_hint(t.team_id) { r.message = format!("{} · {}", r.message, h); } }

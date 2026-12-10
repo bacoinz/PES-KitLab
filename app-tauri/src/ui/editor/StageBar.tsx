@@ -143,7 +143,7 @@ export function StageBar({ stage, prefs, project, kit, ab, setAb, busy, dirty, d
                   if (p) notify('ok', 'Imagem guardada: ' + p)
                 } },
                 'sep',
-                { label: 'Ficheiro .kitlab…', icon: 'upload', title: 'Grava este equipamento com tudo o que usa num único ficheiro', onClick: exportKitlabNow }
+                { label: 'Ficheiro .kitlab…', icon: 'upload', title: 'Grava os equipamentos que escolheres, com tudo o que usam, num único ficheiro', onClick: exportKitlabNow }
               ]} />
             )}
           </Pop>

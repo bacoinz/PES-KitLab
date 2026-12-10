@@ -20,6 +20,8 @@ import { Scoreboards } from './ui/Scoreboards'
 import { SbTab } from './ui/sb/SbTab'
 import { CommandPalette, ShortcutSheet } from './ui/CommandPalette'
 import { installShortcuts, registerHandlers, setUserKeys } from './ui/shortcuts'
+import { KitlabDialogs } from './ui/KitlabImportModal'
+import { dropKitlab, pickKitlab } from './kitlab'
 
 // public releases leave the unfinished Scoreboards tabs out: build with VITE_NO_SB=1
 const NAV = ([['teams', 'Kits'], ['editor', 'Editor'], ['bulk', 'Gerador em massa'], ['analyzer', 'Analisador'], ['competitions', 'Competições'], ['sb', 'Scoreboards'], ['scoreboards', 'Scoreboards (old)'], ['library', 'Biblioteca'], ['settings', 'Definições']] as [View, string][]).filter(([v]) => import.meta.env.VITE_NO_SB !== '1' || (v !== 'sb' && v !== 'scoreboards'))
@@ -120,6 +122,20 @@ export function App(): JSX.Element {
     window.addEventListener('keydown', h)
     return () => window.removeEventListener('keydown', h)
   }, [])
+  // a .kitlab dragged onto the window (anywhere): the import dialog
+  useEffect(() => {
+    const kitlab = (e: DragEvent): File | undefined => [...(e.dataTransfer?.files ?? [])].find((f) => /\.kitlab$/i.test(f.name))
+    const isFiles = (e: DragEvent): boolean => !!e.dataTransfer?.types.includes('Files')
+    const over = (e: DragEvent): void => { if (isFiles(e)) e.preventDefault() }
+    const drop = (e: DragEvent): void => {
+      const f = kitlab(e)
+      if (f) { e.preventDefault(); e.stopPropagation(); if (useApp.getState().status) void dropKitlab(f) }
+      else if (isFiles(e) && !(e.target as HTMLElement | null)?.closest?.('.viewport')) e.preventDefault() // a file dropped elsewhere does not open as a page
+    }
+    window.addEventListener('dragover', over)
+    window.addEventListener('drop', drop, true)
+    return () => { window.removeEventListener('dragover', over); window.removeEventListener('drop', drop, true) }
+  }, [])
   const [palette, setPalette] = useState(false)
   const [sheet, setSheet] = useState(false)
   useEffect(() => registerHandlers((id) => ({
@@ -142,6 +158,7 @@ export function App(): JSX.Element {
         )}
         <div className="grow" />
         {status && progress && <div className="progress"><span className="spinner" />{progress}</div>}
+        <button className="btn small" title="Abre um ficheiro .kitlab e põe os kits numa versão nova de uma equipa (também podes arrastar o ficheiro para a janela)" onClick={() => pickKitlab()}><Icon name="download" size={12} /> Importar .kitlab</button>
         <button className="btn play small" title="Arranca o Sider (se não estiver aberto) e depois o jogo" onClick={() => {
           window.kc.launchGame().then((m) => notify('ok', m), (e) => notify('err', String((e as Error)?.message ?? e)))
         }}><Icon name="play" size={12} /> Abrir jogo</button>
@@ -150,6 +167,7 @@ export function App(): JSX.Element {
       <main className="content">
         {!status ? <Splash version={version} booting={booting} /> : view === 'teams' ? <Teams /> : view === 'editor' && project ? <Editor /> : view === 'bulk' ? <Bulk /> : view === 'analyzer' ? <Analyzer /> : view === 'competitions' ? <Competitions /> : view === 'sb' ? <SbTab /> : view === 'scoreboards' ? <Scoreboards /> : view === 'library' ? <Library /> : view === 'settings' ? <Settings /> : <Teams />}
       </main>
+      <KitlabDialogs />
       <UpdateModal />
       <WorldMismatchModal />
       <DialogHost />

@@ -62,6 +62,7 @@ export interface NumberSet { id: string; label: string; back?: string; leg?: str
 
 export interface DraftInfo { teamId: number; savedAt: string; exportedAt?: string; thumbs: Record<string, string> }
 
+export type KitlabRaw = { kit: unknown; assets: Record<string, { name: string; dataUrl: string; w: number; h: number }> }
 export interface ExportResult { ok: boolean; message: string; folder?: string; snapshotId?: string }
 
 /** A team with kits of ours in KitCreatorData	eams (its active version, else the newest) — see ui/WorldMismatch.tsx */
@@ -102,7 +103,8 @@ export interface KcApi {
   /** pattern / graphic libraries: category folders are created on first call */
   listTextures(kind: 'patterns' | 'graphics'): Promise<{ root: string; categories: string[]; items: { path: string; name: string; category: string }[] }>
 
-  exportTeam(t: TeamExport, projectJson: string, thumbPng?: Uint8Array): Promise<ExportResult>
+  /** keepAs: only store a version with this name, without writing it to the game */
+  exportTeam(t: TeamExport, projectJson: string, thumbPng?: Uint8Array, keepAs?: string): Promise<ExportResult>
   /** writes the team's kits in the Sider kit-server layout into `dest` (does not touch the game) */
   exportKitserver(t: TeamExport, dest: string): Promise<string>
   restoreOriginal(teamId: number): Promise<ExportResult>
@@ -177,7 +179,9 @@ export interface KcApi {
   /** texture analyser, phase B: a flat-colour mask (PNG data URL) as closed Bézier paths in texture px */
   vectorizeMask(dataUrl: string, opts: { tolerance?: number; minArea?: number; corner?: number }): Promise<unknown>
   analyzeTexture(dataUrl: string, opts: { colors?: number; sensitivity?: number }): Promise<unknown>
-  readKitlab(path: string): Promise<{ kit: unknown; assets: Record<string, { name: string; dataUrl: string; w: number; h: number }> }>
+  readKitlab(path: string): Promise<KitlabRaw>
+  /** the bytes of a .kitlab dropped on the window */
+  readKitlabBytes(data: Uint8Array): Promise<KitlabRaw>
   listUserTemplates(): Promise<string[]>
   /** saved layer sets (KitCreatorData/layers): JSON of { id, name, date, layers, assets, thumb } */
   saveUserLayers(id: string, json: string): Promise<void>

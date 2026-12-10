@@ -4,7 +4,6 @@ import { fillMain, isRefereeId } from '../model/design'
 import { type CamView } from '../three/KitViewer'
 import { VectorEditor } from './VectorEditor'
 import { ColorCtx } from './ColorPicker'
-import { KitlabImportModal } from './KitlabImportModal'
 import { uvToUnit } from '../analyze'
 import { type Zone2D } from './select2d'
 import { Section } from './common'
@@ -50,7 +49,7 @@ function EditorBody(): JSX.Element {
   const viewPrefs = useViewPrefs()
   const prefs = useMemo(() => (project && isRefereeId(project.teamId) ? { ...viewPrefs, showNames: false } : viewPrefs), [viewPrefs, project])
   const pk = usePickers()
-  const ov = useOverlays(!!project)
+  const ov = useOverlays()
   const [tab, setTab] = useState<Tab>('shirt')
   const [openLayer, setOpenLayer] = useState<string | null>(null) // the layer open in the list
   const [sel, setSel] = useState<{ id: string; z: Zone2D } | null>(null) // the layer selected in the 2D view
@@ -92,7 +91,7 @@ function EditorBody(): JSX.Element {
   const listProps = useMemo(() => ({ openLayer, setOpenLayer, setCtx: ov.setCtx, setSetsOpen: ov.setSetsOpen, setTexPick: pk.setTexPick, setVecEdit: ov.setVecEdit, pv3: sPv3 }), [openLayer, sPv3, ov.setCtx, ov.setSetsOpen, pk.setTexPick, ov.setVecEdit])
   const tctx: TabCtx = useMemo(() => ({ tab, kit, project, assets, atlases: render.atlases, up, setProject, setActiveSlot, notify, addAsset, go, setFly: pk.setFly, cfg, setCfg, at: sAt, setLayer, setFill }), [tab, kit, project, assets, render.atlases, up, setProject, setActiveSlot, notify, addAsset, go, pk.setFly, cfg, setCfg, sAt, setLayer, setFill])
   const tabs: Record<Tab, JSX.Element> = {
-    origin: <OriginTab ctx={tctx} kitPalette={kitPalette} swapColor={swapColor} copyFrom={copyFrom} loadUserTpls={pk.loadUserTpls} exportKitlabNow={exportKitlabNow} setKitlabFile={ov.setKitlabFile} />,
+    origin: <OriginTab ctx={tctx} kitPalette={kitPalette} swapColor={swapColor} copyFrom={copyFrom} loadUserTpls={pk.loadUserTpls} exportKitlabNow={exportKitlabNow} />,
     shirt: <ShirtTab ctx={tctx} partPal={partPal} smallTex={render.smallTex} collarKey={collarKey} setTexPick={pk.setTexPick} setCollarShape={pk.setCollarShape} listProps={listProps} />,
     shorts: <ShortsTab ctx={tctx} partPal={partPal} listProps={listProps} />,
     socks: <SocksTab ctx={tctx} partPal={partPal} listProps={listProps} />,
@@ -105,7 +104,6 @@ function EditorBody(): JSX.Element {
     <ColorCtx.Provider value={colorCtx}>
     {ov.ctx && <LayerContextMenu ctx={tctx} menu={ov.ctx} close={() => ov.setCtx(null)} setSel={setSel} setOpenLayer={setOpenLayer} />}
     {ov.setsOpen && <LayerSetsModal ctx={tctx} onClose={() => ov.setSetsOpen(false)} />}
-    {ov.kitlabFile && <KitlabImportModal file={ov.kitlabFile} onClose={() => ov.setKitlabFile(null)} />}
     {ov.logoCtx && <LogoContextMenu ctx={tctx} menu={ov.logoCtx} close={() => ov.setLogoCtx(null)} toOtherKits={toOtherKits} />}
     {ov.vecEdit && (() => {
       const V = kit.layers.find((x) => x.id === ov.vecEdit)

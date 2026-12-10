@@ -1,5 +1,4 @@
 import { memo, useEffect, useState } from 'react'
-import type { ParsedKitlab } from '../../kitlab'
 import { askConfirm, askPrompt } from '../dialogs'
 import { assetFromFile } from '../../state'
 import type { Asset, LogoPlacement, Logos } from '../../model/design'
@@ -9,7 +8,7 @@ import { PatternGenPanel } from '../PatternGenPanel'
 import { VariantsPanel } from '../VariantsPanel'
 import { palette, rgbaToCanvas, canvasToDataUrl } from '../../compositor/images'
 import { Swatch } from '../ColorPicker'
-import { parseKitlab } from '../../kitlab'
+import { pickKitlab } from '../../kitlab'
 import { ReferencePanel } from '../ReferencePanel'
 import { Section, Row, Select, Pop, MenuList, type MenuItem } from '../common'
 import { ThumbButton } from '../Picker'
@@ -17,7 +16,7 @@ import { templatePreview } from '../../previews'
 import type { TabCtx } from './ctx'
 import { CopyFromKit } from './CopyFromKit'
 
-export const OriginTab = memo(function OriginTab({ ctx, kitPalette, swapColor, copyFrom, loadUserTpls, exportKitlabNow, setKitlabFile }: { ctx: TabCtx; kitPalette: string[]; swapColor: (from: string, to: string) => void; copyFrom: (slot: string, invert: boolean) => void; loadUserTpls: () => void; exportKitlabNow: () => Promise<void>; setKitlabFile: (f: ParsedKitlab | null) => void }): JSX.Element {
+export const OriginTab = memo(function OriginTab({ ctx, kitPalette, swapColor, copyFrom, loadUserTpls, exportKitlabNow }: { ctx: TabCtx; kitPalette: string[]; swapColor: (from: string, to: string) => void; copyFrom: (slot: string, invert: boolean) => void; loadUserTpls: () => void; exportKitlabNow: () => Promise<void> }): JSX.Element {
   const [licence, setLicence] = useState<string | null>(null)
   useEffect(() => { setLicence(null); if (ctx.project.teamId >= 0) window.kc.licenceHint(ctx.project.teamId).then(setLicence).catch(() => undefined) }, [ctx.project.teamId])
   const [copyColors, setCopyColors] = useState(false)
@@ -139,13 +138,8 @@ export const OriginTab = memo(function OriginTab({ ctx, kitPalette, swapColor, c
       </Section>
       <Section group={tab} title="Partilhar (.kitlab)" open={false}>
         <div className="btn-row">
-          <button className="btn small" title="Grava este equipamento com tudo o que usa (camadas, cores, números, patrocinadores, emblema, marca e imagens) num único ficheiro .kitlab" onClick={exportKitlabNow}>Exportar .kitlab…</button>
-          <button className="btn small" title="Abre um ficheiro .kitlab e põe o kit num equipamento desta equipa" onClick={async () => {
-            try {
-              const [p] = await window.kc.pickFiles([{ name: 'PES KitLab', extensions: ['kitlab'] }])
-              if (p) setKitlabFile(await parseKitlab(p))
-            } catch (e) { notify('err', String((e as Error).message ?? e)) }
-          }}>Importar .kitlab…</button>
+          <button className="btn small" title="Grava os equipamentos que escolheres, com tudo o que usam (camadas, cores, números, patrocinadores, emblema, marca e imagens), num único ficheiro .kitlab" onClick={exportKitlabNow}>Exportar .kitlab…</button>
+          <button className="btn small" title="Abre um ficheiro .kitlab e põe os kits numa versão nova desta equipa" onClick={() => pickKitlab(project.teamId > 0 ? project.teamId : undefined)}>Importar .kitlab…</button>
         </div>
       </Section>
       <Section group={tab} title="Imagem de referência" open={false}>

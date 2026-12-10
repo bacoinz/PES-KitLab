@@ -4,6 +4,8 @@ All notable changes to PES KitLab. Newest first. Format based on [Keep a Changel
 
 ## [Unreleased]
 ### Added
+- **.kitlab with several kits**: **Export .kitlab** opens a dialog to tick which kits of the team go into the file; they all end up in one `.kitlab` (images they share are stored once). Files from earlier versions (one kit) still open.
+- **Import .kitlab** button in the top bar, next to **Open game**, and drag and drop: drop a `.kitlab` anywhere on the window. The dialog picks the team, which kits of the file to bring and the kit slot of each one, plus the crest / brand / sponsors options. The kits become a **new version** of the team (**Versions**, with its other kits), named as you choose; the game only changes when you activate it, and earlier imports stay there to edit or activate. The **Import .kitlab** items on the team cards and in the editor do the same, with that team already chosen.
 - **Scoreboards editor, undo / redo and history** like the kit editor (buttons, history panel, Ctrl+Z / Ctrl+Y), covering layer switches, options, background and image imports. Undoing an import puts the pack files back (last 20 imports).
 - **Scoreboards editor, PNG download per layer and sub-layer**: only the pieces that layer draws, cropped to their content (downloading **Panel** gives the panel, not the whole sheet); importing puts each one back in its place.
 - **Export PSD…**: the screen as shown, with one layer folder per app layer and each piece in its place. **Import PNGs / PSD…** reads it back and writes only the layers that changed. Pixels are the pack's own (without the tint the game applies); scaled pieces are resampled.
@@ -48,6 +50,7 @@ All notable changes to PES KitLab. Newest first. Format based on [Keep a Changel
 - The scoreboard is drawn opaque (not in the game's see-through mode), with a sample clock (two digits of minutes by default) and dark scores.
 
 ### Fixed
+- **.kitlab** files made with this version were refused on import as "made in a newer version of PES KitLab" (the check used an old kit format number).
 - Referee card (**Walking onto the pitch**): the panel was not drawn and the texts did not line up with it. It now sits where the game puts it.
 - Final result: the panel design was missing. The last image of every pack file lost its name, so it was never drawn; this also affects any other screen that used such an image.
 - Card, goal, substitution and stats notices were invisible on most packs (the previous version only fitted packs that place them at the bottom of the screen). They now appear wherever each pack puts them.

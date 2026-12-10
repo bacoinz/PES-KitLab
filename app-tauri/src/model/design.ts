@@ -519,10 +519,11 @@ export function defaultFabrics(): FabricLayer[] {
 }
 
 /** Bring any saved design up to the current model (v2): torso pattern → layer, single logos → lists, defaults. */
+const KIT_STEPS = [toV4, toV5, toV6, toV7, toV8, toV9, toV10, toV11, toV12, toV13, toV14, toV15, toV16, toV17]
 export function migrateKit(k: KitDesign): KitDesign {
   let d = (k.v ?? 0) >= 3 ? k : migrateV3(k)
   // each step runs only on kits older than it: running an old one twice moves logos and swaps the shorts number leg
-  for (const [i, step] of [toV4, toV5, toV6, toV7, toV8, toV9, toV10, toV11, toV12, toV13, toV14, toV15, toV16, toV17].entries()) if (d.v! < i + 4) d = step(d)
+  for (const [i, step] of KIT_STEPS.entries()) if (d.v! < i + 4) d = step(d)
   return d
 }
 
@@ -772,7 +773,7 @@ export function copyNumbers(to: NumbersSpec, from: NumbersSpec, withColors: bool
 // ---------------------------------------------------------------- assets used by a kit (templates, .kitlab files)
 const ASSET_KEYS = ['assetId', 'imageAssetId', 'backAsset', 'legAsset', 'nameAsset', 'asset']
 /** The newest kit format (`KitDesign.v`); a file with a higher number was made by a newer app. */
-export const KIT_VERSION = 15
+export const KIT_VERSION = KIT_STEPS.length + 3 // the last migration step
 
 /** Every asset id the kit uses: image layers, logos, base texture, imported number sets, the armband image and fabric layers (`asset:<id>`). */
 export function kitAssetIds(kit: KitDesign): Set<string> {

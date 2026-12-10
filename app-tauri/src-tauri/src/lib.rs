@@ -263,6 +263,13 @@ async fn read_kitlab(path: String) -> R<Value> {
     }).await
 }
 
+/// A `.kitlab` dropped on the window (its bytes; the webview gives no path).
+#[tauri::command]
+async fn read_kitlab_bytes(request: Request<'_>) -> R<Value> {
+    let body = raw_body(&request)?.to_vec();
+    blocking(move || kitlab::read(&body)).await
+}
+
 // ---------------------------------------------------------------- game
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -669,7 +676,8 @@ async fn export_team(app: AppHandle, request: Request<'_>) -> R<ExportResult> {
         let fmt = st.settings.lock().unwrap()["defaultFormat"].as_str().unwrap_or("DXT5").to_string();
         let a2 = app.clone();
         let p = move |m: &str| progress(&a2, m);
-        let r = st.store()?.export_team(&t, &blobs, &project, thumb, &fmt, &p).map_err(e2s);
+        let keep = h["keepAs"].as_str().map(str::to_string);
+        let r = st.store()?.export_team(&t, &blobs, &project, thumb, &fmt, &p, keep.as_deref()).map_err(e2s);
         progress(&app, "");
         r
     }).await
@@ -1249,7 +1257,7 @@ pub fn run() {
             get_settings, get_version, check_update, install_update, save_settings, pick_folder, export_kitserver, pick_files, save_file, open_game, list_teams, read_kit_texture,
             read_emblem, read_model, list_collars, list_number_sets, list_number_groups, read_file, list_fonts, user_font_files, decode_image_file, fetch_url, list_library, list_textures, export_team,
             restore_original, list_snapshots, save_snapshot, rename_snapshot, delete_snapshot, activate_snapshot, load_snapshot_project,
-            export_snapshot_zip, list_stored_teams, read_stored_kit, remap_teams, list_map_lines, list_kit_folders, read_comp_badge, team_badge, list_badge_comps, read_referee_folder, list_comp_groups, check_kits, read_folder_kit, map_folders, backup_original_zip, open_path, save_draft, load_draft, delete_draft, list_drafts, launch_game, save_user_template, export_kitlab, read_kitlab, analyze_texture, vectorize_mask, list_user_templates, delete_user_template, save_user_layers, list_user_layers, delete_user_layers, list_template_images, template_dir_path, screen_pixel, licence_hint,
+            export_snapshot_zip, list_stored_teams, read_stored_kit, remap_teams, list_map_lines, list_kit_folders, read_comp_badge, team_badge, list_badge_comps, read_referee_folder, list_comp_groups, check_kits, read_folder_kit, map_folders, backup_original_zip, open_path, save_draft, load_draft, delete_draft, list_drafts, launch_game, save_user_template, export_kitlab, read_kitlab, read_kitlab_bytes, analyze_texture, vectorize_mask, list_user_templates, delete_user_template, save_user_layers, list_user_layers, delete_user_layers, list_template_images, template_dir_path, screen_pixel, licence_hint,
             comp_list, comp_preview, comp_set, comp_team_stadium, comp_team_set, comp_reset_all, comp_pending, comp_apply, comp_export, comp_import,
             sb_files, sb_inspect, sb_texture, sb_make_copy, sb_import, sb_variants, sb_team_colors, sb_add_variant_file, sb_replace_texture, sb_export_texture, sb_plate_colors, sb_recolor, sb_set_uv, sb_set_shape, sb_scene, sb_anim, sb_export_images, sb_pieces, sb_export_psd, sb_import_images, sb_swap_images, sb_image_usage,
             script_result

@@ -110,5 +110,7 @@ export const RULES_X: [string, string, string][] = [
   ['Image trop grande : $1', 'Bild zu groß: $1', 'Immagine troppo grande: $1'],
   ['Image de taille invalide : $1', 'Bild mit ungültiger Größe: $1', 'Immagine con dimensione non valida: $1'],
   ['$1 n\'est pas une image valide', '$1 ist kein gültiges Bild', '$1 non è un\'immagine valida'],
-  ['Enregistré : $1 — utilisés pour les nouvelles tenues', 'Gespeichert: $1 — für neue Kits verwendet', 'Salvato: $1 — usati per i nuovi kit']
+  ['Enregistré : $1 — utilisés pour les nouvelles tenues', 'Gespeichert: $1 — für neue Kits verwendet', 'Salvato: $1 — usati per i nuovi kit'],
+  ['$1 tenue(s) importée(s) dans une nouvelle version de $2', '$1 Kit(s) in eine neue Version von $2 importiert', '$1 kit importato/i in una nuova versione di $2'],
+  ['$1 tenue(s) exportée(s) : $2', '$1 Kit(s) exportiert: $2', '$1 kit esportato/i: $2']
 ]

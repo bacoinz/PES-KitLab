@@ -75,7 +75,7 @@ fn export_snapshot_restore() {
         "emblem": { "width": 512, "height": 512, "blob": 1 }
     })).unwrap();
     let t0 = Instant::now();
-    let r = store.export_team(&t, &[&kit, &emb], "{\"test\":1}", None, "DXT5", &|m| println!("{m}")).unwrap();
+    let r = store.export_team(&t, &[&kit, &emb], "{\"test\":1}", None, "DXT5", &|m| println!("{m}"), None).unwrap();
     println!("export 2 kits in {:?}", t0.elapsed());
     assert!(r.ok);
     let dest = sider.join("content/kits/KitCreator/Liga Portugal/SL Benfica");
@@ -96,6 +96,13 @@ fn export_snapshot_restore() {
     assert!(snaps[1].active);
     let dup = store.duplicate_snapshot(191, &snaps[1].id, "Retro").unwrap();
     assert_eq!(dup.name, "Retro");
+    // an imported .kitlab: stored as a named version, the active one does not change
+    let kept = store.export_team(&t, &[&kit, &emb], "{}", None, "DXT5", &|_| {}, Some("Importado: x")).unwrap();
+    let snaps = store.list_snapshots(191);
+    let k = snaps.iter().find(|s| Some(&s.id) == kept.snapshot_id.as_ref()).unwrap();
+    assert_eq!(k.name, "Importado: x");
+    assert!(!k.active);
+    assert!(snaps.iter().any(|s| s.active && s.fixed.is_none()));
 
     store.restore_original(191).unwrap();
     assert!(!dest.exists());
@@ -194,7 +201,7 @@ fn export_competition_kit() {
             { "slot": "p2", "kit": { "width": w, "height": w, "blob": 0 }, "config": {}, "competition": "UCL" }
         ]
     })).unwrap();
-    store.export_team(&t, &[&kit], "{}", None, "DXT5", &|_| {}).unwrap();
+    store.export_team(&t, &[&kit], "{}", None, "DXT5", &|_| {}, None).unwrap();
     let dest = sider.join("content/kits/KitCreator/Liga Portugal/SL Benfica");
     assert_eq!(read_text(&dest.join("order.ini")).unwrap(), "p1\r\n[UCL]\r\np2\r\n");
     let mc = read_text(&sider.join("content/kits/map_comp.txt")).unwrap();
@@ -253,7 +260,7 @@ fn export_referee_set() {
             { "slot": "p6", "kit": { "width": w, "height": w, "blob": 0 }, "config": {} }
         ]
     })).unwrap();
-    store.export_team(&t, &[&kit], "{}", None, "DXT5", &|_| {}).unwrap();
+    store.export_team(&t, &[&kit], "{}", None, "DXT5", &|_| {}, None).unwrap();
     let base = sider.join("content/referee");
     let folder = fs::read_dir(&base).unwrap().flatten().map(|e| e.path()).find(|p| p.file_name().unwrap().to_string_lossy().starts_with("KitCreator_")).expect("our referee folder");
     println!("referee folder {:?}", folder.file_name());
@@ -279,7 +286,7 @@ fn export_referee_set() {
             { "slot": "p9", "kit": { "width": w, "height": w, "blob": 0 }, "config": {} }
         ]
     })).unwrap();
-    store.export_team(&t2, &[&kit], "{}", None, "DXT5", &|_| {}).unwrap();
+    store.export_team(&t2, &[&kit], "{}", None, "DXT5", &|_| {}, None).unwrap();
     let euro_dir = fs::read_dir(&base).unwrap().flatten().map(|e| e.path()).find(|p| p.file_name().unwrap().to_string_lossy().contains("Europa")).expect("euro folder").join(tex);
     assert!(euro_dir.join("referee_EU_1.ftex").exists() && euro_dir.join("referee_EU_4.ftex").exists() && !euro_dir.join("referee_6.ftex").exists());
 

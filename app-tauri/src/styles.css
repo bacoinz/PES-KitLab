@@ -556,6 +556,15 @@ kbd { font: 11px/1.4 ui-monospace, Consolas, monospace; padding: 1px 6px; border
 .kitlab-row { display: flex; align-items: center; gap: 8px; }
 .kitlab-row .logo-thumb { height: 38px; max-width: 70px; object-fit: contain; }
 .kitlab-warn { font-size: 12px; color: #e0b050; }
+.kitlab-import .pad { padding: 12px 14px 14px; }
+.kitlab-team { display: flex; gap: 6px; min-width: 0; }
+.kitlab-team input { width: 150px; flex: none; }
+.kitlab-team select { flex: 1; min-width: 0; }
+.kitlab-kits { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; max-height: 46vh; overflow: auto; }
+.kitlab-kit { display: flex; flex-direction: column; gap: 6px; padding: 8px; background: var(--bg3); border-radius: 8px; cursor: default; }
+.kitlab-kit.off { opacity: .5; }
+.kitlab-kit .kitlab-prev { width: auto; min-height: 120px; background: none; }
+.kitlab-kit .kitlab-prev img { max-height: 140px; }
 
 /* contrast check (Numbers tab) */
 .contrast-panel { display: flex; flex-direction: column; gap: 6px; }

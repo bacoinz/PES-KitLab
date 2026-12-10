@@ -131,7 +131,9 @@ const RULES: [RegExp, string, string][] = [
   [/^Imagem demasiado grande: (.+)$/, 'Image too large: $1', 'Imagen demasiado grande: $1'],
   [/^Imagem com tamanho inválido: (.+)$/, 'Image with an invalid size: $1', 'Imagen con un tamaño no válido: $1'],
   [/^(.+) não é uma imagem (PNG \/ JPG \/ WebP|válida)$/, '$1 is not a valid image', '$1 no es una imagen válida'],
-  [/^Guardado: (.+) — usados nos kits novos$/, 'Saved: $1 — used for new kits', 'Guardado: $1 — usadas en las equipaciones nuevas']
+  [/^Guardado: (.+) — usados nos kits novos$/, 'Saved: $1 — used for new kits', 'Guardado: $1 — usadas en las equipaciones nuevas'],
+  [/^(\d+) kit\(s\) importado\(s\) numa versão nova de (.+)$/, '$1 kit(s) imported into a new version of $2', '$1 equipación(es) importada(s) en una versión nueva de $2'],
+  [/^(\d+) kit\(s\) exportado\(s\): (.+)$/, '$1 kit(s) exported: $2', '$1 equipación(es) exportada(s): $2']
 ]
 
 const norm = (s: string): string => s.replace(/\s+/g, ' ').trim()
