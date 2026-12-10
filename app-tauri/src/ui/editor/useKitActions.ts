@@ -4,7 +4,7 @@ import { useApp, PRESET_TEAM, USER_TPL_TEAM, LAYERSET_TEAM } from '../../state'
 import type { TeamProject, KitDesign, OverlayLayer, Asset, LogoPlacement, Fill, Logos } from '../../model/design'
 import { SLOT_LABEL, isRefereeId, uid, contrastOn, slotOrder, solid, fillMain, cleanedAreas, areaCleanRects } from '../../model/design'
 import { rgbaToCanvas, canvasToDataUrl } from '../../compositor/images'
-import { useKitlabUi } from '../../kitlab'
+import { teamSource, useKitlabUi } from '../../kitlab'
 import { CLEAN_AREAS, type ListKey } from './consts'
 import { partSpec } from './helpers'
 import type { NumberSet } from '@shared/ipc'
@@ -48,7 +48,7 @@ export function useKitActions({ kit, project, notify, setProject, updateKit, set
     return [...n].sort((a, b) => b[1] - a[1]).map(([c]) => c)
   }, [kit])
   // the .kitlab dialog: the open kit ticked, the other kits of the team to add
-  const exportKitlabNow = async (): Promise<void> => { useKitlabUi.setState({ exp: { project, slots: [kit.slot] } }) }
+  const exportKitlabNow = async (): Promise<void> => { useKitlabUi.setState({ exp: { source: teamSource(project), keys: [kit.slot] } }) }
   const doSave = async (): Promise<void> => {
     setBusy(true)
     if (lsMode) {

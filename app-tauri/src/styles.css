@@ -816,6 +816,19 @@ nav[data-ind]::after { content: ''; position: absolute; left: 0; bottom: 0; heig
 .topbar .btn.play { padding: 4px 10px; display: inline-flex; align-items: center; gap: 6px; }
 .lib-empty { grid-column: 1 / -1; }
 .tpl-card .btn-row .pop-wrap { margin-left: auto; }
+/* Kits → Templates: one row per brand, a horizontal gallery each */
+.tpl-page { display: flex; flex-direction: column; min-height: 0; height: 100%; }
+.tpl-rows { flex: 1; overflow: auto; padding: 6px 14px 20px; display: flex; flex-direction: column; gap: 14px; }
+.tpl-row { background: var(--bg2); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px 12px; min-width: 0; }
+.tpl-row-head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.tpl-row-head b { font-size: 15px; }
+.tpl-row-logo { width: 64px; height: 40px; display: grid; place-items: center; background: var(--bg3); border-radius: 8px; flex: none; overflow: hidden; color: var(--muted); }
+.tpl-row-logo img { max-width: 56px; max-height: 34px; object-fit: contain; }
+.tpl-strip { display: flex; gap: 12px; overflow-x: auto; overflow-y: hidden; padding-bottom: 8px; scroll-snap-type: x proximity; }
+.tpl-strip > .tpl-card { flex: 0 0 230px; scroll-snap-align: start; }
+.tpl-strip > .pad { padding: 18px 4px; }
+.league.tpl-brand { gap: 8px; }
+.tpl-brand-logo { width: 26px; height: 16px; object-fit: contain; flex: none; }
 .az-seg { flex-wrap: wrap; }
 .az-seg button { flex: 1; white-space: nowrap; }
 .tpl-grid > .pad { grid-column: 1 / -1; }

@@ -7,18 +7,21 @@
  */
 import { create } from 'zustand'
 import type { Asset, KitDesign, LogoPlacement, TeamProject } from './model/design'
-import { KIT_VERSION, kitAssetIds, migrateKit, migrateProject, remapKitAssets, slotOrder, uid } from './model/design'
+import { KIT_VERSION, SLOT_LABEL, kitAssetIds, migrateKit, migrateProject, remapKitAssets, slotOrder, uid } from './model/design'
 import type { KitlabRaw } from '@shared/ipc'
 import type { TeamInfo } from '@shared/types'
 import { SYSTEM_FONTS } from './compositor/numbers'
 import { askConfirm } from './ui/dialogs'
-import { exportProject, newTeamProject, useApp } from './state'
+import { exportProject, newTeamProject, useApp, type UserTemplate } from './state'
 
 export const KITLAB_FORMAT = 2
 const MAX_KITS = 32
 
 export interface ParsedKit {
   slot: string
+  /** templates: the template's name and brand tag */
+  name?: string
+  brand?: string
   kit: KitDesign // migrated to the current format, asset ids as in the file
   /** the crest / brand images of this kit (asset ids as in the file) */
   crestId?: string
@@ -29,6 +32,8 @@ export interface ParsedKit {
 export interface ParsedKitlab {
   name: string
   team: string
+  /** 'templates': kit templates (Templates in the Kits tab), else kits of a team */
+  kind: 'team' | 'templates'
   kits: ParsedKit[]
   assets: Record<string, Asset> // by the file's asset ids
   missingFonts: string[]
@@ -40,8 +45,26 @@ export interface KitlabPick { kit: number; slot: string }
 export interface KitlabChoices { crest: boolean; brand: boolean; sponsors: boolean }
 
 /** The open .kitlab dialogs (export: kits of a project; import: a parsed file and the team it was opened for). */
+/** What the export dialog offers: kits of a team (key = slot) or kit templates (key = template id). */
+export interface KitlabSource {
+  kind: 'team' | 'templates'
+  name: string
+  team: string
+  items: { key: string; label: string; kit: KitDesign; brand?: string }[]
+  assets: Record<string, Asset>
+  /** the team's crest / brand, given to kits made from a game texture */
+  crestId?: string
+  brandId?: string
+}
+
+export const teamSource = (project: TeamProject): KitlabSource => ({
+  kind: 'team', name: project.teamName, team: project.teamName, assets: project.assets,
+  items: project.kits.map((k) => ({ key: k.slot, label: SLOT_LABEL[k.slot] ?? k.slot, kit: k })),
+  crestId: project.crestAssetId, brandId: project.kits.map(brandIdOf).find((id) => id && project.assets[id])
+})
+
 export const useKitlabUi = create<{
-  exp: { project: TeamProject; slots: string[] } | null
+  exp: { source: KitlabSource; keys: string[] } | null
   imp: { file: ParsedKitlab; teamId?: number } | null
 }>(() => ({ exp: null, imp: null }))
 
@@ -65,49 +88,55 @@ export interface ExportOutcome { path: string | null; assets: number }
 
 export interface BuiltKitlab { fileName: string; manifest: string; assets: { id: string; dataUrl: string }[] }
 
-/** The manifest and images of these kits of the project. Crest and brand are always included, also for kits that come from the game. */
-export function buildKitlab(project: TeamProject, slots: string[], version: string): BuiltKitlab {
-  const chosen = project.kits.filter((k) => slots.includes(k.slot)).sort((a, b) => slotOrder(a.slot, b.slot))
+/** The manifest and images of these items of the source. Crest and brand are always included, also for kits that come from the game. */
+export function buildKitlabFrom(src: KitlabSource, keys: string[], version: string): BuiltKitlab {
+  const chosen = src.items.filter((it) => keys.includes(it.key))
+  if (src.kind === 'team') chosen.sort((a, b) => slotOrder(a.kit.slot, b.kit.slot))
   if (!chosen.length) throw new Error('Escolhe pelo menos um equipamento.')
-  const teamCrest = project.crestAssetId && project.assets[project.crestAssetId] ? project.crestAssetId : undefined
-  const teamBrand = project.kits.map(brandIdOf).find((id) => id && project.assets[id])
-  const kits = chosen.map((kit) => {
-    const k = clone(kit)
+  const has = (id?: string): string | undefined => (id && src.assets[id] ? id : undefined)
+  const kits = chosen.map((it) => {
+    const k = clone(it.kit)
     // kits made from a game texture have no logos of their own: give them the team's crest and brand so the file has them
-    const crestId = crestIdOf(k) ?? teamCrest
+    const crestId = crestIdOf(k) ?? has(src.crestId)
     if (crestId && !k.logos.crest.assetId) k.logos.crest.assetId = crestId
-    const brandId = brandIdOf(k) ?? teamBrand
+    const brandId = brandIdOf(k) ?? has(src.brandId)
     if (brandId && !k.logos.brand.assetId) k.logos.brand.assetId = brandId
-    return { k, crestId, brandId }
+    return { it, k, crestId, brandId }
   })
-  const ids = [...new Set(kits.flatMap(({ k }) => [...kitAssetIds(k)]))].filter((id) => project.assets[id])
+  const ids = [...new Set(kits.flatMap(({ k }) => [...kitAssetIds(k)]))].filter((id) => src.assets[id])
   const map: Record<string, string> = {}
   ids.forEach((id, i) => { map[id] = 'a' + (i + 1) })
   const crests = new Set(kits.map((x) => x.crestId)), brands = new Set(kits.map((x) => x.brandId))
+  const one = chosen.length === 1 ? (src.kind === 'templates' ? chosen[0].label : `${src.team} ${chosen[0].kit.slot}`) : src.name
   const manifest = {
     format: 'kitlab',
     formatVersion: KITLAB_FORMAT,
     app: version,
-    name: chosen.length === 1 ? `${project.teamName} ${chosen[0].slot}` : project.teamName,
-    team: project.teamName,
-    kits: kits.map(({ k, crestId, brandId }) => ({
+    kind: src.kind,
+    name: one,
+    team: src.team,
+    kits: kits.map(({ it, k, crestId, brandId }) => ({
       slot: k.slot,
+      ...(src.kind === 'templates' ? { name: it.label, brand: it.brand ?? '' } : {}),
       contains: { crest: !!(crestId && map[crestId]), brand: !!(brandId && map[brandId]), sponsors: sponsorCount(k) },
       kit: remapKitAssets(k, map)
     })),
     assets: Object.fromEntries(ids.map((id) => {
-      const a = project.assets[id]
+      const a = src.assets[id]
       const role = crests.has(id) ? 'crest' : brands.has(id) ? 'brand' : undefined
       return [map[id], { name: a.name, w: a.w, h: a.h, role }]
     }))
   }
-  const base = (chosen.length === 1 ? `${project.teamName}-${chosen[0].slot}` : project.teamName).replace(/[\\/:*?"<>|]+/g, '_').trim() || 'kit'
-  return { fileName: base + '.kitlab', manifest: JSON.stringify(manifest), assets: ids.map((id) => ({ id: map[id], dataUrl: project.assets[id].dataUrl })) }
+  const base = one.replace(/[\\/:*?"<>|]+/g, '_').trim() || 'kit'
+  return { fileName: base + '.kitlab', manifest: JSON.stringify(manifest), assets: ids.map((id) => ({ id: map[id], dataUrl: src.assets[id].dataUrl })) }
 }
 
-/** Writes the kits as one `.kitlab` (save dialog). */
-export async function exportKitlab(project: TeamProject, slots: string[], version: string): Promise<ExportOutcome> {
-  const b = buildKitlab(project, slots, version)
+/** The manifest and images of these kits (slots) of the project. */
+export const buildKitlab = (project: TeamProject, slots: string[], version: string): BuiltKitlab => buildKitlabFrom(teamSource(project), slots, version)
+
+/** Writes the items as one `.kitlab` (save dialog). */
+export async function exportKitlab(src: KitlabSource, keys: string[], version: string): Promise<ExportOutcome> {
+  const b = buildKitlabFrom(src, keys, version)
   return { path: await window.kc.exportKitlab(b.fileName, b.manifest, b.assets), assets: b.assets.length }
 }
 
@@ -130,7 +159,9 @@ export function checkKitlab(r: KitlabRaw): ParsedKitlab {
   const m = r.kit
   if (!isObj(m) || m.format !== 'kitlab') throw new Error('Este ficheiro não é um kit do PES KitLab.')
   if (typeof m.formatVersion !== 'number' || m.formatVersion > KITLAB_FORMAT) throw new Error(NEWER)
-  const raws: unknown[] = Array.isArray(m.kits) ? m.kits.map((x) => (isObj(x) ? x.kit : x)) : [m.kit]
+  const entries: Record<string, unknown>[] = Array.isArray(m.kits) ? m.kits.map((x) => (isObj(x) ? x : {})) : [{ kit: m.kit }]
+  const raws = entries.map((e) => e.kit)
+  const str = (v: unknown): string | undefined => (typeof v === 'string' ? v.slice(0, 120) : undefined)
   if (!raws.length) throw new Error('O ficheiro não tem nenhum equipamento.')
   if (raws.length > MAX_KITS) throw new Error('O ficheiro tem equipamentos a mais.')
   const kits = raws.map((raw): KitDesign => {
@@ -155,7 +186,8 @@ export function checkKitlab(r: KitlabRaw): ParsedKitlab {
   return {
     name: typeof m.name === 'string' ? m.name.slice(0, 120) : kits[0].slot,
     team: typeof m.team === 'string' ? m.team.slice(0, 120) : '',
-    kits: kits.map((kit) => ({ slot: kit.slot, kit, crestId: has(crestIdOf(kit)), brandId: has(brandIdOf(kit)), sponsors: sponsorCount(kit) })),
+    kind: m.kind === 'templates' ? 'templates' : 'team',
+    kits: kits.map((kit, i) => ({ slot: kit.slot, name: str(entries[i].name), brand: str(entries[i].brand)?.toLowerCase().replace(/[^a-z0-9_]/g, ''), kit, crestId: has(crestIdOf(kit)), brandId: has(brandIdOf(kit)), sponsors: sponsorCount(kit) })),
     assets, missingFonts, missingAssets
   }
 }
@@ -250,5 +282,18 @@ export async function importKitlabVersion(team: TeamInfo, f: ParsedKitlab, picks
   await exportProject(applyKitlab(base, f, picks, c), onStep, name.trim() || 'Importado: ' + f.name)
 }
 
+/** Saves the picked kits of the file as kit templates (each with its own images), keeping their name and brand. */
+export async function importKitlabTemplates(f: ParsedKitlab, picks: number[], brand?: string): Promise<number> {
+  for (const i of picks) {
+    const k = f.kits[i]
+    const kit = { ...clone(k.kit), slot: 'p1' }
+    const assets = Object.fromEntries([...kitAssetIds(kit)].filter((a) => f.assets[a]).map((a) => [a, f.assets[a]]))
+    const id = uid() + Date.now().toString(36)
+    const t: UserTemplate = { id, name: k.name || `${f.name} ${i + 1}`, date: new Date().toISOString(), kit, assets, brand: brand ?? k.brand ?? '' }
+    await window.kc.saveUserTemplate(id, JSON.stringify(t))
+  }
+  return picks.length
+}
+
 // exposed for scripted verification runs (KC_SCRIPT)
-;(window as unknown as { __kcKitlab: object }).__kcKitlab = { buildKitlab, checkKitlab, parseKitlab, applyKitlab, useKitlabUi }
+;(window as unknown as { __kcKitlab: object }).__kcKitlab = { buildKitlab, buildKitlabFrom, importKitlabTemplates, checkKitlab, parseKitlab, applyKitlab, useKitlabUi }

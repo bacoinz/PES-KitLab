@@ -133,7 +133,10 @@ const RULES: [RegExp, string, string][] = [
   [/^(.+) não é uma imagem (PNG \/ JPG \/ WebP|válida)$/, '$1 is not a valid image', '$1 no es una imagen válida'],
   [/^Guardado: (.+) — usados nos kits novos$/, 'Saved: $1 — used for new kits', 'Guardado: $1 — usadas en las equipaciones nuevas'],
   [/^(\d+) kit\(s\) importado\(s\) numa versão nova de (.+)$/, '$1 kit(s) imported into a new version of $2', '$1 equipación(es) importada(s) en una versión nueva de $2'],
-  [/^(\d+) kit\(s\) exportado\(s\): (.+)$/, '$1 kit(s) exported: $2', '$1 equipación(es) exportada(s): $2']
+  [/^(\d+) kit\(s\) exportado\(s\): (.+)$/, '$1 kit(s) exported: $2', '$1 equipación(es) exportada(s): $2'],
+  [/^(\d+) template\(s\) importado\(s\)$/, '$1 template(s) imported', '$1 plantilla(s) importada(s)'],
+  [/^(\d+) template\(s\)$/, '$1 template(s)', '$1 plantilla(s)'],
+  [/^Apagar o template "(.+)"\? Não pode ser desfeito\.$/, 'Delete the template "$1"? This cannot be undone.', '¿Borrar la plantilla "$1"? No se puede deshacer.']
 ]
 
 const norm = (s: string): string => s.replace(/\s+/g, ' ').trim()

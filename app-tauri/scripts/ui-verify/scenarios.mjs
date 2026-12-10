@@ -142,6 +142,40 @@ return out.join(' | ')`, 500),
     step(`return 'errors '+JSON.stringify(window.__errs)`),
     { quit: true }
   ],
+  // Kits → Templates: rows by brand (a template tagged "adidas" gets its row and sidebar entry), .kitlab of a brand's templates
+  // read back and imported as templates, and Criar novo template (brand logo on the new kit in the editor)
+  templates: ({ root, out }) => [
+    step(`${OPEN}\nawait window.kc.saveSettings({logoFolders:[${JSON.stringify(root + '/dist-portable/KitCreatorData/library').replace(/`/g, '')}]}); await window.__kc.getState().refreshLibrary()
+return 'open '+window.__kc.getState().project.teamName+' brands '+window.__kc.getState().library.filter(l=>/[\\\\/]brands[\\\\/]/i.test(l.path)).length`, 1500),
+    step(`const out=[]; const st=window.__kc.getState(); const kit={...st.project.kits[0],slot:'p1'}; const used=new Set(); const id='uitest'+Date.now()
+await window.kc.saveUserTemplate(id,JSON.stringify({id,name:'UI teste',date:new Date().toISOString(),kit,assets:st.project.assets,brand:'adidas'})); window.__tplId=id
+window.__kc.setState({view:'teams',teamsFilter:{...st.teamsFilter,recent:false,tpl:''}}); await W(2500)
+out.push('rows '+document.querySelectorAll('.tpl-row').length+' preset row '+!!document.querySelector('.tpl-row[data-row="~preset"]'))
+const row=document.querySelector('.tpl-row[data-row="adidas"]'); out.push('adidas row '+!!row+' cards '+(row?row.querySelectorAll('.tpl-card').length:0)+' logo '+!!(row&&row.querySelector('.tpl-row-logo img')))
+out.push('sidebar '+Array.from(document.querySelectorAll('.leagues .league')).map(b=>b.innerText.replace(/\\n/g,' ')).filter(t=>/template|Predef|Adidas/i.test(t)).join(' / '))
+await W(3000); out.push('3d thumb '+!!(row&&row.querySelector('.tpl-img img')))
+return out.join(' | ')`),
+    { wait: 500, shot: `${out}/shots/templates.png` },
+    step(`const out=[]; const K=window.__kcKitlab; localStorage.setItem('kc.kitlabWarned','1')
+const row=document.querySelector('.tpl-row[data-row="adidas"]'); const ex=Array.from(row.querySelectorAll('button')).find(b=>/Exportar/.test(b.innerText)); ex.click(); await W(1500)
+const m=document.querySelector('.modal.kitlab-import'); out.push('export dialog kits '+(m?m.querySelectorAll('.kitlab-kit').length:0))
+window.__kc.setState({toast:null}); Array.from(m.querySelectorAll('button')).find(x=>x.classList.contains('primary')).click()
+let t=null; for(let i=0;i<40&&!t;i++){await W(250); t=window.__kc.getState().toast} out.push('toast '+(t&&t.kind))
+const path=t.text.replace(/^.*?: /,''); const f=K.checkKitlab(await window.kc.readKitlab(path)); out.push('file kind '+f.kind+' kits '+f.kits.map(k=>k.name+'/'+k.brand).join(','))
+const before=(await window.kc.listUserTemplates()).length; await K.importKitlabTemplates(f,[0]); const all=(await window.kc.listUserTemplates()).map(j=>JSON.parse(j)); out.push('templates '+before+' -> '+all.length)
+for(const x of all) if(x.name==='UI teste'&&x.id!==window.__tplId) await window.kc.deleteUserTemplate(x.id)
+return out.join(' | ')`, 500),
+    step(`const out=[]; const tb=Array.from(document.querySelectorAll('.tpl-page .toolbar button')).find(b=>/Criar novo template/.test(b.innerText)); tb.click(); await W(800)
+const m=document.querySelector('.modal'); const sel=m&&m.querySelectorAll('select')[0]; out.push('new dialog '+!!m)
+if(sel){ sel.value='adidas'; sel.dispatchEvent(new Event('change',{bubbles:true})); await W(200) }
+const inp=m.querySelector('input[autofocus],.set-grid > input'); Array.from(m.querySelectorAll('button')).find(x=>x.classList.contains('primary')).click(); await W(1000)
+const ok=Array.from(document.querySelectorAll('.dialog button,.modal button')).find(b=>/Continuar sem guardar/.test(b.innerText)); out.push('unsaved asked '+!!ok); if(ok) ok.click(); await W(3500)
+const st=window.__kc.getState(); const k=st.project&&st.project.kits[0]; out.push('view '+st.view+' project '+(st.project&&st.project.teamName)+' brand logo '+!!(k&&k.logos.brand.assetId&&st.project.assets[k.logos.brand.assetId]))
+const t=st.editingTemplate; out.push('template brand '+(t&&t.brand)); if(t) await window.kc.deleteUserTemplate(t.id); await window.kc.deleteUserTemplate(window.__tplId)
+return out.join(' | ')`, 500),
+    step(`return 'errors '+JSON.stringify(window.__errs)`),
+    { quit: true }
+  ],
   // 2D view: wheel zoom, fit button, hand-tool pan, select tool (pick, move, locked layers can't be picked, Escape), all through real pointer events on the canvas
   view2d: () => [
     step(`${OPEN}\n${LAYERS}\nreturn 'layers '+L().length`, 1500),

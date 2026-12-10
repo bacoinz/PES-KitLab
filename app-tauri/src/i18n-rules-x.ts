@@ -112,5 +112,8 @@ export const RULES_X: [string, string, string][] = [
   ['$1 n\'est pas une image valide', '$1 ist kein gültiges Bild', '$1 non è un\'immagine valida'],
   ['Enregistré : $1 — utilisés pour les nouvelles tenues', 'Gespeichert: $1 — für neue Kits verwendet', 'Salvato: $1 — usati per i nuovi kit'],
   ['$1 tenue(s) importée(s) dans une nouvelle version de $2', '$1 Kit(s) in eine neue Version von $2 importiert', '$1 kit importato/i in una nuova versione di $2'],
-  ['$1 tenue(s) exportée(s) : $2', '$1 Kit(s) exportiert: $2', '$1 kit esportato/i: $2']
+  ['$1 tenue(s) exportée(s) : $2', '$1 Kit(s) exportiert: $2', '$1 kit esportato/i: $2'],
+  ['$1 modèle(s) importé(s)', '$1 Vorlage(n) importiert', '$1 modello/i importato/i'],
+  ['$1 modèle(s)', '$1 Vorlage(n)', '$1 modello/i'],
+  ['Supprimer le modèle « $1 » ? Impossible à annuler.', 'Die Vorlage „$1" löschen? Das kann nicht rückgängig gemacht werden.', 'Eliminare il modello «$1»? Non si può annullare.']
 ]

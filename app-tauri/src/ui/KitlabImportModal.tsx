@@ -3,11 +3,12 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { TeamInfo } from '@shared/types'
 import { useApp } from '../state'
-import { ALL_SLOTS, SLOT_LABEL, type TeamProject } from '../model/design'
-import { exportKitlab, importKitlabVersion, kitlabShareOk, slotFamily, useKitlabUi, type KitlabPick, type ParsedKitlab } from '../kitlab'
+import { ALL_SLOTS, SLOT_LABEL } from '../model/design'
+import { exportKitlab, importKitlabTemplates, importKitlabVersion, kitlabShareOk, slotFamily, useKitlabUi, type KitlabPick, type KitlabSource, type ParsedKitlab } from '../kitlab'
 import { composeKit, frontThumb } from '../compositor/compose'
 import { canvasToDataUrl } from '../compositor/images'
 import { kitPreview3d } from '../previews'
+import { libraryBrands } from '../model/brands'
 import { Snapshots } from './Snapshots'
 
 /** Every kit in its own slot when it is free among the picks, else the next free one of its kind. */
@@ -21,7 +22,11 @@ function defaultSlots(file: ParsedKitlab): string[] {
 }
 
 export function KitlabImportModal({ file, teamId, onClose }: { file: ParsedKitlab; teamId?: number; onClose: () => void }): JSX.Element {
-  const { teams, notify, refreshTeams } = useApp()
+  const { teams, notify, refreshTeams, library } = useApp()
+  const brands = useMemo(() => libraryBrands(library), [library])
+  // where the kits go: a team (new version) or the kit templates (Templates in the Kits tab)
+  const [dest, setDest] = useState<'team' | 'templates'>(file.kind === 'templates' && teamId === undefined ? 'templates' : 'team')
+  const [tplBrand, setTplBrand] = useState<string | null>(null) // null = each kit's brand from the file
   const [team, setTeam] = useState<TeamInfo | undefined>(() =>
     teams.find((t) => t.id === teamId) ?? (file.team ? teams.find((t) => t.name.toLowerCase() === file.team.toLowerCase()) : undefined))
   const [q, setQ] = useState('')
@@ -64,7 +69,17 @@ export function KitlabImportModal({ file, teamId, onClose }: { file: ParsedKitla
   const picks: KitlabPick[] = file.kits.flatMap((_, i) => (on[i] ? [{ kit: i, slot: slots[i] }] : []))
   const dup = picks.find((p, i) => picks.findIndex((x) => x.slot === p.slot) !== i)
   const taken = new Set(team?.slots.map((s) => s.slot) ?? [])
+  const doImportTemplates = async (): Promise<void> => {
+    setBusy(true)
+    try {
+      const n = await importKitlabTemplates(file, picks.map((p) => p.kit), tplBrand ?? undefined)
+      notify('ok', `${n} template(s) importado(s)`)
+      useApp.setState((st) => ({ view: 'teams', teamsFilter: { ...st.teamsFilter, recent: false, tpl: '' } }))
+      onClose()
+    } catch (e) { notify('err', String((e as Error).message ?? e)) } finally { setBusy(false) }
+  }
   const doImport = async (): Promise<void> => {
+    if (dest === 'templates') return doImportTemplates()
     if (!team || !picks.length || dup) return
     setBusy(true)
     try {
@@ -80,7 +95,20 @@ export function KitlabImportModal({ file, teamId, onClose }: { file: ParsedKitla
       <div className="modal kitlab-import" onPointerDown={(e) => e.stopPropagation()}>
         <div className="modal-head"><b>Importar .kitlab</b><span className="muted small"> · {file.name}{file.team && file.team !== file.name ? ' · ' + file.team : ''}</span><div className="grow" /><button className="btn ghost" disabled={busy} onClick={onClose}>✕</button></div>
         <div className="kitlab-opts pad">
-          <div className="set-grid">
+          <div className="seg">
+            <button className={dest === 'team' ? 'active' : ''} onClick={() => setDest('team')}>Numa equipa</button>
+            <button className={dest === 'templates' ? 'active' : ''} onClick={() => setDest('templates')}>Como templates</button>
+          </div>
+          {dest === 'templates' ? (
+            <div className="set-grid">
+              <label>Marca</label>
+              <select value={tplBrand ?? '\u0000'} onChange={(e) => setTplBrand(e.target.value === '\u0000' ? null : e.target.value)}>
+                <option value={'\u0000'}>A de cada kit no ficheiro</option>
+                <option value="">Sem marca</option>
+                {brands.map((b) => <option key={b.key} value={b.key}>{b.label}</option>)}
+              </select>
+            </div>
+          ) : <div className="set-grid">
             <label>Equipa</label>
             <div className="kitlab-team">
               <input placeholder="Procurar equipa" value={q} onChange={(e) => setQ(e.target.value)} />
@@ -90,46 +118,46 @@ export function KitlabImportModal({ file, teamId, onClose }: { file: ParsedKitla
                 {found.map((t) => <option key={t.id} value={t.id}>{t.name} · {t.league}</option>)}
               </select>
             </div>
-          </div>
+          </div>}
           <div className="kitlab-kits">
             {file.kits.map((k, i) => (
               <div key={i} className={'kitlab-kit' + (on[i] ? '' : ' off')}>
-                <label className="check"><input type="checkbox" checked={on[i]} onChange={(e) => setOn((v) => v.map((x, j) => (j === i ? e.target.checked : x)))} /> {SLOT_LABEL[k.slot] ?? k.slot}</label>
+                <label className="check"><input type="checkbox" checked={on[i]} onChange={(e) => setOn((v) => v.map((x, j) => (j === i ? e.target.checked : x)))} /> {k.name ?? SLOT_LABEL[k.slot] ?? k.slot}</label>
                 <div className="kitlab-prev">{imgs[i] ? <img src={imgs[i]} alt="" /> : imgs[i] === '' ? <span className="muted small">—</span> : <span className="spinner" />}</div>
-                <select value={slots[i]} disabled={!on[i]} title="Equipamento de destino" onChange={(e) => setSlots((v) => v.map((x, j) => (j === i ? e.target.value : x)))}>
+                {dest === 'team' && <select value={slots[i]} disabled={!on[i]} title="Equipamento de destino" onChange={(e) => setSlots((v) => v.map((x, j) => (j === i ? e.target.value : x)))}>
                   {ALL_SLOTS.filter((s) => slotFamily(s) === slotFamily(k.slot)).map((s) => <option key={s} value={s}>{SLOT_LABEL[s] ?? s}</option>)}
-                </select>
-                {on[i] && taken.has(slots[i]) && <span className="muted small">Substitui o que a equipa já tem</span>}
+                </select>}
+                {dest === 'team' && on[i] && taken.has(slots[i]) && <span className="muted small">Substitui o que a equipa já tem</span>}
               </div>
             ))}
           </div>
-          {anyCrest && (
+          {dest === 'team' && anyCrest && (
             <label className="check kitlab-row">
               <input type="checkbox" checked={crest} onChange={(e) => setCrest(e.target.checked)} />
               <span className="grow">Usar o emblema do ficheiro</span><Thumb id={fileCrest} />
             </label>
           )}
-          {anyBrand && (
+          {dest === 'team' && anyBrand && (
             <label className="check kitlab-row">
               <input type="checkbox" checked={brand} onChange={(e) => setBrand(e.target.checked)} />
               <span className="grow">Usar a marca do ficheiro</span><Thumb id={fileBrand} />
             </label>
           )}
-          {sponsors > 0 && (
+          {dest === 'team' && sponsors > 0 && (
             <label className="check kitlab-row">
               <input type="checkbox" checked={withSponsors} onChange={(e) => setWithSponsors(e.target.checked)} />
               <span className="grow">Importar os patrocinadores ({sponsors})</span>
             </label>
           )}
-          <div className="set-grid">
+          {dest === 'team' && <div className="set-grid">
             <label>Nome da versão</label>
             <input value={name} onChange={(e) => setName(e.target.value)} />
-          </div>
-          <div className="muted small">Os kits entram numa versão nova da equipa (Versões), com os outros equipamentos dela. O jogo só muda quando ativares essa versão. Sem a opção do emblema ou da marca, a posição, o tamanho e as cores ficam as do ficheiro, mas a imagem passa a ser a da equipa.</div>
-          {dup && <div className="kitlab-warn">Há dois kits para o mesmo equipamento ({SLOT_LABEL[dup.slot] ?? dup.slot}).</div>}
+          </div>}
+          {dest === 'templates' ? <div className="muted small">Cada kit escolhido fica guardado como template (Kits → Templates), com o nome e as imagens do ficheiro.</div> : <div className="muted small">Os kits entram numa versão nova da equipa (Versões), com os outros equipamentos dela. O jogo só muda quando ativares essa versão. Sem a opção do emblema ou da marca, a posição, o tamanho e as cores ficam as do ficheiro, mas a imagem passa a ser a da equipa.</div>}
+          {dest === 'team' && dup && <div className="kitlab-warn">Há dois kits para o mesmo equipamento ({SLOT_LABEL[dup.slot] ?? dup.slot}).</div>}
           {file.missingFonts.length > 0 && <div className="kitlab-warn">Tipos de letra que não estão instalados neste PC: {file.missingFonts.join(', ')}. O kit usa outro no lugar deles.</div>}
           {file.missingAssets > 0 && <div className="kitlab-warn">{file.missingAssets} imagem(ns) em falta no ficheiro.</div>}
-          <div className="set-row"><div className="grow" /><button className="btn" disabled={busy} onClick={onClose}>Cancelar</button><button className="btn primary" disabled={busy || !team || !picks.length || !!dup} onClick={doImport}>{busy ? <span className="spinner" /> : null} Importar</button></div>
+          <div className="set-row"><div className="grow" /><button className="btn" disabled={busy} onClick={onClose}>Cancelar</button><button className="btn primary" disabled={busy || !picks.length || (dest === 'team' && (!team || !!dup))} onClick={doImport}>{busy ? <span className="spinner" /> : null} Importar</button></div>
         </div>
       </div>
     </div>
@@ -140,27 +168,28 @@ export function KitlabImportModal({ file, teamId, onClose }: { file: ParsedKitla
 export function KitlabDialogs(): JSX.Element | null {
   const { exp, imp } = useKitlabUi()
   if (imp) return <KitlabImportModal file={imp.file} teamId={imp.teamId} onClose={() => useKitlabUi.setState({ imp: null })} />
-  if (exp) return <KitlabExportModal project={exp.project} initial={exp.slots} onClose={() => useKitlabUi.setState({ exp: null })} />
+  if (exp) return <KitlabExportModal source={exp.source} initial={exp.keys} onClose={() => useKitlabUi.setState({ exp: null })} />
   return null
 }
 
-/** Which kits of a project go into one `.kitlab`. */
-function KitlabExportModal({ project, initial, onClose }: { project: TeamProject; initial: string[]; onClose: () => void }): JSX.Element {
+/** Which kits (of a team, or templates) go into one `.kitlab`. */
+function KitlabExportModal({ source, initial, onClose }: { source: KitlabSource; initial: string[]; onClose: () => void }): JSX.Element {
   const notify = useApp((s) => s.notify)
-  const [sel, setSel] = useState<Set<string>>(() => new Set(initial.length ? initial : project.kits.map((k) => k.slot)))
+  const all = source.items.map((it) => it.key)
+  const [sel, setSel] = useState<Set<string>>(() => new Set(initial.length ? initial : all))
   const [thumbs, setThumbs] = useState<Record<string, string>>({})
   const [busy, setBusy] = useState(false)
   useEffect(() => {
     let live = true
     void (async () => {
-      for (const k of project.kits) {
-        const t = await composeKit(k, project.assets, { scale: 0.25 }).then((c) => canvasToDataUrl(frontThumb(c, 128))).catch(() => '')
+      for (const it of source.items) {
+        const t = await composeKit(it.kit, source.assets, { scale: 0.25 }).then((c) => canvasToDataUrl(frontThumb(c, 128))).catch(() => '')
         if (!live) return
-        setThumbs((v) => ({ ...v, [k.slot]: t }))
+        setThumbs((v) => ({ ...v, [it.key]: t }))
       }
     })()
     return () => { live = false }
-  }, [project])
+  }, [source])
   useEffect(() => {
     const k = (e: KeyboardEvent): void => { if (e.key === 'Escape') onClose() }
     window.addEventListener('keydown', k)
@@ -171,26 +200,26 @@ function KitlabExportModal({ project, initial, onClose }: { project: TeamProject
     if (!(await kitlabShareOk())) return
     setBusy(true)
     try {
-      const r = await exportKitlab(project, [...sel], await window.kc.getVersion())
+      const r = await exportKitlab(source, all.filter((k) => sel.has(k)), await window.kc.getVersion())
       if (r.path) { notify('ok', `${sel.size} kit(s) exportado(s): ${r.path}`); onClose() }
     } catch (e) { notify('err', String((e as Error).message ?? e)) } finally { setBusy(false) }
   }
   return (
     <div className="modal-bg" onPointerDown={onClose}>
       <div className="modal kitlab-import" onPointerDown={(e) => e.stopPropagation()}>
-        <div className="modal-head"><b>Exportar .kitlab</b><span className="muted small"> · {project.teamName}</span><div className="grow" /><button className="btn ghost" onClick={onClose}>✕</button></div>
+        <div className="modal-head"><b>Exportar .kitlab</b><span className="muted small"> · {source.name}</span><div className="grow" /><button className="btn ghost" onClick={onClose}>✕</button></div>
         <div className="kitlab-opts pad">
           <div className="muted small">Escolhe os equipamentos: ficam todos num só ficheiro .kitlab, com o emblema, a marca e as imagens que usam.</div>
           <div className="kitlab-kits">
-            {project.kits.map((k) => (
-              <label key={k.slot} className={'kitlab-kit' + (sel.has(k.slot) ? '' : ' off')}>
-                <span className="check"><input type="checkbox" checked={sel.has(k.slot)} onChange={() => toggle(k.slot)} /> {SLOT_LABEL[k.slot] ?? k.slot}</span>
-                <div className="kitlab-prev">{thumbs[k.slot] ? <img src={thumbs[k.slot]} alt="" /> : thumbs[k.slot] === '' ? <span className="muted small">—</span> : <span className="spinner" />}</div>
+            {source.items.map((it) => (
+              <label key={it.key} className={'kitlab-kit' + (sel.has(it.key) ? '' : ' off')}>
+                <span className="check"><input type="checkbox" checked={sel.has(it.key)} onChange={() => toggle(it.key)} /> {it.label}</span>
+                <div className="kitlab-prev">{thumbs[it.key] ? <img src={thumbs[it.key]} alt="" /> : thumbs[it.key] === '' ? <span className="muted small">—</span> : <span className="spinner" />}</div>
               </label>
             ))}
           </div>
           <div className="set-row">
-            <button className="btn small" onClick={() => setSel(new Set(project.kits.map((k) => k.slot)))}>Todos</button>
+            <button className="btn small" onClick={() => setSel(new Set(all))}>Todos</button>
             <button className="btn small" onClick={() => setSel(new Set())}>Nenhum</button>
             <div className="grow" />
             <button className="btn" onClick={onClose}>Cancelar</button>

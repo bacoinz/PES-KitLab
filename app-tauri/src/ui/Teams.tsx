@@ -11,7 +11,9 @@ import { exportKitserverTeams } from '../state'
 import { SLOT_LABEL, migrateProject, type TeamProject } from '../model/design'
 import { Recent } from './Recent'
 import { Flag } from './Flag'
-import { pickKitlab, useKitlabUi } from '../kitlab'
+import { pickKitlab, teamSource, useKitlabUi } from '../kitlab'
+import { NO_BRAND, NewTemplateModal, PRESET_ROW, TemplatesView, useTemplateRows, useTemplates } from './Templates'
+import { LocalImg } from './common'
 
 const thumbCache = new Map<string, string>()
 const emblemCache = new Map<number | string, string | null>()
@@ -109,11 +111,17 @@ export function Teams(): JSX.Element {
   }
   // filters live in the app store so they survive switching to the editor and back
   const f = useApp((st) => st.teamsFilter)
-  const setF = (patch: Partial<typeof f>): void => useApp.setState((st) => ({ teamsFilter: { ...st.teamsFilter, ...patch } }))
+  // any other choice in the sidebar closes the Templates page
+  const setF = (patch: Partial<typeof f>): void => useApp.setState((st) => ({ teamsFilter: { ...st.teamsFilter, tpl: 'tpl' in patch ? patch.tpl : patch.recent !== undefined || patch.league !== undefined || patch.country !== undefined ? null : st.teamsFilter.tpl, ...patch } }))
+  const tpl = f.tpl ?? null
+  const tplRows = useTemplateRows()
+  const loadTpls = useTemplates((s) => s.load)
+  useEffect(() => { void loadTpls() }, [loadTpls])
+  const [newTpl, setNewTpl] = useState(false)
   const { league, country, q } = f
   const kitsF = f.kits ?? 'all'
   const open_ = f.open
-  const showRecent = f.recent ?? true // home page: Kits Recentes (fixed at the top of the sidebar)
+  const showRecent = (f.recent ?? true) && tpl === null // home page: Kits Recentes (fixed at the top of the sidebar)
   const setLeague = (league: string): void => setF({ league, recent: false })
   const setCountry = (country: string): void => setF({ country, recent: false })
   const setOpen = (open: Record<string, boolean>): void => setF({ open })
@@ -155,7 +163,7 @@ export function Teams(): JSX.Element {
   const exportKitlabOf = async (t: TeamInfo): Promise<void> => {
     try {
       const j = await window.kc.loadDraft(t.id)
-      if (j) useKitlabUi.setState({ exp: { project: migrateProject(JSON.parse(j) as TeamProject), slots: [] } })
+      if (j) useKitlabUi.setState({ exp: { source: teamSource(migrateProject(JSON.parse(j) as TeamProject)), keys: [] } })
     } catch (e) { notify('err', String((e as Error).message ?? e)) }
   }
   const open = async (t: TeamInfo, fromGame: boolean): Promise<void> => {
@@ -245,21 +253,34 @@ export function Teams(): JSX.Element {
         <div className="leagues-fixed">
           <button className={'league' + (showRecent ? ' active' : '')} onClick={() => setF({ recent: true })}><b className="grow">Kits recentes</b></button>
         </div>
+        <div className="leagues-head">Templates</div>
+        <button className={'league' + (tpl === '' ? ' active' : '')} onClick={() => setF({ tpl: '' })}><b className="grow">Todos os templates</b><span>{[...tplRows.byBrand.values()].reduce((n, l) => n + l.length, 0)}</span></button>
+        {tpl !== null && (
+          <>
+            <button className={'league sub' + (tpl === PRESET_ROW ? ' active' : '')} onClick={() => setF({ tpl: PRESET_ROW })}><span className="grow">Templates Predefinidos</span></button>
+            {tplRows.brands.filter((b) => tplRows.byBrand.has(b.key)).map((b) => (
+              <button key={b.key} className={'league sub tpl-brand' + (tpl === b.key ? ' active' : '')} onClick={() => setF({ tpl: b.key })}>
+                {b.logo ? <LocalImg path={b.logo} className="tpl-brand-logo" /> : <span className="tpl-brand-logo" />}<span className="grow">{b.label}</span><span>{tplRows.byBrand.get(b.key)!.length}</span>
+              </button>
+            ))}
+            {tplRows.byBrand.has(NO_BRAND) && <button className={'league sub' + (tpl === NO_BRAND ? ' active' : '')} onClick={() => setF({ tpl: NO_BRAND })}><span className="grow">Sem marca</span><span>{tplRows.byBrand.get(NO_BRAND)!.length}</span></button>}
+          </>
+        )}
         <div className="leagues-head">Países e ligas</div>
-        <button className={'league' + (!showRecent && !league && !country ? ' active' : '')} onClick={() => { setF({ league: '', country: '', recent: false }) }}>Todas <span>{teams.filter(isPlayable).length}</span></button>
+        <button className={'league' + (!showRecent && tpl === null && !league && !country ? ' active' : '')} onClick={() => { setF({ league: '', country: '', recent: false }) }}>Todas <span>{teams.filter(isPlayable).length}</span></button>
         {countries.map((c) => {
           const isOpen = open_[c.country] ?? c.country === country
           const single = c.leagues.length === 1
           return (
             <div key={c.country} className="country">
               <button
-                className={'league country-head' + (!showRecent && country === c.country && !league ? ' active' : '')}
+                className={'league country-head' + (!showRecent && tpl === null && country === c.country && !league ? ' active' : '')}
                 onClick={() => { setCountry(c.country); setLeague(''); if (!single) setOpen({ ...open_, [c.country]: !isOpen }) }}
               >
                 <Flag name={c.country} /><b>{c.country}</b>{!single && <span className="chev">{isOpen ? '▾' : '▸'}</span>}<span className="grow" /><span>{c.total}</span>
               </button>
               {!single && isOpen && c.leagues.map((l) => (
-                <button key={l.league} className={'league sub' + (league === l.league ? ' active' : '')} onClick={() => { setCountry(c.country); setLeague(l.league) }}>
+                <button key={l.league} className={'league sub' + (tpl === null && league === l.league ? ' active' : '')} onClick={() => { setCountry(c.country); setLeague(l.league) }}>
                   {l.tier < 99 && <span className="tier">{l.tier}ª</span>}<span className="grow">{l.league}</span><span>{l.n}</span>
                 </button>
               ))}
@@ -269,16 +290,17 @@ export function Teams(): JSX.Element {
         {refCount > 0 && (
           <>
             <div className="leagues-head" style={{ marginTop: 10, paddingTop: 12, borderTop: '1px solid var(--line2)' }}>Árbitros</div>
-            <button className={'league' + (!showRecent && country === REFEREES ? ' active' : '')} onClick={() => { setCountry(REFEREES); setLeague('') }}><b className="grow">Kits de árbitro</b><span>{refCount}</span></button>
+            <button className={'league' + (!showRecent && tpl === null && country === REFEREES ? ' active' : '')} onClick={() => { setCountry(REFEREES); setLeague('') }}><b className="grow">Kits de árbitro</b><span>{refCount}</span></button>
           </>
         )}
       </aside>
-      {showRecent ? <section className="team-list"><Recent /></section> : <section className="team-list">
+      {tpl !== null ? <section className="team-list"><TemplatesView row={tpl} /></section> : showRecent ? <section className="team-list"><Recent /></section> : <section className="team-list">
         <div className="toolbar">
           <input className="search" placeholder="Pesquisar equipa ou ID…" value={q} onChange={(e) => setQ(e.target.value)} />
           <select value={kitsF} onChange={(e) => setF({ kits: e.target.value as 'all' | 'with' | 'without' })}><option value="all">Todas as equipas</option><option value="with">Só com kits</option><option value="without">Sem kits</option></select>
           <label className="fh-size" title="Tamanho dos cartões"><Icon name="image" size={14} /><input type="range" aria-label="Tamanho dos cartões" min={240} max={640} value={gridW} onChange={(e) => { const v = Number(e.target.value); setGridW(v); try { localStorage.setItem('kc.teamGrid', String(v)) } catch { /* ignore */ } }} /></label>
           <div className="grow" />
+          <button className="btn ghost" title="Cria um template de kit (com a marca que escolheres) e abre-o no editor" onClick={() => setNewTpl(true)}><Icon name="plus" size={14} /> Criar novo template</button>
           {list.length > 0 && <button className="btn ghost" onClick={() => setBulk([...new Set([...bulkSelection, ...list.map((t) => t.id)])])}>Selecionar todas ({list.length})</button>}
           <button className="btn ghost" title="Recarregar equipas e rascunhos" aria-label="Atualizar" onClick={() => { refreshTeams(); refreshDrafts() }}><Icon name="refresh" size={15} /></button>
         </div>
@@ -306,6 +328,7 @@ export function Teams(): JSX.Element {
           </div>
         )}
       </section>}
+      {newTpl && <NewTemplateModal onClose={() => setNewTpl(false)} />}
       {snapTeam && <Snapshots team={snapTeam} onClose={() => setSnapTeam(null)} />}
     </div>
   )
