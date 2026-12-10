@@ -65,16 +65,23 @@ jobs:
         env:
           HOOK: ${{ secrets.DISCORD_WEBHOOK_CHANGELOG }}
         run: |
-          # Embed descriptions hold 4096 characters: long notes go out in several messages.
+          # #changelog is a forum: one post per version. Embed descriptions hold 4096 characters,
+          # so long notes continue as replies inside the same post.
           jq -c '. as $r | (.body // "No notes.") as $b
             | [range(0; $b | length; 4000) as $i | $b[$i:$i + 4000]] | to_entries[] | {
               username: "PES KitLab",
               embeds: [{ color: 2278750, description: .value }
                 + (if .key == 0 then { title: ($r.name // $r.tag_name), url: $r.html_url } else {} end)]
-            }' release.json | while IFS= read -r msg; do
-            printf '%s' "$msg" | curl -fsS -H 'Content-Type: application/json' --data @- "$HOOK"
+            } + (if .key == 0 then { thread_name: ($r.name // $r.tag_name | .[0:100]) } else {} end)' release.json > parts.jsonl
+          thread=
+          while IFS= read -r msg; do
+            if [ -z "$thread" ]; then
+              thread=$(printf '%s' "$msg" | curl -fsS -H 'Content-Type: application/json' --data @- "$HOOK?wait=true" | jq -r .channel_id)
+            else
+              printf '%s' "$msg" | curl -fsS -H 'Content-Type: application/json' --data @- "$HOOK?thread_id=$thread"
+            fi
             sleep 1
-          done
+          done < parts.jsonl
 
   issue:
     if: github.event_name == 'issues'
