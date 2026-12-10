@@ -28,8 +28,9 @@ npm install
 npx tsc --noEmit                      # typecheck
 npm run test:rust                     # testes Rust (usam o jogo real, só leitura); pasta de build própria: um `cargo test` normal estraga o exe (sem UI)
 npx tauri build --no-bundle           # exe em src-tauri/target/release/
-npm run dist                          # sobe patch, compila, copia para dist-portable/
+npm run dist                          # build principal: sobe patch, compila sem Scoreboards, copia para dist-portable/
 npm run dist:same                     # igual, sem subir a versão
+npm run dist:beta                     # build beta (com Scoreboards): …-beta-portable.exe, sem subir a versão
 ```
 UI automática (cenários prontos: `node scripts/ui-verify/run.mjs [tabs rows layers menus draw drag kitlab view2d prefs prefs3d stage files handles2d handles2d2 screens socks3d socksVisual analyzer bulk export selectors flyouts referee doctor competition cfgkeys sbnew texguides compbadge] [--compare <pasta>] [--exe <build>]`, depois de `npm run dist:same`): `KC_SCRIPT=passos.json` (+ `KC_DATA=<pasta>`) corre passos `{wait, js, shot, quit}` e escreve `passos.json.log`; ganchos `window.__kc`, `window.__kcTest`, `window.__kcView`.
 
@@ -39,6 +40,7 @@ UI automática (cenários prontos: `node scripts/ui-verify/run.mjs [tabs rows la
 - Só se escreve o que é da app: secção KitCreator no fim de `map.txt` e de `map_comp.txt` (`content\kits`) e de `content\referee\map_competitions.txt`, pastas `content\referee\KitCreator_*`, `content\kits\KitCreator\…`, raiz `livecpk\KitCreator`, linha `cpk.root` no `sider.ini`. Dados em `KitCreatorData\` ao lado do exe (debug: `app-tauri/KitCreatorData` ou `KC_DATA`); o nome interno `KitCreatorData`/`pt.kitcreator.pes` não muda.
 - `loadModel` devolve arrays em cache: nunca lhes fazer push.
 - **Testes**: depois de alterações podes correr a app (`KC_SCRIPT`) e testar a escrita de ficheiros sem pedir licença.
+- **Beta**: as funções novas ainda por acabar (Scoreboards e o que o utilizador disser) fazem-se no ramo local `beta`, que nunca vai para o GitHub (hook `pre-push` bloqueia); build com `npm run dist:beta`. Tudo o resto faz-se em `main` (build principal) e passa para a beta com `git merge main` no ramo `beta`. Os cenários UI dos scoreboards (`sbnew`) precisam da build beta.
 - **Git/release**: depois de alterações podes fazer commit da versão sem pedir. Sempre que fizeres uma alteração e deres commit, gera uma nova versão da app (`npm run dist`, que remove a anterior de `dist-portable/`) para o utilizador testar. Push, tags e releases no GitHub só quando o utilizador disser. Cada alteração entra no `CHANGELOG.md`; este ficheiro mantém-se curto (sem histórico).
 - **Changelog**: o `CHANGELOG.md` é escrito totalmente em inglês e descreve a versão em inglês (nomes de botões e opções como aparecem na UI em inglês, não em português).
 - O email do utilizador é privado (repositório público: autor com o email noreply do GitHub).

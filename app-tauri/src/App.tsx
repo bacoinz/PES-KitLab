@@ -23,6 +23,7 @@ import { installShortcuts, registerHandlers, setUserKeys } from './ui/shortcuts'
 import { KitlabDialogs } from './ui/KitlabImportModal'
 import { dropKitlab, pickKitlab } from './kitlab'
 
+const BETA = import.meta.env.VITE_BETA === '1' ? ' beta' : ''
 // public releases leave the unfinished Scoreboards tabs out: build with VITE_NO_SB=1
 const NAV = ([['teams', 'Kits'], ['editor', 'Editor'], ['bulk', 'Gerador em massa'], ['analyzer', 'Analisador'], ['competitions', 'Competições'], ['sb', 'Scoreboards'], ['scoreboards', 'Scoreboards (old)'], ['library', 'Biblioteca'], ['settings', 'Definições']] as [View, string][]).filter(([v]) => import.meta.env.VITE_NO_SB !== '1' || (v !== 'sb' && v !== 'scoreboards'))
 
@@ -34,7 +35,7 @@ function Brand({ version }: { version: string }): JSX.Element {
   return (
     <div className="splash-brand">
       <img src="/logo.png" alt="" />
-      <h1><Wordmark />{version && <small>v{version}</small>}</h1>
+      <h1><Wordmark />{version && <small>v{version}{BETA}</small>}</h1>
     </div>
   )
 }
@@ -148,7 +149,7 @@ export function App(): JSX.Element {
   return (
     <div className="app">
       {status && <header className="topbar">
-        <div className="brand"><img className="brand-logo" src="/logo.png" alt="" /> <Wordmark /> <span className="version">v{version}</span></div>
+        <div className="brand"><img className="brand-logo" src="/logo.png" alt="" /> <Wordmark /> <span className="version">v{version}{BETA}</span></div>
         {status && (
           <nav>
             {NAV.map(([v, l]) => (
