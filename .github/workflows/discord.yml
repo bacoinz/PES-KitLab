@@ -1,0 +1,90 @@
+# Posts GitHub releases to #download and #changelog, and new issues to the #bug-reports forum.
+# Secrets: DISCORD_WEBHOOK_DOWNLOAD, DISCORD_WEBHOOK_CHANGELOG, DISCORD_WEBHOOK_BUGS (printed by discord-setup/setup.mjs).
+name: Discord
+
+on:
+  release:
+    types: [published]
+  issues:
+    types: [opened]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to post again (e.g. v0.6.134)
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    if: github.event_name == 'release' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Load release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = release ]; then
+            jq .release "$GITHUB_EVENT_PATH" > release.json
+          else
+            gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" > release.json
+          fi
+
+      - name: Post to #download
+        env:
+          HOOK: ${{ secrets.DISCORD_WEBHOOK_DOWNLOAD }}
+        run: |
+          jq '. as $r | {
+            username: "PES KitLab",
+            embeds: [{
+              title: "\(.name // .tag_name) is out",
+              url: .html_url,
+              color: 2278750,
+              description: ([.assets[] | select(.name | endswith(".exe")) | "**[Download \(.name)](\(.browser_download_url))** (\(.size / 1048576 | floor) MB)"] | first // "[Open the release](\($r.html_url))")
+                + "\n\nWhat changed: see the changelog channel.",
+              timestamp: .published_at
+            }]
+          }' release.json > msg.json
+          curl -fsS -H 'Content-Type: application/json' --data @msg.json "$HOOK"
+
+      - name: Post to #changelog
+        env:
+          HOOK: ${{ secrets.DISCORD_WEBHOOK_CHANGELOG }}
+        run: |
+          # Embed descriptions hold 4096 characters: long notes go out in several messages.
+          jq -c '. as $r | (.body // "No notes.") as $b
+            | [range(0; $b | length; 4000) as $i | $b[$i:$i + 4000]] | to_entries[] | {
+              username: "PES KitLab",
+              embeds: [{ color: 2278750, description: .value }
+                + (if .key == 0 then { title: ($r.name // $r.tag_name), url: $r.html_url } else {} end)]
+            }' release.json | while IFS= read -r msg; do
+            printf '%s' "$msg" | curl -fsS -H 'Content-Type: application/json' --data @- "$HOOK"
+            sleep 1
+          done
+
+  issue:
+    if: github.event_name == 'issues'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Post to #bug-reports
+        env:
+          HOOK: ${{ secrets.DISCORD_WEBHOOK_BUGS }}
+        run: |
+          # A webhook in a forum channel opens a new post named after thread_name.
+          jq '.issue | {
+            username: "GitHub",
+            thread_name: ("#\(.number) \(.title)" | .[0:100]),
+            embeds: [{
+              title: ("#\(.number) \(.title)" | .[0:256]),
+              url: .html_url,
+              color: 15680580,
+              author: { name: .user.login, url: .user.html_url, icon_url: .user.avatar_url },
+              description: ((.body // "") | if length > 1500 then .[0:1500] + "…" else . end)
+                + "\n\n[Open on GitHub](\(.html_url))",
+              timestamp: .created_at
+            }],
+            allowed_mentions: { parse: [] }
+          }' "$GITHUB_EVENT_PATH" > msg.json
+          curl -fsS -H 'Content-Type: application/json' --data @msg.json "$HOOK"

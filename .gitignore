@@ -30,3 +30,6 @@ HexX/
 app-tauri/public/scenarios/
 # eFootball Sans (the game's font, copied from the user's own fonts for the Game scenarios preview; not redistributed)
 app-tauri/public/fonts/
+
+# Discord server tooling and data (local only)
+discord-setup/
