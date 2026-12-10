@@ -144,6 +144,21 @@ return out.join(' | ')`, 500),
   ],
   // Kits → Templates: rows by brand (a template tagged "adidas" gets its row and sidebar entry), .kitlab of a brand's templates
   // read back and imported as templates, and Criar novo template (brand logo on the new kit in the editor)
+  // editor Geral tab: fixed sections, the Origem menu, the "Copiar de outro kit da app" and "Guardar como template" pop-ups (shots only, nothing saved)
+  origin: ({ out }) => [
+    step(`${OPEN}\ndocument.querySelectorAll('.icon-tab')[0].click(); await W(1200); const t=document.querySelector('.side-panel, .panel')||document.body; return 'sections '+Array.from(document.querySelectorAll('.section.fixed .section-title')).map(x=>x.innerText).join(' / ')`, 1000),
+    { wait: 300, shot: `${out}/shots/origin-tab.png` },
+    step(`const b=Array.from(document.querySelectorAll('.section button')).find(x=>/^(Criado na app|Kit do jogo|Importar ficheiro externo)/.test(x.innerText.trim())); b.click(); await W(500); return 'menu '+Array.from(document.querySelectorAll('[role=menuitem]')).map(x=>x.innerText.trim()).join(' / ')`, 300),
+    { wait: 300, shot: `${out}/shots/origin-menu.png` },
+    step(`Array.from(document.querySelectorAll('[role=menuitem]')).find(x=>/Copiar de outro kit da app/.test(x.innerText)).click(); await W(600)
+const inp=document.querySelector('.origin-modal input.search'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(inp,'Porto'); inp.dispatchEvent(new Event('input',{bubbles:true})); await W(400)
+const row=document.querySelector('.origin-modal .copy-kit-row'); row&&row.click(); await until(()=>document.querySelectorAll('.origin-modal .origin-pick img').length>1,20000); return 'picks '+document.querySelectorAll('.origin-modal .origin-pick').length`, 500),
+    { wait: 300, shot: `${out}/shots/origin-copyapp.png` },
+    step(`document.querySelector('.origin-modal .modal-head .btn').click(); await W(300); Array.from(document.querySelectorAll('.section button')).find(x=>/Guardar como template/.test(x.innerText)).click(); await W(600); const m=document.querySelector('.origin-modal'); return 'save modal '+!!m+' brand '+(m&&m.querySelector('select').value)`, 300),
+    { wait: 300, shot: `${out}/shots/origin-save.png` },
+    step(`return 'errors '+JSON.stringify(window.__errs)`),
+    { quit: true }
+  ],
   templates: ({ root, out }) => [
     step(`${OPEN}\nawait window.kc.saveSettings({logoFolders:[${JSON.stringify(root + '/dist-portable/KitCreatorData/library').replace(/`/g, '')}]}); await window.__kc.getState().refreshLibrary()
 return 'open '+window.__kc.getState().project.teamName+' brands '+window.__kc.getState().library.filter(l=>/[\\\\/]brands[\\\\/]/i.test(l.path)).length`, 1500),
@@ -328,19 +343,22 @@ window.__kc.setState({toast:null}); if(go) go.click(); out.push('kitlab -> '+awa
 return out.join(' | ')`, 500),
     step(`const out=[]; const K=window.__kcKitlab; const st=window.__kc.getState()
 document.querySelectorAll('.icon-tab')[0].click(); await W(1000)
-const sec=Array.from(document.querySelectorAll('*')).find(x=>x.children.length===0&&/^Partilhar/.test(x.textContent)); out.push('section '+!!sec); if(sec){sec.click(); await W(600)}
-const findImp=()=>Array.from(document.querySelectorAll('button')).find(b=>/Importar \\.kitlab/.test(b.innerText))
-let imp=findImp(); for(let i=0;i<6&&!imp;i++){ await W(500); imp=findImp(); if(!imp&&i===2&&sec){sec.click()} }
-out.push('import button '+!!imp)
+// Geral → Origem → Importar ficheiro externo… with the .kitlab (one kit: it replaces the open kit)
+const org=Array.from(document.querySelectorAll('.section button')).find(b=>/^(Criado na app|Kit do jogo|Importar ficheiro externo)/.test(b.innerText.trim())); out.push('origin '+(org&&org.innerText.trim())); if(org){org.click(); await W(500)}
+const it=Array.from(document.querySelectorAll('[role=menuitem]')).find(x=>/Importar ficheiro externo/.test(x.innerText)); out.push('menu item '+!!it); if(it){it.click(); await W(800)}
+const om=document.querySelector('.origin-modal'); out.push('modal '+!!om); window.__kc.setState({toast:null})
+const ch=om&&Array.from(om.querySelectorAll('button')).find(b=>/Escolher ficheiro/.test(b.innerText)); if(ch){ch.click(); for(let i=0;i<20&&document.querySelector('.origin-modal');i++) await W(250)}
+out.push('modal closed '+!document.querySelector('.origin-modal')+' toast '+((window.__kc.getState().toast||{}).text||'none'))
+// the top bar button: kits into a new version of the team
 const before=(await window.kc.listSnapshots(st.project.teamId)).length
-if(imp){imp.click(); await W(2500)}
-const modal=document.querySelector('.modal.kitlab-import'); out.push('modal '+!!modal+' '+(modal?modal.innerText.slice(0,40).replace(/\\n/g,' '):''))
+const top0=Array.from(document.querySelectorAll('.topbar button')).find(b=>/Importar \\.kitlab/.test(b.innerText)); if(top0){top0.click(); await W(2500)}
+const modal=document.querySelector('.modal.kitlab-import:not(.origin-modal)'); out.push('version modal '+!!modal)
 const ok=modal&&Array.from(modal.querySelectorAll('button')).find(x=>x.classList.contains('primary')); if(ok){ok.click(); for(let i=0;i<120&&!document.querySelector('.snap-grid');i++) await W(500)}
 out.push('versions '+before+' -> '+(await window.kc.listSnapshots(st.project.teamId)).length+' | dialog '+!!document.querySelector('.snap-grid'))
 window.__kcKitlab.useKitlabUi.setState({imp:null}); await W(500)
 // the top bar button (file from KC_PICK_FILE): the team comes from the file's team name
 const top=Array.from(document.querySelectorAll('.topbar button')).find(b=>/Importar \\.kitlab/.test(b.innerText)); out.push('top button '+!!top); if(top){top.click(); await W(2000)}
-let m2=document.querySelector('.modal.kitlab-import'); out.push('top dialog '+!!m2+' team '+(m2&&m2.querySelector('.kitlab-team select').value)); window.__kcKitlab.useKitlabUi.setState({imp:null}); await W(500)
+let m2=document.querySelector('.modal.kitlab-import:not(.origin-modal)'); const ts=m2&&m2.querySelector('.kitlab-team select'); out.push('top dialog '+!!m2+' team '+(ts&&ts.value)+' origin modal open '+!!document.querySelector('.origin-modal')); window.__kcKitlab.useKitlabUi.setState({imp:null}); await W(500)
 // a .kitlab dropped on the window
 const bytes=await window.kc.readFile(window.__kitlabPath); const dt=new DataTransfer(); dt.items.add(new File([bytes],'x.kitlab'))
 document.querySelector('.topbar').dispatchEvent(new DragEvent('drop',{bubbles:true,cancelable:true,dataTransfer:dt})); await W(2000)
@@ -574,10 +592,11 @@ const p=window.__kc.getState().project; out.push('kits '+p.kits.map(k=>k.slot).j
 const groups=await window.kc.listCompGroups(); out.push('groups '+groups.length+' UCL '+JSON.stringify((groups.find(g=>g.name==='UCL')||{}).ids))
 window.__kc.getState().setProject(pp=>({...pp,kits:pp.kits.map((k,i)=>i===0?{...k,competition:'UCL'}:k)})); await W(500)
 return out.join(' | ')`, 500),
-    step(`document.querySelectorAll('.icon-tab')[0].click(); await W(800); let b=await until(()=>Array.from(document.querySelectorAll('button')).find(x=>/Copiar de outro kit do jogo/.test(x.innerText)),8000); if(!b) return 'NO BUTTON'; window.__kc.setState({toast:null}); b.click(); await W(400)
-const inp=document.querySelector('.copy-kit input'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(inp,'Mundo'); inp.dispatchEvent(new Event('input',{bubbles:true})); await W(400)
-const row=Array.from(document.querySelectorAll('.copy-kit-row')).find(x=>/Campeonato do Mundo/.test(x.innerText)); if(!row) return 'NO TEAM ROW'; row.click(); await W(400)
-const slot=Array.from(document.querySelectorAll('.copy-kit .btn-row button')).find(x=>/Kit 1/.test(x.innerText)); if(!slot) return 'NO SLOT'; slot.click(); await W(1500); return 'clicked'`, 30000),
+    step(`document.querySelectorAll('.icon-tab')[0].click(); await W(800); let b=await until(()=>Array.from(document.querySelectorAll('.section button')).find(x=>/^(Criado na app|Kit do jogo|Importar ficheiro externo)/.test(x.innerText.trim())),8000); if(!b) return 'NO BUTTON'; window.__kc.setState({toast:null}); b.click(); await W(400)
+const it=Array.from(document.querySelectorAll('[role=menuitem]')).find(x=>/Copiar de outro kit da app/.test(x.innerText)); if(!it) return 'NO ITEM'; it.click(); await W(600)
+const inp=document.querySelector('.origin-modal input.search'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(inp,'Mundo'); inp.dispatchEvent(new Event('input',{bubbles:true})); await W(400)
+const row=Array.from(document.querySelectorAll('.origin-modal .copy-kit-row')).find(x=>/Campeonato do Mundo/.test(x.innerText)); if(!row) return 'NO TEAM ROW'; row.click()
+const slot=await until(()=>Array.from(document.querySelectorAll('.origin-modal .origin-pick')).find(x=>/Kit 1/.test(x.innerText)&&/Kit do jogo/.test(x.innerText)),15000); if(!slot) return 'NO SLOT'; slot.click(); await W(1500); return 'clicked'`, 30000),
     step(`const s=window.__kc.getState(); const p=s.project; return 'toast '+(s.toast&&s.toast.text)+' | bases '+p.kits.map(k=>k.slot+':'+k.base.kind).join(',')`, 20000),
     step(`const out=[]; localStorage.setItem('kc.kitlabWarned','1'); document.querySelector('.save-btn').click(); const t=await until(()=>window.__kc.getState().toast,30000); out.push('saved '+(t&&t.text)); await W(1500)
 window.__kc.setState({toast:null}); window.__kc.getState().exportTeams([990001]); const e=await until(()=>{const s=window.__kc.getState(); return !s.progress&&s.toast?s.toast:null},120000); out.push('export '+(e&&e.kind+': '+e.text))
@@ -1035,7 +1054,7 @@ pop(/Vista/).click(); await W(400); for(const n of ['Malha 3D','Mostrar tecidos'
 Array.from(document.querySelectorAll('.seg button')).find(b=>/3D/.test(b.innerText)).click(); await W(1500)
 document.querySelectorAll('.icon-tab')[1].click(); await W(800); text(/Adicionar camada/,'Adicionar camada'); has('.lrow',4,'.lrow x4'); has('.mask-handle',1,'.mask-handle')
 const add=Array.from(document.querySelectorAll('button')).find(b=>/Adicionar camada/.test(b.innerText)); add.click(); await W(400); for(const n of ['Padrão','Designs','Caneta','Texto','Grupo']) text(new RegExp('^'+n),'Adicionar camada: '+n,'[role=menuitem]'); await closeAll()
-document.querySelectorAll('.icon-tab')[0].click(); await W(800); text(/Partilhar/,'Origin: Partilhar','*'); text(/Cores do kit/,'Origin: Cores do kit','*')
+document.querySelectorAll('.icon-tab')[0].click(); await W(800); text(/Partilhar/,'Origin: Partilhar','*'); text(/Cores do kit/i,'Origin: Cores do kit','*')
 return miss.length?'missing: '+miss.join(' | '):'selectors ok'`, 500),
     step(`return 'errors '+JSON.stringify(window.__errs)`),
     { quit: true }

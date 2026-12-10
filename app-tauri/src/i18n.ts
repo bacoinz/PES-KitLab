@@ -136,7 +136,13 @@ const RULES: [RegExp, string, string][] = [
   [/^(\d+) kit\(s\) exportado\(s\): (.+)$/, '$1 kit(s) exported: $2', '$1 equipación(es) exportada(s): $2'],
   [/^(\d+) template\(s\) importado\(s\)$/, '$1 template(s) imported', '$1 plantilla(s) importada(s)'],
   [/^(\d+) template\(s\)$/, '$1 template(s)', '$1 plantilla(s)'],
-  [/^Apagar o template "(.+)"\? Não pode ser desfeito\.$/, 'Delete the template "$1"? This cannot be undone.', '¿Borrar la plantilla "$1"? No se puede deshacer.']
+  [/^Apagar o template "(.+)"\? Não pode ser desfeito\.$/, 'Delete the template "$1"? This cannot be undone.', '¿Borrar la plantilla "$1"? No se puede deshacer.'],
+  [/^Textura exportada: (.+)$/, 'Texture exported: $1', 'Textura exportada: $1'],
+  [/^Textura importada: (.+)$/, 'Texture imported: $1', 'Textura importada: $1'],
+  [/^Template carregado: (.+)$/, 'Template loaded: $1', 'Plantilla cargada: $1'],
+  [/^Template guardado: (.+)$/, 'Template saved: $1', 'Plantilla guardada: $1'],
+  [/^Kit copiado de (.+)$/, 'Kit copied from $1', 'Equipación copiada de $1'],
+  [/^(\d+) textura\(s\)$/, '$1 texture(s)', '$1 textura(s)']
 ]
 
 const norm = (s: string): string => s.replace(/\s+/g, ' ').trim()

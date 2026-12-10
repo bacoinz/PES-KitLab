@@ -5,9 +5,9 @@
  */
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { create } from 'zustand'
-import { useApp, assetFromFile, type UserTemplate } from '../state'
-import type { PresetType } from '@shared/ipc'
-import { defaultLogos, migrateKit, uid, type KitDesign } from '../model/design'
+import { useApp, assetFromFile, previewAssetFromFile, type UserTemplate } from '../state'
+import type { KitDefaults, PresetType } from '@shared/ipc'
+import { defaultDesign, defaultLogos, migrateKit, uid, type KitDesign } from '../model/design'
 import { generateSet } from '../model/templates'
 import { brandKey, brandLabel, libraryBrands, type Brand } from '../model/brands'
 import { brandIdOf, useKitlabUi, type KitlabSource } from '../kitlab'
@@ -175,6 +175,7 @@ function PresetRow(): JSX.Element {
   const settings = useApp((s) => s.settings)
   const openPresetEditor = useApp((s) => s.openPresetEditor)
   const def = settings?.defaults ?? {}
+  const setDef = async (patch: Partial<KitDefaults>): Promise<void> => { useApp.setState({ settings: await window.kc.saveSettings({ defaults: { ...def, ...patch } }) }) }
   const kits = useMemo(() => {
     const T = def.templates ?? {}
     return PRESETS.map(([type, , slot]) => {
@@ -190,6 +191,11 @@ function PresetRow(): JSX.Element {
       <div className="tpl-row-head">
         <div className="tpl-row-logo"><Icon name="image" size={22} /></div>
         <b>Templates Predefinidos</b><span className="muted small">O kit com que cada equipamento novo começa</span>
+        <div className="grow" />
+        <label className="small muted">Justa ao corpo</label>
+        <select value={def.tight === undefined ? '' : def.tight ? '1' : '0'} onChange={(e) => void setDef({ tight: e.target.value === '' ? undefined : e.target.value === '1' })}><option value="">Do template</option><option value="1">Sim</option><option value="0">Não</option></select>
+        <label className="small muted">Número no peito</label>
+        <select value={def.chestNumber ?? 'auto'} onChange={(e) => void setDef({ chestNumber: e.target.value as KitDefaults['chestNumber'] })}><option value="auto">Só nas seleções</option><option value="always">Sempre</option><option value="never">Nunca</option></select>
       </div>
       <div className="tpl-strip">
         {kits.map(({ type, kit, own, key }) => (
@@ -240,6 +246,64 @@ function TemplateCard({ t, onBrand }: { t: UserTemplate; onBrand: (t: UserTempla
   )
 }
 
+/** 3D preview of a PNG kit texture. */
+function ImgThumb({ path }: { path: string }): JSX.Element {
+  const [src, setSrc] = useState('')
+  useEffect(() => {
+    let alive = true
+    ;(async () => {
+      const a = await previewAssetFromFile(path, 1024)
+      const k = defaultDesign('p1')
+      const u = await kitPreview3d({ ...k, layers: [], base: { kind: 'image', imageAssetId: a.id, recolor: [] }, logos: { ...k.logos, crest: { ...k.logos.crest, enabled: false }, brand: { ...k.logos.brand, enabled: false } } }, { [a.id]: a }, 'torso', 'libimg:' + path)
+      if (alive) setSrc(u)
+    })().catch(() => undefined)
+    return () => { alive = false }
+  }, [path])
+  return <div className="tpl-img">{src ? <img src={src} alt="" /> : <span className="spinner" />}</div>
+}
+
+/** Full kit textures (PNG) in KitCreatorData/templates, one row per sub-folder. */
+function PngRows({ q }: { q: string }): JSX.Element {
+  const [imgs, setImgs] = useState<{ path: string; name: string; category: string }[]>([])
+  const load = (): void => { window.kc.listTemplateImages().then(setImgs).catch(() => setImgs([])) }
+  useEffect(load, [])
+  const shown = imgs.filter((t) => !q || t.name.toLowerCase().includes(q.toLowerCase()))
+  const cats = [...new Set(shown.map((t) => t.category))].sort((a, b) => a.localeCompare(b, 'pt'))
+  const head = (cat: string, n: number): JSX.Element => (
+    <div className="tpl-row-head">
+      <div className="tpl-row-logo"><Icon name="image" size={22} /></div>
+      <b>{cat ? 'Texturas PNG · ' + cat : 'Texturas PNG'}</b><span className="muted small">{n} textura(s)</span>
+      <div className="grow" />
+      <button className="btn small ghost" title="Põe aqui texturas PNG de 2048×2048 no layout do kit (sub-pastas = categorias)" onClick={async () => window.kc.openPath(await window.kc.templateDirPath())}><Icon name="folder" size={13} /> Abrir pasta</button>
+      <button className="btn small ghost" title="Voltar a ler a pasta" aria-label="Atualizar" onClick={load}><Icon name="refresh" size={13} /></button>
+    </div>
+  )
+  if (!cats.length) return q ? <></> : (
+    <div className="tpl-row">{head('', 0)}<div className="muted small pad">Põe texturas PNG (2048×2048, layout do kit) na pasta KitCreatorData\templates. No editor usas uma em Geral → Origem → Copiar de outro kit da app → Templates.</div></div>
+  )
+  return (
+    <>
+      {cats.map((c) => {
+        const list = shown.filter((t) => t.category === c)
+        return (
+          <div key={'png:' + c} className="tpl-row" data-row={'~png:' + c}>
+            {head(c, list.length)}
+            <div className="tpl-strip">
+              {list.map((t) => (
+                <div key={t.path} className="tpl-card">
+                  <ImgThumb path={t.path} />
+                  <b title={t.path}>{t.name}</b>
+                  <span className="muted small">Textura PNG</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )
+      })}
+    </>
+  )
+}
+
 /** The Templates page (`row`: '' = every row, else only that one). */
 export function TemplatesView({ row }: { row: string }): JSX.Element {
   const { loaded, load } = useTemplates()
@@ -282,6 +346,7 @@ export function TemplatesView({ row }: { row: string }): JSX.Element {
             </div>
           </div>
         ))}
+        {!row && <PngRows q={q} />}
         {loaded && row !== PRESET_ROW && !rows.length && <div className="muted pad">{q ? `Nenhum resultado para "${q}".` : 'Ainda não há templates guardados. No editor: Origem → Templates → Guardar como template, ou cria um aqui.'}</div>}
       </div>
       {creating !== null && <NewTemplateModal brand={creating} onClose={() => setCreating(null)} />}

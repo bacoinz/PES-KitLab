@@ -3,7 +3,7 @@ import { askConfirm } from './dialogs'
  * Settings tab, three cards sized to their content:
  *  - Geral: language, game folder, data folder, export;
  *  - 2D, 3D e pré-visualizações: 3D view defaults, the 2D texture background, the grids' preview colours;
- *  - Templates: the template of each kind of new kit, made in the editor (plus a couple of new-kit options).
+ *  (the templates of new kits and their options are in Kits → Templates)
  */
 import { useState } from 'react'
 import { useApp } from '../state'
@@ -15,20 +15,17 @@ import { ShortcutSettings } from './ShortcutSettings'
 import { checkForUpdates } from './UpdateModal'
 import { checkWorldMismatch } from './WorldMismatch'
 import { KitCheck } from './KitCheck'
-import type { KitDefaults, PresetType, Settings as S } from '@shared/ipc'
+import type { Settings as S } from '@shared/ipc'
 
 const ls = (k: string, d: string): string => { try { return localStorage.getItem(k) ?? d } catch { return d } }
 const lsSet = (k: string, v: string): void => { try { localStorage.setItem(k, v) } catch { /* ignore */ } }
 
 export function Settings(): JSX.Element {
-  const { settings, status, notify, openGame, project, activeSlot, openPresetEditor } = useApp()
+  const { settings, status, notify, openGame } = useApp()
   const save = async (patch: Partial<S>): Promise<void> => {
     const s = await window.kc.saveSettings(patch)
     useApp.setState({ settings: s })
   }
-  const def: KitDefaults = settings?.defaults ?? {}
-  const setDef = (patch: Partial<KitDefaults>): Promise<void> => save({ defaults: { ...def, ...patch } })
-  const kit = project?.kits.find((k) => k.slot === activeSlot)
   const sel = (value: string | number | undefined, options: [string | number, string][], on: (v: string) => void): JSX.Element => (
     <select value={String(value ?? '')} onChange={(e) => on(e.target.value)}>{options.map(([v, l]) => <option key={String(v)} value={String(v)}>{l}</option>)}</select>
   )
@@ -134,35 +131,6 @@ export function Settings(): JSX.Element {
         <div className="set-row"><button className="btn small ghost" onClick={() => void save({ previewColors: ['#ff1493', '#39ff14', '#00e5ff'], previewBase: '#eeeeee' })}>Repor cores</button></div>
         <div className="muted small">A vista 3D e a textura 2D aplicam-se da próxima vez que abrires o editor.</div>
       </section>
-
-      <section className="set-card">
-        <h3>Templates</h3>
-        <div className="muted small">O kit com que cada equipamento novo começa: desenha-o no editor e carrega em Guardar (as cores passam a ser as de cada equipa).</div>
-        <div className="preset-rows">
-          {([['home', 'Principal'], ['away', 'Alternativo'], ['third', 'Terceiro'], ['fourth', 'Quarto'], ['gk', 'Guarda-redes']] as [PresetType, string][]).map(([t, label]) => {
-            const own = def.presets?.[t]
-            return (
-              <div key={t} className="preset-row">
-                <label>{label}</label>
-                <span className="muted small">{own ? 'Template próprio ✓' : t === 'fourth' && def.presets?.third ? 'Igual ao terceiro' : 'Automático'}</span>
-                <button className="btn small" title="Abre o editor com este kit: desenha-o e carrega em Guardar" onClick={() => openPresetEditor(t)}>{own ? 'Editar no editor' : 'Criar no editor'}</button>
-                {own ? <button className="btn small ghost" onClick={() => { const p = { ...def.presets }; delete p[t]; void setDef({ presets: p }) }}>Esquecer</button> : <span />}
-              </div>
-            )
-          })}
-        </div>
-        <div className="set-grid">
-          <label>Justa ao corpo</label>{sel(def.tight === undefined ? '' : def.tight ? '1' : '0', [['', 'Do template'], ['1', 'Sim'], ['0', 'Não']], (v) => setDef({ tight: v === '' ? undefined : v === '1' }))}
-          <label>Número no peito</label>{sel(def.chestNumber ?? 'auto', [['auto', 'Só nas seleções'], ['always', 'Sempre'], ['never', 'Nunca']], (v) => setDef({ chestNumber: v as KitDefaults['chestNumber'] }))}
-        </div>
-        <div className="set-row">
-          <button className="btn small" disabled={!kit} title="Guarda o design do kit aberto (camadas, gola, punhos, modelos) para todos os equipamentos novos sem template próprio. As cores são trocadas pelas da equipa."
-            onClick={() => { if (!kit) return; const { logos: _l, numbers: _n, slot: _s, base: _b, ...rest } = kit; void setDef({ preset: JSON.stringify(rest) }); notify('ok', 'Kit aberto guardado como predefinido') }}>Usar o kit aberto como predefinido</button>
-          {def.preset && <><span className="muted small">Predefinido guardado ✓</span><button className="btn small ghost" onClick={() => setDef({ preset: undefined })}>Esquecer</button></>}
-        </div>
-      </section>
-
-      <ShortcutSettings />
 
       <section className="set-card">
         <h3>Apoiar o projeto</h3>

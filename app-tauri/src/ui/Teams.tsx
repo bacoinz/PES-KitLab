@@ -12,8 +12,7 @@ import { SLOT_LABEL, migrateProject, type TeamProject } from '../model/design'
 import { Recent } from './Recent'
 import { Flag } from './Flag'
 import { pickKitlab, teamSource, useKitlabUi } from '../kitlab'
-import { NO_BRAND, NewTemplateModal, PRESET_ROW, TemplatesView, useTemplateRows, useTemplates } from './Templates'
-import { LocalImg } from './common'
+import { NewTemplateModal, TemplatesView, useTemplateRows, useTemplates } from './Templates'
 
 const thumbCache = new Map<string, string>()
 const emblemCache = new Map<number | string, string | null>()
@@ -252,20 +251,8 @@ export function Teams(): JSX.Element {
       <aside className="leagues">
         <div className="leagues-fixed">
           <button className={'league' + (showRecent ? ' active' : '')} onClick={() => setF({ recent: true })}><b className="grow">Kits recentes</b></button>
+          <button className={'league' + (tpl !== null ? ' active' : '')} onClick={() => setF({ tpl: '' })}><b className="grow">Templates</b><span>{[...tplRows.byBrand.values()].reduce((n, l) => n + l.length, 0)}</span></button>
         </div>
-        <div className="leagues-head">Templates</div>
-        <button className={'league' + (tpl === '' ? ' active' : '')} onClick={() => setF({ tpl: '' })}><b className="grow">Todos os templates</b><span>{[...tplRows.byBrand.values()].reduce((n, l) => n + l.length, 0)}</span></button>
-        {tpl !== null && (
-          <>
-            <button className={'league sub' + (tpl === PRESET_ROW ? ' active' : '')} onClick={() => setF({ tpl: PRESET_ROW })}><span className="grow">Templates Predefinidos</span></button>
-            {tplRows.brands.filter((b) => tplRows.byBrand.has(b.key)).map((b) => (
-              <button key={b.key} className={'league sub tpl-brand' + (tpl === b.key ? ' active' : '')} onClick={() => setF({ tpl: b.key })}>
-                {b.logo ? <LocalImg path={b.logo} className="tpl-brand-logo" /> : <span className="tpl-brand-logo" />}<span className="grow">{b.label}</span><span>{tplRows.byBrand.get(b.key)!.length}</span>
-              </button>
-            ))}
-            {tplRows.byBrand.has(NO_BRAND) && <button className={'league sub' + (tpl === NO_BRAND ? ' active' : '')} onClick={() => setF({ tpl: NO_BRAND })}><span className="grow">Sem marca</span><span>{tplRows.byBrand.get(NO_BRAND)!.length}</span></button>}
-          </>
-        )}
         <div className="leagues-head">Países e ligas</div>
         <button className={'league' + (!showRecent && tpl === null && !league && !country ? ' active' : '')} onClick={() => { setF({ league: '', country: '', recent: false }) }}>Todas <span>{teams.filter(isPlayable).length}</span></button>
         {countries.map((c) => {

@@ -91,7 +91,7 @@ function EditorBody(): JSX.Element {
   const listProps = useMemo(() => ({ openLayer, setOpenLayer, setCtx: ov.setCtx, setSetsOpen: ov.setSetsOpen, setTexPick: pk.setTexPick, setVecEdit: ov.setVecEdit, pv3: sPv3 }), [openLayer, sPv3, ov.setCtx, ov.setSetsOpen, pk.setTexPick, ov.setVecEdit])
   const tctx: TabCtx = useMemo(() => ({ tab, kit, project, assets, atlases: render.atlases, up, setProject, setActiveSlot, notify, addAsset, go, setFly: pk.setFly, cfg, setCfg, at: sAt, setLayer, setFill }), [tab, kit, project, assets, render.atlases, up, setProject, setActiveSlot, notify, addAsset, go, pk.setFly, cfg, setCfg, sAt, setLayer, setFill])
   const tabs: Record<Tab, JSX.Element> = {
-    origin: <OriginTab ctx={tctx} kitPalette={kitPalette} swapColor={swapColor} copyFrom={copyFrom} loadUserTpls={pk.loadUserTpls} exportKitlabNow={exportKitlabNow} />,
+    origin: <OriginTab ctx={tctx} kitPalette={kitPalette} swapColor={swapColor} copyFrom={copyFrom} exportKitlabNow={exportKitlabNow} />,
     shirt: <ShirtTab ctx={tctx} partPal={partPal} smallTex={render.smallTex} collarKey={collarKey} setTexPick={pk.setTexPick} setCollarShape={pk.setCollarShape} listProps={listProps} />,
     shorts: <ShortsTab ctx={tctx} partPal={partPal} listProps={listProps} />,
     socks: <SocksTab ctx={tctx} partPal={partPal} listProps={listProps} />,

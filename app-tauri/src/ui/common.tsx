@@ -21,7 +21,16 @@ function useAcc(group?: string): string | null | undefined {
 }
 
 /** Collapsible section. With `group` it behaves as an accordion: opening one closes the others, and the choice is remembered. */
-export function Section({ title, children, open = true, right, onActivate, group }: { title: string; children: ReactNode; open?: boolean; right?: ReactNode; onActivate?: () => void; group?: string }): JSX.Element {
+export function Section({ title, children, open = true, right, onActivate, group, fixed }: { title: string; children: ReactNode; open?: boolean; right?: ReactNode; onActivate?: () => void; group?: string; fixed?: boolean }): JSX.Element {
+  if (fixed) {
+    // always open, no chevron (the Geral tab of the editor)
+    return (
+      <div className="section open fixed" onPointerDown={onActivate}>
+        <div className="section-head"><span className="section-title">{title}</span><span className="section-right">{right}</span></div>
+        <div className="section-body">{children}</div>
+      </div>
+    )
+  }
   const [local, setLocal] = useState(open)
   const current = useAcc(group)
   // the settings tab: each section opens and closes on its own and is remembered

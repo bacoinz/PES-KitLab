@@ -115,5 +115,11 @@ export const RULES_X: [string, string, string][] = [
   ['$1 tenue(s) exportée(s) : $2', '$1 Kit(s) exportiert: $2', '$1 kit esportato/i: $2'],
   ['$1 modèle(s) importé(s)', '$1 Vorlage(n) importiert', '$1 modello/i importato/i'],
   ['$1 modèle(s)', '$1 Vorlage(n)', '$1 modello/i'],
-  ['Supprimer le modèle « $1 » ? Impossible à annuler.', 'Die Vorlage „$1" löschen? Das kann nicht rückgängig gemacht werden.', 'Eliminare il modello «$1»? Non si può annullare.']
+  ['Supprimer le modèle « $1 » ? Impossible à annuler.', 'Die Vorlage „$1" löschen? Das kann nicht rückgängig gemacht werden.', 'Eliminare il modello «$1»? Non si può annullare.'],
+  ['Texture exportée : $1', 'Textur exportiert: $1', 'Texture esportata: $1'],
+  ['Texture importée : $1', 'Textur importiert: $1', 'Texture importata: $1'],
+  ['Modèle chargé : $1', 'Vorlage geladen: $1', 'Modello caricato: $1'],
+  ['Modèle enregistré : $1', 'Vorlage gespeichert: $1', 'Modello salvato: $1'],
+  ['Tenue copiée depuis $1', 'Kit kopiert von $1', 'Kit copiato da $1'],
+  ['$1 texture(s)', '$1 Textur(en)', '$1 texture']
 ]

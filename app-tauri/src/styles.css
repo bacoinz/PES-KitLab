@@ -956,3 +956,15 @@ input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1; }
 .sb-bgsw.on { outline: 2px solid var(--accent); }
 .sb-card { cursor: pointer; }
 .sb-unused { overflow: auto; padding: 10px 14px; line-height: 1.6; word-break: break-all; }
+
+/* editor Geral: Ponto de partida */
+.origin-actions { display: flex; gap: 6px; }
+.origin-actions > .btn { flex: 1; }
+.section.fixed > .section-head { cursor: default; }
+.origin-modal.wide { width: min(900px, 94vw); }
+.origin-pick { border: 1px solid transparent; color: inherit; font: inherit; text-align: center; cursor: pointer; align-items: center; }
+.origin-pick:hover { border-color: var(--accent, #3b82f6); }
+.origin-teams { display: grid; grid-template-columns: 240px 1fr; gap: 10px; min-height: 300px; }
+.origin-team-list { display: flex; flex-direction: column; gap: 2px; max-height: 46vh; overflow-y: auto; overflow-x: hidden; }
+.origin-team-list .copy-kit-row { justify-content: flex-start; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex-shrink: 0; }
+.origin-team-list .copy-kit-row.active { background: var(--bg3); }
