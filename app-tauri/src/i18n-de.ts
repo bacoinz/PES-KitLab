@@ -2090,6 +2090,8 @@ export const DE: Record<string, string> = {
   "Uma textura do kit (PNG, DDS, FTEX, JPG, WebP no layout do kit) passa a ser a base deste kit. De um ficheiro .kitlab escolhes um dos kits, que substitui o kit aberto.": "Eine Kit-Textur (PNG, DDS, FTEX, JPG, WebP im Kit-Layout) wird zur Basis dieses Kits. Aus einer .kitlab-Datei wählst du eines der Kits, das das offene Kit ersetzt.",
   ".kitlab: usar o emblema do ficheiro": ".kitlab: Wappen aus der Datei verwenden",
   ".kitlab: importar os patrocinadores": ".kitlab: Sponsoren importieren",
+  "Exportar como template (sem emblema nem patrocinadores)": "Als Vorlage exportieren (ohne Wappen und Sponsoren)",
+  "Leva só o desenho, a marca (peito, mangas, calções e meias) e os números / nome (incluindo o ficheiro .ftex): sem emblema, patrocinadores nem outros símbolos": "Nimmt nur das Design, die Marke (Brust, Ärmel, Hose und Stutzen) und die Nummern / den Namen (inklusive der .ftex-Datei): ohne Wappen, Sponsoren oder andere Abzeichen",
   "Escolher ficheiro": "Datei wählen",
   "Copiar também os números e o nome": "Auch Nummern und Namen kopieren",
   "Equipas com kits feitos na app (pesquisa para ver todas)": "Teams mit in der App erstellten Kits (suchen, um alle zu sehen)",

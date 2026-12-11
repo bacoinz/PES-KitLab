@@ -179,6 +179,7 @@ function KitlabExportModal({ source, initial, onClose }: { source: KitlabSource;
   const [sel, setSel] = useState<Set<string>>(() => new Set(initial.length ? initial : all))
   const [thumbs, setThumbs] = useState<Record<string, string>>({})
   const [busy, setBusy] = useState(false)
+  const [template, setTemplate] = useState(false)
   useEffect(() => {
     let live = true
     void (async () => {
@@ -200,7 +201,7 @@ function KitlabExportModal({ source, initial, onClose }: { source: KitlabSource;
     if (!(await kitlabShareOk())) return
     setBusy(true)
     try {
-      const r = await exportKitlab(source, all.filter((k) => sel.has(k)), await window.kc.getVersion())
+      const r = await exportKitlab(source, all.filter((k) => sel.has(k)), await window.kc.getVersion(), template)
       if (r.path) { notify('ok', `${sel.size} kit(s) exportado(s): ${r.path}`); onClose() }
     } catch (e) { notify('err', String((e as Error).message ?? e)) } finally { setBusy(false) }
   }
@@ -218,6 +219,9 @@ function KitlabExportModal({ source, initial, onClose }: { source: KitlabSource;
               </label>
             ))}
           </div>
+          <label className="check" title="Leva só o desenho, a marca (peito, mangas, calções e meias) e os números / nome (incluindo o ficheiro .ftex): sem emblema, patrocinadores nem outros símbolos">
+            <input type="checkbox" checked={template} onChange={(e) => setTemplate(e.target.checked)} /> Exportar como template (sem emblema nem patrocinadores)
+          </label>
           <div className="set-row">
             <button className="btn small" onClick={() => setSel(new Set(all))}>Todos</button>
             <button className="btn small" onClick={() => setSel(new Set())}>Nenhum</button>

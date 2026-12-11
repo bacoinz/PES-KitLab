@@ -120,11 +120,13 @@ return out.join(' | ')`),
 const slots=p.kits.map(k=>k.slot); const b=K.buildKitlab(p,slots,'test'); const m=JSON.parse(b.manifest)
 out.push('built '+b.fileName+' format '+m.formatVersion+' kits '+m.kits.length+'/'+slots.length+' assets '+b.assets.length)
 const raw={kit:m,assets:Object.fromEntries(b.assets.map(a=>[a.id,{name:a.id,dataUrl:a.dataUrl,w:1,h:1}]))}
+const aid=Object.keys(p.assets)[0]; const k0=JSON.parse(JSON.stringify(p.kits[0])); k0.logos.brand.assetId=aid; k0.logos.sponsors=[{...k0.logos.brand}]; k0.logos.sleeveBadges=[{...k0.logos.brand,brand:true},{...k0.logos.brand}]
+const tm=JSON.parse(K.buildKitlabFrom(K.teamSource({...p,kits:[k0]}),[k0.slot],'test',true).manifest); out.push('template badges '+tm.kits[0].kit.logos.sleeveBadges.length); out.push('template crest '+tm.kits.some(k=>k.contains.crest||k.kit.logos.crest.assetId)+' sponsors '+tm.kits.reduce((n,k)=>n+k.contains.sponsors,0)+' brand '+tm.kits.filter(k=>k.contains.brand).length)
 const f=K.checkKitlab(raw); out.push('parsed kits '+f.kits.map(k=>k.slot).join(',')+' missing '+f.missingAssets)
 const v1=K.checkKitlab({kit:{format:'kitlab',formatVersion:1,kit:m.kits[0].kit},assets:raw.assets}); out.push('format 1 kits '+v1.kits.length)
 let newer='no error'; try{K.checkKitlab({kit:{...m,formatVersion:99},assets:{}})}catch(e){newer=e.message.slice(0,30)} out.push('newer: '+newer)
 const ap=K.applyKitlab(p,f,[{kit:0,slot:'p5'}],{crest:true,brand:true,sponsors:false}); out.push('apply p5 '+ap.kits.map(k=>k.slot).join(','))
-K.useKitlabUi.setState({exp:{project:p,slots:[st.activeSlot]}}); await W(1500)
+K.useKitlabUi.setState({exp:{source:K.teamSource(p),keys:[st.activeSlot]}}); await W(1500)
 const em=document.querySelector('.modal.kitlab-import'); out.push('export dialog '+!!em+' kits '+(em?em.querySelectorAll('.kitlab-kit').length:0)+' ticked '+(em?em.querySelectorAll('.kitlab-kit input:checked').length:0))
 K.useKitlabUi.setState({exp:null}); await W(300)
 window.__kitlabFile=f; return out.join(' | ')`),
