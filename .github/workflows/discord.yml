@@ -55,7 +55,7 @@ jobs:
                 gh run view "$id" --log 2>/dev/null | grep -oE 'DOWNLOAD_MSG_ID=[0-9]+' | head -1 | cut -d= -f2 | grep . && break
               done | head -1 || true)
           jq '. as $r | {
-            username: "PES KitLab",
+            username: "KitLab Bot",
             avatar_url: "https://raw.githubusercontent.com/bacoinz/PES-KitLab/main/app-tauri/public/logo.png",
             embeds: [{
               title: "\(.name // .tag_name) is out",
@@ -81,7 +81,7 @@ jobs:
           for i in $(seq 0 $(($(jq length releases.json) - 1))); do
           jq ".[$i]" releases.json | jq -c '. as $r | (.body // "No notes.") as $b
             | [range(0; $b | length; 4000) as $i | $b[$i:$i + 4000]] | to_entries[] | {
-              username: "PES KitLab",
+              username: "KitLab Bot",
               avatar_url: "https://raw.githubusercontent.com/bacoinz/PES-KitLab/main/app-tauri/public/logo.png",
               embeds: [{ color: 2278750, description: .value }
                 + (if .key == 0 then { title: ($r.name // $r.tag_name), url: $r.html_url } else {} end)]
