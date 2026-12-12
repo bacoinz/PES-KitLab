@@ -2,13 +2,16 @@
 
 All notable changes to PES KitLab. Newest first. Format based on [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.6.151] - 2026-12-12
+### Fixed
+- **Third kit in game**: a team with fewer than three player kits in the app gets the missing ones filled again (the team's original kit-server kit, else a copy of your first kit). The two-kit override of 0.6.150 did not work in game and was removed.
+
 ## [0.6.150] - 2026-12-12
 ### Added
 - **Team menu (⋯) → Open folder in Sider**: opens the team's kit-server folder inside the game's Sider.
 
 ### Changed
 - **Export to Sider** is now **Export Sider version** (it saves to a folder, not to the game).
-- **Two kits in game**: a team with no third kit in the app now shows only two player kits in the game's kit selection (the app writes its own `UniColor.bin`). It no longer gets a third kit filled in. Import the team again and restart the game.
 
 ## [0.6.149] - 2026-12-12
 ### Fixed
