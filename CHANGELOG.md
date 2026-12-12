@@ -2,6 +2,10 @@
 
 All notable changes to PES KitLab. Newest first. Format based on [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.6.152] - 2026-12-12
+### Fixed
+- **Two kits in game**: a team with no third kit in the app shows only two player kits again. The `UniColor.bin` the app writes now has the same header as the game's own. No third kit is filled in. Import the team again and restart the game.
+
 ## [0.6.151] - 2026-12-12
 ### Fixed
 - **Third kit in game**: a team with fewer than three player kits in the app gets the missing ones filled again (the team's original kit-server kit, else a copy of your first kit). The two-kit override of 0.6.150 did not work in game and was removed.
