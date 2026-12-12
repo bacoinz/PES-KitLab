@@ -22,7 +22,7 @@ const XI = { fr: 0, de: 1, it: 2 } as const
 /** Messages with values: [regex, en, es]; $1.. are the captured groups (translated too when they are known). */
 const RULES: [RegExp, string, string][] = [
   [/^Apagar o preset de guias "(.+)"\?$/, 'Delete the guide preset "$1"?', '¿Borrar el preset de guías "$1"?'],
-  [/^Importar (\d+) equipa\(s\) com alterações e as competições para o jogo\? Os originais podem ser repostos em "Versões"\.$/, 'Import $1 team(s) with changes and the competitions into the game? Originals can be restored in "Versions".', '¿Importar $1 equipo(s) con cambios y las competiciones al juego? Los originales se pueden restaurar en "Versiones".'],
+  [/^Importar (\d+) equipa\(s\) e as competições para o jogo\? Os originais podem ser repostos em "Versões"\.$/, 'Import $1 team(s) and the competitions into the game? Originals can be restored in "Versions".', '¿Importar $1 equipo(s) y las competiciones al juego? Los originales se pueden restaurar en "Versiones".'],
   [/^Importar as competições para o jogo\? Os originais podem ser repostos em "Versões"\.$/, 'Import the competitions into the game? Originals can be restored in "Versions".', '¿Importar las competiciones al juego? Los originales se pueden restaurar en "Versiones".'],
   [/^(Esquerda|Direita) · (.+)$/, '$1 · $2', '$1 · $2'],
   [/^Mostrar: (.+)$/, 'Show: $1', 'Mostrar: $1'],
@@ -142,7 +142,8 @@ const RULES: [RegExp, string, string][] = [
   [/^Template carregado: (.+)$/, 'Template loaded: $1', 'Plantilla cargada: $1'],
   [/^Template guardado: (.+)$/, 'Template saved: $1', 'Plantilla guardada: $1'],
   [/^Kit copiado de (.+)$/, 'Kit copied from $1', 'Equipación copiada de $1'],
-  [/^(\d+) textura\(s\)$/, '$1 texture(s)', '$1 textura(s)']
+  [/^(\d+) textura\(s\)$/, '$1 texture(s)', '$1 textura(s)'],
+  [/^Importar (\d+) equipa\(s\) para o jogo\? Os originais podem ser repostos em "Versões"\.$/, 'Import $1 team(s) into the game? Originals can be restored in "Versions".', '¿Importar $1 equipo(s) al juego? Los originales se pueden restaurar en "Versiones".']
 ]
 
 const norm = (s: string): string => s.replace(/\s+/g, ' ').trim()

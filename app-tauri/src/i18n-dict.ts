@@ -67,7 +67,7 @@ export const DICT: Record<string, [string, string]> = {
   '✓ no jogo (KitCreator)': ['✓ in game (KitCreator)', '✓ en el juego (KitCreator)'],
   'no jogo (KitCreator)': ['in game (KitCreator)', 'en el juego (KitCreator)'],
   'Arranca o Sider (se não estiver aberto) e depois o jogo': ['Starts Sider (if it is not open) and then the game', 'Inicia Sider (si no está abierto) y luego el juego'],
-  'Escreve no jogo todas as equipas com alterações guardadas': ['Writes every team with saved changes to the game', 'Escribe en el juego todos los equipos con cambios guardados'],
+  'Escreve no jogo as equipas selecionadas com kits criados na app; sem seleção, as que têm alterações': ['Writes the selected teams with kits made in the app to the game; with no selection, the changed ones', 'Escribe en el juego los equipos seleccionados con kits creados en la app; sin selección, los que tienen cambios'],
   'Recarregar equipas e rascunhos': ['Reload teams and drafts', 'Recargar equipos y borradores'],
   'Reabre o projeto editável da versão que está no jogo': ['Reopens the editable project of the version in the game', 'Reabre el proyecto editable de la versión que está en el juego'],
   'Apaga o rascunho guardado (não mexe no jogo nem nas versões exportadas)': ['Deletes the saved draft (does not touch the game or exported versions)', 'Borra el borrador guardado (no toca el juego ni las versiones exportadas)'],

@@ -50,10 +50,22 @@ pub struct KitExport {
 #[serde(rename_all = "camelCase")]
 pub struct TeamExport { pub team_id: u32, pub team_name: String, pub league: String, pub kits: Vec<KitExport>, pub emblem: Option<ImgRef> }
 
-/// Sort key of a kit slot: p3 → (3, 0), p1x2 → (1, 2) (a version comes right after its main kit)
-pub fn slot_num(slot: &str) -> (u32, u32) {
+/// Sort key of a kit slot: every main kit first (p1, p2, p3), then the versions (p1x1, p1x2, p2x1)
+pub fn slot_num(slot: &str) -> (bool, u32, u32) {
     let mut it = slot.get(1..).unwrap_or("").split('x');
-    (it.next().and_then(|n| n.parse().ok()).unwrap_or(0), it.next().and_then(|n| n.parse().ok()).unwrap_or(0))
+    let n = it.next().and_then(|n| n.parse().ok()).unwrap_or(0);
+    let v = it.next().and_then(|n| n.parse().ok()).unwrap_or(0);
+    (v > 0, n, v)
+}
+
+#[cfg(test)]
+mod slot_order_tests {
+    #[test]
+    fn versions_come_after_every_main_kit() {
+        let mut s = ["p2x1", "p3", "p1x2", "p1", "p1x1", "p2"];
+        s.sort_by_key(|x| super::slot_num(x));
+        assert_eq!(s, ["p1", "p2", "p3", "p1x1", "p1x2", "p2x1"]);
+    }
 }
 
 #[derive(Serialize)]

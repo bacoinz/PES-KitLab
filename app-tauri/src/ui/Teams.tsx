@@ -141,12 +141,14 @@ export function Teams(): JSX.Element {
   const [withComps, setWithComps] = useState(true)
   const comps = compPending && withComps
   useEffect(() => { window.kc.compPending().then(setCompPending).catch(() => undefined) }, [])
+  // the selected teams with kits made in the app go again even without changes; no selection: the changed ones
+  const importIds = bulkSelection.length ? bulkSelection.filter((id) => draftOf.has(id)) : pendingIds
   const importAll = async (): Promise<void> => {
-    const what = [pendingIds.length ? `${pendingIds.length} equipa(s) com alterações` : '', comps ? 'as competições' : ''].filter(Boolean).join(' e ')
+    const what = [importIds.length ? `${importIds.length} equipa(s)` : '', comps ? 'as competições' : ''].filter(Boolean).join(' e ')
     if (!await askConfirm(`Importar ${what} para o jogo? Os originais podem ser repostos em "Versões".`, { ok: 'Importar' })) return
     try {
-      if (comps) { await window.kc.compApply(); setCompPending(false); await refreshTeams(); if (!pendingIds.length) notify('ok', 'Competições importadas para o jogo') }
-      if (pendingIds.length) await exportTeams(pendingIds)
+      if (comps) { await window.kc.compApply(); setCompPending(false); await refreshTeams(); if (!importIds.length) notify('ok', 'Competições importadas para o jogo') }
+      if (importIds.length) await exportTeams(importIds)
     } catch (e) { notify('err', String((e as Error)?.message ?? e)) }
   }
   // filters live in the app store so they survive switching to the editor and back
@@ -349,7 +351,7 @@ export function Teams(): JSX.Element {
               {bulkSelection.length > 0 && <button className="btn small ghost" onClick={() => setBulk([])}>Limpar seleção</button>}
               <div className="grow" />
               {compPending && <label className="small" title="Importa também as alterações do separador Competições (logos, badges, bolas, estádios, scoreboards, equipas e pacotes importados)"><input type="checkbox" checked={withComps} onChange={(e) => setWithComps(e.target.checked)} /> Incluir competições</label>}
-              <button className={'btn' + (bulkSelection.length ? '' : ' primary')} disabled={(!pendingIds.length && !comps) || !!progress} title="Escreve no jogo todas as equipas com alterações guardadas" onClick={() => void importAll()}><Icon name="upload" size={14} /> Importar para o jogo{pendingIds.length || !comps ? ` (${pendingIds.length})` : ''}</button>
+              <button className={'btn' + (bulkSelection.length ? '' : ' primary')} disabled={(!importIds.length && !comps) || !!progress} title="Escreve no jogo as equipas selecionadas com kits criados na app; sem seleção, as que têm alterações" onClick={() => void importAll()}><Icon name="upload" size={14} /> Importar para o jogo{importIds.length || !comps ? ` (${importIds.length})` : ''}</button>
               {bulkSelection.length > 0 && <button className="btn" disabled={!!progress} title="Guarda os kits das equipas selecionadas numa pasta (uma pasta por clube), no formato do Sider kit-server" onClick={() => exportKitserverTeams(bulkSelection)}>Exportar para o Sider ({bulkSelection.length})</button>}
               {bulkSelection.length > 0 && <button className="btn primary" onClick={() => setView('bulk')}>Gerar em massa ({bulkSelection.length}) →</button>}
             </div>

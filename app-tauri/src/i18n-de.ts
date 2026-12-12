@@ -63,7 +63,7 @@ export const DE: Record<string, string> = {
   "✓ no jogo (KitCreator)": "✓ im Spiel (KitCreator)",
   "no jogo (KitCreator)": "im Spiel (KitCreator)",
   "Arranca o Sider (se não estiver aberto) e depois o jogo": "Startet Sider (falls nicht geöffnet) und dann das Spiel",
-  "Escreve no jogo todas as equipas com alterações guardadas": "Schreibt alle Teams mit gespeicherten Änderungen ins Spiel",
+  "Escreve no jogo as equipas selecionadas com kits criados na app; sem seleção, as que têm alterações": "Schreibt die ausgewählten Teams mit in der App erstellten Kits ins Spiel; ohne Auswahl die geänderten",
   "Recarregar equipas e rascunhos": "Teams und Entwürfe neu laden",
   "Reabre o projeto editável da versão que está no jogo": "Öffnet das bearbeitbare Projekt der Version im Spiel erneut",
   "Apaga o rascunho guardado (não mexe no jogo nem nas versões exportadas)": "Löscht den gespeicherten Entwurf (berührt weder das Spiel noch exportierte Versionen)",

@@ -1,7 +1,7 @@
 /** FR / DE / IT templates for the parametrised messages in i18n.ts RULES (same order, same $1.. groups). */
 export const RULES_X: [string, string, string][] = [
   ['Supprimer le préréglage de guides « $1 » ?', 'Die Hilfslinien-Voreinstellung „$1" löschen?', 'Eliminare il preset di guide «$1»?'],
-  ['Importer $1 équipe(s) avec modifications et les compétitions dans le jeu ? Les originaux peuvent être restaurés dans « Versions ».', '$1 Team(s) mit Änderungen und die Wettbewerbe ins Spiel importieren? Die Originale können unter „Versionen" wiederhergestellt werden.', 'Importare $1 squadra/e con modifiche e le competizioni nel gioco? Gli originali si possono ripristinare in «Versioni».'],
+  ['Importer $1 équipe(s) et les compétitions dans le jeu ? Les originaux peuvent être restaurés dans « Versions ».', '$1 Team(s) und die Wettbewerbe ins Spiel importieren? Die Originale können unter „Versionen" wiederhergestellt werden.', 'Importare $1 squadra/e e le competizioni nel gioco? Gli originali si possono ripristinare in «Versioni».'],
   ['Importer les compétitions dans le jeu ? Les originaux peuvent être restaurés dans « Versions ».', 'Die Wettbewerbe ins Spiel importieren? Die Originale können unter „Versionen" wiederhergestellt werden.', 'Importare le competizioni nel gioco? Gli originali si possono ripristinare in «Versioni».'],
   ['$1 · $2', '$1 · $2', '$1 · $2'],
   ['Afficher : $1', 'Anzeigen: $1', 'Mostra: $1'],
@@ -121,5 +121,6 @@ export const RULES_X: [string, string, string][] = [
   ['Modèle chargé : $1', 'Vorlage geladen: $1', 'Modello caricato: $1'],
   ['Modèle enregistré : $1', 'Vorlage gespeichert: $1', 'Modello salvato: $1'],
   ['Tenue copiée depuis $1', 'Kit kopiert von $1', 'Kit copiato da $1'],
-  ['$1 texture(s)', '$1 Textur(en)', '$1 texture']
+  ['$1 texture(s)', '$1 Textur(en)', '$1 texture'],
+  ['Importer $1 équipe(s) dans le jeu ? Les originaux peuvent être restaurés dans « Versions ».', '$1 Team(s) ins Spiel importieren? Die Originale können unter „Versionen" wiederhergestellt werden.', 'Importare $1 squadra/e nel gioco? Gli originali si possono ripristinare in «Versioni».']
 ]

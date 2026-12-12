@@ -2,6 +2,11 @@
 
 All notable changes to PES KitLab. Newest first. Format based on [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.6.149] - 2026-12-12
+### Fixed
+- **Import into game** with teams selected now imports all of them that have kits made in the app, even without new changes.
+- **order.ini**: the main kits come first (p1, p2, p3, p4) and the versions after them (p1x1, p1x2, p2x1). Import the team again to apply it.
+
 ## [0.6.148] - 2026-12-12
 ### Added
 - **Team filter → Created kits**: lists only the teams whose kits you made in the app. **Only with kits** is now **With kits**.
