@@ -31,7 +31,7 @@ interface State {
   library: LibraryItem[]
   bulkSelection: number[]
   /** tpl: the Templates page is open (null/undefined = no), '' = all rows, else one row (PRESET_ROW or a brand key) */
-  teamsFilter: { league: string; country: string; q: string; kits: 'all' | 'with' | 'without'; recent?: boolean; tpl?: string | null; open: Record<string, boolean> }
+  teamsFilter: { league: string; country: string; q: string; kits: 'all' | 'with' | 'made' | 'without'; recent?: boolean; tpl?: string | null; open: Record<string, boolean> }
 
   setView(v: View): void
   notify(kind: 'ok' | 'err', text: string): void

@@ -188,9 +188,9 @@ export function Teams(): JSX.Element {
       }))
   }, [teams])
   const filtered = useMemo(() => teams.filter((t) =>
-    (t.country === REFEREES) === (country === REFEREES) && (!country || t.country === country) && (!league || t.league === league) && (kitsF === 'all' || (kitsF === 'with' ? t.slots.length > 0 : t.slots.length === 0)) &&
+    (t.country === REFEREES) === (country === REFEREES) && (!country || t.country === country) && (!league || t.league === league) && (kitsF === 'all' || (kitsF === 'made' ? draftOf.has(t.id) : kitsF === 'with' ? t.slots.length > 0 : t.slots.length === 0)) &&
     (!q || t.name.toLowerCase().includes(q.toLowerCase()) || String(t.id) === q)
-  ).sort((a, b) => (a.tier ?? 99) - (b.tier ?? 99) || PT.compare(a.league, b.league) || PT.compare(a.name, b.name)), [teams, country, league, q, kitsF])
+  ).sort((a, b) => (a.tier ?? 99) - (b.tier ?? 99) || PT.compare(a.league, b.league) || PT.compare(a.name, b.name)), [teams, country, league, q, kitsF, drafts])
   const list = useMemo(() => filtered.slice(0, 400), [filtered])
   const refCount = teams.filter((t) => !isPlayable(t)).length
   const sel = new Set(bulkSelection)
@@ -325,7 +325,7 @@ export function Teams(): JSX.Element {
       {tpl !== null ? <section className="team-list"><TemplatesView row={tpl} /></section> : showRecent ? <section className="team-list"><Recent /></section> : <section className="team-list">
         <div className="toolbar">
           <input className="search" placeholder="Pesquisar equipa ou ID…" value={q} onChange={(e) => setQ(e.target.value)} />
-          <select value={kitsF} onChange={(e) => setF({ kits: e.target.value as 'all' | 'with' | 'without' })}><option value="all">Todas as equipas</option><option value="with">Só com kits</option><option value="without">Sem kits</option></select>
+          <select value={kitsF} onChange={(e) => setF({ kits: e.target.value as typeof kitsF })}><option value="all">Todas as equipas</option><option value="with">Com Kits</option><option value="made">Kits Criados</option><option value="without">Sem kits</option></select>
           <label className="fh-size" title="Tamanho dos cartões"><Icon name="image" size={14} /><input type="range" aria-label="Tamanho dos cartões" min={240} max={640} value={gridW} onChange={(e) => { const v = Number(e.target.value); setGridW(v); try { localStorage.setItem('kc.teamGrid', String(v)) } catch { /* ignore */ } }} /></label>
           <div className="grow" />
           <button className="btn ghost" title="Cria um template de kit (com a marca que escolheres) e abre-o no editor" onClick={() => setNewTpl(true)}><Icon name="plus" size={14} /> Criar novo template</button>

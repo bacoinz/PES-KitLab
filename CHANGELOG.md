@@ -2,6 +2,10 @@
 
 All notable changes to PES KitLab. Newest first. Format based on [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.6.148] - 2026-12-12
+### Added
+- **Team filter → Created kits**: lists only the teams whose kits you made in the app. **Only with kits** is now **With kits**.
+
 ## [0.6.147] - 2026-12-12
 ### Fixed
 - **Third kit in game**: a team with fewer than three player kits in the app no longer shows a random kit of the game as the third one. Missing slots keep the team's original Sider kit-server kit; if there is none and the game has no kit of its own there, a copy of your first kit is used. Export the team again to apply it.
