@@ -16,6 +16,7 @@ All notable changes to PES KitLab. Newest first. Format based on [Keep a Changel
 - **Import .kitlab** button in the top bar, next to **Open game**, and drag and drop: drop a `.kitlab` anywhere on the window. The dialog picks the team, which kits of the file to bring and the kit slot of each one, plus the crest / brand / sponsors options. The kits become a **new version** of the team (**Versions**, with its other kits), named as you choose; the game only changes when you activate it, and earlier imports stay there to edit or activate. The **Import .kitlab** items on the team cards and in the editor do the same, with that team already chosen.
 
 ### Changed
+- **Previews are 3D**: the kit previews of the team cards, drafts, Recent kits, templates, PNG textures and Export .kitlab now show the shirt on the game's 3D model instead of the flat 2D texture.
 - **General tab**: **Start kit from scratch** is now at the bottom of the sidebar, with a new **Delete this kit** button (red outline, trash icon) before it. The **Origin** dropdown is a normal dropdown as wide as the competition one. The thumbnail size slider starts a bit bigger by default.
 - **Captain tab**: the armband shows in the 3D view while that tab is open, and goes back to what the **Armband** option says when you leave it.
 - **Team cards**: while a kit's thumbnail loads, a spinner shows instead of the slot name (`p1`, `p2`…).
