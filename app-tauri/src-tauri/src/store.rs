@@ -334,13 +334,16 @@ impl Store {
 
     /// p1..p3 not made in the app: the team's kit-server kit from before ours, else (the game has no kit of its own there)
     /// a copy of our first player kit. A third kit the game has no texture for is always that copy: the old kit-server one
-    /// there is a generated filler the user does not want. Returns the slots written.
+    /// there is a generated filler the user does not want. No p3 is written when a version kit (p1x1) can be the third.
+    /// Returns the slots written.
     fn fill_player_slots(&self, t: &TeamExport, kits_dir: &Path) -> Result<Vec<String>> {
         let Some(first) = t.kits.iter().filter(|k| k.slot.starts_with('p')).min_by_key(|k| slot_num(&k.slot)) else { return Ok(vec![]) };
         let original = self.original_kit_folder(t.team_id);
         let mut out = vec![];
+        // a version kit of the default group is listed right after the main ones, so it takes the free third place
+        let version = t.kits.iter().any(|k| k.slot.starts_with('p') && slot_num(&k.slot).0 && k.competition.as_deref().map_or(true, |c| c.trim().is_empty()));
         for slot in ["p1", "p2", "p3"] {
-            if t.kits.iter().any(|k| k.slot == slot) { continue; }
+            if t.kits.iter().any(|k| k.slot == slot) || (slot == "p3" && version) { continue; }
             let in_game = self.gi.read().unwrap().exists(&format!("{KIT_TEX_DIR}{}.ftex", kit_tex_name(t.team_id, slot)));
             let src = match original.as_ref().map(|f| f.join(slot)).filter(|d| (in_game || slot != "p3") && d.join("config.txt").exists()) {
                 Some(d) => d,

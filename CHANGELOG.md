@@ -2,6 +2,10 @@
 
 All notable changes to PES KitLab. Newest first. Format based on [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.6.154] - 2026-12-12
+### Changed
+- **Third kit in game**: with no p3 in the app, a version kit (p1x1) is now the third one; the copy of your first kit is used only when there is none. Import the team again to apply it.
+
 ## [0.6.153] - 2026-12-12
 ### Fixed
 - **Third kit in game**: a team the game has no third kit for now shows a copy of your first kit as the third one, never another team's or a generic one. The game always offers three, so the two-kit override of 0.6.150 and 0.6.152 was removed. Import the team again to apply it.

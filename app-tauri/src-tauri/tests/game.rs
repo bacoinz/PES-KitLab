@@ -126,6 +126,14 @@ fn export_snapshot_restore() {
     assert_eq!(fs::read_to_string(out_dir.join("p2/config.txt")).unwrap(), "KitFile=orig");
     assert!(out_dir.join("p3/u99999p1.ftex").exists());
 
+    // with a version kit and no p3, the version is the third kit
+    let t: TeamExport = serde_json::from_value(serde_json::json!({ "teamId": 99999, "teamName": "X", "league": "Y", "kits": [
+        { "slot": "p1", "kit": { "width": w, "height": w, "blob": 0 }, "config": {} },
+        { "slot": "p1x1", "kit": { "width": w, "height": w, "blob": 0 }, "config": {} }] })).unwrap();
+    let out_dir = scr.join("version");
+    store.write_kits(&t, &[&kit], "DXT5", &|_| {}, &out_dir).unwrap();
+    assert_eq!(fs::read_to_string(out_dir.join("order.ini")).unwrap(), "p1\r\np2\r\np1x1\r\n");
+
     store.activate_snapshot(191, &dup.id).unwrap();
     assert!(dest.join("g1/u0191g1.ftex").exists());
     let zip = store.original_zip(71609).unwrap();
