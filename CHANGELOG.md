@@ -2,6 +2,10 @@
 
 All notable changes to PES KitLab. Newest first. Format based on [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.6.147] - 2026-12-12
+### Fixed
+- **Third kit in game**: a team with fewer than three player kits in the app no longer shows a random kit of the game as the third one. Missing slots keep the team's original Sider kit-server kit; if there is none and the game has no kit of its own there, a copy of your first kit is used. Export the team again to apply it.
+
 ## [0.6.146] - 2026-12-12
 ### Added
 - **Export .kitlab → Export as template (no crest or sponsors)**: a tick in the export dialog that keeps only the design, the brand (chest, sleeves, shorts and socks) and the numbers / name with their `.ftex` file; the crest, sponsors and other sleeve badges stay out (the file name gets ` (template)`).

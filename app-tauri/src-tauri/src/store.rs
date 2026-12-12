@@ -296,12 +296,16 @@ impl Store {
             }
             fs::write(kd.join("config.txt"), cfg.to_text())?;
         }
+        // kits.lua gives the game the n-th listed kit: a missing p1..p3 leaves the game's own, often another team's
+        let extra = self.fill_player_slots(t, kits_dir)?;
         // kits.lua: lines before any `[GROUP]` are the team's default kits, each `[GROUP]` lists the kits only used in that competition
         let order = |prefix: char| -> String {
             let mut ks: Vec<&KitExport> = t.kits.iter().filter(|k| k.slot.starts_with(prefix)).collect();
             ks.sort_by_key(|k| slot_num(&k.slot));
             fn comp(k: &KitExport) -> Option<&str> { k.competition.as_deref().map(str::trim).filter(|c| !c.is_empty() && c.chars().all(|ch| ch.is_alphanumeric() || ch == '_' || ch == '-')) }
             let mut lines: Vec<String> = ks.iter().filter(|k| comp(k).is_none()).map(|k| k.slot.clone()).collect();
+            lines.extend(extra.iter().filter(|s| s.starts_with(prefix)).cloned());
+            lines.sort_by_key(|s| slot_num(s));
             let mut groups: Vec<&str> = ks.iter().filter_map(|k| comp(k)).collect();
             groups.sort();
             groups.dedup();
@@ -314,6 +318,25 @@ impl Store {
         fs::write(kits_dir.join("order.ini"), order('p'))?;
         if t.kits.iter().any(|k| k.slot.starts_with('g')) { fs::write(kits_dir.join("gk_order.ini"), order('g'))?; }
         Ok(())
+    }
+
+    /// p1..p3 not made in the app: the team's kit-server kit from before ours, else (the game has no kit of its own there)
+    /// a copy of our first player kit. Returns the slots written.
+    fn fill_player_slots(&self, t: &TeamExport, kits_dir: &Path) -> Result<Vec<String>> {
+        let Some(first) = t.kits.iter().filter(|k| k.slot.starts_with('p')).min_by_key(|k| slot_num(&k.slot)) else { return Ok(vec![]) };
+        let original = self.original_kit_folder(t.team_id);
+        let mut out = vec![];
+        for slot in ["p1", "p2", "p3"] {
+            if t.kits.iter().any(|k| k.slot == slot) { continue; }
+            let src = match original.as_ref().map(|f| f.join(slot)).filter(|d| d.join("config.txt").exists()) {
+                Some(d) => d,
+                None if !self.gi.read().unwrap().exists(&format!("{KIT_TEX_DIR}{}.ftex", kit_tex_name(t.team_id, slot))) => kits_dir.join(&first.slot),
+                None => continue,
+            };
+            copy_dir(&src, &kits_dir.join(slot))?;
+            out.push(slot.to_string());
+        }
+        Ok(out)
     }
 
     /// `keep` = only store the version (named `name`), without writing it to the game (imported .kitlab kits).
