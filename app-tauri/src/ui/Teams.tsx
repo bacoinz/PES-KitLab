@@ -255,9 +255,10 @@ export function Teams(): JSX.Element {
                   {(close) => (
                     <MenuList close={close} items={[
                       ...(draftOf.has(t.id) ? [
-                        { label: 'Exportar para o Sider', icon: 'folder', disabled: !!progress, title: 'Guarda os kits desta equipa numa pasta, no formato kitserver', onClick: () => exportKitserverTeams([t.id]) },
+                        { label: 'Exportar versão Sider', icon: 'folder', disabled: !!progress, title: 'Guarda os kits desta equipa numa pasta, no formato kitserver', onClick: () => exportKitserverTeams([t.id]) },
                         { label: 'Exportar .kitlab', icon: 'upload', title: 'Grava os kits guardados desta equipa que escolheres num só ficheiro .kitlab (com emblema, marca e imagens) para partilhar', onClick: () => exportKitlabOf(t) }
                       ] as MenuItem[] : []),
+                      { label: 'Abrir pasta no Sider', icon: 'folder', disabled: !t.kitFolder, title: t.kitFolder ? 'Abre a pasta dos kits desta equipa dentro do Sider do jogo' : 'Esta equipa não tem pasta no Sider kit-server', onClick: () => { const root = useApp.getState().status?.kitsRoot; if (root && t.kitFolder) void window.kc.openPath(`${root}\\${t.kitFolder}`.replace(/\//g, '\\')) } },
                       { label: 'Importar .kitlab', icon: 'download', title: 'Abre um ficheiro .kitlab e põe os kits numa versão nova desta equipa', onClick: () => pickKitlab(t.id) },
                       { label: 'Versões…', icon: 'history', onClick: () => setSnapTeam(t) },
                       ...(draftOf.has(t.id) ? ['sep', { label: 'Recomeçar…', icon: 'trash', danger: true, title: 'Apaga o rascunho guardado (não mexe no jogo nem nas versões exportadas)', onClick: async () => {
@@ -352,7 +353,7 @@ export function Teams(): JSX.Element {
               <div className="grow" />
               {compPending && <label className="small" title="Importa também as alterações do separador Competições (logos, badges, bolas, estádios, scoreboards, equipas e pacotes importados)"><input type="checkbox" checked={withComps} onChange={(e) => setWithComps(e.target.checked)} /> Incluir competições</label>}
               <button className={'btn' + (bulkSelection.length ? '' : ' primary')} disabled={(!importIds.length && !comps) || !!progress} title="Escreve no jogo as equipas selecionadas com kits criados na app; sem seleção, as que têm alterações" onClick={() => void importAll()}><Icon name="upload" size={14} /> Importar para o jogo{importIds.length || !comps ? ` (${importIds.length})` : ''}</button>
-              {bulkSelection.length > 0 && <button className="btn" disabled={!!progress} title="Guarda os kits das equipas selecionadas numa pasta (uma pasta por clube), no formato do Sider kit-server" onClick={() => exportKitserverTeams(bulkSelection)}>Exportar para o Sider ({bulkSelection.length})</button>}
+              {bulkSelection.length > 0 && <button className="btn" disabled={!!progress} title="Guarda os kits das equipas selecionadas numa pasta (uma pasta por clube), no formato do Sider kit-server" onClick={() => exportKitserverTeams(bulkSelection)}>Exportar versão Sider ({bulkSelection.length})</button>}
               {bulkSelection.length > 0 && <button className="btn primary" onClick={() => setView('bulk')}>Gerar em massa ({bulkSelection.length}) →</button>}
             </div>
           </div>

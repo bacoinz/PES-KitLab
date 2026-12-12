@@ -94,7 +94,7 @@ pub struct SnapshotInfo {
 }
 
 #[derive(Serialize, Deserialize, Default)]
-struct TeamState { active: Option<String>, folder: Option<String>, #[serde(default)] groups: Vec<String> }
+struct TeamState { active: Option<String>, folder: Option<String>, #[serde(default)] groups: Vec<String>, /** no third kit in the app: the game offers two */ #[serde(default)] two_kits: bool }
 
 #[derive(Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -332,13 +332,13 @@ impl Store {
         Ok(())
     }
 
-    /// p1..p3 not made in the app: the team's kit-server kit from before ours, else (the game has no kit of its own there)
+    /// p1 / p2 not made in the app: the team's kit-server kit from before ours, else (the game has no kit of its own there)
     /// a copy of our first player kit. Returns the slots written.
     fn fill_player_slots(&self, t: &TeamExport, kits_dir: &Path) -> Result<Vec<String>> {
         let Some(first) = t.kits.iter().filter(|k| k.slot.starts_with('p')).min_by_key(|k| slot_num(&k.slot)) else { return Ok(vec![]) };
         let original = self.original_kit_folder(t.team_id);
         let mut out = vec![];
-        for slot in ["p1", "p2", "p3"] {
+        for slot in ["p1", "p2"] {
             if t.kits.iter().any(|k| k.slot == slot) { continue; }
             let src = match original.as_ref().map(|f| f.join(slot)).filter(|d| d.join("config.txt").exists()) {
                 Some(d) => d,
@@ -413,7 +413,9 @@ impl Store {
         }
         if dir.join("emblem").join("emblem.png").exists() { self.write_emblem(team_id, &dir.join("emblem"))?; }
         let groups = if dir.join("kits").exists() { order_groups(&dest) } else { vec![] };
-        self.set_state(team_id, &TeamState { active: Some(snap_id.into()), folder: Some(rel), groups })?;
+        let two_kits = dir.join("kits").exists() && fs::read_dir(&dest)?.flatten().all(|e| { let n = e.file_name().to_string_lossy().into_owned(); !n.starts_with('p') || slot_num(&n).1 < 3 });
+        self.set_state(team_id, &TeamState { active: Some(snap_id.into()), folder: Some(rel), groups, two_kits })?;
+        self.rebuild_unicolor()?;
         self.rebuild_comp_section()?;
         Ok(ExportResult { ok: true, message: format!("Kits de {} ativos no jogo", meta.team_name), folder: Some(dest.to_string_lossy().into()), snapshot_id: None })
     }
@@ -421,9 +423,30 @@ impl Store {
     pub fn restore_original(&self, team_id: u32) -> Result<ExportResult> {
         self.remove_our_files(team_id)?;
         self.set_state(team_id, &TeamState::default())?;
+        self.rebuild_unicolor()?;
         self.rebuild_comp_section()?;
         self.rebuild_referee_section()?;
         Ok(ExportResult { ok: true, message: "Equipa reposta com os kits originais".into(), folder: None, snapshot_id: None })
+    }
+
+    /// Our UniColor.bin (game's current table without the third kit of the two-kit teams); removed when no team needs it.
+    fn rebuild_unicolor(&self) -> Result<()> {
+        const INNER: &str = "common/character0/model/character/uniform/team/UniColor.bin";
+        let ours = self.our_livecpk()?;
+        let dst = ours.join(INNER);
+        let ids: Vec<u32> = fs::read_dir(self.teams_dir()).map(|rd| rd.flatten().filter_map(|e| e.file_name().to_string_lossy().parse().ok()).filter(|id| self.state(*id).two_kits).collect()).unwrap_or_default();
+        let mut changed = false;
+        let mut b = if ids.is_empty() { None } else { self.gi.read().unwrap().read_opts(INNER, &[ours]) };
+        if let Some(b) = b.as_mut() { for id in ids { changed |= crate::game::pesdb::drop_third_kit(b, id); } }
+        match b.filter(|_| changed) {
+            Some(b) => {
+                self.ensure_livecpk_root()?;
+                fs::create_dir_all(dst.parent().unwrap())?;
+                fs::write(dst, crate::game::pesdb::pack_wesys(&b))?;
+            }
+            None => { let _ = fs::remove_file(dst); }
+        }
+        Ok(())
     }
 
     fn remove_our_files(&self, team_id: u32) -> Result<()> {
@@ -550,7 +573,7 @@ impl Store {
         }
         if let Ok(b) = fs::read(dir.join("kits").join("preview.dds")) { fs::write(self.referee_root()?.join(&name).join("preview.dds"), b)?; }
         let groups = read_text(&dir.join("kits").join("competitions.txt")).unwrap_or_default().lines().map(|l| l.trim().to_string()).filter(|l| !l.is_empty()).collect();
-        self.set_state(team_id, &TeamState { active: Some(meta.id.clone()), folder: Some(name), groups })?;
+        self.set_state(team_id, &TeamState { active: Some(meta.id.clone()), folder: Some(name), groups, two_kits: false })?;
         self.rebuild_referee_section()?;
         Ok(ExportResult { ok: true, message: format!("Kits de árbitro {} ativos no jogo", meta.team_name), folder: Some(dest.to_string_lossy().into()), snapshot_id: None })
     }

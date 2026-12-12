@@ -112,18 +112,17 @@ fn export_snapshot_restore() {
     assert_eq!(now.replace("\r\n", "\n").trim_end(), orig.replace("\r\n", "\n").trim_end());
     assert!(!sider.join("livecpk/KitCreator/common/render/symbol/flag/e_000191_r.png").exists());
 
-    // slots the app did not make: the original kit-server p3 is kept, p2 (no original, none in the game) copies p1
+    // slots the app did not make: the original kit-server p2 is kept, p3 is never added
     let map_file = sider.join("content/kits/map.txt");
     fs::write(&map_file, read_text(&map_file).unwrap() + "\r\n99999, \"Orig\"\r\n").unwrap();
-    fs::create_dir_all(sider.join("content/kits/Orig/p3")).unwrap();
-    fs::write(sider.join("content/kits/Orig/p3/config.txt"), "KitFile=orig").unwrap();
+    fs::create_dir_all(sider.join("content/kits/Orig/p2")).unwrap();
+    fs::write(sider.join("content/kits/Orig/p2/config.txt"), "KitFile=orig").unwrap();
     let mut few = serde_json::to_value(serde_json::json!({ "teamId": 99999, "teamName": "X", "league": "Y",
         "kits": [{ "slot": "p1", "kit": { "width": w, "height": w, "blob": 0 }, "config": {} }] })).unwrap();
     let out_dir = scr.join("few");
     store.write_kits(&serde_json::from_value(few.take()).unwrap(), &[&kit], "DXT5", &|_| {}, &out_dir).unwrap();
-    assert_eq!(fs::read_to_string(out_dir.join("order.ini")).unwrap(), "p1\r\np2\r\np3\r\n");
-    assert_eq!(fs::read_to_string(out_dir.join("p3/config.txt")).unwrap(), "KitFile=orig");
-    assert!(out_dir.join("p2/u99999p1.ftex").exists());
+    assert_eq!(fs::read_to_string(out_dir.join("order.ini")).unwrap(), "p1\r\np2\r\n");
+    assert_eq!(fs::read_to_string(out_dir.join("p2/config.txt")).unwrap(), "KitFile=orig");
 
     store.activate_snapshot(191, &dup.id).unwrap();
     assert!(dest.join("g1/u0191g1.ftex").exists());

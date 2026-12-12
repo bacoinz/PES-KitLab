@@ -97,6 +97,34 @@ pub fn set_rivals(raw: &mut Vec<u8>, team: u32, rivals: &[u32]) {
     *raw = out;
 }
 
+/// UniColor.bin: one 85 byte record per team (id u32, kit count u8, 10 entries of kit u16 + 2 RGB colours; kit low byte
+/// 0 = p1, 1 = p2, 2 = p3, 16 = GK). The game offers only the listed kits: drops the third one. False = nothing to drop.
+pub fn drop_third_kit(b: &mut [u8], team: u32) -> bool {
+    const REC: usize = 85;
+    const EMPTY: [u8; 8] = [0, 0, 255, 255, 255, 255, 255, 255];
+    let Some(r) = b.chunks_exact_mut(REC).find(|r| r[..4] == team.to_le_bytes()) else { return false };
+    let n = (r[4] as usize).min(10);
+    let kept: Vec<[u8; 8]> = r[5..5 + n * 8].chunks_exact(8).filter(|e| e[0] != 2).map(|e| e.try_into().unwrap()).collect();
+    if kept.len() == n { return false; }
+    r[4] = kept.len() as u8;
+    for i in 0..10 { r[5 + i * 8..13 + i * 8].copy_from_slice(kept.get(i).unwrap_or(&EMPTY)); }
+    true
+}
+
+#[cfg(test)]
+mod unicolor_tests {
+    #[test]
+    fn drops_only_the_third_kit() {
+        let mut b = vec![0u8; 170];
+        b[85] = 7;
+        b[89] = 4;
+        for (i, kit) in [0u8, 1, 2, 16].iter().enumerate() { b[90 + i * 8] = *kit; }
+        assert!(super::drop_third_kit(&mut b, 7));
+        assert_eq!((b[89], b[90], b[98], b[106]), (3, 0, 1, 16));
+        assert!(!super::drop_third_kit(&mut b, 7));
+    }
+}
+
 /// UniformParameter.bin: a table of (offset, size, id) triples from byte 8 lists the kit rows; a row has the kit name (`u0193p1`) at byte 40
 /// and the kit's colours as RGB bytes from byte 4: the first two are the team's two colours in the game's team editor (checked on
 /// Benfica red/white, Sporting green/white, Juventus white/black, Barcelona garnet/blue).
