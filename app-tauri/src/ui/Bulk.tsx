@@ -5,6 +5,7 @@ import type { Asset, TeamProject, Logos } from '../model/design'
 import { defaultLogos, SLOT_LABEL, slotOrder } from '../model/design'
 import { TEMPLATES, generateSet, teamColorsFromPalette } from '../model/templates'
 import { composeKit, frontThumb } from '../compositor/compose'
+import { draftThumb3d } from '../previews'
 import { palette, loadAsset, dataUrlFromBytes, trim, canvasToDataUrl } from '../compositor/images'
 import { ColorInput, AssetPicker, Select, Pop, MenuList } from './common'
 import { Emblem } from './Teams'
@@ -85,7 +86,7 @@ export function Bulk(): JSX.Element {
     const thumbs: Record<string, string> = {}
     for (const k of kits) {
       const tex = await composeKit(k, assets)
-      thumbs[k.slot] = await canvasToDataUrl(frontThumb(tex, 128))
+      thumbs[k.slot] = await draftThumb3d(tex, Number(k.config.Collar) || 66)
     }
     return { ...r, project, thumbs, status: undefined }
   }

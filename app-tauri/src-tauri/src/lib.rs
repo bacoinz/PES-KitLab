@@ -337,6 +337,45 @@ fn read_kit_file(st: &AppState, team_id: u32, slot: &str, part: &str) -> R<Optio
     Ok(g.read(&format!("{KIT_TEX_DIR}{}.ftex", crate::game::teams::number_file(&kit, &part))).or_else(|| g.read(&format!("{KIT_TEX_DIR}{kit}_{part}.ftex"))))
 }
 
+// ---------------------------------------------------------------- thumbnail cache (KitCreatorData\thumbs\<name>.png + <name>.stamp)
+fn thumb_path(st: &AppState, name: &str, ext: &str) -> PathBuf {
+    let safe: String = name.chars().map(|c| if c.is_ascii_alphanumeric() || c == '_' || c == '-' { c } else { '_' }).collect();
+    st.data_dir.join("thumbs").join(format!("{safe}.{ext}"))
+}
+
+/// What the kit texture of a team slot comes from (kit-server file or game CPK) and when it last changed: the cached thumbnail is valid while it stays the same.
+#[tauri::command]
+fn thumb_stamp(st: State<AppState>, team_id: u32, slot: String) -> String {
+    let s = st.teams.lock().unwrap().iter().find(|t| t.id == team_id).and_then(|t| t.slots.iter().find(|x| x.slot == slot)).cloned();
+    if let Some(s) = s.filter(|s| s.source == "kitserver") {
+        if let Some(m) = s.file.as_ref().and_then(|f| fs::metadata(f).ok()) {
+            return format!("k{}:{}", m.len(), m.modified().ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map(|d| d.as_secs()).unwrap_or(0));
+        }
+    }
+    match st.gi() { Ok(gi) => gi.read().unwrap().origin_stamp(&format!("{KIT_TEX_DIR}{}.ftex", kit_tex_name(team_id, &slot))), Err(_) => String::new() }
+}
+
+#[tauri::command]
+fn thumb_get(st: State<AppState>, name: String, stamp: String) -> Response {
+    let ok = fs::read_to_string(thumb_path(&st, &name, "stamp")).map(|s| s == stamp).unwrap_or(false);
+    Response::new(if ok { fs::read(thumb_path(&st, &name, "webp")).unwrap_or_default() } else { vec![] })
+}
+
+#[tauri::command]
+fn thumb_put(st: State<AppState>, request: Request<'_>) -> R<()> {
+    let (h, blobs) = unpack(raw_body(&request)?)?;
+    let (name, stamp) = (h["name"].as_str().unwrap_or(""), h["stamp"].as_str().unwrap_or(""));
+    let Some(png) = blobs.first() else { return Ok(()) };
+    if name.is_empty() { return Ok(()); }
+    let dir = st.data_dir.join("thumbs");
+    fs::create_dir_all(&dir).map_err(e2s)?;
+    // once per run: the first cache files were named .png (the bytes were already WebP, or 512 px PNG from an earlier build): they are drawn again as .webp
+    static CLEANED: std::sync::Once = std::sync::Once::new();
+    CLEANED.call_once(|| { if let Ok(rd) = fs::read_dir(&dir) { for e in rd.flatten() { if e.path().extension().map_or(false, |x| x == "png") { let _ = fs::remove_file(e.path()); } } } });
+    fs::write(thumb_path(&st, &name, "webp"), png).map_err(e2s)?;
+    fs::write(thumb_path(&st, &name, "stamp"), stamp).map_err(e2s)
+}
+
 /// Teams grouped by identical number textures (back, chest, leg, name of the first kit): the picker shows one entry per group.
 #[tauri::command]
 async fn list_number_groups(app: AppHandle) -> R<Vec<Vec<u32>>> {
@@ -1254,7 +1293,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .manage(AppState { data_dir: dir, settings: Mutex::new(settings), gi: Mutex::new(None), teams: Mutex::new(vec![]) })
         .invoke_handler(tauri::generate_handler![
-            get_settings, get_version, check_update, install_update, save_settings, pick_folder, export_kitserver, pick_files, save_file, open_game, list_teams, read_kit_texture,
+            get_settings, get_version, check_update, install_update, save_settings, pick_folder, export_kitserver, pick_files, save_file, open_game, list_teams, read_kit_texture, thumb_stamp, thumb_get, thumb_put,
             read_emblem, read_model, list_collars, list_number_sets, list_number_groups, read_file, list_fonts, user_font_files, decode_image_file, fetch_url, list_library, list_textures, export_team,
             restore_original, list_snapshots, save_snapshot, rename_snapshot, delete_snapshot, activate_snapshot, load_snapshot_project,
             export_snapshot_zip, list_stored_teams, read_stored_kit, remap_teams, list_map_lines, list_kit_folders, read_comp_badge, team_badge, list_badge_comps, read_referee_folder, list_comp_groups, check_kits, read_folder_kit, map_folders, backup_original_zip, open_path, save_draft, load_draft, delete_draft, list_drafts, launch_game, save_user_template, export_kitlab, read_kitlab, read_kitlab_bytes, analyze_texture, vectorize_mask, list_user_templates, delete_user_template, save_user_layers, list_user_layers, delete_user_layers, list_template_images, template_dir_path, screen_pixel, licence_hint,

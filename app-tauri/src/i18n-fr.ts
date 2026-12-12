@@ -50,6 +50,7 @@ export const FR: Record<string, string> = {
   "Editar kit do jogo": "Éditer la tenue du jeu",
   "Editar versão do jogo": "Éditer la version du jeu",
   "Continuar edição": "Continuer l'édition",
+  "A preparar as previews em 3D…": "Préparation des aperçus 3D…",
   "Recomeçar": "Recommencer",
   "Versões": "Versions",
   "Exportar": "Exporter",

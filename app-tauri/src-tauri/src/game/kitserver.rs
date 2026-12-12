@@ -196,22 +196,30 @@ pub struct KitSlotFiles {
 }
 
 fn read_list(p: &Path) -> Vec<String> {
-    read_text(p).map(|t| t.lines().map(|s| s.trim().to_string()).filter(|s| !s.is_empty() && !s.starts_with('#') && !s.starts_with(';')).collect()).unwrap_or_default()
+    // order.ini files saved with a BOM have it glued to the first name ("\u{feff}p1"): that kit would never be found
+    read_text(p).map(|t| t.lines().map(|s| s.trim().trim_start_matches('\u{feff}').trim().to_string()).filter(|s| !s.is_empty() && !s.starts_with('#') && !s.starts_with(';')).collect()).unwrap_or_default()
 }
 
 pub fn read_team_folder(team_dir: &Path) -> Vec<KitSlotFiles> {
+    static RE: std::sync::OnceLock<Regex> = std::sync::OnceLock::new();
+    let re = RE.get_or_init(|| Regex::new(r"(?i)^[pg]\d+(x\d+)?$").unwrap());
+    // the kit folders that really exist (p1, p1x1, g2…), players' first, by number
+    let mut dirs: Vec<String> = fs::read_dir(team_dir).map(|rd| rd.flatten().filter(|e| e.path().is_dir()).map(|e| e.file_name().to_string_lossy().to_string()).filter(|n| re.is_match(n)).collect()).unwrap_or_default();
+    let key = |n: &str| -> (bool, u32, u32) {
+        let l = n.to_lowercase();
+        let mut it = l[1..].split('x');
+        (l.starts_with('g'), it.next().and_then(|x| x.parse().ok()).unwrap_or(0), it.next().and_then(|x| x.parse().ok()).unwrap_or(0))
+    };
+    dirs.sort_by_key(|n| key(n));
+    let squash = |n: &str| -> String { n.chars().filter(|c| !c.is_whitespace()).collect::<String>().to_lowercase() };
     let mut names: Vec<String> = vec![];
     for n in read_list(&team_dir.join("order.ini")).into_iter().chain(read_list(&team_dir.join("gk_order.ini"))) {
+        // "p6x 1" in the list, "p6x1" on disk: same kit
+        let n = if team_dir.join(&n).is_dir() { n } else { dirs.iter().find(|d| squash(d) == squash(&n)).cloned().unwrap_or(n) };
         if !names.contains(&n) { names.push(n); }
     }
-    if names.is_empty() {
-        let re = Regex::new(r"^[pgPG]\d+$").unwrap();
-        if let Ok(rd) = fs::read_dir(team_dir) {
-            let mut v: Vec<String> = rd.flatten().filter(|e| e.path().is_dir()).map(|e| e.file_name().to_string_lossy().to_string()).filter(|n| re.is_match(n)).collect();
-            v.sort_by_key(|n| (n.to_lowercase().starts_with('g'), n[1..].parse::<u32>().unwrap_or(0)));
-            names = v;
-        }
-    }
+    // folders the order files do not list are kits of the folder too
+    for d in dirs { if !names.iter().any(|n| n.eq_ignore_ascii_case(&d)) { names.push(d); } }
     let mut slots = vec![];
     for slot in names {
         let dir = team_dir.join(&slot);

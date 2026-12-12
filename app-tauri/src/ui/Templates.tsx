@@ -9,9 +9,10 @@ import { useApp, assetFromFile, previewAssetFromFile, type UserTemplate } from '
 import type { KitDefaults, PresetType } from '@shared/ipc'
 import { defaultDesign, defaultLogos, migrateKit, uid, type KitDesign } from '../model/design'
 import { generateSet } from '../model/templates'
-import { brandKey, brandLabel, libraryBrands, type Brand } from '../model/brands'
+import { brandKey, brandLabel, libraryBrands, rootBrand, type Brand } from '../model/brands'
 import { brandIdOf, useKitlabUi, type KitlabSource } from '../kitlab'
-import { kitPreview3d } from '../previews'
+import { diskThumb, shirtThumbBytes, THUMB_V } from '../previews'
+import { composeKit } from '../compositor/compose'
 import { askConfirm, askPrompt } from './dialogs'
 import { LocalImg, MenuList, Pop } from './common'
 import { Icon } from './icons'
@@ -32,10 +33,11 @@ export const useTemplates = create<{ list: UserTemplate[]; loaded: boolean; load
 
 /** The brand row of a template: its tag, else the brand logo it uses when that is a known brand, else none. */
 export function templateBrand(t: UserTemplate, known: Set<string>): string {
-  if (t.brand !== undefined && t.brand !== '') return t.brand
+  if (t.brand !== undefined && t.brand !== '') return rootBrand(t.brand, known)
   const a = t.assets[brandIdOf(t.kit) ?? '']
   const k = a ? brandKey(a.name.replace(/\.[^.]+$/, '')) : ''
-  return t.brand === undefined && known.has(k) ? k : NO_BRAND
+  const r = rootBrand(k, known)
+  return t.brand === undefined && known.has(r) ? r : NO_BRAND
 }
 
 /** Templates grouped by brand row (every brand of the library, even without templates). */
@@ -59,7 +61,10 @@ const leaveOk = async (): Promise<boolean> => {
 }
 
 /** 3D front of a kit, drawn when it scrolls into view. */
-function Thumb3d({ kit, assets, k }: { kit: KitDesign; assets: UserTemplate['assets']; k: string }): JSX.Element {
+const hash = (s: string): string => { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0; return h.toString(36) }
+
+/** `cache`: file name in the disk cache (KitCreatorData\thumbs); the stamp is a hash of the kit, so editing it draws it again. */
+function Thumb3d({ kit, assets, k, cache }: { kit: KitDesign; assets: UserTemplate['assets']; k: string; cache: string }): JSX.Element {
   const [src, setSrc] = useState('')
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -67,11 +72,13 @@ function Thumb3d({ kit, assets, k }: { kit: KitDesign; assets: UserTemplate['ass
     const io = new IntersectionObserver((e) => {
       if (!e[0].isIntersecting) return
       io.disconnect()
-      kitPreview3d({ ...kit, slot: 'p1' }, assets, 'torso', k).then((u) => { if (alive) setSrc(u) }).catch(() => { if (alive) setSrc('-') })
+      const kk = { ...kit, slot: 'p1' }
+      diskThumb(cache, `${hash(JSON.stringify(kk) + Object.keys(assets).join())}|${THUMB_V}`, async () => shirtThumbBytes(await composeKit(kk, assets, { scale: 0.5 }), Number(kk.config.Collar) || 66))
+        .then((u) => { if (alive) setSrc(u || '-') }).catch(() => { if (alive) setSrc('-') })
     }, { rootMargin: '300px' })
     if (ref.current) io.observe(ref.current)
     return () => { alive = false; io.disconnect() }
-  }, [k]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [k, cache]) // eslint-disable-line react-hooks/exhaustive-deps
   return <div ref={ref} className="tpl-img">{src && src !== '-' ? <img src={src} alt="" /> : src ? <span className="muted small">—</span> : <span className="spinner" />}</div>
 }
 
@@ -134,19 +141,15 @@ export function NewTemplateModal({ brand, onClose }: { brand?: string; onClose: 
 }
 
 /** Brand tag of a saved template. */
-function BrandModal({ t, onClose }: { t: UserTemplate; onClose: () => void }): JSX.Element {
+function BrandModal({ name, brand, onSave, onClose }: { name: string; brand: string; onSave: (key: string) => Promise<void>; onClose: () => void }): JSX.Element {
   const { brands } = useTemplateRows()
-  const [key, setKey] = useState(t.brand ?? '')
+  const [key, setKey] = useState(brand)
   const [q, setQ] = useState('')
-  const save = async (): Promise<void> => {
-    await window.kc.saveUserTemplate(t.id, JSON.stringify({ ...t, brand: key }))
-    await useTemplates.getState().load()
-    onClose()
-  }
+  const save = async (): Promise<void> => { await onSave(key); onClose() }
   return (
     <div className="modal-bg" onPointerDown={onClose}>
       <div className="modal" style={{ width: 400 }} onPointerDown={(e) => e.stopPropagation()}>
-        <div className="modal-head"><b>Marca do template</b><span className="muted small"> · {t.name}</span><div className="grow" /><button className="btn ghost" onClick={onClose}>✕</button></div>
+        <div className="modal-head"><b>Marca do template</b><span className="muted small"> · {name}</span><div className="grow" /><button className="btn ghost" onClick={onClose}>✕</button></div>
         <div className="kitlab-opts pad">
           <div className="kitlab-team">
             <input placeholder="Procurar marca" value={q} onChange={(e) => setQ(e.target.value)} />
@@ -200,7 +203,7 @@ function PresetRow(): JSX.Element {
       <div className="tpl-strip">
         {kits.map(({ type, kit, own, key }) => (
           <div key={type} className="tpl-card">
-            <Thumb3d kit={kit} assets={{}} k={key} />
+            <Thumb3d kit={kit} assets={{}} k={key} cache={'tp_' + type} />
             <b>{PRESETS.find((p) => p[0] === type)![1]}</b>
             <span className="muted small">{own ? 'Template próprio ✓' : 'Automático'}</span>
             <div className="btn-row"><button className="btn small" title="Abre o editor com este kit: desenha-o e carrega em Guardar" onClick={async () => { if (await leaveOk()) openPresetEditor(type) }}>{own ? 'Editar no editor' : 'Criar no editor'}</button></div>
@@ -211,13 +214,13 @@ function PresetRow(): JSX.Element {
   )
 }
 
-function TemplateCard({ t, onBrand }: { t: UserTemplate; onBrand: (t: UserTemplate) => void }): JSX.Element {
+function TemplateCard({ t, onBrand, sel, onSel }: { t: UserTemplate; onBrand: (t: UserTemplate) => void; sel: boolean; onSel: (e: React.MouseEvent) => void }): JSX.Element {
   const { openUserTemplate, notify } = useApp()
   const load = useTemplates((s) => s.load)
   const known = new Set(libraryBrands(useApp.getState().library).map((b) => b.key))
   return (
-    <div className="tpl-card">
-      <Thumb3d kit={t.kit} assets={t.assets} k={'libtpl:' + t.id + t.date} />
+    <div className={'tpl-card' + (sel ? ' sel' : '')} onClick={onSel}>
+      <Thumb3d kit={t.kit} assets={t.assets} k={'libtpl:' + t.id + t.date} cache={'tpl_' + t.id.replace(/[^\w-]/g, '_')} />
       <b title={t.name}>{t.name}</b>
       <span className="muted small">{new Date(t.date).toLocaleDateString()}</span>
       <div className="btn-row">
@@ -251,56 +254,33 @@ function ImgThumb({ path }: { path: string }): JSX.Element {
   const [src, setSrc] = useState('')
   useEffect(() => {
     let alive = true
-    ;(async () => {
+    diskThumb('png_' + hash(path), `${path}|${THUMB_V}`, async () => {
       const a = await previewAssetFromFile(path, 1024)
       const k = defaultDesign('p1')
-      const u = await kitPreview3d({ ...k, layers: [], base: { kind: 'image', imageAssetId: a.id, recolor: [] }, logos: { ...k.logos, crest: { ...k.logos.crest, enabled: false }, brand: { ...k.logos.brand, enabled: false } } }, { [a.id]: a }, 'torso', 'libimg:' + path)
-      if (alive) setSrc(u)
-    })().catch(() => undefined)
+      const kit = { ...k, layers: [], base: { kind: 'image' as const, imageAssetId: a.id, recolor: [] }, logos: { ...k.logos, crest: { ...k.logos.crest, enabled: false }, brand: { ...k.logos.brand, enabled: false } } }
+      return shirtThumbBytes(await composeKit(kit, { [a.id]: a }, { scale: 0.5 }), Number(kit.config.Collar) || 66)
+    }).then((u) => { if (alive) setSrc(u) }).catch(() => undefined)
     return () => { alive = false }
   }, [path])
   return <div className="tpl-img">{src ? <img src={src} alt="" /> : <span className="spinner" />}</div>
 }
 
-/** Full kit textures (PNG) in KitCreatorData/templates, one row per sub-folder. */
-function PngRows({ q }: { q: string }): JSX.Element {
-  const [imgs, setImgs] = useState<{ path: string; name: string; category: string }[]>([])
-  const load = (): void => { window.kc.listTemplateImages().then(setImgs).catch(() => setImgs([])) }
-  useEffect(load, [])
-  const shown = imgs.filter((t) => !q || t.name.toLowerCase().includes(q.toLowerCase()))
-  const cats = [...new Set(shown.map((t) => t.category))].sort((a, b) => a.localeCompare(b, 'pt'))
-  const head = (cat: string, n: number): JSX.Element => (
-    <div className="tpl-row-head">
-      <div className="tpl-row-logo"><Icon name="image" size={22} /></div>
-      <b>{cat ? 'Texturas PNG · ' + cat : 'Texturas PNG'}</b><span className="muted small">{n} textura(s)</span>
-      <div className="grow" />
-      <button className="btn small ghost" title="Põe aqui texturas PNG de 2048×2048 no layout do kit (sub-pastas = categorias)" onClick={async () => window.kc.openPath(await window.kc.templateDirPath())}><Icon name="folder" size={13} /> Abrir pasta</button>
-      <button className="btn small ghost" title="Voltar a ler a pasta" aria-label="Atualizar" onClick={load}><Icon name="refresh" size={13} /></button>
-    </div>
-  )
-  if (!cats.length) return q ? <></> : (
-    <div className="tpl-row">{head('', 0)}<div className="muted small pad">Põe texturas PNG (2048×2048, layout do kit) na pasta KitCreatorData\templates. No editor usas uma em Geral → Origem → Copiar de outro kit da app → Templates.</div></div>
-  )
+type PngImg = { path: string; name: string; category: string }
+
+/** A PNG kit texture card (sits in its brand's row). */
+function PngCard({ t, onBrand, sel, onSel }: { t: PngImg; onBrand: (t: PngImg) => void; sel: boolean; onSel: (e: React.MouseEvent) => void }): JSX.Element {
   return (
-    <>
-      {cats.map((c) => {
-        const list = shown.filter((t) => t.category === c)
-        return (
-          <div key={'png:' + c} className="tpl-row" data-row={'~png:' + c}>
-            {head(c, list.length)}
-            <div className="tpl-strip">
-              {list.map((t) => (
-                <div key={t.path} className="tpl-card">
-                  <ImgThumb path={t.path} />
-                  <b title={t.path}>{t.name}</b>
-                  <span className="muted small">Textura PNG</span>
-                </div>
-              ))}
-            </div>
-          </div>
-        )
-      })}
-    </>
+    <div className={'tpl-card' + (sel ? ' sel' : '')} onClick={onSel}>
+      <ImgThumb path={t.path} />
+      <b title={t.path}>{t.name}</b>
+      <span className="muted small">Textura PNG</span>
+      <div className="btn-row">
+        <div className="grow" />
+        <Pop iconOnly icon="dotsH" title="Mais ações" align="right">
+          {(close) => <MenuList close={close} items={[{ label: 'Marca…', icon: 'image', onClick: () => onBrand(t) }]} />}
+        </Pop>
+      </div>
+    </div>
   )
 }
 
@@ -313,11 +293,32 @@ export function TemplatesView({ row }: { row: string }): JSX.Element {
   const [q, setQ] = useState('')
   const [empty, setEmpty] = useState(false) // brands without templates too
   const [creating, setCreating] = useState<string | null>(null)
-  const [tagging, setTagging] = useState<UserTemplate | null>(null)
+  const [tagging2, setTagging2] = useState<{ tpls: UserTemplate[]; pngs: PngImg[] } | null>(null)
+  const [sel, setSel] = useState<Set<string>>(new Set()) // ctrl+click: 't:<id>' / 'p:<path>'
+  useEffect(() => {
+    const k = (e: KeyboardEvent): void => { if (e.key === 'Escape') setSel((s) => (s.size ? new Set() : s)) }
+    window.addEventListener('keydown', k)
+    return () => window.removeEventListener('keydown', k)
+  }, [])
+  const toggle = (key: string) => (e: React.MouseEvent): void => {
+    if (!(e.ctrlKey || e.metaKey)) return
+    e.preventDefault()
+    setSel((s) => { const n = new Set(s); if (!n.delete(key)) n.add(key); return n })
+  }
+  const [imgs, setImgs] = useState<PngImg[]>([])
+  const loadImgs = (): void => { window.kc.listTemplateImages().then(setImgs).catch(() => setImgs([])) }
+  useEffect(loadImgs, [])
+  const pngBrands = useApp((s) => s.settings?.pngBrands) ?? {}
+  const pngOf = (k: string): PngImg[] => imgs.filter((p) => (pngBrands[p.path] ? rootBrand(pngBrands[p.path], known) : NO_BRAND) === k && (!q || p.name.toLowerCase().includes(q.toLowerCase())))
   const match = (t: UserTemplate): boolean => !q || t.name.toLowerCase().includes(q.toLowerCase())
-  const rows = [...brands.map((b) => ({ b, list: (byBrand.get(b.key) ?? []).filter(match) })), { b: { key: NO_BRAND, label: 'Sem marca', logo: '', files: [] } as Brand, list: (byBrand.get(NO_BRAND) ?? []).filter(match) }]
-    .filter(({ b, list }) => (row ? b.key === row : list.length > 0 || (empty && b.key !== NO_BRAND && !q) || (q && b.label.toLowerCase().includes(q.toLowerCase()))))
+  const rows = [...brands.map((b) => ({ b, list: (byBrand.get(b.key) ?? []).filter(match), pngs: pngOf(b.key) })), { b: { key: NO_BRAND, label: 'Sem marca', logo: '', files: [] } as Brand, list: (byBrand.get(NO_BRAND) ?? []).filter(match), pngs: pngOf(NO_BRAND) }]
+    .filter(({ b, list, pngs }) => (row ? b.key === row : list.length + pngs.length > 0 || (empty && b.key !== NO_BRAND && !q) || (q && b.label.toLowerCase().includes(q.toLowerCase()))))
   const all = [...byBrand.values()].flat()
+  // ⋯ → Marca… on a selected card tags the whole selection
+  const tagOf = (key: string, tpls: UserTemplate[], pngs: PngImg[]): void => {
+    if (sel.has(key) && sel.size > 1) setTagging2({ tpls: all.filter((t) => sel.has('t:' + t.id)), pngs: imgs.filter((p) => sel.has('p:' + p.path)) })
+    else setTagging2({ tpls, pngs })
+  }
   const exportRow = (label: string, list: UserTemplate[]): void => useKitlabUi.setState({ exp: { source: tplSource(label, list, known), keys: [] } })
   return (
     <div className="tpl-page">
@@ -325,32 +326,43 @@ export function TemplatesView({ row }: { row: string }): JSX.Element {
         <input className="search" placeholder="Pesquisar template ou marca…" value={q} onChange={(e) => setQ(e.target.value)} />
         {!row && <label className="check small"><input type="checkbox" checked={empty} onChange={(e) => setEmpty(e.target.checked)} /> Mostrar marcas sem templates</label>}
         <div className="grow" />
+        {sel.size > 0 && <button className="btn small" title="Esc também limpa. Ctrl+clique num cartão junta-o à seleção; ⋯ → Marca… aplica a todos" onClick={() => setSel(new Set())}>{sel.size} selecionado(s) ✕</button>}
         <button className="btn ghost" disabled={!all.length} title="Escolhe templates de todas as marcas e grava-os num só ficheiro .kitlab" onClick={() => exportRow('Templates', all)}><Icon name="upload" size={14} /> Exportar .kitlab…</button>
         <button className="btn primary" onClick={() => setCreating(row && row !== PRESET_ROW && row !== NO_BRAND ? row : '')}><Icon name="plus" size={14} /> Criar novo template</button>
-        <button className="btn ghost" title="Recarregar templates" aria-label="Atualizar" onClick={() => void load()}><Icon name="refresh" size={15} /></button>
+        <button className="btn ghost" title="Põe aqui texturas PNG de 2048×2048 no layout do kit. Depois atribui-lhes uma marca no menu ⋯" onClick={async () => window.kc.openPath(await window.kc.templateDirPath())}><Icon name="folder" size={14} /> Abrir pasta</button>
+        <button className="btn ghost" title="Recarregar templates" aria-label="Atualizar" onClick={() => { void load(); loadImgs() }}><Icon name="refresh" size={15} /></button>
       </div>
       <div className="tpl-rows">
         {(!row || row === PRESET_ROW) && !q && <PresetRow />}
-        {row !== PRESET_ROW && rows.map(({ b, list }) => (
+        {row !== PRESET_ROW && rows.map(({ b, list, pngs }) => (
           <div key={b.key} className="tpl-row" data-row={b.key}>
             <div className="tpl-row-head">
               <div className="tpl-row-logo">{b.logo ? <LocalImg path={b.logo} /> : <Icon name="image" size={22} />}</div>
-              <b>{b.label}</b><span className="muted small">{list.length} template(s)</span>
+              <b>{b.label}</b><span className="muted small">{list.length} template(s){pngs.length > 0 && ` · ${pngs.length} textura(s) PNG`}</span>
               <div className="grow" />
               {list.length > 0 && <button className="btn small ghost" title="Escolhe templates desta marca e grava-os num só ficheiro .kitlab" onClick={() => exportRow(b.key === NO_BRAND ? 'Templates' : b.label, list)}><Icon name="upload" size={13} /> Exportar .kitlab…</button>}
               <button className="btn small" onClick={() => setCreating(b.key === NO_BRAND ? '' : b.key)}><Icon name="plus" size={13} /> Criar novo template</button>
             </div>
             <div className="tpl-strip">
-              {list.map((t) => <TemplateCard key={t.id} t={t} onBrand={setTagging} />)}
-              {!list.length && <div className="muted small pad">Ainda não há templates desta marca.</div>}
+              {list.map((t) => <TemplateCard key={t.id} t={t} sel={sel.has('t:' + t.id)} onSel={toggle('t:' + t.id)} onBrand={(x) => tagOf('t:' + x.id, [x], [])} />)}
+              {pngs.map((p) => <PngCard key={p.path} t={p} sel={sel.has('p:' + p.path)} onSel={toggle('p:' + p.path)} onBrand={(x) => tagOf('p:' + x.path, [], [x])} />)}
+              {!list.length && !pngs.length && <div className="muted small pad">Ainda não há templates desta marca.</div>}
             </div>
           </div>
         ))}
-        {!row && <PngRows q={q} />}
         {loaded && row !== PRESET_ROW && !rows.length && <div className="muted pad">{q ? `Nenhum resultado para "${q}".` : 'Ainda não há templates guardados. No editor: Origem → Templates → Guardar como template, ou cria um aqui.'}</div>}
       </div>
       {creating !== null && <NewTemplateModal brand={creating} onClose={() => setCreating(null)} />}
-      {tagging && <BrandModal t={tagging} onClose={() => setTagging(null)} />}
+      {tagging2 && (() => {
+        const { tpls, pngs } = tagging2, n = tpls.length + pngs.length
+        const first = tpls[0]?.brand ?? pngBrands[pngs[0]?.path] ?? ''
+        return <BrandModal name={n === 1 ? (tpls[0]?.name ?? pngs[0].name) : `${n} kits`} brand={n === 1 ? first : ''} onClose={() => setTagging2(null)} onSave={async (key) => {
+          await Promise.all(tpls.map((t) => window.kc.saveUserTemplate(t.id, JSON.stringify({ ...t, brand: key }))))
+          if (tpls.length) await useTemplates.getState().load()
+          if (pngs.length) useApp.setState({ settings: await window.kc.saveSettings({ pngBrands: { ...pngBrands, ...Object.fromEntries(pngs.map((p) => [p.path, key])) } }) })
+          setSel(new Set())
+        }} />
+      })()}
     </div>
   )
 }

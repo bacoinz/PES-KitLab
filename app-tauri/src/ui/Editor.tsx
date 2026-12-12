@@ -9,7 +9,7 @@ import { type Zone2D } from './select2d'
 import { Section } from './common'
 import { type Tab } from './editor/consts'
 import type { TabCtx } from './editor/ctx'
-import { OriginTab } from './editor/OriginTab'
+import { OriginTab, OriginBar } from './editor/OriginTab'
 import { LogosTab } from './editor/LogosTab'
 import { NumbersTab } from './editor/NumbersTab'
 import { ArmbandTab } from './editor/ArmbandTab'
@@ -76,7 +76,7 @@ function EditorBody(): JSX.Element {
 
   if (!project || !kit) throw new Error('Editor without a project') // unreachable: Editor() checks first
 
-  const { busy, up, addAsset, setLayer, setLogos, setCfg, cfg, setFill, swapColor, kitPalette, exportKitlabNow, doSave, addSlot, copyFrom, importAtlas, applyNumberSet, toOtherKits, ab, setAb } =
+  const { busy, up, addAsset, setLayer, setLogos, setCfg, cfg, setFill, swapColor, kitPalette, exportKitlabNow, doSave, addSlot, addVariant, copyFrom, importAtlas, applyNumberSet, toOtherKits, ab, setAb } =
     useKitActions({ kit, project, notify, setProject, updateKit, setActiveSlot, saveProject, numberSets: pk.numberSets })
   useEditorShortcuts({ kit, tab, setTab, go, setFly: pk.setFly, sel, setSel, openLayer, setOpenLayer, dims, up, setLayer, setMode, mode, setSpin: stage.setSpin })
   const { teamColors, onPickColor, colorCtx } = useColorCtx(kit, project, notify, swapColor)
@@ -114,8 +114,9 @@ function EditorBody(): JSX.Element {
     })()}
     <div className="editor">
       <aside className="panel" style={{ width: prefs.width }}>
-        <PanelHead project={project} kit={kit} dirty={dirty} tab={tab} onTab={(t, view) => { setTab(t); go(view); pk.setFly(null) }} setActiveSlot={setActiveSlot} addSlot={addSlot} />
+        <PanelHead project={project} kit={kit} dirty={dirty} tab={tab} onTab={(t, view) => { setTab(t); go(view); pk.setFly(null) }} setActiveSlot={setActiveSlot} addSlot={addSlot} addVariant={addVariant} />
         <div className="panel-scroll">{tabs[tab]}</div>
+        {tab === 'origin' && <OriginBar ctx={tctx} />}
         <div className="resize-handle" onMouseDown={startDrag} title="Arrastar para redimensionar" />
       </aside>
 

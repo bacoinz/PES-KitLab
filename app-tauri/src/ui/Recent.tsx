@@ -4,11 +4,11 @@ import { useApp } from '../state'
 import { composeKit } from '../compositor/compose'
 import { KitViewer } from '../three/KitViewer'
 import { SLOT_LABEL, migrateProject, type KitDesign, type TeamProject } from '../model/design'
-import { Emblem, slotRank } from './Teams'
+import { Emblem, DraftThumbs, slotRank } from './Teams'
+import { RECENT_MAX } from '../draftThumbs'
 import { loadAtlases } from '../compositor/atlases'
 import { decorationOverlay } from '../compositor/decorate'
 
-const MAX = 12
 const projCache = new Map<string, Promise<TeamProject | null>>()
 const texCache = new Map<string, Promise<OffscreenCanvas>>()
 
@@ -59,7 +59,7 @@ export function Recent(): JSX.Element {
   const { drafts, teams, openDraft } = useApp()
   const recent = useMemo(() => {
     const byId = new Map(teams.map((t) => [t.id, t]))
-    return [...drafts].sort((a, b) => b.savedAt.localeCompare(a.savedAt)).filter((d) => byId.has(d.teamId)).slice(0, MAX).map((d) => ({ d, t: byId.get(d.teamId)! }))
+    return [...drafts].sort((a, b) => b.savedAt.localeCompare(a.savedAt)).filter((d) => byId.has(d.teamId)).slice(0, RECENT_MAX).map((d) => ({ d, t: byId.get(d.teamId)! }))
   }, [drafts, teams])
   const [sel, setSel] = useState<number | null>(null)
   const [showNames, setShowNames] = useState(() => { try { return localStorage.getItem('kc.showNames') !== '0' } catch { return true } })
@@ -113,16 +113,17 @@ export function Recent(): JSX.Element {
                 <Emblem id={t.id} />
                 <div className="team-name"><b>{t.name}</b><span className="muted">#{t.id} · {t.league}</span></div>
                 <div className="grow" />
-                <button className="btn small primary" onClick={(e) => { e.stopPropagation(); edit(t.id) }}>Continuar edição</button>
                 <button className="btn small ghost" title="Ir para o campeonato desta equipa" aria-label="Ir para o campeonato desta equipa" onClick={(e) => { e.stopPropagation(); goLeague(t) }}>↗</button>
+                <button className="btn small primary" onClick={(e) => { e.stopPropagation(); edit(t.id) }}>Editar</button>
               </div>
               <div className="kits-row">
-                {Object.entries(d.thumbs).sort((a, b) => slotRank(a[0]) - slotRank(b[0])).map(([slot, src]) => <div key={slot} className="kit-thumb draft" title={SLOT_LABEL[slot] ?? slot}><img src={src} alt={slot} /></div>)}
+                <DraftThumbs d={d} label={(slot) => SLOT_LABEL[slot] ?? slot} />
               </div>
             </div>
           ))}
         </div>
         <div className="recent-stage">
+          {cur && <div className="recent-crest"><Emblem key={cur.t.id} id={cur.t.id} size={260} /></div>}
           {!proj && cur && <div className="recent-loading muted"><span className="spinner" /> A carregar o kit…</div>}
           {proj && <>
             <KitView proj={proj} at={at} slot={shown[0]} deco={deco} link={link} />

@@ -33,7 +33,9 @@ It writes its own files and its own sections of the Sider maps, and what it chan
 - **A fresh look.** New visual identity (logo and Sora wordmark), a darker palette with hairline borders, new line icons and a tidier layout with "View" and "Export" menus and collapsible sections.
 - **A new home screen: Recent Kits.** Pinned at the top of the sidebar, it lists the teams you saved last, each with a turning 3D preview of its first kits, so you can jump straight back into editing.
 - **Analyzer: any texture becomes editable layers.** Load a PNG, an FTEX or a kit from the game and get real layers back, to merge, recolour and save to your Library.
-- **Share kits with `.kitlab` files.** One file carries the layers, colours, fabrics, numbers, names, crest, brand and images. Import it on any team.
+- **Templates library.** Kits → Templates has one row per brand with a 3D gallery of your saved templates and PNG kit textures. Ctrl+click to select several and set their brand at once; brand variants (`adidas_trefoil`, `nikev2`…) group under one brand.
+- **Kit versions.** Kits with an `x` in their folder name (`p1x1`, `p1x2`…) show as versions of their main kit, with a **V** button on the cards and **V2**, **V3** tabs in the editor.
+- **Share kits with `.kitlab` files.** One file carries the layers, colours, fabrics, numbers, names, crest, brand and images, for one kit, several kits or templates. Import it on any team, or drop it on the window.
 - **Pattern generator and colour variants.** Pick a style, get a full editable kit, then create inverted, complementary or triad versions in the free kit slots.
 - **Reference image window** floating over the 3D and 2D views, with an eyedropper that reads from it.
 - **Command palette (Ctrl+K)** and shortcuts you can rebind, plus a **legibility check** for names and numbers.

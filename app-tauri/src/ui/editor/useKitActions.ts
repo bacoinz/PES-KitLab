@@ -76,6 +76,17 @@ export function useKitActions({ kit, project, notify, setProject, updateKit, set
     setProject((p) => ({ ...p, kits: [...p.kits, d].sort((a, b) => slotOrder(a.slot, b.slot)) }))
     setActiveSlot(slot)
   }
+  /** a new version (p1x1, p1x2…) of a kit: the whole kit is copied into it */
+  const addVariant = (base: string): void => {
+    const src = project.kits.find((k) => k.slot === base)
+    if (!src) return
+    let n = 1
+    while (project.kits.some((k) => k.slot === `${base}x${n}`)) n++
+    const slot = `${base}x${n}`
+    const d = { ...JSON.parse(JSON.stringify(src)), slot } as KitDesign
+    setProject((p) => ({ ...p, kits: [...p.kits, d].sort((a, b) => slotOrder(a.slot, b.slot)) }))
+    setActiveSlot(slot)
+  }
   const copyFrom = (slot: string, invert: boolean): void => {
     const src = project.kits.find((k) => k.slot === slot)
     if (!src) return
@@ -164,5 +175,5 @@ export function useKitActions({ kit, project, notify, setProject, updateKit, set
     if (next.all) setProject((p) => ({ ...p, kits: p.kits.map((k) => ({ ...k, armband: JSON.parse(JSON.stringify(next)) })) }))
     else up((k) => ({ ...k, armband: next }))
   }
-  return { busy, up: useStable(up), addAsset: useStable(addAsset), setLayer: useStable(setLayer), setLogos: useStable(setLogos), setCfg: useStable(setCfg), cfg: useStable(cfg), setFill: useStable(setFill), swapColor: useStable(swapColor), kitPalette, exportKitlabNow: useStable(exportKitlabNow), doSave: useStable(doSave), addSlot: useStable(addSlot), copyFrom: useStable(copyFrom), importAtlas: useStable(importAtlas), applyNumberSet: useStable(applyNumberSet), toOtherKits: useStable(toOtherKits), ab, setAb: useStable(setAb) }
+  return { busy, up: useStable(up), addAsset: useStable(addAsset), setLayer: useStable(setLayer), setLogos: useStable(setLogos), setCfg: useStable(setCfg), cfg: useStable(cfg), setFill: useStable(setFill), swapColor: useStable(swapColor), kitPalette, exportKitlabNow: useStable(exportKitlabNow), doSave: useStable(doSave), addSlot: useStable(addSlot), addVariant: useStable(addVariant), copyFrom: useStable(copyFrom), importAtlas: useStable(importAtlas), applyNumberSet: useStable(applyNumberSet), toOtherKits: useStable(toOtherKits), ab, setAb: useStable(setAb) }
 }

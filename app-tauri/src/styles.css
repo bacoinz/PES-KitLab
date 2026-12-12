@@ -210,7 +210,20 @@ nav { display: flex; gap: 2px; }
 .pv-label { font-size: 12px; text-align: center; color: var(--muted); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pv-cell.active .pv-label { color: var(--text); }
 .pending { color: #f2c230; font-size: 11px; }
-.kit-thumb.draft { outline: 1px solid #f2c23066; }
+/* teams with a draft: yellow border (changes not imported yet) or blue (already in the game); the selected card of Recent stays green */
+.team-card.dr-pending { border-color: #f2c230; }
+.team-card.dr-sent { border-color: #2e6bff; }
+.team-card.selected { border-color: var(--accent); }
+.btn.edit-pending { background: #f2c230; border-color: #f2c230; color: #1a1400; font-weight: 600; }
+.btn.edit-pending:hover:not(:disabled) { background: #ffd24d; }
+.btn.edit-sent { background: #2e6bff; border-color: #2e6bff; color: #fff; font-weight: 600; }
+.btn.edit-sent:hover:not(:disabled) { background: #4b82ff; }
+.kit-thumb, .kitlab-prev { position: relative; }
+.gk-badge { position: absolute; left: 3px; bottom: 3px; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: #0b0d12cc; color: #e8ecf4; pointer-events: none; }
+.recent-crest { position: absolute; inset: 0; display: grid; place-items: center; opacity: .2; pointer-events: none; z-index: 0; }
+.recent-crest .emblem { width: 260px !important; height: 260px !important; }
+.recent-crest .emblem { background: none !important; border: 0 !important; box-shadow: none !important; }
+.recent-crest .emblem img { width: 100%; height: 100%; object-fit: contain; }
 .version { color: var(--muted); font-weight: 400; font-size: 11px; margin-left: 4px; }
 /* flyout in layout (kit stays visible to the right) */
 
@@ -826,6 +839,8 @@ nav[data-ind]::after { content: ''; position: absolute; left: 0; bottom: 0; heig
 .tpl-row-logo img { max-width: 56px; max-height: 34px; object-fit: contain; }
 .tpl-strip { display: flex; gap: 12px; overflow-x: auto; overflow-y: hidden; padding-bottom: 8px; scroll-snap-type: x proximity; }
 .tpl-strip > .tpl-card { flex: 0 0 230px; scroll-snap-align: start; }
+/* room for an open ⋯ menu: the strip clips it otherwise */
+.tpl-strip:has(.pop) { padding-bottom: 190px; margin-bottom: -182px; }
 .tpl-strip > .pad { padding: 18px 4px; }
 .league.tpl-brand { gap: 8px; }
 .tpl-brand-logo { width: 26px; height: 16px; object-fit: contain; flex: none; }
@@ -968,3 +983,25 @@ input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1; }
 .origin-team-list { display: flex; flex-direction: column; gap: 2px; max-height: 46vh; overflow-y: auto; overflow-x: hidden; }
 .origin-team-list .copy-kit-row { justify-content: flex-start; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex-shrink: 0; }
 .origin-team-list .copy-kit-row.active { background: var(--bg3); }
+.recent-list { width: 430px; }
+.recent-list .kits-row { --thumb: 72px; min-height: 88px; }
+.recent-list .team-card { padding: 12px; }
+.slot-group { display: inline-flex; flex-wrap: nowrap; gap: 0; align-items: stretch; }
+.slot-group > .slot-tab { border-radius: 0; position: relative; }
+.slot-group > .slot-tab + .slot-tab { margin-left: -1px; }
+.slot-group > .slot-tab:first-child { border-radius: 6px 0 0 6px; }
+.slot-group > .slot-tab:last-child { border-radius: 0 6px 6px 0; }
+.slot-group > .slot-tab:first-child:last-child { border-radius: 6px; }
+.slot-group > .slot-tab.active { z-index: 1; }
+.slot-tab.slot-ver { padding-left: 8px; padding-right: 8px; font-size: 12px; opacity: .85; }
+.slot-tab.slot-plus { min-width: 26px; justify-content: center; opacity: .7; }
+.slot-tab.slot-plus:hover { opacity: 1; }
+.kit-thumb .ver-btn { position: absolute; right: 3px; bottom: 3px; height: 18px; min-width: 22px; padding: 0 5px; border-radius: 4px; border: 1px solid #ffffff40; background: #0b0d12cc; color: #e8ecf4; font-size: 11px; font-weight: 700; line-height: 1; cursor: pointer; }
+.kit-thumb .ver-btn:hover, .kit-thumb .ver-btn.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.slot-group > .slot-plus { display: none; }
+.slot-group:hover > .slot-plus, .slot-group:focus-within > .slot-plus { display: flex; }
+.tpl-card.sel { outline: 2px solid var(--accent); outline-offset: -1px; }
+.origin-bar { display: flex; gap: 8px; padding: 10px 12px; border-top: 1px solid var(--line); background: var(--bg2); }
+.origin-bar > .btn { flex: 1; justify-content: center; display: inline-flex; align-items: center; gap: 6px; }
+.btn.del-kit { background: transparent; border-color: color-mix(in srgb, var(--danger), transparent 40%); color: var(--danger); }
+.btn.del-kit:hover:not(:disabled) { background: color-mix(in srgb, var(--danger), transparent 85%); }

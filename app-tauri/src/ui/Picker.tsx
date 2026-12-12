@@ -6,7 +6,7 @@ const GRID_KEY = 'kc.gridSize'
 let listeners: ((n: number) => void)[] = []
 
 function readGrid(): number {
-  try { return Number(localStorage.getItem(GRID_KEY)) || 170 } catch { return 170 }
+  try { return Number(localStorage.getItem(GRID_KEY)) || 180 } catch { return 180 }
 }
 
 /** Preview size shared by every picker grid (remembered between sessions). */

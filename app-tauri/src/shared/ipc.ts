@@ -24,6 +24,8 @@ export type GuidePart = 'shirt' | 'sleeves' | 'shorts' | 'socks' | 'collar' | 'a
 export interface Guide { id: string; axis: 'h' | 'v'; pos: number; label: string; /** the textures it shows on (none = everywhere) */ parts?: GuidePart[]; /** the preset it came from */ preset?: string }
 
 export interface Settings {
+  /** brand tag of each PNG kit texture (path → brand key) */
+  pngBrands?: Record<string, string>
   guidePresets?: { name: string; guides: Guide[] }[]
   guideColor?: string
   /** colour of the guides that came from a preset */
@@ -86,6 +88,9 @@ export interface KcApi {
 
   openGame(root: string): Promise<GameStatus>
   listTeams(): Promise<TeamInfo[]>
+  thumbStamp(teamId: number, slot: string): Promise<string>
+  thumbGet(name: string, stamp: string): Promise<Uint8Array | null>
+  thumbPut(name: string, stamp: string, png: Uint8Array): Promise<void>
   readKitTexture(teamId: number, slot: string, part: 'kit' | 'back' | 'leg' | 'name' | 'chest', mip: number): Promise<RgbaImage | null>
   readEmblem(teamId: number): Promise<Uint8Array | null>
   readModel(name: string): Promise<MeshDto[]>

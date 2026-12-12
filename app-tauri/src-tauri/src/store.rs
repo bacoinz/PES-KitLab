@@ -50,6 +50,12 @@ pub struct KitExport {
 #[serde(rename_all = "camelCase")]
 pub struct TeamExport { pub team_id: u32, pub team_name: String, pub league: String, pub kits: Vec<KitExport>, pub emblem: Option<ImgRef> }
 
+/// Sort key of a kit slot: p3 → (3, 0), p1x2 → (1, 2) (a version comes right after its main kit)
+pub fn slot_num(slot: &str) -> (u32, u32) {
+    let mut it = slot.get(1..).unwrap_or("").split('x');
+    (it.next().and_then(|n| n.parse().ok()).unwrap_or(0), it.next().and_then(|n| n.parse().ok()).unwrap_or(0))
+}
+
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ExportResult {
@@ -293,7 +299,7 @@ impl Store {
         // kits.lua: lines before any `[GROUP]` are the team's default kits, each `[GROUP]` lists the kits only used in that competition
         let order = |prefix: char| -> String {
             let mut ks: Vec<&KitExport> = t.kits.iter().filter(|k| k.slot.starts_with(prefix)).collect();
-            ks.sort_by_key(|k| k.slot[1..].parse::<u32>().unwrap_or(0));
+            ks.sort_by_key(|k| slot_num(&k.slot));
             fn comp(k: &KitExport) -> Option<&str> { k.competition.as_deref().map(str::trim).filter(|c| !c.is_empty() && c.chars().all(|ch| ch.is_alphanumeric() || ch == '_' || ch == '-')) }
             let mut lines: Vec<String> = ks.iter().filter(|k| comp(k).is_none()).map(|k| k.slot.clone()).collect();
             let mut groups: Vec<&str> = ks.iter().filter_map(|k| comp(k)).collect();
@@ -773,7 +779,7 @@ impl Store {
             let (snapshot, active) = self.shown_snapshot(id)?;
             let meta: SnapMeta = serde_json::from_slice(&fs::read(self.snap_dir(id, &snapshot).join("meta.json")).ok()?).ok()?;
             let mut slots: Vec<String> = fs::read_dir(self.snap_dir(id, &snapshot).join("kits")).ok()?.flatten().filter(|d| d.path().is_dir()).map(|d| d.file_name().to_string_lossy().into_owned()).collect();
-            slots.sort_by_key(|s| (s.starts_with('g'), s[1..].parse::<u32>().unwrap_or(0)));
+            slots.sort_by_key(|s| (s.starts_with('g'), slot_num(s)));
             Some(StoredTeam { id, name: meta.team_name, league: meta.league, snapshot, active, slots, draft_only: false, thumbs: BTreeMap::new() })
         }).collect();
         // drafts of teams that were never exported
@@ -785,7 +791,7 @@ impl Store {
                 let Some(p) = read_text(&e.path()).and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok()) else { continue };
                 let s = |k: &str| p.get(k).and_then(|v| v.as_str()).unwrap_or("").to_string();
                 let mut slots: Vec<String> = p.get("kits").and_then(|k| k.as_array()).map(|a| a.iter().filter_map(|k| k.get("slot").and_then(|v| v.as_str()).map(String::from)).collect()).unwrap_or_default();
-                slots.sort_by_key(|s| (s.starts_with('g'), s[1..].parse::<u32>().unwrap_or(0)));
+                slots.sort_by_key(|s| (s.starts_with('g'), slot_num(s)));
                 let thumbs = read_text(&self.data_dir.join("drafts").join(format!("{id}.meta.json"))).and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok())
                     .and_then(|m| serde_json::from_value(m.get("thumbs")?.clone()).ok()).unwrap_or_default();
                 out.push(StoredTeam { id, name: s("teamName"), league: s("league"), snapshot: String::new(), active: false, slots, draft_only: true, thumbs });
@@ -920,7 +926,7 @@ impl Store {
                 if depth == 0 && e.file_name().to_string_lossy() == OUR_ROOT_NAME { continue }
                 if p.join("order.ini").exists() || p.join("p1").is_dir() {
                     let mut slots: Vec<String> = fs::read_dir(&p).map(|r| r.flatten().filter(|d| d.path().is_dir()).map(|d| d.file_name().to_string_lossy().into_owned()).filter(|n| n.len() > 1 && (n.starts_with('p') || n.starts_with('g')) && n[1..].parse::<u32>().is_ok()).collect()).unwrap_or_default();
-                    slots.sort_by_key(|s| (s.starts_with('g'), s[1..].parse::<u32>().unwrap_or(0)));
+                    slots.sort_by_key(|s| (s.starts_with('g'), slot_num(s)));
                     let rel = p.strip_prefix(root).unwrap_or(&p).to_string_lossy().into_owned();
                     out.push(KitFolder { folder: rel, leaf: e.file_name().to_string_lossy().into_owned(), slots });
                 } else if depth < 3 { walk(root, &p, depth + 1, out); }

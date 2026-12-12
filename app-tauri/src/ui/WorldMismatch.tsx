@@ -3,7 +3,9 @@
  * ids, so the game gives them to the wrong teams. At start-up each stored team is compared with the game's team of the
  * same id; those whose name differs are shown side by side (2D kits) so the user can pick the right team and move them.
  */
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
+import { rgbaToCanvas } from '../compositor/images'
+import { draftThumb3d } from '../previews'
 import { create } from 'zustand'
 import type { RgbaImage, TeamInfo } from '@shared/types'
 import type { StoredTeam } from '@shared/ipc'
@@ -14,18 +16,42 @@ const norm = (s: string): string => s.normalize('NFD').replace(/[̀-ͯ]/g, '').t
 const COMMON = new Set(['sc', 'fc', 'cd', 'ad', 'gd', 'cf', 'ud', 'sd', 'cp', 'at', 'ac', 'fk', 'futebol', 'clube', 'club', 'sport', 'sporting', 'de', 'da', 'do', 'dos', 'das', 'e', 'o', 'a'])
 const tokens = (s: string): string[] => norm(s).split(' ').filter((t) => t.length > 1 && !COMMON.has(t))
 
+/** per-name data computed once per teams array (5000+ teams: norm/tokens on every call froze the app) */
+interface Idx { n: string; tk: string[] }
+const idxCache = new WeakMap<TeamInfo[], { by: Map<TeamInfo, Idx>; exact: Map<string, TeamInfo[]>; rank: Map<string, TeamInfo[]> }>()
+function indexOf(teams: TeamInfo[]): NonNullable<ReturnType<typeof idxCache.get>> {
+  let c = idxCache.get(teams)
+  if (!c) {
+    const by = new Map<TeamInfo, Idx>(), exact = new Map<string, TeamInfo[]>()
+    for (const t of teams) {
+      const n = norm(t.name)
+      by.set(t, { n, tk: tokens(t.name) })
+      const l = exact.get(n); if (l) l.push(t); else exact.set(n, [t])
+    }
+    c = { by, exact, rank: new Map() }
+    idxCache.set(teams, c)
+  }
+  return c
+}
+const exactMatches = (name: string, teams: TeamInfo[]): TeamInfo[] => indexOf(teams).exact.get(norm(name)) ?? []
+
 /** Game teams ranked by how much their name looks like `name` (exact match first). */
 function rank(name: string, teams: TeamInfo[]): TeamInfo[] {
+  const ix = indexOf(teams)
+  const hit = ix.rank.get(name)
+  if (hit) return hit
   const n = norm(name)
   const tk = tokens(name)
   const score = (t: TeamInfo): number => {
-    const m = norm(t.name)
+    const { n: m, tk: mt } = ix.by.get(t)!
     if (m === n) return 100
     if (n && (m.includes(n) || n.includes(m))) return 50
-    const mt = tokens(t.name)
     return tk.filter((x) => mt.includes(x)).length * 10 - Math.abs(mt.length - tk.length)
   }
-  return teams.map((t) => [t, score(t)] as const).filter(([, s]) => s > 0).sort((a, b) => b[1] - a[1]).map(([t]) => t)
+  const r = teams.map((t) => [t, score(t)] as const).filter(([, s]) => s > 0).sort((a, b) => b[1] - a[1]).map(([t]) => t)
+  if (ix.rank.size > 300) ix.rank.clear()
+  ix.rank.set(name, r)
+  return r
 }
 
 /** A kit set that sits on the wrong team ('stored': ours in KitCreatorData, id = old team id) or a kit-server folder
@@ -45,7 +71,7 @@ export async function checkWorldMismatch(manual = false): Promise<number> {
   const ignored = new Set(manual ? [] : settings?.worldIgnored ?? [])
   const byId = new Map(teams.map((t) => [t.id, t]))
   const pick = (name: string): { to: number | null; on: boolean } => {
-    const exact = teams.filter((t) => norm(t.name) === norm(name))
+    const exact = exactMatches(name, teams)
     const best = rank(name, teams)[0] // no exact match: pre-pick the closest name (unchecked) so its kits show
     return { to: exact.length === 1 ? exact[0].id : best?.id ?? null, on: exact.length === 1 }
   }
@@ -61,11 +87,13 @@ export async function checkWorldMismatch(manual = false): Promise<number> {
   const eff = new Map<number, string>()
   const oursIds = new Set<number>() // ids our map.txt section overrides on purpose (kits made with the app)
   for (const l of lines) { eff.set(l.id, slash(l.folder)); if (l.ours) oursIds.add(l.id); else oursIds.delete(l.id) }
+  const byFolder = new Map<string, number[]>()
+  for (const [id, v] of eff) { const l = byFolder.get(v); if (l) l.push(id); else byFolder.set(v, [id]) }
   const usedPacks = new Set(lines.map((l) => slash(l.folder).split('/')[0]))
   for (const f of folders) {
     const fk = slash(f.folder)
-    const exact = teams.filter((t) => norm(t.name) === norm(f.leaf))
-    const ids = [...eff].filter(([, v]) => v === fk).map(([id]) => id)
+    const exact = exactMatches(f.leaf, teams)
+    const ids = byFolder.get(fk) ?? []
     if (exact.some((t) => eff.get(t.id) === fk || oursIds.has(t.id)) || ignored.has('f:' + fk)) continue
     if (!ids.length && !usedPacks.has(fk.split('/')[0])) continue // folder of a pack that is not in use
     const on = ids.map((id) => byId.get(id)?.name ?? `(sem equipa ${id})`)
@@ -79,19 +107,19 @@ export async function checkWorldMismatch(manual = false): Promise<number> {
 
 /** One kit texture drawn in a small canvas. */
 function KitThumb({ load, label, src }: { load: () => Promise<RgbaImage | null>; label: string; src?: string }): JSX.Element {
-  const ref = useRef<HTMLCanvasElement>(null)
+  const [url, setUrl] = useState('')
   useEffect(() => {
     let dead = false
     if (src) return
-    load().then((img) => {
-      const c = ref.current
-      if (dead || !c || !img) return
-      c.width = img.width; c.height = img.height
-      c.getContext('2d')!.putImageData(new ImageData(new Uint8ClampedArray(img.data), img.width, img.height), 0, 0)
+    load().then(async (img) => {
+      if (dead || !img) return
+      const u = await draftThumb3d(rgbaToCanvas(img), 66)
+      if (!dead && u) setUrl(u)
     }).catch(() => undefined)
     return () => { dead = true }
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
-  return <figure className="wm-kit">{src ? <img src={src} alt="" /> : <canvas ref={ref} width={1} height={1} />}<figcaption>{label}</figcaption></figure>
+  const shown = src || url
+  return <figure className="wm-kit">{shown ? <img src={shown} alt="" /> : <span className="spinner" />}<figcaption>{label}</figcaption></figure>
 }
 
 const MAX_KITS = 4

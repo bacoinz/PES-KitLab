@@ -63,6 +63,9 @@ export const kc: KcApi & { launchGame(): Promise<string> } = {
 
   openGame: (root) => call('open_game', { root }),
   listTeams: () => call('list_teams'),
+  thumbStamp: (teamId, slot) => call('thumb_stamp', { teamId, slot }),
+  thumbGet: async (name, stamp) => { const b = await call<ArrayBuffer>('thumb_get', { name, stamp }); return b && b.byteLength ? new Uint8Array(b) : null },
+  thumbPut: (name, stamp, png) => invoke('thumb_put', pack({ name, stamp }, [png])),
   readKitTexture: async (teamId, slot, part, mip) => rgba(await call<ArrayBuffer>('read_kit_texture', { teamId, slot, part, mip })),
   readEmblem: async (teamId) => {
     const b = await call<ArrayBuffer>('read_emblem', { teamId })

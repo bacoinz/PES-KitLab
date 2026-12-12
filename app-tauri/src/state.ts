@@ -1,4 +1,6 @@
 import { create } from 'zustand'
+import { texturePreview3d, draftThumb3d, shirtPng } from './previews'
+import { warmRecentThumbs } from './draftThumbs'
 import type { GameStatus, TeamInfo, TeamExport, KitExport } from '@shared/types'
 import type { Settings, LibraryItem, DraftInfo, PresetType, KitDefaults } from '@shared/ipc'
 import type { TeamProject, KitDesign, KitColors, Asset, Logos, OverlayLayer } from './model/design'
@@ -133,7 +135,11 @@ export const useApp = create<State>((set, get) => ({
   openGame: async (root) => {
     const status = await window.kc.openGame(root)
     const teams = await window.kc.listTeams()
-    set({ status, teams, settings: await window.kc.getSettings() })
+    set({ teams, settings: await window.kc.getSettings() })
+    // the start screen stays until the 3D thumbnails of the Recent kits are ready (first start: drawn; later: read from the disk cache)
+    await get().refreshDrafts().catch(() => undefined)
+    await warmRecentThumbs(get().drafts, teams, (progress) => set({ progress })).catch(() => undefined)
+    set({ status })
   },
   refreshTeams: async () => set({ teams: await window.kc.listTeams() }),
   refreshLibrary: async () => set({ library: await window.kc.listLibrary() }),
@@ -229,7 +235,7 @@ export const useApp = create<State>((set, get) => ({
     const p = get().project
     if (!p) return
     const thumbs: Record<string, string> = {}
-    const draw = async (): Promise<void> => { for (const k of p.kits) thumbs[k.slot] = await canvasToDataUrl(frontThumb(await composeKit(k, p.assets, { scale: 0.25 }), 128)) }
+    const draw = async (): Promise<void> => { for (const k of p.kits) thumbs[k.slot] = await draftThumb3d(await composeKit(k, p.assets, { scale: 0.5 }), Number(k.config.Collar) || 66) }
     // the work is saved even when the thumbnails fail or never finish (graphics card in trouble)
     await Promise.race([draw().catch((e) => console.error(e)), new Promise((r) => setTimeout(r, 10000))])
     await window.kc.saveDraft(p.teamId, JSON.stringify(p), { ...thumbs })
@@ -468,6 +474,7 @@ export async function newTeamProject(team: TeamInfo, opts: { fromGame?: boolean 
       const c = team.slots.find((s) => s.slot === k.slot)?.config
       for (const [key, val] of Object.entries(c ?? {})) {
         if ((/File$|Color/i.test(key) && key !== 'UndershirtColor') || val === '') continue
+        if (key === 'ChestNumberSize' && team.country !== 'Internacional') continue // the chest number is for national teams only
         k.config[key] = Number.isFinite(Number(val)) ? Number(val) : val
       }
       // a game kit is edited as it is: no extra fabric or stitching until the user switches them on
@@ -505,8 +512,7 @@ async function buildTeamExport(p: TeamProject, onStep?: (m: string) => void): Pr
     onStep?.(`A desenhar ${p.teamName} ${k.slot}`)
     const kitRgba = await composeRgba(k, p.assets, { size })
     if (k.slot === 'p1' || !thumb) {
-      const b = await frontThumb(await composeKit(k, p.assets, { scale: 0.5 }), 256).convertToBlob({ type: 'image/png' })
-      thumb = new Uint8Array(await b.arrayBuffer())
+      thumb = await shirtPng(await composeKit(k, p.assets, { scale: 0.5 }), Number(k.config.Collar) || 66)
     }
     kits.push({
       slot: k.slot,
@@ -575,4 +581,4 @@ const refreshLib = (): void => {
 }
 window.addEventListener('focus', refreshLib)
 setInterval(() => { if (document.visibilityState === 'visible') refreshLib() }, 4000)
-;(window as unknown as { __kcTest: object }).__kcTest = { assetFromFile, assetFromUrl, applyTemplate, TEMPLATES, frontThumb, composeKit, composeRgba, composeLive, renderNumbers, findBoxes, recolorNumbers, canvasToDataUrl, rgbaToCanvas, exportKitserverTeams, defaultDesign, composeRelief, composeShine, migrateKit }
+;(window as unknown as { __kcTest: object }).__kcTest = { texturePreview3d, draftThumb3d, assetFromFile, assetFromUrl, applyTemplate, TEMPLATES, frontThumb, composeKit, composeRgba, composeLive, renderNumbers, findBoxes, recolorNumbers, canvasToDataUrl, rgbaToCanvas, exportKitserverTeams, defaultDesign, composeRelief, composeShine, migrateKit }

@@ -155,6 +155,16 @@ impl GameIndex {
         self.cpk(cpk).ok()?.read(name).ok().map(unwesys)
     }
 
+    /// Identifies where the game gets `inner` from (a livecpk file or the CPK that holds it: size + modified time); changes when the game or a mod replaces it.
+    pub fn origin_stamp(&self, inner: &str) -> String {
+        let meta = |p: &Path| fs::metadata(p).ok().map(|m| format!("{}:{}", m.len(), m.modified().ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map(|d| d.as_secs()).unwrap_or(0))).unwrap_or_default();
+        for r in &self.paths.livecpk_roots {
+            let p = r.join(inner);
+            if p.exists() { return format!("l{}", meta(&p)); }
+        }
+        match self.cpk_files.get(&inner.to_lowercase()) { Some((c, _)) => format!("c{}", meta(c)), None => String::new() }
+    }
+
     pub fn exists(&self, inner: &str) -> bool {
         self.paths.livecpk_roots.iter().any(|r| r.join(inner).exists()) || self.cpk_files.contains_key(&inner.to_lowercase())
     }

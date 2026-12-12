@@ -5,9 +5,10 @@ import type { TeamInfo } from '@shared/types'
 import { useApp } from '../state'
 import { ALL_SLOTS, SLOT_LABEL } from '../model/design'
 import { exportKitlab, importKitlabTemplates, importKitlabVersion, kitlabShareOk, slotFamily, useKitlabUi, type KitlabPick, type KitlabSource, type ParsedKitlab } from '../kitlab'
-import { composeKit, frontThumb } from '../compositor/compose'
+import { composeKit } from '../compositor/compose'
+import { GkBadge } from './GkBadge'
 import { canvasToDataUrl } from '../compositor/images'
-import { kitPreview3d } from '../previews'
+import { kitPreview3d, draftThumb3d } from '../previews'
 import { libraryBrands } from '../model/brands'
 import { Snapshots } from './Snapshots'
 
@@ -184,7 +185,7 @@ function KitlabExportModal({ source, initial, onClose }: { source: KitlabSource;
     let live = true
     void (async () => {
       for (const it of source.items) {
-        const t = await composeKit(it.kit, source.assets, { scale: 0.25 }).then((c) => canvasToDataUrl(frontThumb(c, 128))).catch(() => '')
+        const t = await composeKit(it.kit, source.assets, { scale: 0.5 }).then((c) => draftThumb3d(c, Number(it.kit.config.Collar) || 66)).catch(() => '')
         if (!live) return
         setThumbs((v) => ({ ...v, [it.key]: t }))
       }
@@ -215,7 +216,7 @@ function KitlabExportModal({ source, initial, onClose }: { source: KitlabSource;
             {source.items.map((it) => (
               <label key={it.key} className={'kitlab-kit' + (sel.has(it.key) ? '' : ' off')}>
                 <span className="check"><input type="checkbox" checked={sel.has(it.key)} onChange={() => toggle(it.key)} /> {it.label}</span>
-                <div className="kitlab-prev">{thumbs[it.key] ? <img src={thumbs[it.key]} alt="" /> : thumbs[it.key] === '' ? <span className="muted small">—</span> : <span className="spinner" />}</div>
+                <div className="kitlab-prev">{thumbs[it.key] ? <img src={thumbs[it.key]} alt="" /> : thumbs[it.key] === '' ? <span className="muted small">—</span> : <span className="spinner" />}<GkBadge slot={it.kit.slot} /></div>
               </label>
             ))}
           </div>

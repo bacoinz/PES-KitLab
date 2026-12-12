@@ -11,7 +11,7 @@ import { defaultDesign, kitAssetIds, migrateKit, migrateProject, remapKitAssets,
 import { rgbaToCanvas, canvasToDataUrl } from '../../compositor/images'
 import { kitPreview3d } from '../../previews'
 import { applyKitlab, brandIdOf, parseKitlab, type ParsedKitlab } from '../../kitlab'
-import { brandKey, libraryBrands } from '../../model/brands'
+import { brandKey, libraryBrands, rootBrand } from '../../model/brands'
 import { useTemplates } from '../Templates'
 import { stripLogos } from './helpers'
 import type { TabCtx } from './ctx'
@@ -233,7 +233,7 @@ export function SaveTemplateModal({ ctx, onClose }: { ctx: TabCtx; onClose: () =
   const { kit, project, assets, notify } = ctx
   const library = useApp((s) => s.library)
   const brands = useMemo(() => libraryBrands(library), [library])
-  const guess = useMemo(() => { const a = assets[brandIdOf(kit) ?? '']; const k = a ? brandKey(a.name.replace(/\.[^.]+$/, '')) : ''; return brands.some((b) => b.key === k) ? k : '' }, [brands, assets, kit])
+  const guess = useMemo(() => { const a = assets[brandIdOf(kit) ?? '']; const k = a ? rootBrand(brandKey(a.name.replace(/\.[^.]+$/, '')), brands.map((b) => b.key)) : ''; return brands.some((b) => b.key === k) ? k : '' }, [brands, assets, kit])
   const [name, setName] = useState(`${project.teamName} ${slotLabel(project.teamId, kit.slot)}`)
   const [brand, setBrand] = useState(guess)
   const [q, setQ] = useState('')

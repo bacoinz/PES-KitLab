@@ -295,8 +295,8 @@ pub fn load_teams(gi: &GameIndex) -> Result<Vec<TeamInfo>> {
     let (by_team, by_name, continent_hint) = leagues_from_competitions(gi, &countries);
     let kit_re = Regex::new(r"(?i)uniform/texture/#windx11/u\d+[pg]\d+\.ftex$").unwrap();
     let cpk_kits: HashSet<String> = gi.list_cpk(&kit_re).iter().map(|p| p[KIT_TEX_DIR.len()..p.len() - 5].to_lowercase()).collect();
-    let mut out = vec![];
-    for (id, name, abbr, cid) in teams {
+    use rayon::prelude::*;
+    let out: Vec<TeamInfo> = teams.into_par_iter().map(|(id, name, abbr, cid)| {
         let m = map.get(&id);
         let parts: Vec<&str> = m.map(|m| m.folder.split(['\\', '/']).filter(|s| !s.is_empty()).collect()).unwrap_or_default();
         let folder_league = if parts.len() >= 3 { parts[parts.len() - 2].to_string() } else if parts.len() == 2 { parts[0].to_string() } else { String::new() };
@@ -321,7 +321,7 @@ pub fn load_teams(gi: &GameIndex) -> Result<Vec<TeamInfo>> {
         let info = by_name.get(&league).or(if Some(&league) == from_comp.map(|c| &c.league) { from_comp } else { None });
         let country = info.and_then(|i| i.country.clone()).or_else(|| from_comp.and_then(|c| c.country.clone()));
         let (country, league, tier) = categorize(&name, country, league, info.and_then(|i| i.tier), continent_hint.get(&id).copied(), countries.get(&cid).map(String::as_str));
-        out.push(TeamInfo {
+        TeamInfo {
             id, name, abbr,
             country,
             tier,
@@ -330,7 +330,7 @@ pub fn load_teams(gi: &GameIndex) -> Result<Vec<TeamInfo>> {
             managed_by_us: m.map(|m| m.ours).unwrap_or(false),
             slots,
             has_emblem: EMBLEM_SUFFIXES.iter().any(|s| gi.exists(&emblem_path(id, s))),
-        });
-    }
+        }
+    }).collect();
     Ok(out)
 }

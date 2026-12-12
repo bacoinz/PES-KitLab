@@ -1,7 +1,7 @@
 /** Small line icons for the layer list (inline SVG: emoji fonts are not always available in the WebView). */
 export type IconName = 'eye' | 'eyeOff' | 'lock' | 'mask' | 'design' | 'freeform' | 'graphic' | 'pattern' | 'text' | 'tile' | 'logo' | 'panel' | 'group'
   | 'fabric' | 'collar' | 'sleeves' | 'kit' | 'armband' | 'base' | 'gear' | 'shorts' | 'sock' | 'number' | 'camera' | 'back' | 'rotL' | 'rotR' | 'sideL' | 'sideR' | 'spin' | 'sun' | 'save' | 'image'
-  | 'chevR' | 'chevD' | 'undo' | 'redo' | 'history' | 'close' | 'more' | 'copy' | 'trash' | 'crop' | 'wand' | 'refresh' | 'play' | 'upload' | 'download' | 'folder' | 'star' | 'hand' | 'select' | 'picker' | 'fit' | 'check' | 'plus' | 'minus' | 'move' | 'guides' | 'swap' | 'paste' | 'dotsH'
+  | 'chevR' | 'chevD' | 'undo' | 'redo' | 'history' | 'close' | 'more' | 'copy' | 'trash' | 'crop' | 'wand' | 'refresh' | 'play' | 'upload' | 'download' | 'folder' | 'star' | 'hand' | 'select' | 'picker' | 'fit' | 'check' | 'plus' | 'minus' | 'move' | 'guides' | 'swap' | 'paste' | 'dotsH' | 'glove'
 
 const P: Record<IconName, JSX.Element> = {
   eye: <><path d="M1.5 8s2.5-4.5 6.5-4.5S14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8z" /><circle cx="8" cy="8" r="2" /></>,
@@ -51,6 +51,7 @@ const P: Record<IconName, JSX.Element> = {
   crop: <><path d="M4.5 1.5v10a1 1 0 0 0 1 1h9M1.5 4.5h10a1 1 0 0 1 1 1v9" /></>,
   wand: <><path d="M3 13L11 5M9.5 3.5l3 3M12 1.5v2M11 2.5h2M14 8v1.5M13.2 8.8h1.6" /></>,
   refresh: <><path d="M13 8a5 5 0 1 1-1.5-3.6M13 2.5v3h-3" /></>,
+  glove: <><path d="M4.5 9V4.3a.875.875 0 0 1 1.75 0V7M6.25 7V2.9a.875.875 0 0 1 1.75 0V7M8 7V2.5a.875.875 0 0 1 1.75 0V7M9.75 7V3.4a.875.875 0 0 1 1.75 0v5.6c0 1.6-.8 2.7-1.6 3H6.2L3.1 8.9c-.5-.6.3-1.4 1-.9z" /><rect x="5" y="12.2" width="5.5" height="2.3" rx=".6" /></>,
   play: <><path d="M5 3l8 5-8 5z" /></>,
   upload: <><path d="M8 11V2.5M4.5 6L8 2.5 11.5 6M3 13h10" /></>,
   download: <><path d="M8 2.5V11M4.5 7.5L8 11l3.5-3.5M3 13h10" /></>,

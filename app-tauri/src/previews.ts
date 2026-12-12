@@ -5,7 +5,7 @@ import { weldNormalsAcross } from './three/KitViewer'
 import { applyTemplate, applyTpl, type Tpl } from './model/templates'
 import { composeKit, frontThumb } from './compositor/compose'
 import { drawTexture } from './compositor/patterns'
-import { canvas, ctx2d } from './compositor/images'
+import { canvas, ctx2d, canvasToDataUrl } from './compositor/images'
 
 const cache = new Map<string, Promise<string>>()
 const url = async (c: OffscreenCanvas): Promise<string> => URL.createObjectURL(await c.convertToBlob({ type: 'image/png' }))
@@ -155,7 +155,7 @@ function renderer3d(): NonNullable<typeof r3> {
 interface Part3d { name: string; color?: string; tex?: OffscreenCanvas; weld?: boolean }
 
 /** Render models framed on the bounding box of the `focus` parts (meshes smaller than 2 cm are ignored). */
-async function render3d(parts: Part3d[], focus: number[], view: { dir: [number, number, number]; pad: number }): Promise<string> {
+async function render3d(parts: Part3d[], focus: number[], view: { dir: [number, number, number]; pad: number; size?: number; light?: number }): Promise<string> {
   const loaded = await Promise.all(parts.map((p) => geoms(p.name)))
   // shirt and collar piece share the vertices along the collar's chest piece: one normal there, else a strip shows down the middle
   // (on copies: the cached models are shared by every preview)
@@ -179,12 +179,17 @@ async function render3d(parts: Part3d[], focus: number[], view: { dir: [number, 
       })
     })
     scene.add(group)
+    const size = view.size ?? 320, boost = view.light ?? 1
+    renderer.setSize(size, size, false)
+    const lights = scene.children.filter((o): o is THREE.Light => (o as THREE.Light).isLight)
+    lights.forEach((l) => { l.intensity *= boost })
     const c = box.getCenter(new THREE.Vector3()), s = box.getSize(new THREE.Vector3())
     const dist = (Math.max(s.x, s.y, s.z) * view.pad) / Math.tan((cam.fov * Math.PI) / 360)
     const d = new THREE.Vector3(...view.dir).normalize()
     cam.position.copy(c).addScaledVector(d, dist)
     cam.lookAt(c)
     renderer.render(scene, cam)
+    lights.forEach((l) => { l.intensity /= boost })
     scene.remove(group)
     textures.forEach((t) => t.dispose())
     const blob: Blob = await new Promise((res) => renderer.domElement.toBlob((b) => res(b!), 'image/png'))
@@ -286,6 +291,78 @@ export function shirtModelPreview(id: number, color: string): Promise<string> {
     g.fill(); g.stroke()
     return url(c)
   })
+}
+
+const shirt3d = (tex: OffscreenCanvas, collarNo: number): Promise<string> => {
+  const collar = `nocloth/#Win/collar_${String(collarNo).padStart(3, '0')}.fmdl`
+  return render3d([{ name: 'nocloth/#Win/shirt_out.fmdl', tex, weld: true }, { name: 'nocloth/#Win/sleeve_short_001.fmdl', tex }, { name: collar, tex, weld: true }], [0, 1], { dir: [0, 0.03, 1], pad: 0.56, size: 512, light: 1.6 })
+}
+
+/** 3D shirt from a ready texture (a kit read from the game or the kit server), for the team cards. */
+export function texturePreview3d(tex: OffscreenCanvas, collarNo: number, key: string): Promise<string> {
+  return memo('tex3d:' + key, () => shirt3d(tex, collarNo))
+}
+
+/** Bump when the thumbnail render changes (angle, light, size): the cached ones are drawn again. */
+export const THUMB_V = 3
+
+/** The cached thumbnail on disk (KitCreatorData\thumbs) as an object URL, or null if there is none for this stamp. */
+export async function diskThumbCached(name: string, stamp: string): Promise<string | null> {
+  const hit = await window.kc.thumbGet(name, stamp).catch(() => null)
+  return hit ? URL.createObjectURL(new Blob([hit])) : null
+}
+
+/** Thumbnail from the disk cache, or drawn by `make` (image bytes) and stored there for the next start. Empty if it can't be drawn. */
+export async function diskThumb(name: string, stamp: string, make: () => Promise<Uint8Array | undefined>): Promise<string> {
+  const c = await diskThumbCached(name, stamp)
+  if (c) return c
+  const png = await make()
+  if (!png) return ''
+  void window.kc.thumbPut(name, stamp, png).catch(() => undefined)
+  return URL.createObjectURL(new Blob([png]))
+}
+
+/** The render cropped to the shirt and fitted in a w×h tile (portrait, like the kit squares) with a small margin, so it fills the tile. */
+async function trimmedShirt(u: string, w: number, h: number): Promise<OffscreenCanvas> {
+  const bmp = await createImageBitmap(await (await fetch(u)).blob())
+  URL.revokeObjectURL(u)
+  const src = canvas(bmp.width, bmp.height), sg = ctx2d(src)
+  sg.drawImage(bmp, 0, 0)
+  const d = sg.getImageData(0, 0, bmp.width, bmp.height).data
+  let x0 = bmp.width, y0 = bmp.height, x1 = -1, y1 = -1
+  for (let y = 0; y < bmp.height; y++) for (let x = 0; x < bmp.width; x++) if (d[(y * bmp.width + x) * 4 + 3] > 16) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y }
+  if (x1 < 0) { x0 = 0; y0 = 0; x1 = bmp.width - 1; y1 = bmp.height - 1 }
+  const bw = x1 - x0 + 1, bh = y1 - y0 + 1
+  const k = Math.min((w * 0.95) / bw, (h * 0.95) / bh)
+  const out = canvas(w, h), g = ctx2d(out)
+  g.imageSmoothingQuality = 'high'
+  g.drawImage(src, x0, y0, bw, bh, (w - bw * k) / 2, (h - bh * k) / 2, bw * k, bh * k)
+  bmp.close()
+  return out
+}
+
+/** Small WebP of the same render (256×288) for the disk cache: ~15 KB instead of ~170 KB, and a 5000-team world can fill the cache. */
+export async function shirtThumbBytes(tex: OffscreenCanvas, collarNo: number): Promise<Uint8Array | undefined> {
+  const u = await shirt3d(tex, collarNo).catch(() => '')
+  if (!u) return undefined
+  const b = await (await trimmedShirt(u, 256, 288)).convertToBlob({ type: 'image/webp', quality: 0.9 })
+  return new Uint8Array(await b.arrayBuffer())
+}
+
+/** Same render as PNG bytes (the thumbnail stored with an exported version); undefined if the model can't be rendered. */
+export async function shirtPng(tex: OffscreenCanvas, collarNo: number): Promise<Uint8Array | undefined> {
+  const u = await shirt3d(tex, collarNo).catch(() => '')
+  if (!u) return undefined
+  const b = new Uint8Array(await (await (await fetch(u)).blob()).arrayBuffer())
+  URL.revokeObjectURL(u)
+  return b
+}
+
+/** Same render as a data URL, 512×576 (a draft keeps its thumbnails in its file); empty if the model can't be rendered. */
+export async function draftThumb3d(tex: OffscreenCanvas, collarNo: number): Promise<string> {
+  const u = await shirt3d(tex, collarNo).catch(() => '')
+  if (!u) return ''
+  return canvasToDataUrl(await trimmedShirt(u, 512, 576))
 }
 
 const SOCKS_FMDL = 'Asset/model/character/#Win/common_package_fpk/Assets/pes16/model/character/common/socks_long.fmdl'

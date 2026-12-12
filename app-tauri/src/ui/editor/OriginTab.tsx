@@ -6,12 +6,28 @@ import { rgbaToCanvas, canvasToDataUrl } from '../../compositor/images'
 import { composeKit } from '../../compositor/compose'
 import { Swatch } from '../ColorPicker'
 import { ReferencePanel } from '../ReferencePanel'
-import { Section, Row, Select, Pop, MenuList } from '../common'
+import { Section, Row, Select } from '../common'
+import { Icon } from '../icons'
 import type { TabCtx } from './ctx'
 import { CopyAppModal, CopySameModal, ImportFileModal, NUMBER_KEYS, SaveTemplateModal } from './OriginModals'
 
 type Origin = 'app' | 'game' | 'file'
 const ORIGIN_LABEL: Record<Origin, string> = { app: 'Criado na app', game: 'Kit do jogo', file: 'Importar ficheiro externo…' }
+
+/** Bottom of the Geral sidebar: start this kit from scratch / delete it. */
+export function OriginBar({ ctx }: { ctx: TabCtx }): JSX.Element {
+  const { kit, project, up, setProject, setActiveSlot } = ctx
+  return (
+    <div className="origin-bar">
+      <button className="btn small del-kit" disabled={project.kits.length < 2} title="Apaga este equipamento da equipa" onClick={async () => {
+        if (!(await askConfirm(`Eliminar o equipamento ${slotLabel(project.teamId, kit.slot)}? (Só fica definitivo quando guardares.)`, { ok: 'Eliminar', danger: true }))) return
+        setProject((p) => ({ ...p, kits: p.kits.filter((k) => k.slot !== kit.slot) }))
+        setActiveSlot(project.kits.find((k) => k.slot !== kit.slot)!.slot)
+      }}><Icon name="trash" size={14} /> Eliminar este kit</button>
+      <button className="btn small danger-fill" onClick={async () => { if (await askConfirm('Começar este kit do zero? (Podes desfazer com Ctrl+Z.)', { ok: 'Começar kit do zero', danger: true })) up((k) => ({ ...defaultDesign(k.slot), logos: k.logos })) }}>Começar kit do zero</button>
+    </div>
+  )
+}
 
 /** Geral: where the kit starts from (made in the app, the game's kit, a file, another kit), its colours, competition and
  *  copying to the other kits; then sharing and the reference image. Everything open (no collapsing sections). */
@@ -44,22 +60,16 @@ export const OriginTab = memo(function OriginTab({ ctx, kitPalette, swapColor, c
       {licence && <div className="warn-box" data-notr>⚠ {licence}</div>}
       <Section fixed group={tab} title="Ponto de partida" onActivate={() => go('all')}>
         <Row label="Origem">
-          <Pop label={ORIGIN_LABEL[origin]} title="De onde vem este kit">
-            {(close) => (
-              <MenuList close={close} items={[
-                { label: 'Criado na app', checked: origin === 'app', title: 'Desenhado aqui, com camadas', onClick: () => { if (kit.base.kind !== 'template') up((k) => ({ ...k, base: { ...k.base, kind: 'template' } })) } },
-                { label: 'Kit do jogo', checked: origin === 'game', title: 'Alterações ao kit que esta equipa já tem no jogo', onClick: () => void fromGame() },
-                { label: 'Importar ficheiro externo…', checked: origin === 'file', title: 'Uma textura (PNG, DDS, FTEX…) ou um kit de um ficheiro .kitlab', onClick: () => setModal('file') },
-                'sep',
-                { label: 'Copiar de outro kit da app…', icon: 'copy', title: 'O kit de outra equipa (feito na app ou do jogo) ou um template', onClick: () => setModal('app') },
-                { label: 'Copiar da mesma equipa…', icon: 'copy', disabled: project.kits.length < 2, title: 'O design de outro equipamento desta equipa', onClick: () => setModal('same') }
-              ]} />
-            )}
-          </Pop>
+          <Select<string> value={origin} options={[...(Object.entries(ORIGIN_LABEL) as [string, string][]), ['copyApp', 'Copiar de outro kit da app…'], ...(project.kits.length > 1 ? [['copySame', 'Copiar da mesma equipa…'] as [string, string]] : [])]} onChange={(v) => {
+            if (v === 'app') { if (kit.base.kind !== 'template') up((k) => ({ ...k, base: { ...k.base, kind: 'template' } })) }
+            else if (v === 'game') void fromGame()
+            else if (v === 'file') setModal('file')
+            else if (v === 'copyApp') setModal('app')
+            else if (v === 'copySame') setModal('same')
+          }} />
         </Row>
         <div className="btn-row origin-actions">
           <button className="btn small" title="Guarda este equipamento como template (Kits → Templates), com a marca que escolheres" onClick={() => setModal('save')}>Guardar como template…</button>
-          <button className="btn small danger-fill" onClick={async () => { if (await askConfirm('Começar este kit do zero? (Podes desfazer com Ctrl+Z.)', { ok: 'Começar do zero', danger: true })) up((k) => ({ ...defaultDesign(k.slot), logos: k.logos })) }}>Começar do zero</button>
         </div>
 
         <div className="sub-title">Cores do kit</div>
