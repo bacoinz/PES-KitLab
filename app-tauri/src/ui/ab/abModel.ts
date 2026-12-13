@@ -7,8 +7,6 @@
  */
 export const PW = 512
 export const PH = 96
-/** seconds a picture takes to slide in (the core uses the same) */
-export const TRANSITION = 0.5
 
 export type Kind = 'static' | 'anim' | 'video'
 export type Model = 'loop' | 'sides'
@@ -60,7 +58,7 @@ export interface AbDesign {
   mid: number
   video: string | null
   /** animated: seconds each picture stays and how the next one comes in, the same for the whole adboard */
-  secs: number; trans: Trans
+  secs: number; trans: Trans; transSecs: number
   /** a thin line between one panel and the next */
   separators: boolean
   /** video adboards, "loop" model: a video or picture of its own for the central board */
@@ -72,7 +70,8 @@ export const KINDS: Record<Kind, string> = { video: 'Vídeo', static: 'Estático
 export const MODELS: [Model, string][] = [['loop', 'Igual no estádio todo, 6 painéis (Arsenal)'], ['sides', 'Lateral e balizas diferentes (Botafogo)']]
 
 export const FAR = 22
-export const GOAL = 12
+/** places behind a goal: the one in the corner (two short boards) and twelve boards */
+export const GOAL = 13
 /** the two boards in the middle of the far touchline */
 export const CENTRE = [10, 11]
 export const LEN = 5.09
@@ -87,7 +86,8 @@ export interface Pos { x: number; z: number; rot: number }
 export function position(i: number): Pos {
   if (i < FAR) return { x: -53.4 + i * LEN, z: -38, rot: 0 }
   const side = i < FAR + GOAL ? 1 : -1
-  return { x: side * 58, z: -31 + ((i - FAR) % GOAL) * LEN, rot: side * (Math.PI / 2) }
+  const k = (i - FAR) % GOAL
+  return { x: side * 58, z: k ? -31 + (k - 1) * LEN : -35.9, rot: side * (Math.PI / 2) }
 }
 export const ALL = range(0, FAR + GOAL * 2)
 
@@ -258,7 +258,7 @@ export function swapPanels(d: AbDesign, a: number, b: number): void {
 export const slug = (s: string): string => 'kc_' + (s.toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').replace(/^kc_/, '') || 'novo').slice(0, 17)
 
 export function blank(label: string, kind: Kind, model: Model = 'loop', base = ''): AbDesign {
-  return { v: 4, name: slug(label), label, base, kind, model, central: false, mode: 'groups', panels: [], slots: { far: [], right: [], left: [] }, mid: -1, video: null, secs: 5, trans: 'left', separators: false, centre: null, conds: [] }
+  return { v: 4, name: slug(label), label, base, kind, model, central: false, mode: 'groups', panels: [], slots: { far: [], right: [], left: [] }, mid: -1, video: null, secs: 5, trans: 'left', transSecs: 0.5, separators: false, centre: null, conds: [] }
 }
 
 /** designs saved by earlier versions: v3 said which panel each of the 46 boards showed, older ones only had six */
@@ -266,7 +266,7 @@ export function upgrade(o: any): AbDesign {
   // earlier versions kept the duration and the transition on each picture
   const first = o.panels?.[0]?.shots?.[0]
   const timing = { secs: o.secs ?? first?.secs ?? 5, trans: o.trans ?? first?.trans ?? 'left' }
-  if (o.v === 4) return { separators: false, centre: null, ...o, ...timing }
+  if (o.v === 4) return { separators: false, centre: null, transSecs: 0.5, ...o, ...timing }
   const kind: Kind = o.kind ?? (o.video ? 'video' : (o.slides?.length ?? 0) > 1 ? 'anim' : 'static')
   const d = blank(o.label ?? o.name, kind, o.model ?? 'loop', o.v === 3 ? o.base : '')
   Object.assign(d, timing)
@@ -276,7 +276,8 @@ export function upgrade(o: any): AbDesign {
   if (o.v === 3) {
     d.panels = o.panels.map((p: any, i: number): AbPanel => ({ name: p.wide ? 'Central' : `Grupo ${i + 1}`, cat: p.wide ? 'mid' : 'group', shots: p.shots }))
     const at = (k: number): number => o.boards[k]
-    d.slots = { far: range(0, FAR).filter((i) => !(d.central && CENTRE.includes(i))).map(at), right: range(FAR, GOAL).map(at), left: range(FAR + GOAL, GOAL).reverse().map(at) }
+    // v3 had twelve boards behind each goal, no corners
+    d.slots = { far: range(0, FAR).filter((i) => !(d.central && CENTRE.includes(i))).map(at), right: range(FAR, 12).map(at), left: range(FAR + 12, 12).reverse().map(at) }
     d.mid = d.central ? at(CENTRE[0]) : -1
   } else {
     init(d, 'groups', d.central ? FAR - 2 : FAR, GOAL, 6)
@@ -376,59 +377,94 @@ export interface Shown extends Pos {
   fixed?: boolean
   /** shows the central board's own video or picture: `uv` is a piece of that */
   centre?: boolean
+  /** the two short boards of a corner, drawn as one */
+  corner?: boolean
+  /** width in the line previews, in pixels of a 36 px tall strip (the video's own proportion) */
+  line: number
 }
 const sideOf = (i: number): number => (i < FAR ? 0 : i < FAR + GOAL ? 1 : 2)
 /** the boards of a side left to right as seen from the pitch */
 export const reading = (boards: Shown[], side: number): Shown[] => { const list = boards.filter((b) => b.side === side); return side === 2 ? list.reverse() : list }
 
+/** pixels of a line preview per metre of board */
+const PX = 192 / LEN
+/** half of the central board's picture, in the Botafogo video (two panels of the touchline each) */
+const BOTA_HALF = 640
 /** the Botafogo model as measured in its files: metres, and pixels of its 1920×144 video */
-function botafogo(): Shown[] {
+function botafogo(centre: 'off' | 'own' | 'fixed'): Shown[] {
   const out: Shown[] = []
-  const add = (side: number, x0: number, z0: number, x1: number, z1: number, u0: number, u1: number, row: number, fixed?: boolean): void => {
-    out.push({ side, x: (x0 + x1) / 2, z: (z0 + z1) / 2, rot: Math.atan2(z1 - z0, x1 - x0), len: Math.hypot(x1 - x0, z1 - z0), panels: [], uv: [u0 / 1920, row / 144, (u1 - u0) / 1920, (row ? 36 : 72) / 144], fixed })
+  const add = (side: number, x: number, z: number, rot: number, len: number, u: number, w: number, row: number, line: number, extra?: Partial<Shown>): void => {
+    out.push({ side, x, z, rot, len, line, panels: [], uv: [u / 1920, row / 144, w / 1920, (row ? 36 : 72) / 144], ...extra })
   }
-  // far touchline: ten boards, the fixed central one (two halves), ten boards; five pictures in turn
+  // far touchline: ten boards, the central one (two halves), ten boards
   for (const from of [-56.01, 6.79]) {
-    if (from > 0) { add(0, -6.71, -37.9, 0, -37.9, 0, 0, 0, true); add(0, 0, -37.9, 6.79, -37.9, 0, 0, 0, true) }
+    if (from > 0) for (const k of [0, 1]) {
+      const x = -3.4 + k * 6.8
+      if (centre === 'own') add(0, x, -37.9, 0, 6.75, 0, 0, 0, 263, { centre: true, uv: [k / 2, 0, 0.5, 1] })
+      else if (centre === 'off') add(0, x, -37.9, 0, 6.75, k * BOTA_HALF, BOTA_HALF, 0, BOTA_HALF / 2)
+      else add(0, x, -37.9, 0, 6.75, 0, 0, 0, 6.75 * PX, { fixed: true })
+    }
     const w = from < 0 ? 4.93 : 4.922
-    for (let i = 0; i < 10; i++) add(0, from + i * w, -37.9, from + (i + 1) * w, -37.9, (i % 5) * 384, (i % 5) * 384 + 384, 0)
+    for (let i = 0; i < 10; i++) add(0, from + (i + 0.5) * w, -37.9, 0, w, (i % 5) * 384, 384, 0, 192)
   }
-  // behind each goal: the diagonal in the corner, a short board, then twelve
-  const Z = -33.35, B = 5.09
-  const right = [161, 345, 479, 622, 765, 908, 1052, 1194, 1338, 1480, 1624, 1767, 1920]
-  add(1, 56.01, -37.9, 57.58, -35.89, 0, 94, 72)
-  add(1, 57.58, -35.89, 57.58, Z, 94, 161, 72)
-  for (let i = 0; i < 12; i++) add(1, 57.58, Z + i * B, 57.58, Z + (i + 1) * B, right[i], right[i + 1], 72)
-  const left = [1748, 1575, 1431, 1287, 1145, 1001, 859, 715, 572, 430, 286, 153, 0]
-  add(2, -57.58, -35.89, -56.01, -37.9, 1825, 1920, 108)
-  add(2, -57.58, Z, -57.58, -35.89, 1748, 1825, 108)
-  for (let i = 0; i < 12; i++) add(2, -57.58, Z + (i + 1) * B, -57.58, Z + i * B, left[i + 1], left[i], 108)
+  // behind each goal, in one straight line: two short boards of the corner, then twelve
+  const right = [0, 94, 161, 345, 479, 622, 765, 908, 1052, 1194, 1338, 1480, 1624, 1767, 1920]
+  const left = [1920, 1825, 1748, 1575, 1431, 1287, 1145, 1001, 859, 715, 572, 430, 286, 153, 0]
+  for (const side of [1, 2]) {
+    let z = -33.1
+    for (let i = 0; i < 14; i++) {
+      const len = i < 2 ? 2.545 : LEN
+      const [a, b] = side === 1 ? [right[i], right[i + 1]] : [left[i + 1], left[i]]
+      add(side, side === 1 ? 57.58 : -57.58, z + len / 2, (side === 1 ? 1 : -1) * (Math.PI / 2), len, a, b - a, side === 1 ? 72 : 108, b - a)
+      z += len
+    }
+  }
   return out
 }
 
+/** the video or picture of its own the central board shows (null: none) */
+export const centreOf = (d: AbDesign): string | null => (d.kind === 'video' && d.central && (d.model === 'sides' || !d.base) ? d.centre : null)
+
 export function shown(d: AbDesign): Shown[] {
-  const at = (i: number): Pos & { side: number; len: number } => ({ ...position(i), side: sideOf(i), len: LEN })
+  const at = (i: number): Pos & { side: number; len: number; line: number; corner: boolean } =>
+    ({ ...position(i), side: sideOf(i), len: LEN, line: 192, corner: i >= FAR && (i - FAR) % GOAL === 0 })
   if (d.kind !== 'video') {
     const { frame: [W, H], boards } = atlas(d)
     // half a pixel in, so the neighbour never bleeds through
     return ALL.map((i) => { const c = boards[i].cell; return { ...at(i), panels: boards[i].panels, uv: [(c.x + 0.5) / W, (c.y + 0.5) / H, (c.w - 1) / W, (c.h - 1) / H] } })
   }
-  if (d.model === 'sides') return botafogo()
-  const own = !d.base && d.central && !!d.centre
+  const own = !!centreOf(d)
+  if (d.model === 'sides') return botafogo(own ? 'own' : d.central ? 'fixed' : 'off')
   const slot = (n: number): Shown['uv'] => [(n % 4) / 4, Math.floor(n / 4) / 2, 0.25, 0.5]
   return ALL.map((i) => {
-    const goal = (i - FAR) % GOAL, mid = i < FAR && CENTRE.includes(i)
+    const k = (i - FAR) % GOAL, mid = i < FAR && CENTRE.includes(i)
     if (own && mid) return { ...at(i), panels: [], centre: true, uv: [(i - CENTRE[0]) / 2, 0, 0.5, 1] }
+    let n: number
     // a pack pattern with a central board has its own two pictures in the last slots
-    const uv = i < FAR ? (d.base && d.central && mid ? slot(6 + i - CENTRE[0]) : slot((i + 1) % 6)) : slot(i < FAR + GOAL ? goal % 6 : (11 - goal) % 6)
-    return { ...at(i), panels: [], uv }
+    if (i < FAR) n = d.base && d.central && mid ? 6 + i - CENTRE[0] : (i + 1) % 6
+    else if (i < FAR + GOAL) n = k ? (k - 1) % 6 : 5
+    else n = k ? (12 - k) % 6 : 0
+    return { ...at(i), panels: [], uv: slot(n) }
   })
 }
+
+/** where the boards are to be pointed at, for the core; a corner is two boards showing one cell */
+export const targetsOf = (boards: Shown[], uv: (b: Shown) => number[] = (b) => b.uv): { x: number; z: number; uv: number[] }[] =>
+  boards.flatMap((b) => {
+    const at = { x: b.x, z: b.z, uv: uv(b) }
+    if (!b.corner) return [at]
+    const s = Math.sign(b.x)
+    return [{ ...at, x: s * 56.8, z: -36.9 }, { ...at, x: s * 57.58, z: -34.6 }]
+  })
 
 /** the frame of a video adboard with its own central video or picture, stacked under the main one */
 export const CENTRE_FRAME: [number, number] = [1536, 216]
 export const centreTargets = (boards: Shown[]): { x: number; z: number; uv: number[] }[] =>
-  boards.map(({ x, z, uv: [u, v, w, h], centre }) => ({ x, z, uv: centre ? [u / 2, 2 / 3, w / 2, 1 / 3] : [u, (v * 2) / 3, w, (h * 2) / 3] }))
+  targetsOf(boards, ({ uv: [u, v, w, h], centre }) => (centre ? [u / 2, 2 / 3, w / 2, 1 / 3] : [u, (v * 2) / 3, w, (h * 2) / 3]))
+/** Botafogo central board: `frame` of the video and where its two halves sit in it (`own`: a file under the video) */
+export const botaCentre = (own: boolean): { frame: [number, number]; size: [number, number]; uv: number[][] } =>
+  own ? { frame: [1920, 216], size: [1052, 72], uv: [0, 1].map((k) => [(k * 526) / 1920, 2 / 3, 526 / 1920, 1 / 3]) }
+    : { frame: [1920, 144], size: [0, 0], uv: [0, 1].map((k) => [(k * BOTA_HALF) / 1920, 0, BOTA_HALF / 1920, 0.5]) }
 
 // ---------------------------------------------------------------- drawing
 const images = new Map<string, HTMLImageElement>()
@@ -531,13 +567,15 @@ export function shotCanvas(s: AbShot, span: number, w: number, h: number, onload
   return c
 }
 
-export const panelSecs = (d: AbDesign, p: AbPanel): number => p.shots.length * d.secs
+/** a static adboard shows the first picture of each panel; the others wait for the animation */
+export const shotsOf = (d: AbDesign, p: AbPanel): AbShot[] => (d.kind === 'anim' ? p.shots : p.shots.slice(0, 1))
+export const panelSecs = (d: AbDesign, p: AbPanel): number => shotsOf(d, p).length * d.secs
 /** as long as the longest panel; the others start over */
 export const duration = (d: AbDesign): number => Math.max(1, ...d.panels.map((p) => panelSecs(d, p)))
 
 /** every picture of every source of the frame */
 export const sourceShots = (d: AbDesign, a: Atlas, onload?: () => void): HTMLCanvasElement[][] =>
-  a.sources.map((s) => d.panels[s.panel].shots.map((x) => {
+  a.sources.map((s) => shotsOf(d, d.panels[s.panel]).map((x) => {
     const c = shotCanvas(x, s.w / (s.h * (16 / 3)), s.w, s.h, onload)
     // at the ends of the panel, so the lines follow the panels wherever they are
     if (d.separators) { const g = c.getContext('2d')!; g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#000'; g.fillRect(0, 0, 2, s.h); g.fillRect(s.w - 2, 0, 2, s.h) }
@@ -554,13 +592,13 @@ export function renderAtlas(d: AbDesign, a: Atlas, t: number, shots: HTMLCanvasE
     const c = (work[i] ??= document.createElement('canvas'))
     if (c.width !== s.w || c.height !== s.h) { c.width = s.w; c.height = s.h }
     const ctx = c.getContext('2d')!
-    const p = d.panels[s.panel]
-    const now = Math.max(0, t) % panelSecs(d, p), k = Math.min(p.shots.length - 1, Math.floor(now / d.secs)), left = now - k * d.secs
-    if (p.shots.length < 2 || d.trans === 'none' || left >= TRANSITION || t < TRANSITION) { ctx.drawImage(shots[i][k], 0, 0); return }
-    const off = 1 - left / TRANSITION
+    const p = d.panels[s.panel], n = shotsOf(d, p).length, slide = Math.min(d.transSecs, d.secs)
+    const now = Math.max(0, t) % panelSecs(d, p), k = Math.min(n - 1, Math.floor(now / d.secs)), left = now - k * d.secs
+    if (n < 2 || d.trans === 'none' || left >= slide || t < slide) { ctx.drawImage(shots[i][k], 0, 0); return }
+    const off = 1 - left / slide
     // "left" = the new picture moves left, coming in from the right
     const [dx, dy] = d.trans === 'left' ? [off, 0] : d.trans === 'right' ? [-off, 0] : d.trans === 'up' ? [0, off] : [0, -off]
-    ctx.drawImage(shots[i][(k + p.shots.length - 1) % p.shots.length], (dx - Math.sign(dx)) * s.w, (dy - Math.sign(dy)) * s.h)
+    ctx.drawImage(shots[i][(k + n - 1) % n], (dx - Math.sign(dx)) * s.w, (dy - Math.sign(dy)) * s.h)
     ctx.drawImage(shots[i][k], dx * s.w, dy * s.h)
   })
   for (const x of a.copies) out.drawImage(work[x.src], x.sx, 0, x.w, x.h, x.x, x.y, x.w, x.h)
@@ -587,16 +625,15 @@ export function videoTemplate(model: Model): HTMLCanvasElement {
     ctx.fillText(text, x + w / 2, y + h / 2, w - 4)
   }
   if (model === 'loop') {
-    for (let i = 0; i < 8; i++) box((i % 4) * 384, Math.floor(i / 4) * 72, 384, 72, i < 6 ? COLORS[i] : '#333333', i < 6 ? `PAINEL ${i + 1} · 384×72` : 'QUASE NÃO APARECE')
+    for (let i = 0; i < 8; i++) box((i % 4) * 384, Math.floor(i / 4) * 72, 384, 72, i < 6 ? COLORS[i] : '#333333', i < 6 ? `PAINEL ${i + 1} · 384×72` : 'NÃO APARECE')
   } else {
-    for (let i = 0; i < 5; i++) box(i * 384, 0, 384, 72, COLORS[i], `LATERAL ${i + 1} · 384×72`)
-    // every board behind the goals, the two short ones by each corner included
-    const boards = botafogo()
-    for (const side of [1, 2]) reading(boards, side).forEach((b, i) => {
-      const n = side === 1 ? i - 1 : i + 1
-      const name = n >= 1 && n <= 12 ? `${side === 1 ? 'DIREITA' : 'ESQUERDA'} ${n}` : 'CANTO'
-      box(Math.round(b.uv[0] * W), b.uv[1] * H, Math.round(b.uv[2] * W), 36, COLORS[(i + side * 3) % 8], name)
-    })
+    for (let i = 0; i < 6; i++) box(i * 320, 0, 320, 72, COLORS[i], `LATERAL ${i + 1} · 320×72`)
+    // behind the right goal the short panel comes first, behind the left one last
+    for (const [row, start, short] of [[72, 93, 0], [108, 0, 1827]]) {
+      const side = row === 72 ? 'DIREITA' : 'ESQUERDA'
+      for (let i = 0; i < 9; i++) box(start + i * 203, row, 203, 36, COLORS[(i + row / 36) % 8], `${side} ${i + 1}`)
+      box(short, row, 93, 36, '#333333', 'CANTO')
+    }
   }
   return c
 }

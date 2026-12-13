@@ -7,8 +7,6 @@ import { LEN, VIEW, atlas, duration, reading, renderAtlas, shown, sourceShots, t
 
 const S = 10
 const LINES = ['Lateral', 'Baliza direita', 'Baliza esquerda']
-/** pixels of a line per metre of board */
-const PX = 192 / LEN
 const clock = (t: number): string => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}.${Math.floor((t * 10) % 10)}`
 
 export function AbPreviewView({ children, d, sel, tick, redraw, video, centre, strip, pick, swap, place }: {
@@ -78,7 +76,7 @@ export function AbPreviewView({ children, d, sel, tick, redraw, video, centre, s
     lineBoards.forEach((list, k) => {
       const c = lines.current[k]?.getContext('2d')
       let x = 0
-      if (c) for (const b of list) { board(c, b, x, 0, b.len * PX, 36, 1); x += b.len * PX }
+      if (c) for (const b of list) { board(c, b, x, 0, b.line, 36, 1); x += b.line }
     })
   }
   const paintRef = useRef(paint)
@@ -124,8 +122,8 @@ export function AbPreviewView({ children, d, sel, tick, redraw, video, centre, s
   const hitLine = (e: { clientX: number; currentTarget: EventTarget }, side: number): number | null => {
     const r = (e.currentTarget as HTMLCanvasElement).getBoundingClientRect()
     const list = lineBoards[side]
-    let at = ((e.clientX - r.left) / r.width) * list.reduce((a, b) => a + b.len, 0)
-    const hit = list.find((b) => (at -= b.len) <= 0) ?? list[list.length - 1]
+    let at = ((e.clientX - r.left) / r.width) * list.reduce((a, b) => a + b.line, 0)
+    const hit = list.find((b) => (at -= b.line) <= 0) ?? list[list.length - 1]
     return boards.indexOf(hit)
   }
   const handlers = (hit: (e: React.PointerEvent | React.DragEvent) => number | null) => ({
@@ -158,7 +156,7 @@ export function AbPreviewView({ children, d, sel, tick, redraw, video, centre, s
         {LINES.map((label, k) => (
           <div key={label} className="ab-line">
             <span className="muted small">{label}</span>
-            <div className="ab-scroll"><canvas ref={(c) => { lines.current[k] = c }} width={Math.round(lineBoards[k].reduce((a, b) => a + b.len, 0) * PX)} height={36} {...handlers((e) => hitLine(e, k))} /></div>
+            <div className="ab-scroll"><canvas ref={(c) => { lines.current[k] = c }} width={Math.round(lineBoards[k].reduce((a, b) => a + b.line, 0))} height={36} {...handlers((e) => hitLine(e, k))} /></div>
           </div>
         ))}
       </div>

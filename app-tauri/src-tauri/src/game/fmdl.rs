@@ -12,6 +12,9 @@ pub struct MeshData {
     /// where each vertex's UV0 (two half floats) sits in the file, to rewrite it
     #[serde(skip)]
     pub uv_at: Vec<usize>,
+    /// where the mesh's entry of the mesh table is (its material is the u16 four bytes in)
+    #[serde(skip)]
+    pub info_at: usize,
 }
 
 /// f32 to half float (rounded; only finite values in half range are needed here).
@@ -88,7 +91,7 @@ pub fn parse_fmdl(d: &[u8]) -> Result<Vec<MeshData>> {
         let (Some(positions), Some(uvs)) = (pp, uv) else { continue };
         let io = b + ib[2] as usize + ff * 2;
         let indices = (0..fc).map(|i| u16_(io + i * 2)).collect();
-        out.push(MeshData { positions, normals: nn, uvs, indices, uv_at });
+        out.push(MeshData { positions, normals: nn, uvs, indices, uv_at, info_at: m });
     }
     Ok(out)
 }

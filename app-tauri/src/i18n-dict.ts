@@ -2256,4 +2256,6 @@ export const DICT: Record<string, [string, string]> = {
   'Imagem do central': ['Central picture', 'Imagen del central'],
   'Retirar': ['Remove', 'Quitar'],
   'O central deste modelo é uma imagem fixa do pack; a app ainda não a troca.': ['The central board of this model is a fixed picture of the pack; the app does not change it yet.', 'El central de este modelo es una imagen fija del pack; la app todavía no la cambia.'],
+  'Duração da transição (s)': ['Transition time (s)', 'Duración de la transición (s)'],
+  'Sem ficheiro próprio, o central mostra a imagem fixa do pack.': ['Without its own file, the central board shows the pack\'s fixed picture.', 'Sin archivo propio, el central muestra la imagen fija del pack.'],
 }

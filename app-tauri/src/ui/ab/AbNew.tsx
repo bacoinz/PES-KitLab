@@ -20,7 +20,7 @@ export function AbNew({ country, comps, teams, taken, onCreate, onClose }: {
   const [mode, setMode] = useState<Mode>('groups')
   const [groups, setGroups] = useState(6)
   const [far, setFar] = useState(22)
-  const [goal, setGoal] = useState(12)
+  const [goal, setGoal] = useState(13)
 
   const all = who === 'comp' ? comps.map((c) => ({ id: c.id, name: c.name, group: c.group })) : teams.map((t) => ({ id: t.id, name: t.name, group: t.country }))
   const byName = (a: { name: string }, b: { name: string }): number => a.name.localeCompare(b.name, 'pt')
@@ -33,6 +33,7 @@ export function AbNew({ country, comps, teams, taken, onCreate, onClose }: {
     let label = chosen.name
     for (let n = 2; taken.has(slug(label)); n++) label = `${chosen.name.slice(0, 14)} ${n}`
     const d = blank(label, kind, model)
+    if (kind === 'video') d.central = model === 'sides'
     d.conds = [who === 'comp' ? { compeid: chosen.id, hometeamid: -1 } : { compeid: -1, hometeamid: chosen.id }]
     if (kind !== 'video') {
       d.central = central

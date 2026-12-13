@@ -18,8 +18,6 @@ use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
-/// seconds a picture takes to slide in
-const TRANSITION: f64 = 0.5;
 const BILL: &str = "common/bg/model/bg/bill";
 const MODELS: &str = "Asset/model/bg/common/bill";
 const HIT: &str = "common/render/model/bg/hit/bill";
@@ -115,15 +113,16 @@ struct Copy { src: usize, sx: usize, x: usize, y: usize, w: usize, h: usize }
 fn duration(sources: &[Source]) -> f64 { sources.iter().map(|c| c.shots.iter().map(|s| s.secs).sum::<f64>()).fold(1.0, f64::max) }
 
 /// Draws a source at time `t` into `out` (RGB, the source's size).
-fn blit(out: &mut [u8], c: &Source, t: f64) {
+fn blit(out: &mut [u8], c: &Source, t: f64, slide: f64) {
     let total: f64 = c.shots.iter().map(|s| s.secs).sum();
     let mut left = t % total.max(0.1);
     let mut i = 0;
     while i + 1 < c.shots.len() && left >= c.shots[i].secs { left -= c.shots[i].secs; i += 1; }
     let cur = &c.shots[i];
     let prev = &c.shots[(i + c.shots.len() - 1) % c.shots.len()];
-    let moving = c.shots.len() > 1 && cur.trans != "none" && left < TRANSITION && t >= TRANSITION;
-    let p = if moving { left / TRANSITION } else { 1.0 };
+    let slide = slide.min(cur.secs);
+    let moving = c.shots.len() > 1 && cur.trans != "none" && left < slide && t >= slide;
+    let p = if moving { left / slide } else { 1.0 };
     // offset of the new picture; the old one is one cell further along, on the side it leaves by
     let (mut dx, mut dy) = (0i64, 0i64);
     let (w, h) = (c.w as i64, c.h as i64);
@@ -147,8 +146,8 @@ fn blit(out: &mut [u8], c: &Source, t: f64) {
     }
 }
 
-fn compose(frame: &mut [u8], fw: usize, sources: &[Source], copies: &[Copy], work: &mut [Vec<u8>], t: f64) {
-    for (c, out) in sources.iter().zip(work.iter_mut()) { blit(out, c, t); }
+fn compose(frame: &mut [u8], fw: usize, sources: &[Source], copies: &[Copy], work: &mut [Vec<u8>], t: f64, slide: f64) {
+    for (c, out) in sources.iter().zip(work.iter_mut()) { blit(out, c, t, slide); }
     for k in copies {
         let sw = sources[k.src].w;
         for y in 0..k.h {
@@ -184,17 +183,56 @@ fn patch_boards(fpk: &mut [u8], targets: &[Target]) -> Result<usize> {
             }
         }
     }
-    for &(at, uv) in &writes {
-        for (k, c) in uv.iter().enumerate() {
-            fpk.get_mut(at + k * 2..at + k * 2 + 2).ok_or_else(|| anyhow!("modelo inválido"))?.copy_from_slice(&crate::game::fmdl::to_half(*c).to_le_bytes());
-        }
-    }
+    write_uvs(fpk, &writes)?;
     Ok(writes.len() / 4)
 }
 
 fn targets_of(design: &Value) -> Vec<Target> {
     let n = |v: &Value| v.as_f64().unwrap_or(0.0) as f32;
     design["targets"].as_array().into_iter().flatten().map(|t| Target { x: n(&t["x"]), z: n(&t["z"]), uv: [n(&t["uv"][0]), n(&t["uv"][1]), n(&t["uv"][2]), n(&t["uv"][3])] }).collect()
+}
+
+/// The Botafogo model: the central board (first mesh of the far side, its own picture) takes the material of the
+/// video and is pointed at `centre` (one rectangle per half); the boards already on the video keep their place in
+/// a frame `scale` times as tall as it was.
+fn patch_centre(fpk: &mut [u8], centre: [[f32; 4]; 2], scale: f32) -> Result<()> {
+    let mut uvs: Vec<(usize, [f32; 2])> = vec![];
+    let mut material = None;
+    for (name, data) in fpk_entries(fpk) {
+        let start = data.as_ptr() as usize - fpk.as_ptr() as usize;
+        let video = match name.as_str() { "myclub_bill_back.fmdl" => 1, "myclub_bill_left.fmdl" | "myclub_bill_right.fmdl" => 0, _ => continue };
+        let meshes = crate::game::fmdl::parse_fmdl(data)?;
+        let m = meshes.get(video).ok_or_else(|| anyhow!("modelo inválido"))?;
+        for n in 0..m.uv_at.len() { uvs.push((start + m.uv_at[n], [m.uvs[n * 2], m.uvs[n * 2 + 1] * scale])); }
+        if video == 0 { continue; }
+        let c = &meshes[0];
+        if c.uv_at.len() != 8 { bail!("o modelo não tem um painel central reconhecido"); }
+        let at = |m: &crate::game::fmdl::MeshData| start + m.info_at + 4;
+        material = Some((at(c), [fpk[at(m)], fpk[at(m) + 1]]));
+        for q in 0..2 {
+            let v = q * 4..q * 4 + 4;
+            let mid = v.clone().map(|n| c.uvs[n * 2]).sum::<f32>() / 4.0;
+            let half = (mid * 2.0).floor().clamp(0.0, 1.0);
+            let x = v.clone().map(|n| c.positions[n * 3]).sum::<f32>() / 4.0;
+            let [u, t, w, h] = centre[usize::from(x > 0.0)];
+            for n in v {
+                let ru = ((c.uvs[n * 2] - half / 2.0) * 2.0).clamp(0.0, 1.0);
+                uvs.push((start + c.uv_at[n], [u + ru * w, t + c.uvs[n * 2 + 1].clamp(0.0, 1.0) * h]));
+            }
+        }
+    }
+    let (to, from) = material.ok_or_else(|| anyhow!("o modelo não tem um painel central reconhecido"))?;
+    fpk[to..to + 2].copy_from_slice(&from);
+    write_uvs(fpk, &uvs)
+}
+
+fn write_uvs(fpk: &mut [u8], writes: &[(usize, [f32; 2])]) -> Result<()> {
+    for &(at, uv) in writes {
+        for (k, c) in uv.iter().enumerate() {
+            fpk.get_mut(at + k * 2..at + k * 2 + 2).ok_or_else(|| anyhow!("modelo inválido"))?.copy_from_slice(&crate::game::fmdl::to_half(*c).to_le_bytes());
+        }
+    }
+    Ok(())
 }
 
 fn frame_plan(design: &Value, pngs: &[Vec<u8>], fw: usize, fh: usize) -> Result<(Vec<Source>, Vec<Copy>)> {
@@ -223,7 +261,7 @@ fn frame_plan(design: &Value, pngs: &[Vec<u8>], fw: usize, fh: usize) -> Result<
 }
 
 /// Feeds the composed frames to ffmpeg as raw video.
-fn encode_panels(exe: &str, sources: &[Source], copies: &[Copy], w: usize, h: usize, out: &Path) -> Result<()> {
+fn encode_panels(exe: &str, sources: &[Source], copies: &[Copy], w: usize, h: usize, slide: f64, out: &Path) -> Result<()> {
     let mut child = command(exe)
         .args(["-hide_banner", "-loglevel", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", &format!("{w}x{h}"), "-r", "30", "-i", "-"])
         .args(ENCODE).arg(out)
@@ -234,7 +272,7 @@ fn encode_panels(exe: &str, sources: &[Source], copies: &[Copy], w: usize, h: us
     let mut work: Vec<Vec<u8>> = sources.iter().map(|s| vec![0u8; s.w * s.h * 3]).collect();
     for f in 0..(duration(sources) * 30.0).round() as usize {
         frame.fill(0);
-        compose(&mut frame, w, sources, copies, &mut work, f as f64 / 30.0);
+        compose(&mut frame, w, sources, copies, &mut work, f as f64 / 30.0, slide);
         fed = pipe.write_all(&frame);
         if fed.is_err() { break; }
     }
@@ -438,32 +476,48 @@ impl Store {
             if patch_boards(&mut b, &targets_of(design))? == 0 { bail!("o modelo {source} não tem placards reconhecidos"); }
             fpk = Some(b);
             let (sources, copies) = frame_plan(design, pngs, w, h)?;
-            encode_panels(&exe, &sources, &copies, w, h, &m1v)?;
+            encode_panels(&exe, &sources, &copies, w, h, design["transSecs"].as_f64().unwrap_or(0.5).clamp(0.05, 10.0), &m1v)?;
             (w as u32, h as u32)
-        } else if let Some(video) = video {
+        } else {
+            // the video as it is, converted from the user's file, or with the central board's file under it
+            let centre = design["centre"].as_str().filter(|c| !c.is_empty());
+            let centre_uv = design["centreUv"].is_array();
+            let (tw, th, _) = usm::info(&template)?;
             let side = |i: usize| design["frame"][i].as_u64().filter(|n| (16..=4096).contains(n) && n % 2 == 0).map(|n| n as u32).ok_or_else(|| anyhow!("tamanho de vídeo inválido"));
-            let (w, h) = (side(0)?, side(1)?);
-            let mut args: Vec<String> = vec!["-i".into(), video.to_string()];
-            if let Some(c) = design["centre"].as_str().filter(|c| !c.is_empty()) {
-                // the central board's own video or picture goes under the main video, and its boards are pointed at it
-                let main = design["mainHeight"].as_u64().filter(|n| (16..h as u64).contains(n) && n % 2 == 0).ok_or_else(|| anyhow!("tamanho de vídeo inválido"))? as u32;
+            let (w, h) = if video.is_some() || centre.is_some() { (side(0)?, side(1)?) } else { (tw, th) };
+            let main = if centre.is_some() { design["mainHeight"].as_u64().filter(|n| (16..h as u64).contains(n) && n % 2 == 0).ok_or_else(|| anyhow!("tamanho de vídeo inválido"))? as u32 } else { h };
+            let own = tmp.join("in.m1v");
+            if video.is_none() { fs::write(&own, usm::demux(&template))?; }
+            let input = video.map(str::to_string).unwrap_or_else(|| s(&own));
+            if let Some(c) = centre {
+                // under the main video: the Botafogo file says its size, the others are half the width
+                let size = |i: usize, or: u32| design["centreSize"][i].as_u64().filter(|n| (16..=4096).contains(n)).map(|n| n as u32).unwrap_or(or);
                 let still = ["png", "jpg", "jpeg", "webp", "bmp"].iter().any(|x| c.to_ascii_lowercase().ends_with(&format!(".{x}")));
+                let mut args: Vec<String> = vec!["-i".into(), input];
                 args.extend(if still { ["-loop", "1"] } else { ["-stream_loop", "-1"] }.map(String::from));
                 args.extend(["-i".into(), c.to_string(), "-filter_complex".into(),
-                    format!("[0:v]scale={w}:{main},pad={w}:{h}[a];[1:v]scale={}:{}[b];[a][b]overlay=0:{main}:shortest=1,setsar=1", w / 2, h - main)]);
-                let mut b = self.ab_read(&fpk_at, None).ok_or_else(|| anyhow!("falta o pack de adboards com o modelo {source}"))?;
-                if patch_boards(&mut b, &targets_of(design))? == 0 { bail!("o modelo {source} não tem placards reconhecidos"); }
-                fpk = Some(b);
+                    format!("[0:v]scale={w}:{main},pad={w}:{h}[a];[1:v]scale={}:{}[b];[a][b]overlay=0:{main}:shortest=1,setsar=1", size(0, w / 2), size(1, h - main))]);
+                args.extend(ENCODE.iter().map(|a| a.to_string()));
+                args.push(s(&m1v));
+                run(&exe, &args)?;
+            } else if video.is_some() {
+                let mut args: Vec<String> = vec!["-i".into(), input, "-vf".into(), format!("scale={w}:{h},setsar=1")];
+                args.extend(ENCODE.iter().map(|a| a.to_string()));
+                args.push(s(&m1v));
+                run(&exe, &args)?;
             } else {
-                args.extend(["-vf".into(), format!("scale={w}:{h},setsar=1")]);
+                fs::rename(&own, &m1v)?;
             }
-            args.extend(ENCODE.iter().map(|a| a.to_string()));
-            args.push(s(&m1v));
-            run(&exe, &args)?;
-            (w, h)
-        } else {
-            let (w, h, _) = usm::info(&template)?;
-            fs::write(&m1v, usm::demux(&template))?;
+            if centre_uv || centre.is_some() {
+                let mut b = self.ab_read(&fpk_at, None).ok_or_else(|| anyhow!("falta o pack de adboards com o modelo {source}"))?;
+                if centre_uv {
+                    let uv = |k: usize| std::array::from_fn(|i| design["centreUv"][k][i].as_f64().unwrap_or(0.0) as f32);
+                    patch_centre(&mut b, [uv(0), uv(1)], main as f32 / h as f32)?;
+                } else if patch_boards(&mut b, &targets_of(design))? == 0 {
+                    bail!("o modelo {source} não tem placards reconhecidos");
+                }
+                fpk = Some(b);
+            }
             (w, h)
         };
         let movie = usm::mux(&template, &fs::read(&m1v)?, w, h)?;
@@ -472,7 +526,7 @@ impl Store {
         self.ab_write_pattern(&name, &source, &movie, fpk)?;
         fs::write(self.ab_dir().join(format!("{name}.json")), serde_json::to_vec(&{
             let mut d = design.clone();
-            if let Some(o) = d.as_object_mut() { for k in ["sources", "copies", "targets", "source", "frame", "mainHeight"] { o.remove(k); } }
+            if let Some(o) = d.as_object_mut() { for k in ["sources", "copies", "targets", "source", "frame", "mainHeight", "centreSize", "centreUv"] { o.remove(k); } }
             d
         })?)?;
         self.ab_write_config()?;
@@ -562,10 +616,23 @@ mod tests {
         let mut work = vec![vec![0u8; 12]];
         // the right half of the panel goes first in the frame
         let copies = [Copy { src: 0, sx: 2, x: 0, y: 0, w: 2, h: 1 }, Copy { src: 0, sx: 0, x: 2, y: 0, w: 2, h: 1 }];
-        let mut at = |t: f64| { let mut f = vec![0; 12]; compose(&mut f, 4, &c, &copies, &mut work, t); [f[0], f[3], f[6], f[9]] };
+        let mut at = |t: f64| { let mut f = vec![0; 12]; compose(&mut f, 4, &c, &copies, &mut work, t, 0.5); [f[0], f[3], f[6], f[9]] };
         assert_eq!(at(0.0), [1, 1, 1, 1]);
         assert_eq!(at(1.25), [2, 2, 1, 1]);
         assert_eq!(at(2.25), [1, 1, 2, 2]);
+    }
+
+    /// against the pack's real model (skipped without the game)
+    #[test]
+    fn botafogo_central_board_joins_the_video() {
+        let path = r"D:\Games\SP Football Life 2027\SiderAddons\livecpk\Adboard_FL26\Asset\model\bg\common\bill\bra_botafogo\#Win\bra_botafogo.fpk";
+        let Ok(mut b) = fs::read(path) else { return };
+        patch_centre(&mut b, [[0.0, 0.5, 0.25, 0.25], [0.25, 0.5, 0.25, 0.25]], 1.0).unwrap();
+        let (_, data) = fpk_entries(&b).into_iter().find(|(n, _)| n == "myclub_bill_back.fmdl").unwrap();
+        let m = crate::game::fmdl::parse_fmdl(data).unwrap();
+        assert_eq!(data[m[0].info_at + 4..m[0].info_at + 6], data[m[1].info_at + 4..m[1].info_at + 6]);
+        let u = |i: usize| m[0].uvs.chunks(2).map(|c| c[i]).fold((9.0f32, -9.0f32), |a, v| (a.0.min(v), a.1.max(v)));
+        assert_eq!((u(0), u(1)), ((0.0, 0.5), (0.5, 0.75)));
     }
 
     #[test]
