@@ -153,9 +153,9 @@ export function buildKitlabFrom(src: KitlabSource, keys: string[], version: stri
 export const buildKitlab = (project: TeamProject, slots: string[], version: string): BuiltKitlab => buildKitlabFrom(teamSource(project), slots, version)
 
 /** Writes the items as one `.kitlab` (save dialog). */
-export async function exportKitlab(src: KitlabSource, keys: string[], version: string, template = false): Promise<ExportOutcome> {
+export async function exportKitlab(src: KitlabSource, keys: string[], version: string, template = false, previews: { id: string; dataUrl: string }[] = []): Promise<ExportOutcome> {
   const b = buildKitlabFrom(src, keys, version, template)
-  return { path: await window.kc.exportKitlab(b.fileName, b.manifest, b.assets), assets: b.assets.length }
+  return { path: await window.kc.exportKitlab(b.fileName, b.manifest, b.assets, previews), assets: b.assets.length }
 }
 
 const SHARE_WARN = 'O ficheiro .kitlab leva o emblema, a marca e todas as imagens dos kits. Logótipos e marcas oficiais podem ter direitos de autor: partilha-o só se tiveres esse direito. Exportar?'

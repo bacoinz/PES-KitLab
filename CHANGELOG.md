@@ -2,6 +2,10 @@
 
 All notable changes to PES KitLab. Newest first. Format based on [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.6.156] - 2026-12-13
+### Added
+- **Export .kitlab**: new **Save 3D previews as PNG** option. For each kit it saves 3 PNGs (shirt front `1_1`, shirt back `1_2`, whole kit `1_3`; kit 2 is `2_1`…; goalkeepers `g1_1`…) into a `<file> previews` folder next to the .kitlab. Kit versions are left out.
+
 ## [0.6.155] - 2026-12-13
 ### Added
 - **PNG textures in Templates**: **Edit** opens a texture in the editor to add layers on top; **Save** keeps the layered version on the same card (the .png file is not changed). The ⋯ menu can now **Rename…**, **Export .png** and **Delete…**.

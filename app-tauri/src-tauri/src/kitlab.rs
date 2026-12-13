@@ -45,6 +45,20 @@ fn mime_of_format(f: image::ImageFormat) -> Option<&'static str> {
 fn safe_stem(id: &str) -> bool { !id.is_empty() && id.len() <= 64 && id.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'_' || c == b'-') }
 
 /// The ZIP for `manifest` (JSON text with `format: "kitlab"`) and its images (`data:` URLs, one per asset id).
+/// The 3D previews go next to the file, in their own folder (`<file> previews`): their names (1_1.png …) repeat between teams.
+pub fn write_previews(file: &std::path::Path, previews: &[AssetIn]) -> Result<(), String> {
+    if previews.is_empty() { return Ok(()); }
+    let stem = file.file_stem().ok_or("Nome de ficheiro inválido")?.to_string_lossy();
+    let dir = file.with_file_name(format!("{stem} previews"));
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    for p in previews {
+        let data = p.data_url.strip_prefix("data:image/png;base64,").and_then(b64_decode).filter(|_| safe_stem(&p.id));
+        let data = data.ok_or_else(|| format!("Pré-visualização inválida: {}", p.id))?;
+        std::fs::write(dir.join(format!("{}.png", p.id)), data).map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
 pub fn build(manifest: &str, assets: &[AssetIn]) -> Result<Vec<u8>, String> {
     let m: Value = serde_json::from_str(manifest).map_err(|e| format!("kit.json inválido: {e}"))?;
     if m["format"] != "kitlab" { return Err("Manifesto sem format \"kitlab\"".into()); }

@@ -381,8 +381,10 @@ export interface ViewerProps {
   sockKnit?: boolean // stretchy knit relief on the socks (3D only)
   /** the kit texture lives in this view's own WebGL context (compositor renderToShared): `version` bumps when it changed */
   sharedTexture?: () => WebGLTexture | null
-  /** receives a function that returns the current 3D view as a PNG */
-  snapshot?: (take: () => Promise<Blob | null>) => void
+  /** receives a function that returns the 3D view as a PNG: the current one, or a camera preset */
+  snapshot?: (take: (view?: CamView) => Promise<Blob | null>) => void
+  /** the models are in the scene */
+  onBuilt?: () => void
 }
 
 /** Saved light (0…100). The old key 'kc.light' used a scale whose 0…100 is now −50…75: converted once. */
@@ -395,7 +397,7 @@ export function readLight(): number {
   } catch { return 72 }
 }
 
-export function KitViewer({ texture, version = 0, collar, longSleeves, shortsModel = 1, camera, armband = false, tucked = false, tight = true, kappa = false, height = '100%', shine = 0, shineMap = null, relief = null, autoRotate = false, link, snapshot, light = 72, lightPreset = 'hdri', env = 'room', background = null, hideShorts = false, hideSocks = false, sockKnit = true, sharedTexture, sockScale = 100, sockStrength = 100, sockMix = 50, sockCover = null }: ViewerProps): JSX.Element {
+export function KitViewer({ texture, version = 0, collar, longSleeves, shortsModel = 1, camera, armband = false, tucked = false, tight = true, kappa = false, height = '100%', shine = 0, shineMap = null, relief = null, autoRotate = false, link, snapshot, light = 72, lightPreset = 'hdri', env = 'room', background = null, hideShorts = false, hideSocks = false, sockKnit = true, sharedTexture, sockScale = 100, sockStrength = 100, sockMix = 50, sockCover = null, onBuilt }: ViewerProps): JSX.Element {
   const host = useRef<HTMLDivElement>(null)
   const sockKnitRef = useRef(sockKnit)
   const linkRef = useRef(link)
@@ -528,6 +530,7 @@ export function KitViewer({ texture, version = 0, collar, longSleeves, shortsMod
       ro.disconnect()
       if (sharedRef.current) attachSharedContext(null)
       renderer.dispose()
+      if (!sharedRef.current) renderer.forceContextLoss() // browsers keep only a few live contexts
       el.removeChild(renderer.domElement)
       st.current = null
     }
@@ -701,6 +704,7 @@ export function KitViewer({ texture, version = 0, collar, longSleeves, shortsMod
             s.group.add(new THREE.Mesh(inside, s.front))
           }
           setNoModels(false)
+          onBuilt?.()
           return
         }
       }
@@ -719,6 +723,7 @@ export function KitViewer({ texture, version = 0, collar, longSleeves, shortsMod
       else for (const side of [0, 1] as const) s.group.add(new THREE.Mesh(sockGeometry(side), s.sock))
       if (armband) s.group.add(armbandMesh(s.mat))
       setNoModels(count === 0)
+      onBuilt?.()
     })()
     return () => { alive = false }
   }, [collar, longSleeves, shortsModel, armband, tucked, tight, kappa, hideShorts, hideSocks])
@@ -838,9 +843,19 @@ export function KitViewer({ texture, version = 0, collar, longSleeves, shortsMod
 
   // PNG of the current view (transparent background)
   useEffect(() => {
-    snapshot?.(() => new Promise((res) => {
+    snapshot?.(async (view) => {
       const s = st.current
-      if (!s) return res(null)
+      if (!s) return null
+      if (view) {
+        const [p, t] = CAMS[view]
+        const pull = Math.max(1, 1.1 / Math.max(0.2, s.cam.aspect))
+        s.fly = null
+        s.ctl.target.set(...t)
+        s.cam.position.set(...p).sub(s.ctl.target).multiplyScalar(pull).add(s.ctl.target)
+        // two frames: the render loop moves the lights with the camera
+        await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
+      }
+      return new Promise<Blob | null>((res) => {
       s.renderer.render(s.scene, s.cam)
       // crop to what the kit actually covers (alpha bounding box), not the whole viewer
       const src = s.renderer.domElement
@@ -855,7 +870,8 @@ export function KitViewer({ texture, version = 0, collar, longSleeves, shortsMod
       const out = document.createElement('canvas'); out.width = x1 - x0 + 1; out.height = y1 - y0 + 1
       out.getContext('2d')!.drawImage(tmp, x0, y0, out.width, out.height, 0, 0, out.width, out.height)
       out.toBlob((b) => res(b), 'image/png')
-    }))
+      })
+    })
   }, [snapshot])
 
   // camera presets

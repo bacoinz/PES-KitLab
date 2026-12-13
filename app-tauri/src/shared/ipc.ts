@@ -179,7 +179,7 @@ export interface KcApi {
   /** named shirt templates (KitCreatorData/templates): JSON of { id, name, date, kit, assets } */
   saveUserTemplate(id: string, json: string): Promise<void>
   /** .kitlab: writes the file (save dialog; null = cancelled) / reads and checks one */
-  exportKitlab(name: string, manifest: string, assets: { id: string; dataUrl: string }[]): Promise<string | null>
+  exportKitlab(name: string, manifest: string, assets: { id: string; dataUrl: string }[], previews: { id: string; dataUrl: string }[]): Promise<string | null>
   /** texture analyser: splits a kit texture (PNG data URL) into colour masks and details (see analyze.ts) */
   /** texture analyser, phase B: a flat-colour mask (PNG data URL) as closed Bézier paths in texture px */
   vectorizeMask(dataUrl: string, opts: { tolerance?: number; minArea?: number; corner?: number }): Promise<unknown>

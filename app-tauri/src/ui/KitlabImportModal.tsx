@@ -3,12 +3,13 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { TeamInfo } from '@shared/types'
 import { useApp } from '../state'
-import { ALL_SLOTS, SLOT_LABEL } from '../model/design'
+import { ALL_SLOTS, SLOT_LABEL, type KitDesign } from '../model/design'
 import { exportKitlab, importKitlabTemplates, importKitlabVersion, kitlabShareOk, slotFamily, useKitlabUi, type KitlabPick, type KitlabSource, type ParsedKitlab } from '../kitlab'
 import { composeKit } from '../compositor/compose'
 import { GkBadge } from './GkBadge'
 import { canvasToDataUrl } from '../compositor/images'
 import { kitPreview3d, draftThumb3d } from '../previews'
+import { KitPreviewShots, previewName, type Shot } from './KitPreviewShots'
 import { libraryBrands } from '../model/brands'
 import { Snapshots } from './Snapshots'
 
@@ -181,6 +182,12 @@ function KitlabExportModal({ source, initial, onClose }: { source: KitlabSource;
   const [thumbs, setThumbs] = useState<Record<string, string>>({})
   const [busy, setBusy] = useState(false)
   const [template, setTemplate] = useState(false)
+  const [previews, setPreviews] = useState(false)
+  const [shooting, setShooting] = useState<{ kits: KitDesign[]; done: (shots: Shot[], error?: unknown) => void } | null>(null)
+  const shoot = (kits: KitDesign[]): Promise<Shot[]> => new Promise((res, rej) => {
+    if (!kits.length) return res([])
+    setShooting({ kits, done: (shots, error) => { setShooting(null); if (error) rej(error); else res(shots) } })
+  })
   useEffect(() => {
     let live = true
     void (async () => {
@@ -202,7 +209,9 @@ function KitlabExportModal({ source, initial, onClose }: { source: KitlabSource;
     if (!(await kitlabShareOk())) return
     setBusy(true)
     try {
-      const r = await exportKitlab(source, all.filter((k) => sel.has(k)), await window.kc.getVersion(), template)
+      const keys = all.filter((k) => sel.has(k))
+      const shots = previews && source.kind === 'team' ? await shoot(source.items.filter((it) => sel.has(it.key) && previewName(it.kit.slot)).map((it) => it.kit)) : []
+      const r = await exportKitlab(source, keys, await window.kc.getVersion(), template, shots)
       if (r.path) { notify('ok', `${sel.size} kit(s) exportado(s): ${r.path}`); onClose() }
     } catch (e) { notify('err', String((e as Error).message ?? e)) } finally { setBusy(false) }
   }
@@ -223,6 +232,12 @@ function KitlabExportModal({ source, initial, onClose }: { source: KitlabSource;
           <label className="check" title="Leva só o desenho, a marca (peito, mangas, calções e meias) e os números / nome (incluindo o ficheiro .ftex): sem emblema, patrocinadores nem outros símbolos">
             <input type="checkbox" checked={template} onChange={(e) => setTemplate(e.target.checked)} /> Exportar como template (sem emblema nem patrocinadores)
           </label>
+          {source.kind === 'team' && (
+            <label className="check" title="Grava ao lado do .kitlab, numa pasta própria, 3 PNG por equipamento: camisola de frente (1_1), de trás (1_2) e equipamento completo (1_3). As versões ficam de fora">
+              <input type="checkbox" checked={previews} onChange={(e) => setPreviews(e.target.checked)} /> Guardar previews 3D em PNG
+            </label>
+          )}
+          {shooting && <KitPreviewShots kits={shooting.kits} assets={source.assets} done={shooting.done} />}
           <div className="set-row">
             <button className="btn small" onClick={() => setSel(new Set(all))}>Todos</button>
             <button className="btn small" onClick={() => setSel(new Set())}>Nenhum</button>
