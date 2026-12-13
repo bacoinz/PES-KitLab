@@ -249,6 +249,7 @@ async fn export_kitlab(app: AppHandle, name: String, manifest: String, assets: V
         let zip = kitlab::build(&manifest, &assets)?;
         let Some(mut p) = (match std::env::var_os("KC_SAVE_DIR") { Some(d) => Some(PathBuf::from(d).join(&name)), None => app.dialog().file().set_file_name(&name).add_filter("PES KitLab", &["kitlab"]).blocking_save_file().and_then(|p| p.into_path().ok()) }) else { return Ok(None) };
         if p.extension().is_none() { p.set_extension("kitlab"); }
+        if !previews.is_empty() { p = kitlab::in_team_folder(&p, &manifest)?; }
         fs::write(&p, zip).map_err(e2s)?;
         kitlab::write_previews(&p, &previews)?;
         Ok(Some(p.to_string_lossy().into_owned()))

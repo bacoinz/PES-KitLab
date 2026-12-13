@@ -233,11 +233,11 @@ function KitlabExportModal({ source, initial, onClose }: { source: KitlabSource;
             <input type="checkbox" checked={template} onChange={(e) => setTemplate(e.target.checked)} /> Exportar como template (sem emblema nem patrocinadores)
           </label>
           {source.kind === 'team' && (
-            <label className="check" title="Grava ao lado do .kitlab, numa pasta própria, 3 PNG por equipamento: camisola de frente (1_1), de trás (1_2) e equipamento completo (1_3). As versões ficam de fora">
+            <label className="check" title="Cria uma pasta com o nome da equipa com o .kitlab e 3 PNG por equipamento: camisola de frente (1_1), de trás (1_2) e equipamento completo (1_3), com nome, número e emblema da competição. As versões ficam de fora">
               <input type="checkbox" checked={previews} onChange={(e) => setPreviews(e.target.checked)} /> Guardar previews 3D em PNG
             </label>
           )}
-          {shooting && <KitPreviewShots kits={shooting.kits} assets={source.assets} done={shooting.done} />}
+          {shooting && <KitPreviewShots kits={shooting.kits} assets={source.assets} teamId={source.teamId ?? -1} done={shooting.done} />}
           <div className="set-row">
             <button className="btn small" onClick={() => setSel(new Set(all))}>Todos</button>
             <button className="btn small" onClick={() => setSel(new Set())}>Nenhum</button>

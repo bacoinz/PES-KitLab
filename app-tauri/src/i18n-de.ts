@@ -2097,7 +2097,7 @@ export const DE: Record<string, string> = {
   ".kitlab: usar o emblema do ficheiro": ".kitlab: Wappen aus der Datei verwenden",
   ".kitlab: importar os patrocinadores": ".kitlab: Sponsoren importieren",
   "Guardar previews 3D em PNG": "3D-Vorschauen als PNG speichern",
-  "Grava ao lado do .kitlab, numa pasta própria, 3 PNG por equipamento: camisola de frente (1_1), de trás (1_2) e equipamento completo (1_3). As versões ficam de fora": "Speichert neben der .kitlab-Datei in einem eigenen Ordner 3 PNGs pro Trikotsatz: Trikot von vorne (1_1), von hinten (1_2) und das komplette Set (1_3). Versionen werden ausgelassen",
+  "Cria uma pasta com o nome da equipa com o .kitlab e 3 PNG por equipamento: camisola de frente (1_1), de trás (1_2) e equipamento completo (1_3), com nome, número e emblema da competição. As versões ficam de fora": "Erstellt einen Ordner mit dem Teamnamen mit der .kitlab-Datei und 3 PNGs pro Trikotsatz: Trikot von vorne (1_1), von hinten (1_2) und das komplette Set (1_3), mit Name, Nummer und Wettbewerbs-Badge. Versionen werden ausgelassen",
   "Não foi possível desenhar a pré-visualização 3D.": "Die 3D-Vorschau konnte nicht gezeichnet werden.",
   "Exportar como template (sem emblema nem patrocinadores)": "Als Vorlage exportieren (ohne Wappen und Sponsoren)",
   "Leva só o desenho, a marca (peito, mangas, calções e meias) e os números / nome (incluindo o ficheiro .ftex): sem emblema, patrocinadores nem outros símbolos": "Nimmt nur das Design, die Marke (Brust, Ärmel, Hose und Stutzen) und die Nummern / den Namen (inklusive der .ftex-Datei): ohne Wappen, Sponsoren oder andere Abzeichen",

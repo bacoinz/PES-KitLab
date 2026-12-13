@@ -50,6 +50,8 @@ export interface KitlabSource {
   kind: 'team' | 'templates'
   name: string
   team: string
+  /** kits of a team: whose numbers, name and competition badge the previews take */
+  teamId?: number
   items: { key: string; label: string; kit: KitDesign; brand?: string }[]
   assets: Record<string, Asset>
   /** the team's crest / brand, given to kits made from a game texture */
@@ -58,7 +60,7 @@ export interface KitlabSource {
 }
 
 export const teamSource = (project: TeamProject): KitlabSource => ({
-  kind: 'team', name: project.teamName, team: project.teamName, assets: project.assets,
+  kind: 'team', name: project.teamName, team: project.teamName, teamId: project.teamId, assets: project.assets,
   items: project.kits.map((k) => ({ key: k.slot, label: SLOT_LABEL[k.slot] ?? k.slot, kit: k })),
   crestId: project.crestAssetId, brandId: project.kits.map(brandIdOf).find((id) => id && project.assets[id])
 })

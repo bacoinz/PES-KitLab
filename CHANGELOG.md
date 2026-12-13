@@ -2,6 +2,10 @@
 
 All notable changes to PES KitLab. Newest first. Format based on [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.6.157] - 2026-12-13
+### Changed
+- **Save 3D previews as PNG**: the previews now show the name, number (the editor's sample ones) and the competition badge. The .kitlab and the PNGs are saved together in a folder named after the team, created where you choose to save.
+
 ## [0.6.156] - 2026-12-13
 ### Added
 - **Export .kitlab**: new **Save 3D previews as PNG** option. For each kit it saves 3 PNGs (shirt front `1_1`, shirt back `1_2`, whole kit `1_3`; kit 2 is `2_1`…; goalkeepers `g1_1`…) into a `<file> previews` folder next to the .kitlab. Kit versions are left out.
