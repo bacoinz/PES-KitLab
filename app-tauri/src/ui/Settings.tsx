@@ -75,6 +75,18 @@ export function Settings(): JSX.Element {
 
       </section>
 
+      {import.meta.env.VITE_NO_SB !== '1' && (
+        <section className="set-card">
+          <h3>Adboards</h3>
+          <div className="set-sub">ffmpeg.exe</div>
+          <div className="set-row"><code className="grow" data-notr>{settings?.ffmpeg || 'ffmpeg (PATH)'}</code>
+            <button className="btn small" onClick={async () => { const [f] = await window.kc.pickFiles([{ name: 'ffmpeg', extensions: ['exe'] }]); if (f) await save({ ffmpeg: f }) }}>Alterar…</button>
+            {settings?.ffmpeg && <button className="btn small ghost" onClick={() => void save({ ffmpeg: '' })}>Limpar</button>}
+          </div>
+          <div className="muted small">Os adboards do jogo são vídeos: a app usa o ffmpeg para os ler e criar.</div>
+        </section>
+      )}
+
       <section className="set-card">
         <h3>Exportação</h3>
         <div className="set-sub">Pasta de exportação dos kits</div>

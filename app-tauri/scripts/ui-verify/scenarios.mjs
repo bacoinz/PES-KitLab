@@ -934,6 +934,38 @@ return 'referee groups order: '+heads.join(' ; ')+' | Portugal: '+names.join(' >
     { quit: true }
   ],
   // the texture analyser: a PNG file (KC_PICK_FILE), then a kit read from the game; analyse, merge rows, switch a row off, undo, apply to the kit
+  // Adboard tab (beta build): tree + thumbnails, edits ger_bayern, saves it to the game (guarded), reads the video back, deletes it.
+  // Needs an ffmpeg: KC_FFMPEG or the one on the PATH.
+  adboard: ({ out }) => [
+    step(`${OPEN}
+await window.kc.saveSettings({ffmpeg: ${JSON.stringify(process.env.KC_FFMPEG ?? '')}}); window.__kc.getState().setView('ab')
+await until(()=>document.querySelectorAll('.sb-card').length>0,60000); await W(6000); return 'groups '+document.querySelectorAll('.leagues .league').length+' cards '+document.querySelectorAll('.sb-card').length+' thumbs '+document.querySelectorAll('.ab-thumb img').length`, 500),
+    { shot: `${out}/shots/ab-browser.png` },
+    step(`const q=document.querySelector('.comp-search'); const set=(el,v)=>{Object.getOwnPropertyDescriptor(el.constructor.prototype,'value').set.call(el,v); el.dispatchEvent(new Event('input',{bubbles:true}))}
+set(q,'ger_bayern'); await W(1000); document.querySelector('.sb-card .btn').click(); await until(()=>document.querySelectorAll('.ab-panel').length===6,60000); await W(2500)
+return 'panels '+document.querySelectorAll('.ab-panel').length+' rows '+document.querySelectorAll('.lrow-wrap').length`, 500),
+    { shot: `${out}/shots/ab-editor.png` },
+    step(`const btn=(t)=>Array.from(document.querySelectorAll('button')).find(x=>x.textContent.trim()===t)
+const px=(i)=>H(document.querySelectorAll('.ab-panel canvas')[i].toDataURL())
+const a=px(0), b=px(1); const rows=document.querySelectorAll('.layers-panel .lrows > .lrow-wrap')
+const dt=new DataTransfer(); rows[0].dispatchEvent(new DragEvent('dragstart',{bubbles:true,dataTransfer:dt})); rows[1].dispatchEvent(new DragEvent('drop',{bubbles:true,dataTransfer:dt})); await W(600)
+const swapped=px(0)===b&&px(1)===a
+btn('＋ Texto').click(); await W(600); const text=px(1)!==a
+document.querySelector('.slot-tabs .slot-tab[title^="Junta"]').click(); await W(500)
+const sel=document.querySelector('.ab-row select'); Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(sel,'0.75'); sel.dispatchEvent(new Event('change',{bubbles:true})); await W(500)
+return 'swapped '+swapped+' text drawn '+text+' slides '+(document.querySelectorAll('.panel-head .slot-tab').length)`, 500),
+    { shot: `${out}/shots/ab-edited.png` },
+    step(`const btn=(t)=>Array.from(document.querySelectorAll('button')).find(x=>x.textContent.trim()===t)
+btn('Guardar no jogo').click(); await W(1000); await until(()=>btn('Guardar no jogo')&&!btn('Guardar no jogo').disabled,300000); await W(1000)
+const mine=(await window.kc.abList()).patterns.find(p=>p.source==='own'); const pv=mine?await window.kc.abPreview(mine.name,20):null
+window.__abName=mine?.name; window.__abPv=pv?.url
+return 'saved '+(mine?.name)+' rules '+mine?.conds.length+' video '+pv?.width+'x'+pv?.height+' seconds '+pv?.count`, 500),
+    step(`const i=document.createElement('img'); i.src=window.__abPv; i.style.cssText='position:fixed;left:0;top:0;width:1024px;z-index:9999;background:#000'; i.id='abpv'; document.body.appendChild(i); await W(1500); return 'shown'`, 500),
+    { shot: `${out}/shots/ab-video.png` },
+    step(`document.getElementById('abpv').remove(); const dir=await window.kc.pickFolder('x'); await window.kc.abExportVideo(window.__abName, dir+'/adboard.mp4'); await window.kc.abDelete(window.__abName)
+return 'left '+(await window.kc.abList()).patterns.filter(p=>p.source==='own').length+' errors '+JSON.stringify(window.__errs)`, 500),
+    { quit: true }
+  ],
   analyzer: () => [
     step(`${OPEN}\nwindow.__kc.getState().setView('analyzer'); await W(1500); return 'analyzer view '+window.__kc.getState().view`, 1500),
     step(`const out=[]; const side=document.querySelector('.az-side'); const btn=(re,root=side)=>Array.from(root.querySelectorAll('button')).find(b=>re.test(b.innerText))

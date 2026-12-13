@@ -52,6 +52,8 @@ export interface Settings {
   previewBase?: string
   /** save the open team every N minutes (0 / undefined = off) */
   autoSave?: 0 | 2 | 5 | 10 | 15
+  /** ffmpeg.exe for the adboard videos (beta); empty = the one on the PATH */
+  ffmpeg?: string
   /** look for a new version when the program opens (default on) */
   autoUpdateCheck?: boolean
   /** keyboard shortcuts the user changed: command id → key combo (null = none); the rest keep their defaults */
@@ -131,6 +133,14 @@ export interface KcApi {
   listCompGroups(): Promise<CompGroup[]>
   /** Competitions tab: catalogue, previews (PNG data URL), edits (stored in KitCreatorData and written to the Sider maps), share pack */
   compList(): Promise<CompCatalog>
+  // adboards (beta)
+  abList(): Promise<AbList>
+  /** one picture per second of the first `secs` seconds of a pattern's video, stacked */
+  abPreview(name: string, secs: number): Promise<AbPreview>
+  abLoad(name: string): Promise<unknown>
+  abSave(design: unknown, strips: string[]): Promise<string>
+  abDelete(name: string): Promise<void>
+  abExportVideo(name: string, dest: string): Promise<void>
   compPreview(kind: 'stadium' | 'ball' | 'logo' | 'badge' | 'coach' | 'emblem' | 'scoreboard', key: string): Promise<string | null>
   compSet(id: number, patch: CompPatch): Promise<CompState>
   compTeamStadium(teamId: number, pick: StadiumPick | null): Promise<CompState>
@@ -251,3 +261,7 @@ export interface SbImage { name: string; rel: string; tex: number; x: number; y:
 /** A piece of a pack image a scene draws; `m` maps its pixels to scene px. */
 export interface SbPiece extends SbImage { m: number[] }
 export interface SbColor { rgb: [number, number, number]; count: number }
+
+export interface AbPattern { name: string; source: 'pack' | 'game' | 'own'; conds: { compeid: number; hometeamid: number; pattern: string }[]; label: string | null }
+export interface AbList { patterns: AbPattern[]; ffmpeg: string | null }
+export interface AbPreview { url: string; count: number; width: number; height: number }
