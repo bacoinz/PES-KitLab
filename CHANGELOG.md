@@ -5,13 +5,14 @@ All notable changes to PES KitLab. Newest first. Format based on [Keep a Changel
 ## [Unreleased] - beta build only
 ### Added
 - **Adboard** tab: the LED adboards of the game and of installed packs, grouped by the country of the competition or home team, with a preview of each.
-- **Adboard editor**: the panels the boards show, each with its own pictures and texts; a top view of the stadium where dragging one panel onto another of the same size swaps them; a sequence of pictures with duration and scrolling; PNG export and import per panel or for all of them.
-- **Board model**: choose between 6 repeating panels (Arsenal, Bayern), 6 panels and a central one (Ligue 1) or one row for each side of the pitch (Botafogo: touchline, right goal, left goal). The saved adboard uses that model's boards, including its carpets beside the goals. These models come from the adboard pack, which must be installed.
-- Video tab: preview of the original video, use one of its moments on the panels, export it (MP4 or the game's USM) or replace it with your own video.
-- Rules tab: pick the competitions and home teams that show the adboard. **Save to the game** writes it to `livecpk\KitCreator` (packs are not changed).
-- **Settings → Adboards → ffmpeg.exe** (needed to read and create the videos).
+- **New adboard**: for a competition or a club, with or without a central board, as **Video**, **Static** or **Static with animations**.
+- **Static** adboards: choose how many different panels there are on the touchline and behind the goals; **Place on boards**, or drag a panel, to decide what each of the 46 boards shows. Each panel has a background colour, images (from a file or pasted with Ctrl+V) and texts, with zoom, rotation and position.
+- **Static with animations**: several pictures per panel, each with its own duration and slide direction.
+- **Video** adboards: one video layer, two models (the same all round the stadium, or different touchline and goals), a PNG template at the exact size of the video, import and export.
+- Preview: the stadium from above, each side in a line at its real proportion, the video passing underneath (can be hidden) and a player.
+- **Save to the game** writes to `livecpk\KitCreator` (packs are not changed). It needs the adboard pack (board models) and **Settings → Adboards → ffmpeg.exe**.
 
-Not included yet: the carpet ads on the grass beside the goals.
+Not included yet: preview backgrounds from in-game screenshots, and the carpet ads on the grass beside the goals.
 
 ## [0.6.157] - 2026-12-13
 ### Changed

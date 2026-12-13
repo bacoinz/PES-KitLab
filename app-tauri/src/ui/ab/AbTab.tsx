@@ -8,6 +8,8 @@ import type { TeamInfo } from '@shared/types'
 import { useApp } from '../../state'
 import { Flag } from '../Flag'
 import { AbEditor } from './AbEditor'
+import { AbNew } from './AbNew'
+import type { AbDesign } from './abModel'
 
 const MINE = 'Os meus adboards'
 const OTHER = 'Outros'
@@ -49,7 +51,8 @@ export function AbTab(): JSX.Element {
   const [q, setQ] = useState('')
   const [group, setGroup] = useState<string | null>(null)
   const [size, setSize] = useState(() => Number(localStorage.getItem('kc.abGrid')) || 320)
-  const [open, setOpen] = useState<AbPattern | null>(null)
+  const [open, setOpen] = useState<{ pattern: AbPattern | null; initial: AbDesign | null } | null>(null)
+  const [creating, setCreating] = useState(false)
 
   const reload = useCallback(async () => {
     try {
@@ -86,7 +89,7 @@ export function AbTab(): JSX.Element {
       <button className="btn primary" onClick={() => setView('settings')}>Abrir as Definições</button>
     </div>
   )
-  if (open) return <AbEditor pattern={open} comps={comps} teams={teams} onClose={() => { setOpen(null); void reload() }} />
+  if (open) return <AbEditor {...open} comps={comps} teams={teams} onClose={() => { setOpen(null); void reload() }} />
   return (
     <div className="teams">
       <aside className="leagues comp-leagues">
@@ -103,19 +106,22 @@ export function AbTab(): JSX.Element {
         <div className="toolbar">
           <b>{n ? 'Resultados' : cur}</b><span className="muted small">{shown.length}</span>
           <div className="grow" />
+          <button className="btn small primary" onClick={() => setCreating(true)}>＋ Novo adboard</button>
           <input type="range" min={240} max={620} value={size} title="Tamanho dos cartões" onChange={(e) => { setSize(Number(e.target.value)); localStorage.setItem('kc.abGrid', e.target.value) }} />
         </div>
         <div className="team-grid" style={{ gridTemplateColumns: `repeat(auto-fill, minmax(${size}px, 1fr))` }}>
           {shown.map((p) => (
-            <div key={p.name} className="team-card sb-card" onDoubleClick={() => setOpen(p)}>
+            <div key={p.name} className="team-card sb-card" onDoubleClick={() => setOpen({ pattern: p, initial: null })}>
               <Thumb name={p.name} />
               <b data-notr>{p.label ?? p.name}</b>
               <span className="muted small" data-notr>{uses(p) || p.name}</span>
-              <button className="btn small primary" onClick={() => setOpen(p)}>Editar</button>
+              <button className="btn small primary" onClick={() => setOpen({ pattern: p, initial: null })}>Editar</button>
             </div>
           ))}
         </div>
       </section>
+      {creating && <AbNew country={cur} comps={comps} teams={teams} taken={new Set(list.patterns.map((p) => p.name))}
+        onCreate={(d) => { setCreating(false); setOpen({ pattern: null, initial: d }) }} onClose={() => setCreating(false)} />}
     </div>
   )
 }

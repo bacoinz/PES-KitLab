@@ -9,6 +9,19 @@ pub struct MeshData {
     pub normals: Option<Vec<f32>>,
     pub uvs: Vec<f32>,
     pub indices: Vec<u16>,
+    /// where each vertex's UV0 (two half floats) sits in the file, to rewrite it
+    #[serde(skip)]
+    pub uv_at: Vec<usize>,
+}
+
+/// f32 to half float (rounded; only finite values in half range are needed here).
+pub fn to_half(v: f32) -> u16 {
+    let b = v.to_bits();
+    let sign = ((b >> 16) & 0x8000) as u16;
+    let e = ((b >> 23) & 0xff) as i32 - 112;
+    if e <= 0 { return sign; }
+    let m = (((e as u32) << 23) | (b & 0x7f_ffff)) + 0x1000;
+    sign | (m >> 13) as u16
 }
 
 fn half(h: u16) -> f32 {
@@ -53,6 +66,7 @@ pub fn parse_fmdl(d: &[u8]) -> Result<Vec<MeshData>> {
         let fmf = u16_(a + 4) as usize;
         let mut vi = u16_(a + 6) as usize;
         let (mut pp, mut nn, mut uv) = (None, None, None);
+        let mut uv_at = vec![];
         for k in 0..nmf {
             let Some(&f) = mfs.get(fmf + k) else { break };
             let (bid, cnt, stride, off) = (d[f] as usize, d[f + 1] as usize, d[f + 2] as usize, u32_(f + 4) as usize);
@@ -66,6 +80,7 @@ pub fn parse_fmdl(d: &[u8]) -> Result<Vec<MeshData>> {
                 } else if us == 2 && dt == 6 {
                     nn = Some((0..vc * 3).map(|i| half(u16_(base + (i / 3) * stride + vo + (i % 3) * 2))).collect::<Vec<_>>());
                 } else if us == 8 && dt == 7 {
+                    uv_at = (0..vc).map(|i| base + i * stride + vo).collect();
                     uv = Some((0..vc * 2).map(|i| half(u16_(base + (i / 2) * stride + vo + (i % 2) * 2))).collect::<Vec<_>>());
                 }
             }
@@ -73,7 +88,7 @@ pub fn parse_fmdl(d: &[u8]) -> Result<Vec<MeshData>> {
         let (Some(positions), Some(uvs)) = (pp, uv) else { continue };
         let io = b + ib[2] as usize + ff * 2;
         let indices = (0..fc).map(|i| u16_(io + i * 2)).collect();
-        out.push(MeshData { positions, normals: nn, uvs, indices });
+        out.push(MeshData { positions, normals: nn, uvs, indices, uv_at });
     }
     Ok(out)
 }

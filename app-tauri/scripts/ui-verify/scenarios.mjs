@@ -936,50 +936,62 @@ return 'referee groups order: '+heads.join(' ; ')+' | Portugal: '+names.join(' >
   // the texture analyser: a PNG file (KC_PICK_FILE), then a kit read from the game; analyse, merge rows, switch a row off, undo, apply to the kit
   // Adboard tab (beta build): tree + thumbnails, edits ger_bayern, saves it to the game (guarded), reads the video back, deletes it.
   // Needs an ffmpeg: KC_FFMPEG or the one on the PATH.
-  adboard: ({ out }) => [
-    step(`${OPEN}
+  adboard: ({ out }) => {
+    const UI = `const btn=(t)=>Array.from(document.querySelectorAll('button')).find(x=>x.textContent.trim()===t)
+const set=(el,v)=>{Object.getOwnPropertyDescriptor(el.constructor.prototype,'value').set.call(el,v); el.dispatchEvent(new Event(el.tagName==='SELECT'?'change':'input',{bubbles:true}))}
+const rows=()=>document.querySelectorAll('.layers-panel .lrows > .lrow-wrap')
+const save=async()=>{btn('Guardar no jogo').click(); await W(1500); await until(()=>btn('Guardar no jogo')&&!btn('Guardar no jogo').disabled,300000); await W(800)}
+const video=async(n)=>{const pv=await window.kc.abPreview(n,20); const im=new Image(); im.src=pv.url; await im.decode(); return {pv,im}}
+const show=async(im,h,from,k)=>{document.getElementById('abpv')?.remove(); const c=document.createElement('canvas'); c.id='abpv'; c.width=im.width; c.height=h*k; c.getContext('2d').drawImage(im,0,-from*h); c.style.cssText='position:fixed;left:0;top:0;width:1100px;z-index:9999;background:#000'; document.body.appendChild(c); await W(600)}
+const hide=()=>document.getElementById('abpv')?.remove()
+const create=async(kind,fn)=>{hide(); btn('＋ Novo adboard').click(); await W(600); const m=document.querySelector('.ab-new'); const sel=m.querySelector('select'); set(sel,sel.options[1].value); await W(300)
+m.querySelectorAll('input[name=kind]')[kind].click(); await W(300); if(fn) await fn(m); btn('Criar').click(); await until(()=>document.querySelector('.ab-stadium'),30000); await W(1500)}
+window.__made=window.__made||[]`
+    const run = (body) => step(`${UI}\n${body}`, 500)
+    return [
+      step(`${OPEN}
 await window.kc.saveSettings({ffmpeg: ${JSON.stringify(process.env.KC_FFMPEG ?? '')}}); window.__kc.getState().setView('ab')
-await until(()=>document.querySelectorAll('.sb-card').length>0,60000); await W(6000); return 'groups '+document.querySelectorAll('.leagues .league').length+' cards '+document.querySelectorAll('.sb-card').length+' thumbs '+document.querySelectorAll('.ab-thumb img').length`, 500),
-    { shot: `${out}/shots/ab-browser.png` },
-    step(`const q=document.querySelector('.comp-search'); const set=(el,v)=>{Object.getOwnPropertyDescriptor(el.constructor.prototype,'value').set.call(el,v); el.dispatchEvent(new Event('input',{bubbles:true}))}
-set(q,'ger_bayern'); await W(1000); document.querySelector('.sb-card .btn').click(); await until(()=>document.querySelectorAll('.ab-panel').length===6,60000); await W(2500)
-return 'panels '+document.querySelectorAll('.ab-panel').length+' rows '+document.querySelectorAll('.lrow-wrap').length`, 500),
-    { shot: `${out}/shots/ab-editor.png` },
-    step(`const btn=(t)=>Array.from(document.querySelectorAll('button')).find(x=>x.textContent.trim()===t)
-const px=(i)=>H(document.querySelectorAll('.ab-panel canvas')[i].toDataURL())
-const a=px(0), b=px(1); const rows=document.querySelectorAll('.layers-panel .lrows > .lrow-wrap')
-const dt=new DataTransfer(); rows[0].dispatchEvent(new DragEvent('dragstart',{bubbles:true,dataTransfer:dt})); rows[1].dispatchEvent(new DragEvent('drop',{bubbles:true,dataTransfer:dt})); await W(600)
-const swapped=px(0)===b&&px(1)===a
-btn('＋ Texto').click(); await W(600); const text=px(1)!==a
-document.querySelector('.slot-tabs .slot-tab[title^="Junta"]').click(); await W(500)
-const sel=document.querySelector('.ab-row select'); Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(sel,'0.75'); sel.dispatchEvent(new Event('change',{bubbles:true})); await W(500)
-return 'swapped '+swapped+' text drawn '+text+' slides '+(document.querySelectorAll('.panel-head .slot-tab').length)`, 500),
-    { shot: `${out}/shots/ab-edited.png` },
-    step(`const btn=(t)=>Array.from(document.querySelectorAll('button')).find(x=>x.textContent.trim()===t)
-btn('Guardar no jogo').click(); await W(1000); await until(()=>btn('Guardar no jogo')&&!btn('Guardar no jogo').disabled,300000); await W(1000)
-const mine=(await window.kc.abList()).patterns.find(p=>p.source==='own'); const pv=mine?await window.kc.abPreview(mine.name,20):null
-window.__abName=mine?.name; window.__abPv=pv?.url
-return 'saved '+(mine?.name)+' rules '+mine?.conds.length+' video '+pv?.width+'x'+pv?.height+' seconds '+pv?.count`, 500),
-    step(`const i=document.createElement('img'); i.src=window.__abPv; i.style.cssText='position:fixed;left:0;top:0;width:1024px;z-index:9999;background:#000'; i.id='abpv'; document.body.appendChild(i); await W(1500); return 'shown'`, 500),
-    { shot: `${out}/shots/ab-video.png` },
-    // the other two board layouts: a text on the central / right-goal panel, saved with each model and read back
-    ...[['centre', 6], ['sides', 5]].flatMap(([id, panel]) => [
-      step(`document.getElementById('abpv')?.remove(); const btn=(t)=>Array.from(document.querySelectorAll('button')).find(x=>x.textContent.trim()===t)
-const sel=document.querySelector('.ab-layout select'); Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(sel,'${id}'); sel.dispatchEvent(new Event('change',{bubbles:true})); await W(800)
-document.querySelectorAll('.layers-panel .lrows > .lrow-wrap > .lrow')[${panel}].click(); await W(400); btn('＋ Texto').click(); await W(800)
-return '${id} panels '+document.querySelectorAll('.ab-panel').length`, 500),
-      { shot: `${out}/shots/ab-${id}.png` },
-      step(`const btn=(t)=>Array.from(document.querySelectorAll('button')).find(x=>x.textContent.trim()===t)
-btn('Guardar no jogo').click(); await W(1500); await until(()=>btn('Guardar no jogo')&&!btn('Guardar no jogo').disabled,300000); await W(1000)
-const pv=await window.kc.abPreview(window.__abName,12); const all=new Image(); all.src=pv.url; await all.decode()
-const i=document.createElement('canvas'); i.width=pv.width; i.height=pv.height; i.getContext('2d').drawImage(all,0,-8*pv.height); i.style.cssText='position:fixed;left:0;top:0;width:1200px;z-index:9999;background:#000'; i.id='abpv'; document.body.appendChild(i); await W(500)
-return '${id} saved '+pv.width+'x'+pv.height+' layout '+await window.kc.abLayout(window.__abName)`, 500),
-      { shot: `${out}/shots/ab-${id}-video.png` }
-    ]),
-    step(`document.getElementById('abpv').remove(); const dir=await window.kc.pickFolder('x'); await window.kc.abExportVideo(window.__abName, dir+'/adboard.mp4'); await window.kc.abDelete(window.__abName)
-return 'left '+(await window.kc.abList()).patterns.filter(p=>p.source==='own').length+' errors '+JSON.stringify(window.__errs)`, 500),
-    { quit: true }
-  ],
+await until(()=>document.querySelectorAll('.sb-card').length>0,60000); await W(5000); return 'groups '+document.querySelectorAll('.leagues .league').length+' cards '+document.querySelectorAll('.sb-card').length+' thumbs '+document.querySelectorAll('.ab-thumb img').length`, 500),
+      run(`await create(0, async(m)=>{ const cb=()=>m.querySelectorAll('input[type=checkbox]'); cb()[0].click(); await W(200); set(m.querySelector('input[type=number]'),'8'); cb()[1].click(); await W(200); set(m.querySelectorAll('input[type=number]')[1],'5'); await W(200) })
+return 'static rows '+rows().length+' boards '+Array.from(rows()).map(r=>r.querySelector('.lrow .small').textContent).join(',')`),
+      { shot: `${out}/shots/ab-static.png` },
+      run(`const count=()=>Array.from(rows()).map(r=>r.querySelector('.lrow .small').textContent).join(',')
+rows()[1].querySelector('.lrow').click(); await W(400); btn('Colocar nos placards').click(); await W(300)
+const c=document.querySelector('.ab-scroll canvas'); const r=c.getBoundingClientRect(); const ev=(t)=>c.dispatchEvent(new PointerEvent(t,{bubbles:true,clientX:r.left+r.width/44,clientY:r.top+5,pointerId:1}))
+ev('pointerdown'); ev('pointerup'); await W(500); const placed=count(); btn('Colocar nos placards').click(); await W(300)
+const dt=new DataTransfer(); rows()[0].dispatchEvent(new DragEvent('dragstart',{bubbles:true,dataTransfer:dt})); rows()[2].dispatchEvent(new DragEvent('drop',{bubbles:true,dataTransfer:dt})); await W(500)
+btn('＋ Texto').click(); await W(600)
+return 'placed '+placed+' swapped '+count()`),
+      run(`await save(); const mine=(await window.kc.abList()).patterns.find(p=>p.source==='own'&&!window.__made.includes(p.name)); window.__made.push(mine.name)
+const {pv,im}=await video(mine.name); await show(im,pv.height,0,1); return 'static saved '+mine.name+' rules '+mine.conds.length+' video '+pv.width+'x'+pv.height+' toast '+window.__kc.getState().toast?.text`),
+      { shot: `${out}/shots/ab-static-video.png` },
+      run(`hide(); btn('Fechar').click(); await until(()=>document.querySelector('.sb-card'),30000); await W(1500)
+await create(1); rows()[0].querySelector('.lrow').click(); await W(300)
+document.querySelector('.slot-tab[title^="Junta"]').click(); await W(400); btn('＋ Texto').click(); await W(400); set(document.querySelector('.ab-body select'),'up'); await W(400)
+btn('Reproduzir').click(); await W(5300); const at=document.querySelector('.ab-player span.small').textContent; btn('Parar').click(); await W(300)
+return 'anim playing at '+at`),
+      { shot: `${out}/shots/ab-anim.png` },
+      run(`await save(); const mine=(await window.kc.abList()).patterns.find(p=>p.source==='own'&&!window.__made.includes(p.name)); window.__made.push(mine.name)
+const {pv,im}=await video(mine.name); await show(im,pv.height,3,5); return 'anim saved video '+pv.width+'x'+pv.height+' seconds '+pv.count`),
+      { shot: `${out}/shots/ab-anim-video.png` },
+      run(`hide(); btn('Fechar').click(); await until(()=>document.querySelector('.sb-card'),30000); await W(1500)
+await create(2, async(m)=>{ m.querySelectorAll('input[name=model]')[1].click(); await W(200) })
+btn('Camadas').click(); await W(300); Array.from(document.querySelectorAll('button')).find(b=>/template PNG/.test(b.textContent)).click(); await W(1500)
+await window.kc.abExportVideo('ger_bayern', (await window.kc.pickFolder('x'))+'/clip.mp4'); btn('Importar vídeo…').click(); await until(()=>document.querySelector('video.ab-film')?.readyState>=2,120000); await W(1500)
+const px=document.querySelector('.ab-scroll canvas').getContext('2d').getImageData(20,4,1,1).data
+return 'video player '+document.querySelector('video.ab-film').videoWidth+'x'+document.querySelector('video.ab-film').videoHeight+' state '+document.querySelector('video.ab-film').readyState+' board pixel '+Array.from(px).slice(0,3).join(',')`),
+      { shot: `${out}/shots/ab-videomode.png` },
+      run(`await save(); const mine=(await window.kc.abList()).patterns.find(p=>p.source==='own'&&!window.__made.includes(p.name)); window.__made.push(mine.name)
+const {pv}=await video(mine.name); return 'video saved '+pv.width+'x'+pv.height+' layout '+await window.kc.abLayout(mine.name)`),
+      run(`btn('Fechar').click(); await until(()=>document.querySelector('.sb-card'),30000); await W(1500)
+set(document.querySelector('.comp-search'),'fra_ligue1'); await W(1000); Array.from(document.querySelectorAll('.sb-card')).find(c=>c.textContent.includes('fra_ligue1')&&!c.textContent.includes('p_')).querySelector('.btn').click()
+await until(()=>document.querySelector('video.ab-film')?.readyState>=2,120000); await W(2000); return 'game pattern opened as '+document.querySelector('.team-title .small').textContent`),
+      { shot: `${out}/shots/ab-pattern.png` },
+      run(`const dir=await window.kc.pickFolder('x'); await window.kc.abExportVideo(window.__made[0], dir+'/adboard.mp4'); for(const n of window.__made) await window.kc.abDelete(n)
+return 'left '+(await window.kc.abList()).patterns.filter(p=>p.source==='own').length+' errors '+JSON.stringify(window.__errs)`),
+      { quit: true }
+    ]
+  },
   analyzer: () => [
     step(`${OPEN}\nwindow.__kc.getState().setView('analyzer'); await W(1500); return 'analyzer view '+window.__kc.getState().view`, 1500),
     step(`const out=[]; const side=document.querySelector('.az-side'); const btn=(re,root=side)=>Array.from(root.querySelectorAll('button')).find(b=>re.test(b.innerText))

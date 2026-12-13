@@ -14,12 +14,12 @@ use serde::Serialize;
 use serde_json::Value;
 use std::collections::BTreeMap;
 use std::fs;
-use std::io::Read;
+use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Command, Stdio};
 
-/// width of one editor panel in the strips the UI sends (the slide speed is in panels per second)
-const PANEL_PX: f64 = 512.0;
+/// seconds a picture takes to slide in
+const TRANSITION: f64 = 0.5;
 const BILL: &str = "common/bg/model/bg/bill";
 const MODELS: &str = "Asset/model/bg/common/bill";
 const HIT: &str = "common/render/model/bg/hit/bill";
@@ -104,39 +104,119 @@ fn head(path: &Path, max: u64) -> Result<Vec<u8>> {
     Ok(v)
 }
 
-/// A strip of one track laid onto the frame: `places` = [source x, source width, x, y, width, height].
-struct Track { places: Vec<[u32; 6]>, scroll: bool }
+/// One picture of a panel: how long it stays, how it comes in, and its pixels (RGB, the panel's cell size).
+struct Shot { secs: f64, trans: String, rgb: Vec<u8> }
+/// A panel's place in the video frame.
+struct Cell { x: usize, y: usize, w: usize, h: usize, shots: Vec<Shot> }
 
-fn tracks(d: &Value) -> Result<Vec<Track>> {
-    let t: Vec<Track> = d["tracks"].as_array().into_iter().flatten().map(|t| Track {
-        scroll: t["scroll"].as_bool().unwrap_or(true),
-        places: t["places"].as_array().into_iter().flatten()
-            .filter_map(|p| { let v: Vec<u32> = p.as_array()?.iter().filter_map(|n| n.as_u64().map(|n| n.min(16384) as u32)).collect(); <[u32; 6]>::try_from(v).ok() })
-            .collect()
-    }).collect();
-    if t.is_empty() || t.iter().any(|t| t.places.is_empty()) { bail!("adboard sem disposição de painéis"); }
-    Ok(t)
-}
+/// The video is as long as the longest panel; the others start over when they end.
+fn duration(cells: &[Cell]) -> f64 { cells.iter().map(|c| c.shots.iter().map(|s| s.secs).sum::<f64>()).fold(1.0, f64::max) }
 
-/// ffmpeg filter of one slide: a black frame of `w`×`h` with every track's pieces on it. `inputs` = the input number
-/// of each track's strip; `speed` = strip pixels per second, positive moves left (`widths` = strip widths).
-fn slide_filter(slide: usize, inputs: &[usize], widths: &[u32], tracks: &[Track], speed: f64, secs: f64, w: u32, h: u32) -> String {
-    let mut f = format!("color=c=black:s={w}x{h}:r=30:d={secs:.3},format=rgb24[s{slide}_0]");
-    let mut n = 0;
-    for (k, t) in tracks.iter().enumerate() {
-        let scroll = if t.scroll && speed != 0.0 { format!("scroll=h={:.8},", speed / widths[k].max(1) as f64 / 30.0) } else { String::new() };
-        let outs: String = (0..t.places.len()).map(|j| format!("[p{slide}_{k}_{j}]")).collect();
-        f += &format!(";[{}:v]format=rgb24,{scroll}split={}{outs}", inputs[k], t.places.len());
-        for (j, [sx, sw, dx, dy, dw, dh]) in t.places.iter().enumerate() {
-            f += &format!(";[p{slide}_{k}_{j}]crop={sw}:ih:{sx}:0,scale={dw}:{dh}:flags=lanczos[c{slide}_{k}_{j}];[s{slide}_{n}][c{slide}_{k}_{j}]overlay={dx}:{dy}:format=rgb:shortest=1[s{slide}_{}]", n + 1);
-            n += 1;
+/// Draws `cell` at time `t` onto an RGB frame `fw` pixels wide.
+fn blit(frame: &mut [u8], fw: usize, c: &Cell, t: f64) {
+    let total: f64 = c.shots.iter().map(|s| s.secs).sum();
+    let mut left = t % total.max(0.1);
+    let mut i = 0;
+    while i + 1 < c.shots.len() && left >= c.shots[i].secs { left -= c.shots[i].secs; i += 1; }
+    let cur = &c.shots[i];
+    let prev = &c.shots[(i + c.shots.len() - 1) % c.shots.len()];
+    let moving = c.shots.len() > 1 && cur.trans != "none" && left < TRANSITION && t >= TRANSITION;
+    let p = if moving { left / TRANSITION } else { 1.0 };
+    // offset of the new picture; the old one is one cell further along, on the side it leaves by
+    let (mut dx, mut dy) = (0i64, 0i64);
+    let (w, h) = (c.w as i64, c.h as i64);
+    if moving {
+        match cur.trans.as_str() {
+            "left" => dx = ((1.0 - p) * w as f64).round() as i64,
+            "right" => dx = -((1.0 - p) * w as f64).round() as i64,
+            "up" => dy = ((1.0 - p) * h as f64).round() as i64,
+            _ => dy = -((1.0 - p) * h as f64).round() as i64,
         }
     }
-    f + &format!(";[s{slide}_{n}]setsar=1,format=yuv420p[v{slide}]")
+    for y in 0..h {
+        for x in 0..w {
+            let (nx, ny) = (x - dx, y - dy);
+            let inside = nx >= 0 && nx < w && ny >= 0 && ny < h;
+            let (src, sx, sy) = if inside { (cur, nx, ny) } else { (prev, (nx + w) % w, (ny + h) % h) };
+            let from = (sy * w + sx) as usize * 3;
+            let to = ((c.y + y as usize) * fw + c.x + x as usize) * 3;
+            frame[to..to + 3].copy_from_slice(&src.rgb[from..from + 3]);
+        }
+    }
 }
 
-/// Width of a PNG, from its header.
-fn png_width(d: &[u8]) -> u32 { d.get(16..20).map(|b| u32::from_be_bytes(b.try_into().unwrap())).unwrap_or(0) }
+/// Where one board shows the video: its place on the pitch and `uv` = [u, v, width, height] of its piece.
+struct Target { x: f32, z: f32, uv: [f32; 4] }
+
+/// Points every board of a repeating-layout model package at its own piece of the video (only the UVs change).
+fn patch_boards(fpk: &mut [u8], targets: &[Target]) -> Result<usize> {
+    let mut writes: Vec<(usize, [f32; 2])> = vec![];
+    for (name, data) in fpk_entries(fpk) {
+        if !["myclub_bill_back.fmdl", "myclub_bill_left.fmdl", "myclub_bill_right.fmdl"].contains(&name.as_str()) { continue; }
+        let start = data.as_ptr() as usize - fpk.as_ptr() as usize;
+        let Some(m) = crate::game::fmdl::parse_fmdl(data)?.into_iter().next() else { continue };
+        for q in 0..m.uv_at.len() / 4 {
+            let v = q * 4..q * 4 + 4;
+            let mid = |a: &[f32], step: usize, off: usize| v.clone().map(|n| a[n * step + off]).sum::<f32>() / 4.0;
+            let (x, z) = (mid(&m.positions, 3, 0), mid(&m.positions, 3, 2));
+            let t = targets.iter().min_by(|a, b| ((a.x - x).powi(2) + (a.z - z).powi(2)).total_cmp(&((b.x - x).powi(2) + (b.z - z).powi(2)))).ok_or_else(|| anyhow!("sem placards"))?;
+            // the model's frame is 4×2 panels: keep each corner's place inside its old panel
+            let slot = (mid(&m.uvs, 2, 0) * 4.0).floor() / 4.0;
+            let row = (mid(&m.uvs, 2, 1) * 2.0).floor() / 2.0;
+            for n in v {
+                let ru = ((m.uvs[n * 2] - slot) * 4.0).clamp(0.0, 1.0);
+                let rv = ((m.uvs[n * 2 + 1] - row) * 2.0).clamp(0.0, 1.0);
+                writes.push((start + m.uv_at[n], [t.uv[0] + ru * t.uv[2], t.uv[1] + rv * t.uv[3]]));
+            }
+        }
+    }
+    for &(at, uv) in &writes {
+        for (k, c) in uv.iter().enumerate() {
+            fpk.get_mut(at + k * 2..at + k * 2 + 2).ok_or_else(|| anyhow!("modelo inválido"))?.copy_from_slice(&crate::game::fmdl::to_half(*c).to_le_bytes());
+        }
+    }
+    Ok(writes.len() / 4)
+}
+
+fn cells(design: &Value, pngs: &[Vec<u8>], fw: usize, fh: usize) -> Result<Vec<Cell>> {
+    let mut next = pngs.iter();
+    let cells = design["cells"].as_array().into_iter().flatten().map(|c| {
+        let n = |k: &str| c[k].as_u64().unwrap_or(0).min(4096) as usize;
+        let (x, y, w, h) = (n("x"), n("y"), n("w"), n("h"));
+        if w == 0 || h == 0 || x + w > fw || y + h > fh { bail!("painel fora do vídeo"); }
+        let shots = c["shots"].as_array().into_iter().flatten().map(|s| {
+            let png = next.next().ok_or_else(|| anyhow!("faltam imagens dos painéis"))?;
+            let img = image::load_from_memory(png)?.to_rgb8();
+            if (img.width() as usize, img.height() as usize) != (w, h) { bail!("imagem de painel com o tamanho errado"); }
+            Ok(Shot { secs: s["secs"].as_f64().unwrap_or(5.0).clamp(0.5, 120.0), trans: s["trans"].as_str().unwrap_or("none").to_string(), rgb: img.into_raw() })
+        }).collect::<Result<Vec<_>>>()?;
+        if shots.is_empty() { bail!("painel sem imagens"); }
+        Ok(Cell { x, y, w, h, shots })
+    }).collect::<Result<Vec<_>>>()?;
+    if cells.is_empty() { bail!("o adboard não tem painéis"); }
+    Ok(cells)
+}
+
+/// Feeds the composed frames to ffmpeg as raw video.
+fn encode_cells(exe: &str, cells: &[Cell], w: usize, h: usize, out: &Path) -> Result<()> {
+    let mut child = command(exe)
+        .args(["-hide_banner", "-loglevel", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", &format!("{w}x{h}"), "-r", "30", "-i", "-"])
+        .args(ENCODE).arg(out)
+        .stdin(Stdio::piped()).stderr(Stdio::piped()).spawn().with_context(|| format!("não foi possível correr {exe}"))?;
+    let mut pipe = child.stdin.take().context("ffmpeg sem entrada")?;
+    let mut frame = vec![0u8; w * h * 3];
+    let mut fed = Ok(());
+    for f in 0..(duration(cells) * 30.0).round() as usize {
+        frame.fill(0);
+        for c in cells { blit(&mut frame, w, c, f as f64 / 30.0); }
+        fed = pipe.write_all(&frame);
+        if fed.is_err() { break; }
+    }
+    drop(pipe);
+    let o = child.wait_with_output()?;
+    if !o.status.success() { bail!("ffmpeg: {}", String::from_utf8_lossy(&o.stderr).lines().rev().find(|l| !l.trim().is_empty()).unwrap_or("falhou")); }
+    Ok(fed?)
+}
 
 /// (file name, data) of the entries of an FPK.
 fn fpk_entries(d: &[u8]) -> Vec<(String, &[u8])> {
@@ -291,61 +371,79 @@ impl Store {
         Ok(())
     }
 
-    /// Writes our pattern `design.name` from `design.base`: the video is `design.video` (a file of the user's) or
-    /// the slides, whose 6-panel strips come as PNGs in `strips`.
-    pub fn ab_save(&self, design: &Value, strips: &[Vec<u8>], ffmpeg: Option<&str>) -> Result<String> {
+    /// A small MP4 (data URL) of a pattern's video or of a video file of the user's, for the editor's player.
+    pub fn ab_player(&self, source: &str, ffmpeg: &str) -> Result<String> {
+        let tmp = self.ab_dir().join("cache");
+        fs::create_dir_all(&tmp)?;
+        let out = tmp.join("player.webm");
+        let input = if Path::new(source).is_file() { PathBuf::from(source) } else {
+            let m1v = tmp.join("player.m1v");
+            fs::write(&m1v, usm::demux(&self.ab_movie(source, u64::MAX)?))?;
+            m1v
+        };
+        run(ffmpeg, &["-i".into(), s(&input), "-an".into(), "-t".into(), "120".into(), "-c:v".into(), "libvpx".into(), "-b:v".into(), "3M".into(), "-deadline".into(), "realtime".into(), "-cpu-used".into(), "4".into(), "-pix_fmt".into(), "yuv420p".into(), s(&out)])?;
+        let url = format!("data:video/webm;base64,{}", b64(&fs::read(&out)?));
+        let _ = fs::remove_file(&out);
+        let _ = fs::remove_file(tmp.join("player.m1v"));
+        Ok(url)
+    }
+
+    /// Writes our pattern `design.name`. Its board models and ball collision come from `design.source`; the video is
+    /// `design.video` (a file of the user's), the source's own video, or the panels in `design.cells` (one PNG in
+    /// `pngs` per picture) with every board pointed at its panel (`design.targets`).
+    pub fn ab_save(&self, design: &Value, pngs: &[Vec<u8>], ffmpeg: Option<&str>) -> Result<String> {
         let name = design["name"].as_str().filter(|n| n.starts_with(PREFIX) && *n == safe_name(n)).ok_or_else(|| anyhow!("nome de adboard inválido"))?.to_string();
-        // the board models decide which piece of the video each board shows: they come from the layout's source
         let source = design["source"].as_str().filter(|b| !b.is_empty() && *b == safe_name(b)).ok_or_else(|| anyhow!("falta o modelo dos painéis"))?.to_string();
-        if self.ab_read(&format!("{MODELS}/{source}/#Win/{source}.fpk"), None).is_none() { bail!("falta o pack de adboards com o modelo {source}"); }
-        let tracks = tracks(design)?;
-        let frame = |i: usize| design["frame"][i].as_u64().filter(|n| (16..=4096).contains(n) && n % 2 == 0).map(|n| n as u32).ok_or_else(|| anyhow!("tamanho de vídeo inválido"));
+        let fpk_at = format!("{MODELS}/{source}/#Win/{source}.fpk");
         let exe = find_ffmpeg(ffmpeg).ok_or_else(|| anyhow!("Falta o ffmpeg (Definições)"))?;
         let template = self.ab_movie(&source, u64::MAX)?;
-        let (w, h) = (frame(0)?, frame(1)?);
 
         fs::create_dir_all(self.ab_dir())?;
         let tmp = self.ab_dir().join("tmp");
         let _ = fs::remove_dir_all(&tmp);
         fs::create_dir_all(&tmp)?;
         let m1v = tmp.join("out.m1v");
-        let mut args: Vec<String> = vec![];
-        if let Some(video) = design["video"].as_str().filter(|v| !v.is_empty()) {
-            args.extend(["-i".into(), video.to_string(), "-vf".into(), format!("scale={w}:{h},setsar=1")]);
+        let video = design["video"].as_str().filter(|v| !v.is_empty());
+        let mut fpk = None;
+        let (w, h) = if design["cells"].is_array() {
+            let side = |i: usize| design["frame"][i].as_u64().filter(|n| (16..=2048).contains(n) && n % 2 == 0).map(|n| n as usize).ok_or_else(|| anyhow!("tamanho de vídeo inválido"));
+            let (w, h) = (side(0)?, side(1)?);
+            let targets: Vec<Target> = design["targets"].as_array().into_iter().flatten().map(|t| {
+                let n = |v: &Value| v.as_f64().unwrap_or(0.0) as f32;
+                Target { x: n(&t["x"]), z: n(&t["z"]), uv: [n(&t["uv"][0]), n(&t["uv"][1]), n(&t["uv"][2]), n(&t["uv"][3])] }
+            }).collect();
+            let mut b = self.ab_read(&fpk_at, None).ok_or_else(|| anyhow!("falta o pack de adboards com o modelo {source}"))?;
+            if patch_boards(&mut b, &targets)? == 0 { bail!("o modelo {source} não tem placards reconhecidos"); }
+            fpk = Some(b);
+            encode_cells(&exe, &cells(design, pngs, w, h)?, w, h, &m1v)?;
+            (w as u32, h as u32)
+        } else if let Some(video) = video {
+            let side = |i: usize| design["frame"][i].as_u64().filter(|n| (16..=4096).contains(n) && n % 2 == 0).map(|n| n as u32).ok_or_else(|| anyhow!("tamanho de vídeo inválido"));
+            let (w, h) = (side(0)?, side(1)?);
+            let mut args: Vec<String> = vec!["-i".into(), video.to_string(), "-vf".into(), format!("scale={w}:{h},setsar=1")];
+            args.extend(ENCODE.iter().map(|a| a.to_string()));
+            args.push(s(&m1v));
+            run(&exe, &args)?;
+            (w, h)
         } else {
-            let slides = design["slides"].as_array().filter(|s| !s.is_empty()).ok_or_else(|| anyhow!("o adboard não tem imagens"))?;
-            if slides.len() * tracks.len() != strips.len() { bail!("faltam imagens dos slides"); }
-            let (mut filter, mut ends, mut input) = (vec![], String::new(), 0);
-            for (i, (slide, pngs)) in slides.iter().zip(strips.chunks(tracks.len())).enumerate() {
-                let secs = slide["secs"].as_f64().unwrap_or(5.0).clamp(0.5, 120.0);
-                let (mut inputs, mut widths) = (vec![], vec![]);
-                for (k, png) in pngs.iter().enumerate() {
-                    let path = tmp.join(format!("slide{i}_{k}.png"));
-                    fs::write(&path, png)?;
-                    args.extend(["-framerate".into(), "30".into(), "-loop".into(), "1".into(), "-t".into(), format!("{secs:.3}"), "-i".into(), s(&path)]);
-                    inputs.push(input);
-                    widths.push(png_width(png));
-                    input += 1;
-                }
-                filter.push(slide_filter(i, &inputs, &widths, &tracks, slide["speed"].as_f64().unwrap_or(0.0).clamp(-6.0, 6.0) * PANEL_PX, secs, w, h));
-                ends.push_str(&format!("[v{i}]"));
-            }
-            filter.push(format!("{ends}concat=n={}:v=1:a=0[out]", slides.len()));
-            args.extend(["-filter_complex".into(), filter.join(";"), "-map".into(), "[out]".into()]);
-        }
-        args.extend(ENCODE.iter().map(|a| a.to_string()));
-        args.push(s(&m1v));
-        run(&exe, &args)?;
+            let (w, h, _) = usm::info(&template)?;
+            fs::write(&m1v, usm::demux(&template))?;
+            (w, h)
+        };
         let movie = usm::mux(&template, &fs::read(&m1v)?, w, h)?;
         let _ = fs::remove_dir_all(&tmp);
 
-        self.ab_write_pattern(&name, &source, &movie)?;
-        fs::write(self.ab_dir().join(format!("{name}.json")), serde_json::to_vec(design)?)?;
+        self.ab_write_pattern(&name, &source, &movie, fpk)?;
+        fs::write(self.ab_dir().join(format!("{name}.json")), serde_json::to_vec(&{
+            let mut d = design.clone();
+            if let Some(o) = d.as_object_mut() { for k in ["cells", "targets", "source", "frame"] { o.remove(k); } }
+            d
+        })?)?;
         self.ab_write_config()?;
         Ok(name)
     }
 
-    fn ab_write_pattern(&self, name: &str, base: &str, movie: &[u8]) -> Result<()> {
+    fn ab_write_pattern(&self, name: &str, base: &str, movie: &[u8], fpk: Option<Vec<u8>>) -> Result<()> {
         let ours = self.our_livecpk()?;
         let cpk = self.ab_cpk();
         let df = self.ab_read(&format!("{BILL}/{base}/{base}_df.xml"), cpk.as_ref()).ok_or_else(|| anyhow!("{base}: sem ficheiros XML"))?;
@@ -359,7 +457,7 @@ impl Store {
         fs::write(dir.join("movie").join("bill.usm"), movie)?;
         // board models and ball collision of the base (the models keep pointing at the base's carpet textures)
         for ext in ["fpk", "fpkd"] {
-            if let Some(b) = self.ab_read(&format!("{MODELS}/{base}/#Win/{base}.{ext}"), None) {
+            if let Some(b) = fpk.clone().filter(|_| ext == "fpk").or_else(|| self.ab_read(&format!("{MODELS}/{base}/#Win/{base}.{ext}"), None)) {
                 let d = ours.join(MODELS).join(name).join("#Win");
                 fs::create_dir_all(&d)?;
                 fs::write(d.join(format!("{name}.{ext}")), b)?;
@@ -418,5 +516,21 @@ mod tests {
         let out = merge_config(base, &[AbCond { compeid: -1, hometeamid: 101, pattern: "kc_a".into() }]).unwrap();
         let p: Vec<String> = parse_config(&out).into_iter().map(|c| c.pattern).collect();
         assert_eq!(p, ["kc_a", "a", "kc_a"]);
+    }
+
+    #[test]
+    fn panels_slide_in_and_loop() {
+        let shot = |v: u8, trans: &str| Shot { secs: 1.0, trans: trans.into(), rgb: vec![v; 4 * 3] };
+        let c = [Cell { x: 0, y: 0, w: 4, h: 1, shots: vec![shot(1, "left"), shot(2, "left")] }];
+        assert_eq!(duration(&c), 2.0);
+        let at = |t: f64| { let mut f = vec![0; 12]; blit(&mut f, 4, &c[0], t); [f[0], f[3], f[6], f[9]] };
+        assert_eq!(at(0.0), [1, 1, 1, 1]);
+        assert_eq!(at(1.25), [1, 1, 2, 2]);
+        assert_eq!(at(2.25), [2, 2, 1, 1]);
+    }
+
+    #[test]
+    fn half_floats_round_trip() {
+        assert_eq!([0.0, 0.5, 1.0, 0.25].map(crate::game::fmdl::to_half), [0, 0x3800, 0x3c00, 0x3400]);
     }
 }

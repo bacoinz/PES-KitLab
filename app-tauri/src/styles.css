@@ -1010,12 +1010,21 @@ input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1; }
 .ab-thumb { aspect-ratio: 32 / 3; display: grid; place-items: center; background: var(--bg3); border-radius: 6px; overflow: hidden; }
 .ab-thumb img { width: 100%; height: 100%; object-fit: contain; }
 .ab-stage { flex: 1; min-height: 0; overflow: auto; padding: 12px; display: flex; flex-direction: column; gap: 12px; align-items: center; }
-.ab-stadium { width: 100%; max-width: 980px; touch-action: none; cursor: grab; }
-.ab-panels { width: 100%; max-width: 1200px; display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 10px; }
-.ab-panel { margin: 0; display: flex; flex-direction: column; gap: 3px; }
+.ab-stadium { width: 100%; max-width: 860px; flex: none; touch-action: none; cursor: grab; }
+.ab-panel { margin: 0; width: 100%; flex: none; display: flex; flex-direction: column; gap: 3px; }
 .ab-layout { display: flex; flex-direction: column; gap: 3px; }
-.ab-panel canvas { width: 100%; touch-action: none; border: 2px solid var(--line); border-radius: 4px; }
-.ab-panel.active canvas { border-color: #ffd400; }
+.ab-panel canvas { width: 100%; touch-action: none; border: 2px solid #ffd400; border-radius: 4px; }
+.ab-lines { width: 100%; max-width: 980px; flex: none; display: flex; flex-direction: column; gap: 4px; }
+.ab-line { display: grid; grid-template-columns: 100px minmax(0, 1fr); align-items: center; gap: 8px; }
+.ab-scroll { overflow-x: auto; }
+.ab-scroll canvas { display: block; height: 30px; touch-action: none; cursor: grab; }
+.ab-film { width: calc(100% - 24px); max-width: 980px; flex: none; align-self: center; margin-top: 6px; border-radius: 4px; }
+.ab-film.off { display: none; }
+.ab-player { width: 100%; max-width: 1004px; flex: none; align-self: center; display: flex; align-items: center; gap: 10px; padding: 8px 12px; }
+.ab-player input { flex: 1; }
+.modal.ab-new { padding: 16px; gap: 8px; overflow: auto; }
+.ab-new h3 { margin: 0; }
+.ab-choice { display: flex; flex-wrap: wrap; gap: 6px 16px; }
 .ab-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 0 8px; }
 .ab-row input[type='number'] { width: 70px; }
 .ab-lrow { display: flex; align-items: center; gap: 6px; padding: 5px 8px; cursor: pointer; border-radius: 6px; }

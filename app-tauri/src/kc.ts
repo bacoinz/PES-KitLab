@@ -121,6 +121,7 @@ export const kc: KcApi & { launchGame(): Promise<string> } = {
   listCompGroups: () => call('list_comp_groups'),
   compList: () => call('comp_list'),
   abList: () => call('ab_list'),
+  abPlayer: (source) => call('ab_player', { source }),
   abLayout: (name) => call('ab_layout', { name }),
   abPreview: (name, secs) => call('ab_preview', { name, secs }),
   abLoad: (name) => call('ab_load', { name }),
