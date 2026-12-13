@@ -192,6 +192,11 @@ fn patch_boards(fpk: &mut [u8], targets: &[Target]) -> Result<usize> {
     Ok(writes.len() / 4)
 }
 
+fn targets_of(design: &Value) -> Vec<Target> {
+    let n = |v: &Value| v.as_f64().unwrap_or(0.0) as f32;
+    design["targets"].as_array().into_iter().flatten().map(|t| Target { x: n(&t["x"]), z: n(&t["z"]), uv: [n(&t["uv"][0]), n(&t["uv"][1]), n(&t["uv"][2]), n(&t["uv"][3])] }).collect()
+}
+
 fn frame_plan(design: &Value, pngs: &[Vec<u8>], fw: usize, fh: usize) -> Result<(Vec<Source>, Vec<Copy>)> {
     let n = |v: &Value| v.as_u64().unwrap_or(0).min(16384) as usize;
     let mut next = pngs.iter();
@@ -429,12 +434,8 @@ impl Store {
         let (w, h) = if design["sources"].is_array() {
             let side = |i: usize| design["frame"][i].as_u64().filter(|n| (16..=2048).contains(n) && n % 2 == 0).map(|n| n as usize).ok_or_else(|| anyhow!("tamanho de vídeo inválido"));
             let (w, h) = (side(0)?, side(1)?);
-            let targets: Vec<Target> = design["targets"].as_array().into_iter().flatten().map(|t| {
-                let n = |v: &Value| v.as_f64().unwrap_or(0.0) as f32;
-                Target { x: n(&t["x"]), z: n(&t["z"]), uv: [n(&t["uv"][0]), n(&t["uv"][1]), n(&t["uv"][2]), n(&t["uv"][3])] }
-            }).collect();
             let mut b = self.ab_read(&fpk_at, None).ok_or_else(|| anyhow!("falta o pack de adboards com o modelo {source}"))?;
-            if patch_boards(&mut b, &targets)? == 0 { bail!("o modelo {source} não tem placards reconhecidos"); }
+            if patch_boards(&mut b, &targets_of(design))? == 0 { bail!("o modelo {source} não tem placards reconhecidos"); }
             fpk = Some(b);
             let (sources, copies) = frame_plan(design, pngs, w, h)?;
             encode_panels(&exe, &sources, &copies, w, h, &m1v)?;
@@ -442,7 +443,20 @@ impl Store {
         } else if let Some(video) = video {
             let side = |i: usize| design["frame"][i].as_u64().filter(|n| (16..=4096).contains(n) && n % 2 == 0).map(|n| n as u32).ok_or_else(|| anyhow!("tamanho de vídeo inválido"));
             let (w, h) = (side(0)?, side(1)?);
-            let mut args: Vec<String> = vec!["-i".into(), video.to_string(), "-vf".into(), format!("scale={w}:{h},setsar=1")];
+            let mut args: Vec<String> = vec!["-i".into(), video.to_string()];
+            if let Some(c) = design["centre"].as_str().filter(|c| !c.is_empty()) {
+                // the central board's own video or picture goes under the main video, and its boards are pointed at it
+                let main = design["mainHeight"].as_u64().filter(|n| (16..h as u64).contains(n) && n % 2 == 0).ok_or_else(|| anyhow!("tamanho de vídeo inválido"))? as u32;
+                let still = ["png", "jpg", "jpeg", "webp", "bmp"].iter().any(|x| c.to_ascii_lowercase().ends_with(&format!(".{x}")));
+                args.extend(if still { ["-loop", "1"] } else { ["-stream_loop", "-1"] }.map(String::from));
+                args.extend(["-i".into(), c.to_string(), "-filter_complex".into(),
+                    format!("[0:v]scale={w}:{main},pad={w}:{h}[a];[1:v]scale={}:{}[b];[a][b]overlay=0:{main}:shortest=1,setsar=1", w / 2, h - main)]);
+                let mut b = self.ab_read(&fpk_at, None).ok_or_else(|| anyhow!("falta o pack de adboards com o modelo {source}"))?;
+                if patch_boards(&mut b, &targets_of(design))? == 0 { bail!("o modelo {source} não tem placards reconhecidos"); }
+                fpk = Some(b);
+            } else {
+                args.extend(["-vf".into(), format!("scale={w}:{h},setsar=1")]);
+            }
             args.extend(ENCODE.iter().map(|a| a.to_string()));
             args.push(s(&m1v));
             run(&exe, &args)?;
@@ -458,7 +472,7 @@ impl Store {
         self.ab_write_pattern(&name, &source, &movie, fpk)?;
         fs::write(self.ab_dir().join(format!("{name}.json")), serde_json::to_vec(&{
             let mut d = design.clone();
-            if let Some(o) = d.as_object_mut() { for k in ["sources", "copies", "targets", "source", "frame"] { o.remove(k); } }
+            if let Some(o) = d.as_object_mut() { for k in ["sources", "copies", "targets", "source", "frame", "mainHeight"] { o.remove(k); } }
             d
         })?)?;
         self.ab_write_config()?;

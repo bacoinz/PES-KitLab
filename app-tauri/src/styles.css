@@ -1020,8 +1020,6 @@ input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1; }
 .ab-line { display: grid; grid-template-columns: 100px minmax(0, 1fr); align-items: center; gap: 8px; }
 .ab-scroll { overflow-x: auto; }
 .ab-scroll canvas { display: block; height: 36px; touch-action: none; cursor: grab; }
-.ab-film { width: calc(100% - 24px); max-width: 980px; flex: none; align-self: center; margin-top: 6px; border-radius: 4px; }
-.ab-film.off { display: none; }
 .ab-player { width: 100%; max-width: 1004px; flex: none; align-self: center; display: flex; align-items: center; gap: 10px; padding: 8px 12px; }
 .ab-player input { flex: 1; }
 .modal.ab-new { padding: 16px; gap: 8px; overflow: auto; }
@@ -1057,3 +1055,10 @@ input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1; }
 .ab-body { padding-left: 8px; padding-right: 8px; }
 .ab-layer .ab-props { padding: 6px; border-top: 1px solid var(--line); background: var(--bg2); }
 .ab-foot { flex: none; display: flex; flex-direction: column; gap: 6px; padding: 8px 12px; border-top: 1px solid var(--line); }
+.ab-fold { background: none; border: 0; padding: 0; cursor: pointer; color: var(--text); display: flex; align-items: center; gap: 6px; }
+.ab-groups { display: flex; flex-wrap: wrap; gap: 4px; }
+.ab-groups button { padding: 3px 8px; font-size: 12px; background: var(--bg3); color: var(--text); border: 1px solid var(--line); border-bottom-width: 4px; border-radius: 4px; cursor: pointer; }
+.ab-groups button.on { outline: 2px solid #ffd400; }
+.ab-overlay .ab-film { width: 70%; }
+.ab-overlay .ab-film.off, .ab-overlay .ab-own { display: none; }
+.ab-overlay .ab-film video { width: 100%; }

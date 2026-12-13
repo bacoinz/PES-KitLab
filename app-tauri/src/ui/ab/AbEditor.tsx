@@ -14,7 +14,8 @@ import { forgetThumb } from './AbTab'
 import { AbPreviewView } from './AbPreviewView'
 import {
   KINDS, MODELS, PH, PW, SIDES, SIDE_MAX, SOURCE, addPanel, atlas, blank, canRemove, drawShot, emptyShot, fillLayer, layerRect, loadImage, ready,
-  removePanel, setCentral, setCount, setGroups, setMode, shotCanvas, shown, slug, sourceOf, spanOf, swapPanels, uid, upgrade, uses, videoFrame, videoTemplate,
+  removePanel, renamePanel, setCentral, setCount, setGroups, setMode, shotCanvas, shown, slug, sourceOf, sourceShots, spanOf, swapPanels, toggleSlot, uid, upgrade, uses, videoFrame, videoTemplate,
+  CENTRE_FRAME, centreTargets,
   type AbDesign, type AbLayer, type AbPanel, type AbShot, type Cat, type Mode, type Model, type Side, type Trans
 } from './abModel'
 
@@ -24,8 +25,8 @@ const VIDEO = [{ name: 'Vídeo', extensions: ['mp4', 'mov', 'avi', 'mkv', 'webm'
 const FONTS = ['Arial', 'Arial Black', 'Impact', 'Verdana', 'Georgia', 'Trebuchet MS', 'Segoe UI']
 const MODE_LABELS: [Mode, string][] = [['groups', 'Agrupados'], ['symmetric', 'Simétricos'], ['all', 'Todos diferentes']]
 const SIDE_LABELS: Record<Side, string> = { far: 'Lateral', right: 'Baliza direita', left: 'Baliza esquerda' }
-const CAT_LABELS: Record<Cat, string> = { mid: 'Central', far: 'Lateral', right: 'Baliza direita', left: 'Baliza esquerda', goal: 'Balizas', group: 'Grupos' }
-const CATS: Record<Mode, Cat[]> = { groups: ['group'], symmetric: ['far', 'goal'], all: ['far', 'right', 'left'] }
+const CAT_LABELS: Record<Cat, string> = { mid: 'Central', far: 'Lateral', right: 'Baliza direita', left: 'Baliza esquerda', goal: 'Balizas', group: 'Grupos', solo: 'Sem grupo' }
+const CATS: Record<Mode, Cat[]> = { groups: ['group', 'solo'], symmetric: ['far', 'goal'], all: ['far', 'right', 'left'] }
 const TRANS: [Trans, string][] = [['none', 'Sem transição'], ['left', 'Entra para a esquerda'], ['right', 'Entra para a direita'], ['up', 'Entra para cima'], ['down', 'Entra para baixo']]
 
 const blobUrl = (b: Blob): Promise<string> => new Promise((ok) => { const r = new FileReader(); r.onload = () => ok(r.result as string); r.readAsDataURL(b) })
@@ -62,6 +63,8 @@ export function AbEditor({ pattern, initial, comps, teams, onClose }: {
   const [strip, setStrip] = useState(true)
   const [film, setFilm] = useState<string | null>(null)
   const [filmError, setFilmError] = useState('')
+  const [own, setOwn] = useState<string | null>(null)
+  const [closed, setClosed] = useState<Cat[]>([])
   const [tick, setTick] = useState(0) // redraw when a picture finishes loading
   const redraw = useCallback(() => setTick((t) => t + 1), [])
 
@@ -76,15 +79,21 @@ export function AbEditor({ pattern, initial, comps, teams, onClose }: {
     return () => { live = false }
   }, [pattern, notify])
 
-  // the player's video: the user's file, else the video of the pattern it came from
+  // the player's videos: the user's file, else the video of the pattern it came from; the central one after it
+  // (the core converts both through the same working file)
   const source = d?.kind === 'video' ? d.video ?? d.base : ''
+  const centre = d?.kind === 'video' && d.model === 'loop' && !d.base && d.central ? d.centre : null
   useEffect(() => {
-    setFilm(null); setFilmError('')
-    if (!source) return
+    setFilm(null); setOwn(null); setFilmError('')
     let live = true
-    window.kc.abPlayer(source).then((u) => { if (live) setFilm(u) }, (e) => { if (live) setFilmError(msg(e)) })
+    void (async () => {
+      const main = source ? await window.kc.abPlayer(source) : null
+      if (live) setFilm(main)
+      const c = !centre ? null : /\.(png|jpe?g|webp|bmp)$/i.test(centre) ? await asDataUrl(centre) : await window.kc.abPlayer(centre)
+      if (live) setOwn(c)
+    })().catch((e) => { if (live) setFilmError(msg(e)) })
     return () => { live = false }
-  }, [source])
+  }, [source, centre])
 
   /** a step of history; `merge` folds drags and typing into the previous one */
   const last = useRef('')
@@ -184,6 +193,13 @@ export function AbEditor({ pattern, initial, comps, teams, onClose }: {
       if (d.kind === 'video') {
         if (!d.video && !d.base) throw new Error('Importa primeiro um vídeo.')
         out.frame = videoFrame(d.model)
+        out.centre = centre
+        if (centre) {
+          if (!d.video) throw new Error('Importa primeiro um vídeo.')
+          out.frame = CENTRE_FRAME
+          out.mainHeight = videoFrame(d.model)[1]
+          out.targets = centreTargets(shown(d))
+        }
         await window.kc.abSave(out, [])
       } else {
         await ready(d)
@@ -191,9 +207,10 @@ export function AbEditor({ pattern, initial, comps, teams, onClose }: {
         const pngs: string[] = []
         out.video = null
         out.frame = a.frame
-        out.sources = a.sources.map((src) => ({
+        const drawn = sourceShots(d, a)
+        out.sources = a.sources.map((src, i) => ({
           w: src.w, h: src.h,
-          shots: d.panels[src.panel].shots.map((x) => { pngs.push(shotCanvas(x, src.w / (src.h * (PW / PH)), src.w, src.h).toDataURL('image/png')); return { secs: d.kind === 'static' ? 5 : x.secs, trans: d.kind === 'static' ? 'none' : x.trans } })
+          shots: d.panels[src.panel].shots.map((_, k) => { pngs.push(drawn[i][k].toDataURL('image/png')); return { secs: d.kind === 'static' ? 5 : d.secs, trans: d.kind === 'static' ? 'none' : d.trans } })
         }))
         out.copies = a.copies
         out.targets = shown(d).map(({ x, z, uv }) => ({ x, z, uv }))
@@ -231,7 +248,7 @@ export function AbEditor({ pattern, initial, comps, teams, onClose }: {
           </div>
         </div>
         <div className="panel-scroll">
-          {tab === 'general' && <General d={d} comps={comps} teams={teams} change={change} canName={!hist.saved && pattern?.source !== 'own'} pickPanel={pickPanel} />}
+          {tab === 'general' && <General d={d} at={at} comps={comps} teams={teams} change={change} canName={!hist.saved && pattern?.source !== 'own'} pickPanel={pickPanel} />}
 
           {tab === 'layers' && d.kind === 'video' && (
             <div className="layers-panel ab-video">
@@ -240,6 +257,18 @@ export function AbEditor({ pattern, initial, comps, teams, onClose }: {
               {filmError && <div className="muted small">{filmError}</div>}
               <button className="btn small primary" onClick={async () => { const [f] = await window.kc.pickFiles(VIDEO); if (f) change((n) => { n.video = f }) }}>Importar vídeo…</button>
               {d.video && <button className="btn small ghost" onClick={() => change((n) => { n.video = null })}>Retirar vídeo</button>}
+              <hr />
+              {d.base ? null : d.model === 'loop' ? <>
+                <label className="small"><input type="checkbox" checked={d.central} onChange={(ev) => { const on = ev.target.checked; change((n) => { n.central = on }) }} /> <span>Adboard central (lateral oposta à câmara)</span></label>
+                {d.central && <>
+                  {d.centre ? <code className="small" data-notr>{d.centre}</code> : <div className="muted small">Sem ficheiro próprio, o central mostra o mesmo que os outros.</div>}
+                  <div className="btn-row">
+                    <button className="btn small" onClick={async () => { const [f] = await window.kc.pickFiles(VIDEO); if (f) change((n) => { n.centre = f }) }}>Vídeo do central…</button>
+                    <button className="btn small" onClick={async () => { const [f] = await window.kc.pickFiles(IMG); if (f) change((n) => { n.centre = f }) }}>Imagem do central…</button>
+                    {d.centre && <button className="btn small ghost" onClick={() => change((n) => { n.centre = null })}>Retirar</button>}
+                  </div>
+                </>}
+              </> : <div className="muted small">O central deste modelo é uma imagem fixa do pack; a app ainda não a troca.</div>}
               <hr />
               <div className="muted small">Template com os painéis, no tamanho exato do vídeo, para montares o vídeo num editor.</div>
               <button className="btn small" onClick={() => void savePng(`template_adboard_${d.model}.png`, videoTemplate(d.model))}><span>Descarregar template PNG</span> <span data-notr>{videoFrame(d.model).join('×')}</span></button>
@@ -253,7 +282,6 @@ export function AbEditor({ pattern, initial, comps, teams, onClose }: {
           )}
 
           {tab === 'layers' && d.kind !== 'video' && panel && shot && (() => {
-            const groups = d.panels.map((_, i) => i).filter((i) => d.panels[i].cat === 'group')
             const list = (cat: Cat): number[] => d.panels.map((_, i) => i).filter((i) => d.panels[i].cat === cat)
             const add = (cat: Cat): void => { change((n) => { addPanel(n, cat) }); pickPanel(d.panels.length) }
             const row = (i: number): JSX.Element => {
@@ -273,14 +301,13 @@ export function AbEditor({ pattern, initial, comps, teams, onClose }: {
             }
             const body = (p: AbPanel, i: number): JSX.Element => (
               <div className="ab-body">
+                <Row label="Nome"><input value={p.name} onChange={(ev) => { const v = ev.target.value; change((n) => renamePanel(n, i, v), 'name' + i) }} /></Row>
                 {d.kind === 'anim' && <>
                   <div className="slot-tabs">
                     {p.shots.map((_, k) => <button key={k} className={'slot-tab' + (sIdx === k ? ' active' : '')} onClick={() => { setSi(k); setLid(null) }}><span>Imagem</span> <span data-notr>{k + 1}</span></button>)}
-                    <button className="slot-tab" title="Junta uma imagem a este painel" onClick={() => { change((n) => { n.panels[i].shots.splice(sIdx + 1, 0, { ...emptyShot(), bg: shot.bg, secs: shot.secs }) }); setSi(sIdx + 1) }}>＋</button>
+                    <button className="slot-tab" title="Junta uma imagem a este painel" onClick={() => { change((n) => { n.panels[i].shots.splice(sIdx + 1, 0, { ...emptyShot(), bg: shot.bg }) }); setSi(sIdx + 1) }}>＋</button>
                     {p.shots.length > 1 && <button className="slot-tab" title="Apaga esta imagem" onClick={() => { change((n) => { n.panels[i].shots.splice(sIdx, 1) }); setSi(Math.max(0, sIdx - 1)) }}>−</button>}
                   </div>
-                  <Row label="Duração (s)"><input type="number" min={0.5} max={120} step={0.5} value={shot.secs} onChange={(e) => { const v = Math.max(0.5, Number(e.target.value) || 0.5); editShot((x) => { x.secs = v }, 'secs') }} /></Row>
-                  <Row label="Transição"><select value={shot.trans} onChange={(e) => { const v = e.target.value as Trans; editShot((x) => { x.trans = v }) }}>{TRANS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></Row>
                 </>}
                 <Row label="Fundo"><ColorInput value={shot.bg} onChange={(v) => editShot((x) => { x.bg = v }, 'bg' + i + sIdx)} /></Row>
                 {[...shot.layers].reverse().map((l) => (
@@ -301,7 +328,7 @@ export function AbEditor({ pattern, initial, comps, teams, onClose }: {
                 </div>
                 <div className="btn-row">
                   <button className="btn small" title="Troca tudo o que o painel tem por uma imagem" onClick={() => void addImage()}>Importar painel em PNG</button>
-                  <button className="btn small" onClick={() => void savePng(`${d.name}_${p.name}.png`.replace(/ /g, '_'), shotCanvas(shot, span, Math.round(PW * span) * 2, PH * 2))}>Exportar painel em PNG</button>
+                  <button className="btn small" onClick={() => void savePng(`${d.name}_${p.name}.png`.replace(/[\\/:*?"<>| ]+/g, '_'), shotCanvas(shot, span, Math.round(PW * span) * 2, PH * 2))}>Exportar painel em PNG</button>
                 </div>
                 <div className="btn-row">
                   <button className="btn small ghost" onClick={() => { editShot((x) => { x.layers = [] }); setLid(null) }}>Limpar</button>
@@ -312,36 +339,23 @@ export function AbEditor({ pattern, initial, comps, teams, onClose }: {
             )
             return (
               <div className="layers-panel">
-                <div className="ab-mode">
-                  <Row label="Disposição"><select value={d.mode} onChange={(e) => { const v = e.target.value as Mode; change((n) => setMode(n, v, v === 'groups' ? 6 : undefined)); pickPanel(0) }}>{MODE_LABELS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></Row>
-                  {d.mode === 'groups' && <>
-                    <Row label="Quantos grupos"><input type="number" min={1} max={24} value={groups.length} onChange={(e) => { const v = Number(e.target.value); if (v >= 1) { change((n) => setGroups(n, v)); pickPanel(0) } }} /></Row>
-                    <div className="muted small">{p0(panel) ? 'Escolhe um grupo na lista para lhe pôr painéis.' : <><span>Painéis deste grupo (clica para os pôr no grupo):</span> <b data-notr>{panel.name}</b></>}</div>
-                    {SIDES.map((side) => (
-                      <div key={side} className="ab-chips">
-                        <span className="small muted">{SIDE_LABELS[side]}</span>
-                        <input type="number" min={1} max={SIDE_MAX[side]} value={d.slots[side].length} aria-label={SIDE_LABELS[side]} onChange={(e) => { const v = Number(e.target.value); if (v >= 1) change((n) => setCount(n, side, v), 'count' + side) }} />
-                        <div>
-                          {d.slots[side].map((g, k) => (
-                            <button key={k} className={g === at ? 'on' : ''} title={d.panels[g]?.name} style={{ borderBottomColor: d.panels[g]?.shots[0].bg }} disabled={p0(panel)}
-                              onClick={() => change((n) => { n.slots[side][k] = at })} data-notr>{k + 1}</button>
-                          ))}
-                        </div>
-                      </div>
-                    ))}
-                  </>}
-                </div>
                 <div className="lrows">
                   {d.mid >= 0 && row(d.mid)}
-                  {CATS[d.mode].map((cat) => (
-                    <div key={cat} className="ab-cat">
-                      <div className="ab-cat-head">
-                        <b>{CAT_LABELS[cat]}</b><span className="muted small" data-notr>{list(cat).length}</span><span className="grow" />
-                        <button className="btn tiny ghost" title="Junta um painel: os outros ficam mais estreitos" onClick={() => add(cat)}>＋</button>
+                  {CATS[d.mode].filter((cat) => cat !== 'solo' || list(cat).length).map((cat) => {
+                    const shut = closed.includes(cat)
+                    return (
+                      <div key={cat} className="ab-cat">
+                        <div className="ab-cat-head">
+                          <button className="ab-fold" aria-expanded={!shut} onClick={() => setClosed((c) => (shut ? c.filter((x) => x !== cat) : [...c, cat]))}>
+                            <span aria-hidden="true">{shut ? '▸' : '▾'}</span> <b>{CAT_LABELS[cat]}</b> <span className="muted small" data-notr>{list(cat).length}</span>
+                          </button>
+                          <span className="grow" />
+                          {cat !== 'solo' && <button className="btn tiny ghost" title="Junta um painel: os outros ficam mais estreitos" onClick={() => add(cat)}>＋</button>}
+                        </div>
+                        {!shut && list(cat).map(row)}
                       </div>
-                      {list(cat).map(row)}
-                    </div>
-                  ))}
+                    )
+                  })}
                 </div>
               </div>
             )
@@ -365,7 +379,7 @@ export function AbEditor({ pattern, initial, comps, teams, onClose }: {
           <button className="btn small primary" disabled={busy} onClick={() => void save()}>{busy ? 'A criar o vídeo…' : 'Guardar no jogo'}</button>
           <button className="btn small" onClick={() => void close()}>Fechar</button>
         </div>
-        <AbPreviewView d={d} sel={at} tick={tick} redraw={redraw} video={film} strip={strip} pick={pickBoard} swap={(a, b) => swap(boardPanel(a), boardPanel(b))} place={(b, p) => swap(p, boardPanel(b))}>
+        <AbPreviewView d={d} sel={at} tick={tick} redraw={redraw} video={film} centre={own} strip={strip} pick={pickBoard} swap={(a, b) => swap(boardPanel(a), boardPanel(b))} place={(b, p) => swap(p, boardPanel(b))}>
           {d.kind !== 'video' && panel && shot && (
             <PanelCanvas width={Math.round(PW * span)} name={panel.name} shot={shot} layer={lid} tick={tick} redraw={redraw}
               pick={(id) => { setLid(id); setTab('layers') }}
@@ -414,10 +428,20 @@ function PanelCanvas({ width, name, shot, layer, tick, redraw, pick, move, zoom 
   )
 }
 
-function General({ d, comps, teams, change, canName, pickPanel }: {
-  d: AbDesign; comps: CompCatalog['comps']; teams: TeamInfo[]; change: (fn: (n: AbDesign) => void, merge?: string) => void; canName: boolean; pickPanel: (i: number) => void
+function General({ d, at, comps, teams, change, canName, pickPanel }: {
+  d: AbDesign; at: number; comps: CompCatalog['comps']; teams: TeamInfo[]; change: (fn: (n: AbDesign) => void, merge?: string) => void; canName: boolean; pickPanel: (i: number) => void
 }): JSX.Element {
   const add = (compeid: number, hometeamid: number): void => change((n) => { if (!n.conds.some((c) => c.compeid === compeid && c.hometeamid === hometeamid)) n.conds.push({ compeid, hometeamid }) })
+  const groups = d.panels.map((_, i) => i).filter((i) => d.panels[i].cat === 'group')
+  // the group whose positions the numbers below change
+  const g = d.panels[at]?.cat === 'group' ? at : groups[0]
+  const toggle = (side: Side, k: number): void => {
+    // a panel of its own that this leaves without a position goes away, moving the ones after it
+    const was = d.slots[side][k]
+    const gone = was !== g && d.panels[was]?.cat === 'solo' && uses(d, was) === 1 && was < g
+    change((n) => toggleSlot(n, side, k, g))
+    pickPanel(gone ? g - 1 : g)
+  }
   return (
     <div className="layers-panel ab-video">
       <label className="small muted">Nome <input className="search" value={d.label} onChange={(e) => { const v = e.target.value; change((n) => { n.label = v; if (canName) n.name = slug(v) }, 'label') }} /></label>
@@ -429,7 +453,31 @@ function General({ d, comps, teams, change, canName, pickPanel }: {
         )
       ) : <>
         <label className="small"><input type="checkbox" checked={d.central} onChange={(e) => { const on = e.target.checked; pickPanel(0); change((n) => setCentral(n, on)) }} /> <span>Adboard central (lateral oposta à câmara)</span></label>
-        <div className="muted small"><span>Modelo dos placards no jogo</span> <span data-notr>{SOURCE.loop}</span></div>
+        <label className="small"><input type="checkbox" checked={d.separators} onChange={(e) => { const on = e.target.checked; change((n) => { n.separators = on }) }} /> <span>Separadores entre painéis</span></label>
+        {d.kind === 'anim' && <>
+          <Row label="Transição"><select value={d.trans} onChange={(e) => { const v = e.target.value as Trans; change((n) => { n.trans = v }) }}>{TRANS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></Row>
+          <Row label="Tempo entre imagens (s)"><input type="number" min={0.5} max={120} step={0.5} value={d.secs} onChange={(e) => { const v = Math.max(0.5, Number(e.target.value) || 0.5); change((n) => { n.secs = v }, 'secs') }} /></Row>
+        </>}
+        <hr />
+        <Row label="Disposição"><select className="ab-mode" value={d.mode} onChange={(e) => { const v = e.target.value as Mode; change((n) => setMode(n, v, v === 'groups' ? 6 : undefined)); pickPanel(0) }}>{MODE_LABELS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></Row>
+        {d.mode === 'groups' && <>
+          <Row label="Quantos grupos"><input type="number" min={1} max={24} value={groups.length} onChange={(e) => { const v = Number(e.target.value); if (v >= 1) { change((n) => setGroups(n, v)); pickPanel(0) } }} /></Row>
+          <div className="muted small">Escolhe o grupo e clica nas posições para as pôr ou tirar.</div>
+          <div className="ab-groups">
+            {groups.map((i) => <button key={i} className={g === i ? 'on' : ''} style={{ borderBottomColor: d.panels[i].shots[0].bg }} onClick={() => pickPanel(i)} data-notr>{d.panels[i].name}</button>)}
+          </div>
+          {SIDES.map((side) => (
+            <div key={side} className="ab-chips">
+              <span className="small muted">{SIDE_LABELS[side]}</span>
+              <input type="number" min={1} max={SIDE_MAX[side]} value={d.slots[side].length} aria-label={SIDE_LABELS[side]} onChange={(e) => { const v = Number(e.target.value); if (v >= 1) change((n) => setCount(n, side, v), 'count' + side) }} />
+              <div>
+                {d.slots[side].map((p, k) => (
+                  <button key={k} className={p === g ? 'on' : ''} aria-pressed={p === g} title={d.panels[p]?.name} style={{ borderBottomColor: d.panels[p]?.shots[0].bg }} onClick={() => toggle(side, k)} data-notr>{k + 1}</button>
+                ))}
+              </div>
+            </div>
+          ))}
+        </>}
       </>}
       <hr />
       <div className="small muted">Em que jogos aparece este adboard</div>
@@ -451,8 +499,6 @@ function General({ d, comps, teams, change, canName, pickPanel }: {
     </div>
   )
 }
-
-const p0 = (p: AbPanel): boolean => p.cat !== 'group'
 
 /** the controls of the selected picture or text */
 function LayerProps({ l, span, edit }: { l: AbLayer; span: number; edit: (fn: (l: AbLayer) => void, merge: string) => void }): JSX.Element {

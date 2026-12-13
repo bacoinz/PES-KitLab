@@ -6,10 +6,11 @@ All notable changes to PES KitLab. Newest first. Format based on [Keep a Changel
 ### Added
 - **Adboard** tab: the LED adboards of the game and of installed packs, grouped by the country of the competition or home team, with a preview of each.
 - **New adboard**: for a competition or a club, with or without a central board, as **Video**, **Static** or **Static with animations**.
-- **Static** adboards, three arrangements: **Grouped** (each position of the touchline and goals is put in one of your groups), **Symmetric** (the touchline mirrors about the middle and both goals mirror each other) or **All different**. Adding or deleting a panel makes the others on that side narrower or wider.
+- **Static** adboards, three arrangements: **Grouped** (each position of the touchline and goals is put in one of your groups), **Symmetric** (the touchline mirrors about the middle and both goals mirror each other) or **All different**, chosen in **General options**. In **Grouped**, clicking a position again takes it out of the group. Adding or deleting a panel makes the others on that side narrower or wider. Categories can be collapsed, every panel can be renamed, and optional separators follow the panel edges.
 - Each panel has a background colour, pictures (file, link, library or Ctrl+V) and texts, as separate layers with preview, show/hide, colour, outline, size, position and rotation. Panels can be exported and imported one by one or as one general template.
-- **Static with animations**: several pictures per panel, each with its own duration and slide direction.
+- **Static with animations**: several pictures per panel, with one duration and slide direction for the whole adboard.
 - **Video** adboards: one video layer, two models (the same all round the stadium, or different touchline and goals), a PNG template at the exact size of the video, import and export.
+- The Botafogo model is previewed and templated with its real boards (20 on the touchline plus the fixed central one, 12 plus 2 short ones behind each goal). The video preview sits over the pitch, and the Arsenal model can have a central board with its own video or picture.
 - Preview: the stadium from above, each side in a line at its real proportion, the video passing underneath (can be hidden) and a player.
 - **Save to the game** writes to `livecpk\KitCreator` (packs are not changed). It needs the adboard pack (board models) and **Settings → Adboards → ffmpeg.exe**.
 

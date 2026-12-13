@@ -37,9 +37,9 @@ export interface AbLayer {
   /** the label of a new panel: goes away with the first picture */
   auto?: boolean
 }
-export interface AbShot { bg: string; layers: AbLayer[]; secs: number; trans: Trans }
+export interface AbShot { bg: string; layers: AbLayer[] }
 /** which list of the layers tab a panel belongs to */
-export type Cat = 'mid' | 'far' | 'right' | 'left' | 'goal' | 'group'
+export type Cat = 'mid' | 'far' | 'right' | 'left' | 'goal' | 'group' | 'solo'
 export interface AbPanel { name: string; cat: Cat; shots: AbShot[] }
 export interface AbCond { compeid: number; hometeamid: number }
 /**
@@ -59,6 +59,12 @@ export interface AbDesign {
   /** panel of the central board (-1 without one) */
   mid: number
   video: string | null
+  /** animated: seconds each picture stays and how the next one comes in, the same for the whole adboard */
+  secs: number; trans: Trans
+  /** a thin line between one panel and the next */
+  separators: boolean
+  /** video adboards, "loop" model: a video or picture of its own for the central board */
+  centre: string | null
   conds: AbCond[]
 }
 
@@ -87,7 +93,7 @@ export const ALL = range(0, FAR + GOAL * 2)
 
 export const uid = (): string => Math.random().toString(36).slice(2, 9)
 const COLORS = ['#c0392b', '#2471a3', '#1e8449', '#b9770e', '#7d3c98', '#117a65', '#a04000', '#283747']
-export const emptyShot = (): AbShot => ({ bg: '#101820', layers: [], secs: 5, trans: 'left' })
+export const emptyShot = (): AbShot => ({ bg: '#101820', layers: [] })
 /** a new panel shows its name on a colour, so the boards can be told apart */
 export function newPanel(name: string, cat: Cat, at: number): AbPanel {
   return { name, cat, shots: [{ ...emptyShot(), bg: COLORS[at % COLORS.length], layers: [{ id: uid(), kind: 'text', x: 0.5, y: 0.5, h: 0.6, text: name.toUpperCase(), color: '#ffffff', font: 'Arial Black', auto: true }] }] }
@@ -97,7 +103,7 @@ export const fillLayer = (src: string): AbLayer => ({ id: uid(), kind: 'img', x:
 
 export const SIDES: Side[] = ['far', 'right', 'left']
 export const SIDE_MAX: Record<Side, number> = { far: FAR * 2, right: GOAL * 2, left: GOAL * 2 }
-const BASE: Record<Cat, string> = { mid: 'Central', far: 'Lateral', right: 'Direita', left: 'Esquerda', goal: 'Baliza', group: 'Grupo' }
+const BASE: Record<Cat, string> = { mid: 'Central', far: 'Lateral', right: 'Direita', left: 'Esquerda', goal: 'Baliza', group: 'Grupo', solo: 'Painel' }
 const freeName = (panels: AbPanel[], cat: Cat): string => {
   if (cat === 'mid') return BASE.mid
   let n = 1
@@ -178,7 +184,7 @@ export function addPanel(d: AbDesign, cat: Cat): number {
 /** false when it is the last one of its side */
 export function canRemove(d: AbDesign, at: number): boolean {
   const p = d.panels[at]
-  if (!p || p.cat === 'mid') return false
+  if (!p || p.cat === 'mid' || p.cat === 'solo') return false
   return d.panels.filter((x) => x.cat === p.cat).length > 1
 }
 export function removePanel(d: AbDesign, at: number): void {
@@ -203,6 +209,21 @@ export function removePanel(d: AbDesign, at: number): void {
 export function setCount(d: AbDesign, side: Side, n: number): void {
   const old = d.slots[side]
   d.slots[side] = range(0, Math.max(1, Math.min(SIDE_MAX[side], n))).map((k) => old[k] ?? old[k % old.length])
+  prune(d)
+}
+/** a panel taken out of the groups lives only while a position shows it */
+function prune(d: AbDesign): void {
+  for (let i = d.panels.length - 1; i >= 0; i--) if (d.panels[i].cat === 'solo' && !uses(d, i)) dropPanel(d, i)
+}
+/** grouped: puts a position in the group, or takes it out (it gets a panel of its own) when it is already there */
+export function toggleSlot(d: AbDesign, side: Side, k: number, group: number): void {
+  d.slots[side][k] = d.slots[side][k] === group ? d.panels.push(newPanel(freeName(d.panels, 'solo'), 'solo', d.panels.length)) - 1 : group
+  prune(d)
+}
+export function renamePanel(d: AbDesign, at: number, name: string): void {
+  const p = d.panels[at]
+  p.name = name
+  for (const s of p.shots) for (const l of s.layers) if (l.auto) l.text = name.toUpperCase()
 }
 export function setGroups(d: AbDesign, g: number): void {
   const list = (): number[] => d.panels.map((_, i) => i).filter((i) => d.panels[i].cat === 'group')
@@ -237,14 +258,18 @@ export function swapPanels(d: AbDesign, a: number, b: number): void {
 export const slug = (s: string): string => 'kc_' + (s.toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').replace(/^kc_/, '') || 'novo').slice(0, 17)
 
 export function blank(label: string, kind: Kind, model: Model = 'loop', base = ''): AbDesign {
-  return { v: 4, name: slug(label), label, base, kind, model, central: false, mode: 'groups', panels: [], slots: { far: [], right: [], left: [] }, mid: -1, video: null, conds: [] }
+  return { v: 4, name: slug(label), label, base, kind, model, central: false, mode: 'groups', panels: [], slots: { far: [], right: [], left: [] }, mid: -1, video: null, secs: 5, trans: 'left', separators: false, centre: null, conds: [] }
 }
 
 /** designs saved by earlier versions: v3 said which panel each of the 46 boards showed, older ones only had six */
 export function upgrade(o: any): AbDesign {
-  if (o.v === 4) return o as AbDesign
+  // earlier versions kept the duration and the transition on each picture
+  const first = o.panels?.[0]?.shots?.[0]
+  const timing = { secs: o.secs ?? first?.secs ?? 5, trans: o.trans ?? first?.trans ?? 'left' }
+  if (o.v === 4) return { separators: false, centre: null, ...o, ...timing }
   const kind: Kind = o.kind ?? (o.video ? 'video' : (o.slides?.length ?? 0) > 1 ? 'anim' : 'static')
   const d = blank(o.label ?? o.name, kind, o.model ?? 'loop', o.v === 3 ? o.base : '')
+  Object.assign(d, timing)
   d.name = o.name; d.conds = o.conds ?? []; d.video = o.video ?? null
   d.central = o.v === 3 ? !!o.central : o.layout === 'centre'
   if (kind === 'video') return d
@@ -256,7 +281,7 @@ export function upgrade(o: any): AbDesign {
   } else {
     init(d, 'groups', d.central ? FAR - 2 : FAR, GOAL, 6)
     d.panels.filter((p) => p.cat === 'group').forEach((p, i) => {
-      const shots = (o.slides ?? []).filter((s: any) => s.panels[i]).map((s: any): AbShot => ({ bg: s.panels[i].bg, layers: s.panels[i].layers, secs: s.secs, trans: 'none' }))
+      const shots = (o.slides ?? []).filter((s: any) => s.panels[i]).map((s: any): AbShot => ({ bg: s.panels[i].bg, layers: s.panels[i].layers }))
       if (shots.length) p.shots = shots
     })
   }
@@ -343,24 +368,67 @@ export function atlas(d: AbDesign): Atlas {
   }
 }
 
-/** what one board shows: its piece of the frame as fractions, and the panels on it (none for a video) */
-export interface Shown extends Pos { index: number; panels: number[]; uv: [number, number, number, number] }
+/** a board on the pitch: its place, its length and what it shows (`uv` = piece of the video) */
+export interface Shown extends Pos {
+  /** 0 far touchline, 1 right goal line, 2 left goal line */
+  side: number; len: number; panels: number[]; uv: [number, number, number, number]
+  /** a fixed picture of the game's model */
+  fixed?: boolean
+  /** shows the central board's own video or picture: `uv` is a piece of that */
+  centre?: boolean
+}
+const sideOf = (i: number): number => (i < FAR ? 0 : i < FAR + GOAL ? 1 : 2)
+/** the boards of a side left to right as seen from the pitch */
+export const reading = (boards: Shown[], side: number): Shown[] => { const list = boards.filter((b) => b.side === side); return side === 2 ? list.reverse() : list }
+
+/** the Botafogo model as measured in its files: metres, and pixels of its 1920×144 video */
+function botafogo(): Shown[] {
+  const out: Shown[] = []
+  const add = (side: number, x0: number, z0: number, x1: number, z1: number, u0: number, u1: number, row: number, fixed?: boolean): void => {
+    out.push({ side, x: (x0 + x1) / 2, z: (z0 + z1) / 2, rot: Math.atan2(z1 - z0, x1 - x0), len: Math.hypot(x1 - x0, z1 - z0), panels: [], uv: [u0 / 1920, row / 144, (u1 - u0) / 1920, (row ? 36 : 72) / 144], fixed })
+  }
+  // far touchline: ten boards, the fixed central one (two halves), ten boards; five pictures in turn
+  for (const from of [-56.01, 6.79]) {
+    if (from > 0) { add(0, -6.71, -37.9, 0, -37.9, 0, 0, 0, true); add(0, 0, -37.9, 6.79, -37.9, 0, 0, 0, true) }
+    const w = from < 0 ? 4.93 : 4.922
+    for (let i = 0; i < 10; i++) add(0, from + i * w, -37.9, from + (i + 1) * w, -37.9, (i % 5) * 384, (i % 5) * 384 + 384, 0)
+  }
+  // behind each goal: the diagonal in the corner, a short board, then twelve
+  const Z = -33.35, B = 5.09
+  const right = [161, 345, 479, 622, 765, 908, 1052, 1194, 1338, 1480, 1624, 1767, 1920]
+  add(1, 56.01, -37.9, 57.58, -35.89, 0, 94, 72)
+  add(1, 57.58, -35.89, 57.58, Z, 94, 161, 72)
+  for (let i = 0; i < 12; i++) add(1, 57.58, Z + i * B, 57.58, Z + (i + 1) * B, right[i], right[i + 1], 72)
+  const left = [1748, 1575, 1431, 1287, 1145, 1001, 859, 715, 572, 430, 286, 153, 0]
+  add(2, -57.58, -35.89, -56.01, -37.9, 1825, 1920, 108)
+  add(2, -57.58, Z, -57.58, -35.89, 1748, 1825, 108)
+  for (let i = 0; i < 12; i++) add(2, -57.58, Z + (i + 1) * B, -57.58, Z + i * B, left[i + 1], left[i], 108)
+  return out
+}
+
 export function shown(d: AbDesign): Shown[] {
+  const at = (i: number): Pos & { side: number; len: number } => ({ ...position(i), side: sideOf(i), len: LEN })
   if (d.kind !== 'video') {
     const { frame: [W, H], boards } = atlas(d)
     // half a pixel in, so the neighbour never bleeds through
-    return ALL.map((i) => { const c = boards[i].cell; return { ...position(i), index: i, panels: boards[i].panels, uv: [(c.x + 0.5) / W, (c.y + 0.5) / H, (c.w - 1) / W, (c.h - 1) / H] } })
+    return ALL.map((i) => { const c = boards[i].cell; return { ...at(i), panels: boards[i].panels, uv: [(c.x + 0.5) / W, (c.y + 0.5) / H, (c.w - 1) / W, (c.h - 1) / H] } })
   }
+  if (d.model === 'sides') return botafogo()
+  const own = !d.base && d.central && !!d.centre
   const slot = (n: number): Shown['uv'] => [(n % 4) / 4, Math.floor(n / 4) / 2, 0.25, 0.5]
   return ALL.map((i) => {
-    const goal = (i - FAR) % GOAL, right = i < FAR + GOAL
-    let uv: Shown['uv']
-    if (d.model === 'loop') uv = i < FAR ? (d.central && CENTRE.includes(i) ? slot(6 + i - CENTRE[0]) : slot((i + 1) % 6)) : slot(right ? goal % 6 : (11 - goal) % 6)
-    else if (i < FAR) uv = [(i % 5) / 5, 0, 0.2, 0.5]
-    else uv = right ? [(162 + goal * (1758 / 12)) / 1920, 0.5, 1758 / 12 / 1920, 0.25] : [((11 - goal) * (1748 / 12)) / 1920, 0.75, 1748 / 12 / 1920, 0.25]
-    return { ...position(i), index: i, panels: [], uv }
+    const goal = (i - FAR) % GOAL, mid = i < FAR && CENTRE.includes(i)
+    if (own && mid) return { ...at(i), panels: [], centre: true, uv: [(i - CENTRE[0]) / 2, 0, 0.5, 1] }
+    // a pack pattern with a central board has its own two pictures in the last slots
+    const uv = i < FAR ? (d.base && d.central && mid ? slot(6 + i - CENTRE[0]) : slot((i + 1) % 6)) : slot(i < FAR + GOAL ? goal % 6 : (11 - goal) % 6)
+    return { ...at(i), panels: [], uv }
   })
 }
+
+/** the frame of a video adboard with its own central video or picture, stacked under the main one */
+export const CENTRE_FRAME: [number, number] = [1536, 216]
+export const centreTargets = (boards: Shown[]): { x: number; z: number; uv: number[] }[] =>
+  boards.map(({ x, z, uv: [u, v, w, h], centre }) => ({ x, z, uv: centre ? [u / 2, 2 / 3, w / 2, 1 / 3] : [u, (v * 2) / 3, w, (h * 2) / 3] }))
 
 // ---------------------------------------------------------------- drawing
 const images = new Map<string, HTMLImageElement>()
@@ -422,8 +490,17 @@ function stamp(l: AbLayer, r: Rect, onload?: () => void): { c: HTMLCanvasElement
   const out = document.createElement('canvas')
   out.width = plain.width; out.height = plain.height
   const o = out.getContext('2d')!
-  const edge = paint(l.outlineColor || '#000000')
-  for (let k = 0; k < 24; k++) o.drawImage(edge, Math.cos((k / 24) * Math.PI * 2) * l.outline, Math.sin((k / 24) * Math.PI * 2) * l.outline)
+  // grown a little at a time: one jump of the whole width leaves a jagged edge
+  let edge = paint(l.outlineColor || '#000000')
+  for (let left = l.outline; left > 0; left -= 1.5) {
+    const next = document.createElement('canvas')
+    next.width = edge.width; next.height = edge.height
+    const n = next.getContext('2d')!, r = Math.min(1.5, left)
+    for (let k = 0; k < 8; k++) n.drawImage(edge, Math.cos((k / 8) * Math.PI * 2) * r, Math.sin((k / 8) * Math.PI * 2) * r)
+    n.drawImage(edge, 0, 0)
+    edge = next
+  }
+  o.drawImage(edge, 0, 0)
   o.drawImage(body, 0, 0)
   return { c: out, pad }
 }
@@ -454,13 +531,18 @@ export function shotCanvas(s: AbShot, span: number, w: number, h: number, onload
   return c
 }
 
-export const panelSecs = (p: AbPanel): number => p.shots.reduce((a, s) => a + s.secs, 0)
+export const panelSecs = (d: AbDesign, p: AbPanel): number => p.shots.length * d.secs
 /** as long as the longest panel; the others start over */
-export const duration = (d: AbDesign): number => Math.max(1, ...d.panels.map(panelSecs))
+export const duration = (d: AbDesign): number => Math.max(1, ...d.panels.map((p) => panelSecs(d, p)))
 
 /** every picture of every source of the frame */
 export const sourceShots = (d: AbDesign, a: Atlas, onload?: () => void): HTMLCanvasElement[][] =>
-  a.sources.map((s) => d.panels[s.panel].shots.map((x) => shotCanvas(x, s.w / (s.h * (16 / 3)), s.w, s.h, onload)))
+  a.sources.map((s) => d.panels[s.panel].shots.map((x) => {
+    const c = shotCanvas(x, s.w / (s.h * (16 / 3)), s.w, s.h, onload)
+    // at the ends of the panel, so the lines follow the panels wherever they are
+    if (d.separators) { const g = c.getContext('2d')!; g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#000'; g.fillRect(0, 0, 2, s.h); g.fillRect(s.w - 2, 0, 2, s.h) }
+    return c
+  }))
 
 /** the frame at time `t`, the same way the core builds the video */
 export function renderAtlas(d: AbDesign, a: Atlas, t: number, shots: HTMLCanvasElement[][], into: HTMLCanvasElement, work: HTMLCanvasElement[]): void {
@@ -473,13 +555,11 @@ export function renderAtlas(d: AbDesign, a: Atlas, t: number, shots: HTMLCanvasE
     if (c.width !== s.w || c.height !== s.h) { c.width = s.w; c.height = s.h }
     const ctx = c.getContext('2d')!
     const p = d.panels[s.panel]
-    let left = t % panelSecs(p), k = 0
-    while (k + 1 < p.shots.length && left >= p.shots[k].secs) { left -= p.shots[k].secs; k++ }
-    const cur = p.shots[k]
-    if (p.shots.length < 2 || cur.trans === 'none' || left >= TRANSITION || t < TRANSITION) { ctx.drawImage(shots[i][k], 0, 0); return }
+    const now = Math.max(0, t) % panelSecs(d, p), k = Math.min(p.shots.length - 1, Math.floor(now / d.secs)), left = now - k * d.secs
+    if (p.shots.length < 2 || d.trans === 'none' || left >= TRANSITION || t < TRANSITION) { ctx.drawImage(shots[i][k], 0, 0); return }
     const off = 1 - left / TRANSITION
     // "left" = the new picture moves left, coming in from the right
-    const [dx, dy] = cur.trans === 'left' ? [off, 0] : cur.trans === 'right' ? [-off, 0] : cur.trans === 'up' ? [0, off] : [0, -off]
+    const [dx, dy] = d.trans === 'left' ? [off, 0] : d.trans === 'right' ? [-off, 0] : d.trans === 'up' ? [0, off] : [0, -off]
     ctx.drawImage(shots[i][(k + p.shots.length - 1) % p.shots.length], (dx - Math.sign(dx)) * s.w, (dy - Math.sign(dy)) * s.h)
     ctx.drawImage(shots[i][k], dx * s.w, dy * s.h)
   })
@@ -502,17 +582,21 @@ export function videoTemplate(model: Model): HTMLCanvasElement {
   ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H)
   const box = (x: number, y: number, w: number, h: number, color: string, text: string): void => {
     ctx.fillStyle = color; ctx.fillRect(x, y, w, h)
-    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; ctx.strokeRect(x + 1, y + 1, w - 2, h - 2)
     ctx.fillStyle = '#ffffff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
     ctx.font = `bold ${Math.round(h * 0.32)}px Arial`
-    ctx.fillText(text, x + w / 2, y + h / 2)
+    ctx.fillText(text, x + w / 2, y + h / 2, w - 4)
   }
   if (model === 'loop') {
     for (let i = 0; i < 8; i++) box((i % 4) * 384, Math.floor(i / 4) * 72, 384, 72, i < 6 ? COLORS[i] : '#333333', i < 6 ? `PAINEL ${i + 1} · 384×72` : 'QUASE NÃO APARECE')
   } else {
     for (let i = 0; i < 5; i++) box(i * 384, 0, 384, 72, COLORS[i], `LATERAL ${i + 1} · 384×72`)
-    for (let i = 0; i < 4; i++) box(162 + i * 439.5, 72, 439.5, 36, COLORS[(i + 5) % 8], `BALIZA DIREITA ${i + 1}`)
-    for (let i = 0; i < 4; i++) box(i * 437, 108, 437, 36, COLORS[(i + 1) % 8], `BALIZA ESQUERDA ${i + 1}`)
+    // every board behind the goals, the two short ones by each corner included
+    const boards = botafogo()
+    for (const side of [1, 2]) reading(boards, side).forEach((b, i) => {
+      const n = side === 1 ? i - 1 : i + 1
+      const name = n >= 1 && n <= 12 ? `${side === 1 ? 'DIREITA' : 'ESQUERDA'} ${n}` : 'CANTO'
+      box(Math.round(b.uv[0] * W), b.uv[1] * H, Math.round(b.uv[2] * W), 36, COLORS[(i + side * 3) % 8], name)
+    })
   }
   return c
 }

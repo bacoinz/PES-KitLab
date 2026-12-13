@@ -942,6 +942,7 @@ const set=(el,v)=>{Object.getOwnPropertyDescriptor(el.constructor.prototype,'val
 const rows=()=>document.querySelectorAll('.layers-panel .lrows .lrow-wrap')
 const save=async()=>{btn('Guardar no jogo').click(); await W(1500); await until(()=>btn('Guardar no jogo')&&!btn('Guardar no jogo').disabled,300000); await W(800)}
 const video=async(n)=>{const pv=await window.kc.abPreview(n,20); const im=new Image(); im.src=pv.url; await im.decode(); return {pv,im}}
+const tab=async(n)=>{btn(n).click(); await W(400)}
 const show=async(im,h,from,k)=>{document.getElementById('abpv')?.remove(); const c=document.createElement('canvas'); c.id='abpv'; c.width=im.width; c.height=h*k; c.getContext('2d').drawImage(im,0,-from*h); c.style.cssText='position:fixed;left:0;top:0;width:1100px;z-index:9999;background:#000'; document.body.appendChild(c); await W(600)}
 const hide=()=>document.getElementById('abpv')?.remove()
 const create=async(kind,fn)=>{hide(); btn('＋ Novo adboard').click(); await W(600); const m=document.querySelector('.ab-new'); const sel=m.querySelector('select'); set(sel,sel.options[1].value); await W(300)
@@ -956,22 +957,26 @@ await until(()=>document.querySelectorAll('.sb-card').length>0,60000); await W(5
 await create(0, async(m)=>{ m.querySelector('input[type=checkbox]').click(); await W(200) })
 const names=()=>Array.from(rows()).map(r=>r.querySelector('.lr-name').textContent)
 return 'countries '+groups.length+' ('+groups.slice(0,3).join(', ')+') | groups mode: '+names().join(',')+' | uses '+Array.from(rows()).map(r=>r.querySelector('.lrow .small').textContent).join(',')`),
-      run(`const mode=async(v)=>{set(document.querySelector('.ab-mode select'),v); await W(900)}
+      run(`const mode=async(v)=>{await tab('Opções gerais'); set(document.querySelector('select.ab-mode'),v); await W(700); await tab('Camadas')}
 const names=()=>Array.from(rows()).map(r=>r.querySelector('.lr-name').textContent)
 const width=()=>document.querySelector('.ab-panel canvas').width
 await mode('all'); const all=names().length+' rows, width '+width()
-document.querySelectorAll('.ab-cat-head button')[0].click(); await W(700); const more=names().length+' rows, new panel width '+width()
+document.querySelectorAll('.ab-cat-head button.btn')[0].click(); await W(700); const more=names().length+' rows, new panel width '+width()
 Array.from(document.querySelectorAll('.ab-body button')).find(b=>b.textContent.trim()==='Apagar painel').click(); await W(700); const less=names().length
 await mode('symmetric'); const sym=names().length+' rows: '+Array.from(document.querySelectorAll('.ab-cat-head b')).map(b=>b.textContent).join('+')
-return 'all '+all+' | add '+more+' | delete '+less+' | symmetric '+sym`),
+document.querySelectorAll('.ab-fold')[1].click(); await W(400); const folded=names().length; document.querySelectorAll('.ab-fold')[1].click(); await W(400)
+rows()[1].querySelector('.lrow').click(); await W(400); set(document.querySelector('.ab-body .row input'),'Betano'); await W(500)
+return 'all '+all+' | add '+more+' | delete '+less+' | symmetric '+sym+' | rows with goals folded '+folded+' | renamed '+names()[1]`),
       { shot: `${out}/shots/ab-symmetric.png` },
-      run(`set(document.querySelector('.ab-mode select'),'groups'); await W(900); const count=()=>Array.from(rows()).map(r=>r.querySelector('.lrow .small').textContent).join(',')
-rows()[2].querySelector('.lrow').click(); await W(400); const before=count(); document.querySelector('.ab-chips > div button').click(); await W(600); const chip=count()
-btn('＋ Texto').click(); await W(600)
+      run(`await tab('Opções gerais'); set(document.querySelector('select.ab-mode'),'groups'); await W(900)
+const chip=()=>document.querySelector('.ab-chips > div button'); document.querySelectorAll('.ab-groups button')[1].click(); await W(400)
+const states=[]; for(let i=0;i<3;i++){ chip().click(); await W(500); states.push(chip().getAttribute('aria-pressed')+' '+document.querySelector('.ab-groups button.on').textContent) }
+document.querySelectorAll('input[type=checkbox]')[1].click(); await W(500)
+await tab('Camadas'); rows()[1].querySelector('.lrow').click(); await W(400); btn('＋ Texto').click(); await W(600)
 const props=Array.from(document.querySelectorAll('.ab-layer .row-label')).map(x=>x.textContent)
-const size=document.querySelectorAll('.ab-layer input[type=range]')[1]; const draggableAbove=!!size.closest('[draggable="true"]'); set(size,'90'); await W(500)
+const size=document.querySelectorAll('.ab-layer input[type=range]')[1]; const draggableAbove=!!size.closest('[draggable="true"]'); set(size,'90'); await W(500); set(document.querySelectorAll('.ab-layer input[type=range]')[0],'14'); await W(600)
 document.querySelector('.ab-layer-head button[aria-pressed]').click(); await W(400); const off=document.querySelectorAll('.ab-layer.off').length; document.querySelector('.ab-layer-head button[aria-pressed]').click(); await W(400)
-return 'chip '+before+' -> '+chip+' | props '+props.join(',')+' | slider draggable '+draggableAbove+' | hidden '+off+' | foot '+Array.from(document.querySelectorAll('.ab-foot button')).map(b=>b.textContent).join(' / ')`),
+return 'chip '+states.join(' / ')+' | props '+props.join(',')+' | slider draggable '+draggableAbove+' | hidden '+off+' | foot '+Array.from(document.querySelectorAll('.ab-foot button')).map(b=>b.textContent).join(' / ')`),
       { shot: `${out}/shots/ab-static.png` },
       run(`Array.from(document.querySelectorAll('.ab-body button')).find(b=>b.textContent.includes('Imagem')&&b.textContent.includes('＋')).click(); await W(900)
 return 'picker '+Array.from(document.querySelectorAll('.side-fly .picker-top button')).map(b=>b.textContent.trim()).join(' | ')+' url '+!!document.querySelector('.side-fly input[placeholder*="logo.png"]')`),
@@ -982,7 +987,7 @@ const {pv,im}=await video(mine.name); await show(im,pv.height,0,1); return 'stat
       { shot: `${out}/shots/ab-static-video.png` },
       run(`hide(); btn('Fechar').click(); await until(()=>document.querySelector('.sb-card'),30000); await W(1500)
 await create(1); rows()[0].querySelector('.lrow').click(); await W(300)
-document.querySelector('.slot-tab[title^="Junta"]').click(); await W(400); btn('＋ Texto').click(); await W(400); set(Array.from(document.querySelectorAll('.ab-body select')).find(x=>x.querySelector('option[value=up]')),'up'); await W(400)
+document.querySelector('.slot-tab[title^="Junta"]').click(); await W(400); btn('＋ Texto').click(); await W(400); await tab('Opções gerais'); set(Array.from(document.querySelectorAll('.ab-video select')).find(x=>x.querySelector('option[value=up]')),'up'); await W(400)
 btn('Reproduzir').click(); await W(5300); const at=document.querySelector('.ab-player span.small').textContent; btn('Parar').click(); await W(300)
 return 'anim playing at '+at`),
       { shot: `${out}/shots/ab-anim.png` },
@@ -992,15 +997,21 @@ const {pv,im}=await video(mine.name); await show(im,pv.height,3,5); return 'anim
       run(`hide(); btn('Fechar').click(); await until(()=>document.querySelector('.sb-card'),30000); await W(1500)
 await create(2, async(m)=>{ m.querySelectorAll('input[name=model]')[1].click(); await W(200) })
 btn('Camadas').click(); await W(300); Array.from(document.querySelectorAll('button')).find(b=>/template PNG/.test(b.textContent)).click(); await W(1500)
-await window.kc.abExportVideo('ger_bayern', (await window.kc.pickFolder('x'))+'/clip.mp4'); btn('Importar vídeo…').click(); await until(()=>document.querySelector('video.ab-film')?.readyState>=2,120000); await W(1500)
+const template=Array.from(document.querySelectorAll('button')).length; await window.kc.abExportVideo('ger_bayern', (await window.kc.pickFolder('x'))+'/clip.mp4'); btn('Importar vídeo…').click(); await until(()=>document.querySelector('.ab-film video')?.readyState>=2,120000); await W(1500)
 const px=document.querySelector('.ab-scroll canvas').getContext('2d').getImageData(20,4,1,1).data
-return 'video player '+document.querySelector('video.ab-film').videoWidth+'x'+document.querySelector('video.ab-film').videoHeight+' state '+document.querySelector('video.ab-film').readyState+' board pixel '+Array.from(px).slice(0,3).join(',')`),
+return 'video player '+document.querySelector('.ab-film video').videoWidth+'x'+document.querySelector('.ab-film video').videoHeight+' state '+document.querySelector('.ab-film video').readyState+' board pixel '+Array.from(px).slice(0,3).join(',')`),
       { shot: `${out}/shots/ab-videomode.png` },
       run(`await save(); const mine=(await window.kc.abList()).patterns.find(p=>p.source==='own'&&!window.__made.includes(p.name)); window.__made.push(mine.name)
 const {pv}=await video(mine.name); return 'video saved '+pv.width+'x'+pv.height+' layout '+await window.kc.abLayout(mine.name)`),
       run(`btn('Fechar').click(); await until(()=>document.querySelector('.sb-card'),30000); await W(1500)
+await create(2); await tab('Camadas'); document.querySelector('.ab-video input[type=checkbox]').click(); await W(500)
+btn('Importar vídeo…').click(); await W(500); btn('Vídeo do central…').click(); await until(()=>document.querySelector('video.ab-own')?.readyState>=2&&document.querySelector('.ab-film video')?.readyState>=2,240000); await W(1500)
+await save(); const mine=(await window.kc.abList()).patterns.find(p=>p.source==='own'&&!window.__made.includes(p.name)); window.__made.push(mine.name)
+const {pv}=await video(mine.name); return 'centre saved '+pv.width+'x'+pv.height+' toast '+window.__kc.getState().toast?.text`),
+      { shot: `${out}/shots/ab-centre.png` },
+      run(`btn('Fechar').click(); await until(()=>document.querySelector('.sb-card'),30000); await W(1500)
 set(document.querySelector('.comp-search'),'fra_ligue1'); await W(1000); Array.from(document.querySelectorAll('.sb-card')).find(c=>c.textContent.includes('fra_ligue1')&&!c.textContent.includes('p_')).querySelector('.btn').click()
-await until(()=>document.querySelector('video.ab-film')?.readyState>=2,120000); await W(2000); return 'game pattern opened as '+document.querySelector('.team-title .small').textContent`),
+await until(()=>document.querySelector('.ab-film video')?.readyState>=2,120000); await W(2000); return 'game pattern opened as '+document.querySelector('.team-title .small').textContent`),
       { shot: `${out}/shots/ab-pattern.png` },
       run(`const dir=await window.kc.pickFolder('x'); await window.kc.abExportVideo(window.__made[0], dir+'/adboard.mp4'); for(const n of window.__made) await window.kc.abDelete(n)
 return 'left '+(await window.kc.abList()).patterns.filter(p=>p.source==='own').length+' errors '+JSON.stringify(window.__errs)`),

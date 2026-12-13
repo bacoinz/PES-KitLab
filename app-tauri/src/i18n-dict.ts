@@ -2247,4 +2247,13 @@ export const DICT: Record<string, [string, string]> = {
   'Mostrar camada': ['Show layer', 'Mostrar capa'],
   'Esconder camada': ['Hide layer', 'Ocultar capa'],
   'Painéis na lateral': ['Panels on the touchline', 'Paneles en la banda'],
+  'Sem grupo': ['Ungrouped', 'Sin grupo'],
+  'Separadores entre painéis': ['Separators between panels', 'Separadores entre paneles'],
+  'Tempo entre imagens (s)': ['Time between images (s)', 'Tiempo entre imágenes (s)'],
+  'Escolhe o grupo e clica nas posições para as pôr ou tirar.': ['Pick the group and click the positions to add or remove them.', 'Elige el grupo y haz clic en las posiciones para ponerlas o quitarlas.'],
+  'Sem ficheiro próprio, o central mostra o mesmo que os outros.': ['Without its own file, the central board shows the same as the others.', 'Sin archivo propio, el central muestra lo mismo que los demás.'],
+  'Vídeo do central': ['Central video', 'Vídeo del central'],
+  'Imagem do central': ['Central picture', 'Imagen del central'],
+  'Retirar': ['Remove', 'Quitar'],
+  'O central deste modelo é uma imagem fixa do pack; a app ainda não a troca.': ['The central board of this model is a fixed picture of the pack; the app does not change it yet.', 'El central de este modelo es una imagen fija del pack; la app todavía no la cambia.'],
 }

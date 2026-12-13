@@ -3,25 +3,30 @@
  * feeds them and the player. Click a board to pick its panel; drag one onto another to swap; drop a panel on one.
  */
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ALL, FAR, GOAL, LEN, VIEW, atlas, duration, position, renderAtlas, shown, sourceShots, type AbDesign, type Shown } from './abModel'
+import { LEN, VIEW, atlas, duration, reading, renderAtlas, shown, sourceShots, type AbDesign, type Shown } from './abModel'
 
 const S = 10
-const LINES: [string, number, number][] = [['Lateral', 0, FAR], ['Baliza direita', FAR, GOAL], ['Baliza esquerda', FAR + GOAL, GOAL]]
+const LINES = ['Lateral', 'Baliza direita', 'Baliza esquerda']
+/** pixels of a line per metre of board */
+const PX = 192 / LEN
 const clock = (t: number): string => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}.${Math.floor((t * 10) % 10)}`
 
-export function AbPreviewView({ children, d, sel, tick, redraw, video, strip, pick, swap, place }: {
+export function AbPreviewView({ children, d, sel, tick, redraw, video, centre, strip, pick, swap, place }: {
   /** shown over the middle of the pitch (the panel being edited) */
   children?: React.ReactNode
   d: AbDesign; sel: number; tick: number; redraw: () => void
   /** data URL of the video (video adboards) */
   video: string | null
-  /** show the whole video under the preview */
+  /** the central board's own video or picture (data URL) */
+  centre: string | null
+  /** show the whole video over the pitch */
   strip: boolean
   pick: (board: number) => void; swap: (a: number, b: number) => void; place: (board: number, panel: number) => void
 }): JSX.Element {
   const stadium = useRef<HTMLCanvasElement>(null)
   const lines = useRef<(HTMLCanvasElement | null)[]>([])
   const film = useRef<HTMLVideoElement>(null)
+  const own = useRef<HTMLVideoElement & HTMLImageElement>(null)
   const frame = useRef(document.createElement('canvas'))
   const from = useRef<number | null>(null)
   const [playing, setPlaying] = useState(false)
@@ -32,6 +37,7 @@ export function AbPreviewView({ children, d, sel, tick, redraw, video, strip, pi
   const pictures = useMemo(() => (plan ? sourceShots(d, plan, redraw) : []), [d, plan, tick, redraw])
   const work = useRef<HTMLCanvasElement[]>([])
   const total = d.kind === 'video' ? filmSecs : duration(d)
+  const lineBoards = useMemo(() => [0, 1, 2].map((side) => reading(boards, side)), [boards])
 
   const paint = (time: number): void => {
     let src: CanvasImageSource | null = null, W = 0, H = 0
@@ -43,11 +49,13 @@ export function AbPreviewView({ children, d, sel, tick, redraw, video, strip, pi
       src = frame.current; W = frame.current.width; H = frame.current.height
     }
     const board = (ctx: CanvasRenderingContext2D, b: Shown, x: number, y: number, w: number, h: number, mark: number): void => {
-      if (src) ctx.drawImage(src, b.uv[0] * W, b.uv[1] * H, b.uv[2] * W, b.uv[3] * H, x, y, w, h)
-      else { ctx.fillStyle = '#333'; ctx.fillRect(x, y, w, h) }
-      const on = b.panels.includes(sel)
-      ctx.strokeStyle = on ? '#ffd400' : '#00000088'; ctx.lineWidth = (on ? 3 : 1) * mark
-      ctx.strokeRect(x, y, w, h)
+      const c = own.current
+      const [from, fw, fh] = !b.centre ? [src, W, H] : !c ? [null, 0, 0] : [c, c.videoWidth ?? c.naturalWidth, c.videoHeight ?? c.naturalHeight]
+      if (b.fixed || !from || !fw) {
+        ctx.fillStyle = b.fixed ? '#4a4a4a' : '#333'; ctx.fillRect(x, y, w, h)
+      } else ctx.drawImage(from, b.uv[0] * fw, b.uv[1] * fh, b.uv[2] * fw, b.uv[3] * fh, x, y, w, h)
+      // top and bottom only, so a panel over several boards is not cut up
+      if (b.panels.includes(sel)) { ctx.fillStyle = '#ffd400'; ctx.fillRect(x, y, w, 3 * mark); ctx.fillRect(x, y + h - 3 * mark, w, 3 * mark) }
     }
     const ctx = stadium.current?.getContext('2d')
     if (ctx) {
@@ -63,14 +71,14 @@ export function AbPreviewView({ children, d, sel, tick, redraw, video, strip, pi
       for (const b of boards) {
         ctx.save()
         ctx.translate(b.x, b.z); ctx.rotate(b.rot)
-        board(ctx, b, -LEN / 2, -VIEW.depth / 2, LEN, VIEW.depth, 1 / S)
+        board(ctx, b, -b.len / 2, -VIEW.depth / 2, b.len, VIEW.depth, 1 / S)
         ctx.restore()
       }
     }
-    LINES.forEach(([, first, n], k) => {
+    lineBoards.forEach((list, k) => {
       const c = lines.current[k]?.getContext('2d')
-      // the right goal's boards run towards the camera: seen from the pitch they read in this order
-      if (c) for (let j = 0; j < n; j++) board(c, boards[first + j], (first >= FAR + GOAL ? n - 1 - j : j) * 192, 0, 192, 36, 1)
+      let x = 0
+      if (c) for (const b of list) { board(c, b, x, 0, b.len * PX, 36, 1); x += b.len * PX }
     })
   }
   const paintRef = useRef(paint)
@@ -87,8 +95,9 @@ export function AbPreviewView({ children, d, sel, tick, redraw, video, strip, pi
     return () => v.cancelVideoFrameCallback(id)
   }, [video, d.kind])
   useEffect(() => {
-    if (!playing) { film.current?.pause(); return }
-    void film.current?.play()
+    const both = [film.current, own.current?.play ? own.current : null]
+    if (!playing) { for (const x of both) x?.pause(); return }
+    for (const x of both) void x?.play()
     let raf = 0
     let last = performance.now()
     const step = (now: number): void => {
@@ -101,21 +110,23 @@ export function AbPreviewView({ children, d, sel, tick, redraw, video, strip, pi
     return () => cancelAnimationFrame(raf)
   }, [playing, total, video])
 
-  const seek = (v: number): void => { setT(v); if (film.current) film.current.currentTime = v }
+  const seek = (v: number): void => { setT(v); if (film.current) film.current.currentTime = v; const c = own.current; if (c?.play && c.duration) c.currentTime = v % c.duration }
   const hitStadium = (e: { clientX: number; clientY: number }): number | null => {
     const r = stadium.current!.getBoundingClientRect()
     const x = VIEW.x0 + ((e.clientX - r.left) / r.width) * VIEW.w, z = VIEW.z0 + ((e.clientY - r.top) / r.height) * VIEW.h
-    return ALL.find((i) => {
-      const p = position(i)
-      // boards are thin on screen: the hit area is a bit deeper
-      const [w, h] = p.rot ? [3, LEN] : [LEN, 3]
-      return Math.abs(x - p.x) <= w / 2 && Math.abs(z - p.z) <= h / 2
-    }) ?? null
+    const i = boards.findIndex((b) => {
+      // in the board's own axes; boards are thin on screen, so the hit area is a bit deeper
+      const along = (x - b.x) * Math.cos(b.rot) + (z - b.z) * Math.sin(b.rot), across = (z - b.z) * Math.cos(b.rot) - (x - b.x) * Math.sin(b.rot)
+      return Math.abs(along) <= b.len / 2 && Math.abs(across) <= 1.5
+    })
+    return i < 0 ? null : i
   }
-  const hitLine = (e: { clientX: number; currentTarget: EventTarget }, first: number, n: number): number => {
+  const hitLine = (e: { clientX: number; currentTarget: EventTarget }, side: number): number | null => {
     const r = (e.currentTarget as HTMLCanvasElement).getBoundingClientRect()
-    const j = Math.max(0, Math.min(n - 1, Math.floor(((e.clientX - r.left) / r.width) * n)))
-    return first + (first >= FAR + GOAL ? n - 1 - j : j)
+    const list = lineBoards[side]
+    let at = ((e.clientX - r.left) / r.width) * list.reduce((a, b) => a + b.len, 0)
+    const hit = list.find((b) => (at -= b.len) <= 0) ?? list[list.length - 1]
+    return boards.indexOf(hit)
   }
   const handlers = (hit: (e: React.PointerEvent | React.DragEvent) => number | null) => ({
     onPointerDown: (e: React.PointerEvent) => { const b = hit(e); from.current = b; if (b != null) pick(b) },
@@ -129,21 +140,29 @@ export function AbPreviewView({ children, d, sel, tick, redraw, video, strip, pi
       <div className="ab-stage">
       <div className="ab-field">
         <canvas ref={stadium} className="ab-stadium" width={VIEW.w * S} height={VIEW.h * S} {...handlers(hitStadium)} />
-        {children && <div className="ab-overlay">{children}</div>}
+        <div className="ab-overlay">
+          {children}
+          {d.kind === 'video' && video && (
+            <figure className={'ab-panel ab-film' + (strip ? '' : ' off')}>
+              <figcaption className="muted small">Vídeo</figcaption>
+              <video ref={film} src={video} muted loop playsInline
+                onLoadedMetadata={(e) => setFilmSecs(e.currentTarget.duration || 1)} onLoadedData={() => paintRef.current(0)} onSeeked={() => paintRef.current(t)} onCanPlay={() => paintRef.current(t)} />
+            </figure>
+          )}
+          {centre && (centre.startsWith('data:video')
+            ? <video ref={own} src={centre} className="ab-own" muted loop playsInline onLoadedData={() => paintRef.current(t)} onSeeked={() => paintRef.current(t)} />
+            : <img ref={own} src={centre} className="ab-own" alt="" onLoad={() => paintRef.current(t)} />)}
+        </div>
       </div>
       <div className="ab-lines">
-        {LINES.map(([label, first, n], k) => (
+        {LINES.map((label, k) => (
           <div key={label} className="ab-line">
             <span className="muted small">{label}</span>
-            <div className="ab-scroll"><canvas ref={(c) => { lines.current[k] = c }} width={n * 192} height={36} {...handlers((e) => hitLine(e, first, n))} /></div>
+            <div className="ab-scroll"><canvas ref={(c) => { lines.current[k] = c }} width={Math.round(lineBoards[k].reduce((a, b) => a + b.len, 0) * PX)} height={36} {...handlers((e) => hitLine(e, k))} /></div>
           </div>
         ))}
       </div>
       </div>
-      {d.kind === 'video' && video && (
-        <video ref={film} className={'ab-film' + (strip ? '' : ' off')} src={video} muted loop playsInline
-          onLoadedMetadata={(e) => setFilmSecs(e.currentTarget.duration || 1)} onLoadedData={() => paintRef.current(0)} onSeeked={() => paintRef.current(t)} onCanPlay={() => paintRef.current(t)} />
-      )}
       {d.kind !== 'static' && (
         <div className="ab-player">
           <button className="btn small" onClick={() => setPlaying((v) => !v)}>{playing ? 'Parar' : 'Reproduzir'}</button>
