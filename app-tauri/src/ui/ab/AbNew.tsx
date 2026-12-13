@@ -2,7 +2,7 @@
 import { useState } from 'react'
 import type { CompCatalog } from '@shared/ipc'
 import type { TeamInfo } from '@shared/types'
-import { CENTRE, FAR, GOAL, KINDS, MODELS, arrange, blank, slug, type AbDesign, type Kind, type Model } from './abModel'
+import { FAR, KINDS, MODELS, SIDE_MAX, blank, init, slug, type AbDesign, type Kind, type Mode, type Model } from './abModel'
 
 export function AbNew({ country, comps, teams, taken, onCreate, onClose }: {
   /** the country open in the list: its competitions and teams come first */
@@ -17,14 +17,15 @@ export function AbNew({ country, comps, teams, taken, onCreate, onClose }: {
   const [kind, setKind] = useState<Kind>('static')
   const [central, setCentral] = useState(false)
   const [model, setModel] = useState<Model>('loop')
-  const [far, setFar] = useState(6)
-  const [same, setSame] = useState(true)
-  const [goal, setGoal] = useState(6)
+  const [mode, setMode] = useState<Mode>('groups')
+  const [groups, setGroups] = useState(6)
+  const [far, setFar] = useState(22)
+  const [goal, setGoal] = useState(12)
 
   const all = who === 'comp' ? comps.map((c) => ({ id: c.id, name: c.name, group: c.group })) : teams.map((t) => ({ id: t.id, name: t.name, group: t.country }))
   const byName = (a: { name: string }, b: { name: string }): number => a.name.localeCompare(b.name, 'pt')
-  const here = all.filter((x) => x.group === country).sort(byName)
-  const rest = all.filter((x) => x.group !== country).sort(byName)
+  // one list per country, the open one first
+  const countries = [...new Set(all.map((x) => x.group || 'Outros'))].sort((a, b) => Number(b === country) - Number(a === country) || a.localeCompare(b, 'pt'))
   const chosen = all.find((x) => x.id === id)
 
   const create = (): void => {
@@ -35,7 +36,7 @@ export function AbNew({ country, comps, teams, taken, onCreate, onClose }: {
     d.conds = [who === 'comp' ? { compeid: chosen.id, hometeamid: -1 } : { compeid: -1, hometeamid: chosen.id }]
     if (kind !== 'video') {
       d.central = central
-      arrange(d, Math.max(1, Math.min(central ? FAR - CENTRE.length : FAR, far)), Math.max(1, Math.min(GOAL, goal)), same)
+      init(d, mode, far, goal, Math.max(1, Math.min(24, groups)))
     }
     onCreate(d)
   }
@@ -52,8 +53,9 @@ export function AbNew({ country, comps, teams, taken, onCreate, onClose }: {
         {radio<'comp' | 'team'>(who, (v) => { setWho(v); setId('') }, [['comp', 'Competição (genérico)'], ['team', 'Um clube']], 'who')}
         <select value={id} aria-label="Competição ou clube" onChange={(e) => setId(e.target.value ? Number(e.target.value) : '')}>
           <option value="">Escolhe…</option>
-          {here.length > 0 && <optgroup label={country ?? ''}>{here.map((x) => <option key={x.id} value={x.id} data-notr>{x.name}</option>)}</optgroup>}
-          <optgroup label="Outros">{rest.map((x) => <option key={x.id} value={x.id} data-notr>{x.name}</option>)}</optgroup>
+          {countries.map((g) => (
+            <optgroup key={g} label={g}>{all.filter((x) => (x.group || 'Outros') === g).sort(byName).map((x) => <option key={x.id} value={x.id} data-notr>{x.name}</option>)}</optgroup>
+          ))}
         </select>
         <div className="small muted">Tipo</div>
         {radio<Kind>(kind, setKind, [['static', KINDS.static], ['anim', KINDS.anim], ['video', KINDS.video]], 'kind')}
@@ -61,10 +63,12 @@ export function AbNew({ country, comps, teams, taken, onCreate, onClose }: {
           <div className="small muted">Modelo</div>
           {radio<Model>(model, setModel, MODELS, 'model')}
         </> : <>
-          <label className="small"><input type="checkbox" checked={central} onChange={(e) => setCentral(e.target.checked)} /> <span>Adboard central (lateral oposta à câmara)</span></label>
-          <label className="small muted">Painéis diferentes na lateral <input type="number" min={1} max={central ? FAR - CENTRE.length : FAR} value={far} onChange={(e) => setFar(Number(e.target.value))} /></label>
-          <label className="small"><input type="checkbox" checked={same} onChange={(e) => setSame(e.target.checked)} /> <span>Atrás das balizas usa os mesmos</span></label>
-          {!same && <label className="small muted">Atrás de cada baliza <input type="number" min={1} max={GOAL} value={goal} onChange={(e) => setGoal(Number(e.target.value))} /></label>}
+          <label className="small"><input type="checkbox" checked={central} onChange={(e) => { const on = e.target.checked; setCentral(on); setFar((n) => (on && n === FAR ? FAR - 2 : !on && n === FAR - 2 ? FAR : n)) }} /> <span>Adboard central (lateral oposta à câmara)</span></label>
+          <div className="small muted">Disposição dos painéis</div>
+          {radio<Mode>(mode, setMode, [['groups', 'Agrupados'], ['symmetric', 'Simétricos'], ['all', 'Todos diferentes']], 'mode')}
+          {mode === 'groups' && <label className="small muted">Quantos grupos <input type="number" min={1} max={24} value={groups} onChange={(e) => setGroups(Number(e.target.value))} /></label>}
+          <label className="small muted">Painéis na lateral <input type="number" min={1} max={SIDE_MAX.far} value={far} onChange={(e) => setFar(Number(e.target.value))} /></label>
+          <label className="small muted">Atrás de cada baliza <input type="number" min={1} max={SIDE_MAX.right} value={goal} onChange={(e) => setGoal(Number(e.target.value))} /></label>
         </>}
         <div className="modal-actions">
           <button className="btn ghost" onClick={onClose}>Cancelar</button>

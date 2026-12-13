@@ -939,7 +939,7 @@ return 'referee groups order: '+heads.join(' ; ')+' | Portugal: '+names.join(' >
   adboard: ({ out }) => {
     const UI = `const btn=(t)=>Array.from(document.querySelectorAll('button')).find(x=>x.textContent.trim()===t)
 const set=(el,v)=>{Object.getOwnPropertyDescriptor(el.constructor.prototype,'value').set.call(el,v); el.dispatchEvent(new Event(el.tagName==='SELECT'?'change':'input',{bubbles:true}))}
-const rows=()=>document.querySelectorAll('.layers-panel .lrows > .lrow-wrap')
+const rows=()=>document.querySelectorAll('.layers-panel .lrows .lrow-wrap')
 const save=async()=>{btn('Guardar no jogo').click(); await W(1500); await until(()=>btn('Guardar no jogo')&&!btn('Guardar no jogo').disabled,300000); await W(800)}
 const video=async(n)=>{const pv=await window.kc.abPreview(n,20); const im=new Image(); im.src=pv.url; await im.decode(); return {pv,im}}
 const show=async(im,h,from,k)=>{document.getElementById('abpv')?.remove(); const c=document.createElement('canvas'); c.id='abpv'; c.width=im.width; c.height=h*k; c.getContext('2d').drawImage(im,0,-from*h); c.style.cssText='position:fixed;left:0;top:0;width:1100px;z-index:9999;background:#000'; document.body.appendChild(c); await W(600)}
@@ -952,22 +952,37 @@ window.__made=window.__made||[]`
       step(`${OPEN}
 await window.kc.saveSettings({ffmpeg: ${JSON.stringify(process.env.KC_FFMPEG ?? '')}}); window.__kc.getState().setView('ab')
 await until(()=>document.querySelectorAll('.sb-card').length>0,60000); await W(5000); return 'groups '+document.querySelectorAll('.leagues .league').length+' cards '+document.querySelectorAll('.sb-card').length+' thumbs '+document.querySelectorAll('.ab-thumb img').length`, 500),
-      run(`await create(0, async(m)=>{ const cb=()=>m.querySelectorAll('input[type=checkbox]'); cb()[0].click(); await W(200); set(m.querySelector('input[type=number]'),'8'); cb()[1].click(); await W(200); set(m.querySelectorAll('input[type=number]')[1],'5'); await W(200) })
-return 'static rows '+rows().length+' boards '+Array.from(rows()).map(r=>r.querySelector('.lrow .small').textContent).join(',')`),
-      { shot: `${out}/shots/ab-static.png` },
-      run(`const count=()=>Array.from(rows()).map(r=>r.querySelector('.lrow .small').textContent).join(',')
-rows()[1].querySelector('.lrow').click(); await W(400); btn('Colocar nos placards').click(); await W(300)
-const c=document.querySelector('.ab-scroll canvas'); const r=c.getBoundingClientRect(); const ev=(t)=>c.dispatchEvent(new PointerEvent(t,{bubbles:true,clientX:r.left+r.width/44,clientY:r.top+5,pointerId:1}))
-ev('pointerdown'); ev('pointerup'); await W(500); const placed=count(); btn('Colocar nos placards').click(); await W(300)
-const dt=new DataTransfer(); rows()[0].dispatchEvent(new DragEvent('dragstart',{bubbles:true,dataTransfer:dt})); rows()[2].dispatchEvent(new DragEvent('drop',{bubbles:true,dataTransfer:dt})); await W(500)
+      run(`btn('＋ Novo adboard').click(); await W(600); const groups=Array.from(document.querySelectorAll('.ab-new optgroup')).map(g=>g.label); btn('Cancelar').click(); await W(300)
+await create(0, async(m)=>{ m.querySelector('input[type=checkbox]').click(); await W(200) })
+const names=()=>Array.from(rows()).map(r=>r.querySelector('.lr-name').textContent)
+return 'countries '+groups.length+' ('+groups.slice(0,3).join(', ')+') | groups mode: '+names().join(',')+' | uses '+Array.from(rows()).map(r=>r.querySelector('.lrow .small').textContent).join(',')`),
+      run(`const mode=async(v)=>{set(document.querySelector('.ab-mode select'),v); await W(900)}
+const names=()=>Array.from(rows()).map(r=>r.querySelector('.lr-name').textContent)
+const width=()=>document.querySelector('.ab-panel canvas').width
+await mode('all'); const all=names().length+' rows, width '+width()
+document.querySelectorAll('.ab-cat-head button')[0].click(); await W(700); const more=names().length+' rows, new panel width '+width()
+Array.from(document.querySelectorAll('.ab-body button')).find(b=>b.textContent.trim()==='Apagar painel').click(); await W(700); const less=names().length
+await mode('symmetric'); const sym=names().length+' rows: '+Array.from(document.querySelectorAll('.ab-cat-head b')).map(b=>b.textContent).join('+')
+return 'all '+all+' | add '+more+' | delete '+less+' | symmetric '+sym`),
+      { shot: `${out}/shots/ab-symmetric.png` },
+      run(`set(document.querySelector('.ab-mode select'),'groups'); await W(900); const count=()=>Array.from(rows()).map(r=>r.querySelector('.lrow .small').textContent).join(',')
+rows()[2].querySelector('.lrow').click(); await W(400); const before=count(); document.querySelector('.ab-chips > div button').click(); await W(600); const chip=count()
 btn('＋ Texto').click(); await W(600)
-return 'placed '+placed+' swapped '+count()`),
+const props=Array.from(document.querySelectorAll('.ab-layer .row-label')).map(x=>x.textContent)
+const size=document.querySelectorAll('.ab-layer input[type=range]')[1]; const draggableAbove=!!size.closest('[draggable="true"]'); set(size,'90'); await W(500)
+document.querySelector('.ab-layer-head button[aria-pressed]').click(); await W(400); const off=document.querySelectorAll('.ab-layer.off').length; document.querySelector('.ab-layer-head button[aria-pressed]').click(); await W(400)
+return 'chip '+before+' -> '+chip+' | props '+props.join(',')+' | slider draggable '+draggableAbove+' | hidden '+off+' | foot '+Array.from(document.querySelectorAll('.ab-foot button')).map(b=>b.textContent).join(' / ')`),
+      { shot: `${out}/shots/ab-static.png` },
+      run(`Array.from(document.querySelectorAll('.ab-body button')).find(b=>b.textContent.includes('Imagem')&&b.textContent.includes('＋')).click(); await W(900)
+return 'picker '+Array.from(document.querySelectorAll('.side-fly .picker-top button')).map(b=>b.textContent.trim()).join(' | ')+' url '+!!document.querySelector('.side-fly input[placeholder*="logo.png"]')`),
+      { shot: `${out}/shots/ab-picker.png` },
+      run(`document.querySelector('.side-fly .flyout-head button').click(); await W(400); return 'closed '+!document.querySelector('.side-fly')`),
       run(`await save(); const mine=(await window.kc.abList()).patterns.find(p=>p.source==='own'&&!window.__made.includes(p.name)); window.__made.push(mine.name)
 const {pv,im}=await video(mine.name); await show(im,pv.height,0,1); return 'static saved '+mine.name+' rules '+mine.conds.length+' video '+pv.width+'x'+pv.height+' toast '+window.__kc.getState().toast?.text`),
       { shot: `${out}/shots/ab-static-video.png` },
       run(`hide(); btn('Fechar').click(); await until(()=>document.querySelector('.sb-card'),30000); await W(1500)
 await create(1); rows()[0].querySelector('.lrow').click(); await W(300)
-document.querySelector('.slot-tab[title^="Junta"]').click(); await W(400); btn('＋ Texto').click(); await W(400); set(document.querySelector('.ab-body select'),'up'); await W(400)
+document.querySelector('.slot-tab[title^="Junta"]').click(); await W(400); btn('＋ Texto').click(); await W(400); set(Array.from(document.querySelectorAll('.ab-body select')).find(x=>x.querySelector('option[value=up]')),'up'); await W(400)
 btn('Reproduzir').click(); await W(5300); const at=document.querySelector('.ab-player span.small').textContent; btn('Parar').click(); await W(300)
 return 'anim playing at '+at`),
       { shot: `${out}/shots/ab-anim.png` },

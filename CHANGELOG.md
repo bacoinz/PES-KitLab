@@ -6,7 +6,8 @@ All notable changes to PES KitLab. Newest first. Format based on [Keep a Changel
 ### Added
 - **Adboard** tab: the LED adboards of the game and of installed packs, grouped by the country of the competition or home team, with a preview of each.
 - **New adboard**: for a competition or a club, with or without a central board, as **Video**, **Static** or **Static with animations**.
-- **Static** adboards: choose how many different panels there are on the touchline and behind the goals; **Place on boards**, or drag a panel, to decide what each of the 46 boards shows. Each panel has a background colour, images (from a file or pasted with Ctrl+V) and texts, with zoom, rotation and position.
+- **Static** adboards, three arrangements: **Grouped** (each position of the touchline and goals is put in one of your groups), **Symmetric** (the touchline mirrors about the middle and both goals mirror each other) or **All different**. Adding or deleting a panel makes the others on that side narrower or wider.
+- Each panel has a background colour, pictures (file, link, library or Ctrl+V) and texts, as separate layers with preview, show/hide, colour, outline, size, position and rotation. Panels can be exported and imported one by one or as one general template.
 - **Static with animations**: several pictures per panel, each with its own duration and slide direction.
 - **Video** adboards: one video layer, two models (the same all round the stadium, or different touchline and goals), a PNG template at the exact size of the video, import and export.
 - Preview: the stadium from above, each side in a line at its real proportion, the video passing underneath (can be hidden) and a player.

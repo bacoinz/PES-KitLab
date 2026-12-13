@@ -3,14 +3,14 @@
  * feeds them and the player. Click a board to pick its panel; drag one onto another to swap; drop a panel on one.
  */
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ALL, FAR, GOAL, LEN, VIEW, duration, panelShots, position, renderAtlas, shown, type AbDesign, type Shown } from './abModel'
+import { ALL, FAR, GOAL, LEN, VIEW, atlas, duration, position, renderAtlas, shown, sourceShots, type AbDesign, type Shown } from './abModel'
 
 const S = 10
 const LINES: [string, number, number][] = [['Lateral', 0, FAR], ['Baliza direita', FAR, GOAL], ['Baliza esquerda', FAR + GOAL, GOAL]]
 const clock = (t: number): string => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}.${Math.floor((t * 10) % 10)}`
 
 export function AbPreviewView({ children, d, sel, tick, redraw, video, strip, pick, swap, place }: {
-  /** shown above the stadium (the panel being edited) */
+  /** shown over the middle of the pitch (the panel being edited) */
   children?: React.ReactNode
   d: AbDesign; sel: number; tick: number; redraw: () => void
   /** data URL of the video (video adboards) */
@@ -28,7 +28,9 @@ export function AbPreviewView({ children, d, sel, tick, redraw, video, strip, pi
   const [t, setT] = useState(0)
   const [filmSecs, setFilmSecs] = useState(1)
   const boards = useMemo(() => shown(d), [d])
-  const pictures = useMemo(() => (d.kind === 'video' ? [] : panelShots(d, redraw)), [d, tick, redraw])
+  const plan = useMemo(() => (d.kind === 'video' ? null : atlas(d)), [d])
+  const pictures = useMemo(() => (plan ? sourceShots(d, plan, redraw) : []), [d, plan, tick, redraw])
+  const work = useRef<HTMLCanvasElement[]>([])
   const total = d.kind === 'video' ? filmSecs : duration(d)
 
   const paint = (time: number): void => {
@@ -36,14 +38,14 @@ export function AbPreviewView({ children, d, sel, tick, redraw, video, strip, pi
     if (d.kind === 'video') {
       const v = film.current
       if (v && v.readyState >= 2) { src = v; W = v.videoWidth; H = v.videoHeight }
-    } else {
-      renderAtlas(d, time, pictures, frame.current)
+    } else if (plan) {
+      renderAtlas(d, plan, time, pictures, frame.current, work.current)
       src = frame.current; W = frame.current.width; H = frame.current.height
     }
     const board = (ctx: CanvasRenderingContext2D, b: Shown, x: number, y: number, w: number, h: number, mark: number): void => {
       if (src) ctx.drawImage(src, b.uv[0] * W, b.uv[1] * H, b.uv[2] * W, b.uv[3] * H, x, y, w, h)
       else { ctx.fillStyle = '#333'; ctx.fillRect(x, y, w, h) }
-      const on = b.panel >= 0 && b.panel === sel
+      const on = b.panels.includes(sel)
       ctx.strokeStyle = on ? '#ffd400' : '#00000088'; ctx.lineWidth = (on ? 3 : 1) * mark
       ctx.strokeRect(x, y, w, h)
     }
@@ -125,8 +127,10 @@ export function AbPreviewView({ children, d, sel, tick, redraw, video, strip, pi
   return (
     <>
       <div className="ab-stage">
-      {children}
-      <canvas ref={stadium} className="ab-stadium" width={VIEW.w * S} height={VIEW.h * S} {...handlers(hitStadium)} />
+      <div className="ab-field">
+        <canvas ref={stadium} className="ab-stadium" width={VIEW.w * S} height={VIEW.h * S} {...handlers(hitStadium)} />
+        {children && <div className="ab-overlay">{children}</div>}
+      </div>
       <div className="ab-lines">
         {LINES.map(([label, first, n], k) => (
           <div key={label} className="ab-line">

@@ -106,14 +106,16 @@ fn head(path: &Path, max: u64) -> Result<Vec<u8>> {
 
 /// One picture of a panel: how long it stays, how it comes in, and its pixels (RGB, the panel's cell size).
 struct Shot { secs: f64, trans: String, rgb: Vec<u8> }
-/// A panel's place in the video frame.
-struct Cell { x: usize, y: usize, w: usize, h: usize, shots: Vec<Shot> }
+/// A panel drawn at one width, with its pictures.
+struct Source { w: usize, h: usize, shots: Vec<Shot> }
+/// `w` columns of a source from `sx`, put at (x, y) of the video frame.
+struct Copy { src: usize, sx: usize, x: usize, y: usize, w: usize, h: usize }
 
 /// The video is as long as the longest panel; the others start over when they end.
-fn duration(cells: &[Cell]) -> f64 { cells.iter().map(|c| c.shots.iter().map(|s| s.secs).sum::<f64>()).fold(1.0, f64::max) }
+fn duration(sources: &[Source]) -> f64 { sources.iter().map(|c| c.shots.iter().map(|s| s.secs).sum::<f64>()).fold(1.0, f64::max) }
 
-/// Draws `cell` at time `t` onto an RGB frame `fw` pixels wide.
-fn blit(frame: &mut [u8], fw: usize, c: &Cell, t: f64) {
+/// Draws a source at time `t` into `out` (RGB, the source's size).
+fn blit(out: &mut [u8], c: &Source, t: f64) {
     let total: f64 = c.shots.iter().map(|s| s.secs).sum();
     let mut left = t % total.max(0.1);
     let mut i = 0;
@@ -139,8 +141,20 @@ fn blit(frame: &mut [u8], fw: usize, c: &Cell, t: f64) {
             let inside = nx >= 0 && nx < w && ny >= 0 && ny < h;
             let (src, sx, sy) = if inside { (cur, nx, ny) } else { (prev, (nx + w) % w, (ny + h) % h) };
             let from = (sy * w + sx) as usize * 3;
-            let to = ((c.y + y as usize) * fw + c.x + x as usize) * 3;
-            frame[to..to + 3].copy_from_slice(&src.rgb[from..from + 3]);
+            let to = (y * w + x) as usize * 3;
+            out[to..to + 3].copy_from_slice(&src.rgb[from..from + 3]);
+        }
+    }
+}
+
+fn compose(frame: &mut [u8], fw: usize, sources: &[Source], copies: &[Copy], work: &mut [Vec<u8>], t: f64) {
+    for (c, out) in sources.iter().zip(work.iter_mut()) { blit(out, c, t); }
+    for k in copies {
+        let sw = sources[k.src].w;
+        for y in 0..k.h {
+            let from = (y * sw + k.sx) * 3;
+            let to = ((k.y + y) * fw + k.x) * 3;
+            frame[to..to + k.w * 3].copy_from_slice(&work[k.src][from..from + k.w * 3]);
         }
     }
 }
@@ -178,12 +192,12 @@ fn patch_boards(fpk: &mut [u8], targets: &[Target]) -> Result<usize> {
     Ok(writes.len() / 4)
 }
 
-fn cells(design: &Value, pngs: &[Vec<u8>], fw: usize, fh: usize) -> Result<Vec<Cell>> {
+fn frame_plan(design: &Value, pngs: &[Vec<u8>], fw: usize, fh: usize) -> Result<(Vec<Source>, Vec<Copy>)> {
+    let n = |v: &Value| v.as_u64().unwrap_or(0).min(16384) as usize;
     let mut next = pngs.iter();
-    let cells = design["cells"].as_array().into_iter().flatten().map(|c| {
-        let n = |k: &str| c[k].as_u64().unwrap_or(0).min(4096) as usize;
-        let (x, y, w, h) = (n("x"), n("y"), n("w"), n("h"));
-        if w == 0 || h == 0 || x + w > fw || y + h > fh { bail!("painel fora do vídeo"); }
+    let sources = design["sources"].as_array().into_iter().flatten().map(|c| {
+        let (w, h) = (n(&c["w"]), n(&c["h"]));
+        if w == 0 || h == 0 { bail!("painel sem tamanho"); }
         let shots = c["shots"].as_array().into_iter().flatten().map(|s| {
             let png = next.next().ok_or_else(|| anyhow!("faltam imagens dos painéis"))?;
             let img = image::load_from_memory(png)?.to_rgb8();
@@ -191,14 +205,20 @@ fn cells(design: &Value, pngs: &[Vec<u8>], fw: usize, fh: usize) -> Result<Vec<C
             Ok(Shot { secs: s["secs"].as_f64().unwrap_or(5.0).clamp(0.5, 120.0), trans: s["trans"].as_str().unwrap_or("none").to_string(), rgb: img.into_raw() })
         }).collect::<Result<Vec<_>>>()?;
         if shots.is_empty() { bail!("painel sem imagens"); }
-        Ok(Cell { x, y, w, h, shots })
+        Ok(Source { w, h, shots })
     }).collect::<Result<Vec<_>>>()?;
-    if cells.is_empty() { bail!("o adboard não tem painéis"); }
-    Ok(cells)
+    let copies = design["copies"].as_array().into_iter().flatten().map(|c| {
+        let k = Copy { src: n(&c["src"]), sx: n(&c["sx"]), x: n(&c["x"]), y: n(&c["y"]), w: n(&c["w"]), h: n(&c["h"]) };
+        let Some(s) = sources.get(k.src) else { bail!("painel desconhecido") };
+        if k.sx + k.w > s.w || k.h > s.h || k.x + k.w > fw || k.y + k.h > fh { bail!("painel fora do vídeo"); }
+        Ok(k)
+    }).collect::<Result<Vec<_>>>()?;
+    if copies.is_empty() { bail!("o adboard não tem painéis"); }
+    Ok((sources, copies))
 }
 
 /// Feeds the composed frames to ffmpeg as raw video.
-fn encode_cells(exe: &str, cells: &[Cell], w: usize, h: usize, out: &Path) -> Result<()> {
+fn encode_panels(exe: &str, sources: &[Source], copies: &[Copy], w: usize, h: usize, out: &Path) -> Result<()> {
     let mut child = command(exe)
         .args(["-hide_banner", "-loglevel", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", &format!("{w}x{h}"), "-r", "30", "-i", "-"])
         .args(ENCODE).arg(out)
@@ -206,9 +226,10 @@ fn encode_cells(exe: &str, cells: &[Cell], w: usize, h: usize, out: &Path) -> Re
     let mut pipe = child.stdin.take().context("ffmpeg sem entrada")?;
     let mut frame = vec![0u8; w * h * 3];
     let mut fed = Ok(());
-    for f in 0..(duration(cells) * 30.0).round() as usize {
+    let mut work: Vec<Vec<u8>> = sources.iter().map(|s| vec![0u8; s.w * s.h * 3]).collect();
+    for f in 0..(duration(sources) * 30.0).round() as usize {
         frame.fill(0);
-        for c in cells { blit(&mut frame, w, c, f as f64 / 30.0); }
+        compose(&mut frame, w, sources, copies, &mut work, f as f64 / 30.0);
         fed = pipe.write_all(&frame);
         if fed.is_err() { break; }
     }
@@ -389,7 +410,7 @@ impl Store {
     }
 
     /// Writes our pattern `design.name`. Its board models and ball collision come from `design.source`; the video is
-    /// `design.video` (a file of the user's), the source's own video, or the panels in `design.cells` (one PNG in
+    /// `design.video` (a file of the user's), the source's own video, or the panels in `design.sources`/`design.copies` (one PNG in
     /// `pngs` per picture) with every board pointed at its panel (`design.targets`).
     pub fn ab_save(&self, design: &Value, pngs: &[Vec<u8>], ffmpeg: Option<&str>) -> Result<String> {
         let name = design["name"].as_str().filter(|n| n.starts_with(PREFIX) && *n == safe_name(n)).ok_or_else(|| anyhow!("nome de adboard inválido"))?.to_string();
@@ -405,7 +426,7 @@ impl Store {
         let m1v = tmp.join("out.m1v");
         let video = design["video"].as_str().filter(|v| !v.is_empty());
         let mut fpk = None;
-        let (w, h) = if design["cells"].is_array() {
+        let (w, h) = if design["sources"].is_array() {
             let side = |i: usize| design["frame"][i].as_u64().filter(|n| (16..=2048).contains(n) && n % 2 == 0).map(|n| n as usize).ok_or_else(|| anyhow!("tamanho de vídeo inválido"));
             let (w, h) = (side(0)?, side(1)?);
             let targets: Vec<Target> = design["targets"].as_array().into_iter().flatten().map(|t| {
@@ -415,7 +436,8 @@ impl Store {
             let mut b = self.ab_read(&fpk_at, None).ok_or_else(|| anyhow!("falta o pack de adboards com o modelo {source}"))?;
             if patch_boards(&mut b, &targets)? == 0 { bail!("o modelo {source} não tem placards reconhecidos"); }
             fpk = Some(b);
-            encode_cells(&exe, &cells(design, pngs, w, h)?, w, h, &m1v)?;
+            let (sources, copies) = frame_plan(design, pngs, w, h)?;
+            encode_panels(&exe, &sources, &copies, w, h, &m1v)?;
             (w as u32, h as u32)
         } else if let Some(video) = video {
             let side = |i: usize| design["frame"][i].as_u64().filter(|n| (16..=4096).contains(n) && n % 2 == 0).map(|n| n as u32).ok_or_else(|| anyhow!("tamanho de vídeo inválido"));
@@ -436,7 +458,7 @@ impl Store {
         self.ab_write_pattern(&name, &source, &movie, fpk)?;
         fs::write(self.ab_dir().join(format!("{name}.json")), serde_json::to_vec(&{
             let mut d = design.clone();
-            if let Some(o) = d.as_object_mut() { for k in ["cells", "targets", "source", "frame"] { o.remove(k); } }
+            if let Some(o) = d.as_object_mut() { for k in ["sources", "copies", "targets", "source", "frame"] { o.remove(k); } }
             d
         })?)?;
         self.ab_write_config()?;
@@ -521,12 +543,15 @@ mod tests {
     #[test]
     fn panels_slide_in_and_loop() {
         let shot = |v: u8, trans: &str| Shot { secs: 1.0, trans: trans.into(), rgb: vec![v; 4 * 3] };
-        let c = [Cell { x: 0, y: 0, w: 4, h: 1, shots: vec![shot(1, "left"), shot(2, "left")] }];
+        let c = [Source { w: 4, h: 1, shots: vec![shot(1, "left"), shot(2, "left")] }];
         assert_eq!(duration(&c), 2.0);
-        let at = |t: f64| { let mut f = vec![0; 12]; blit(&mut f, 4, &c[0], t); [f[0], f[3], f[6], f[9]] };
+        let mut work = vec![vec![0u8; 12]];
+        // the right half of the panel goes first in the frame
+        let copies = [Copy { src: 0, sx: 2, x: 0, y: 0, w: 2, h: 1 }, Copy { src: 0, sx: 0, x: 2, y: 0, w: 2, h: 1 }];
+        let mut at = |t: f64| { let mut f = vec![0; 12]; compose(&mut f, 4, &c, &copies, &mut work, t); [f[0], f[3], f[6], f[9]] };
         assert_eq!(at(0.0), [1, 1, 1, 1]);
-        assert_eq!(at(1.25), [1, 1, 2, 2]);
-        assert_eq!(at(2.25), [2, 2, 1, 1]);
+        assert_eq!(at(1.25), [2, 2, 1, 1]);
+        assert_eq!(at(2.25), [1, 1, 2, 2]);
     }
 
     #[test]

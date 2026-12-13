@@ -1010,14 +1010,16 @@ input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1; }
 .ab-thumb { aspect-ratio: 32 / 3; display: grid; place-items: center; background: var(--bg3); border-radius: 6px; overflow: hidden; }
 .ab-thumb img { width: 100%; height: 100%; object-fit: contain; }
 .ab-stage { flex: 1; min-height: 0; overflow: auto; padding: 12px; display: flex; flex-direction: column; gap: 12px; align-items: center; }
-.ab-stadium { width: 100%; max-width: 860px; flex: none; touch-action: none; cursor: grab; }
-.ab-panel { margin: 0; width: 100%; flex: none; display: flex; flex-direction: column; gap: 3px; }
+.ab-field { position: relative; width: 100%; max-width: 1100px; flex: none; }
+.ab-stadium { display: block; width: 100%; touch-action: none; cursor: grab; }
+.ab-overlay { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
+.ab-panel { pointer-events: auto; margin: 0; display: flex; flex-direction: column; gap: 6px; padding: 10px 20px 18px; text-align: center; background: var(--bg); border-radius: 14px; box-shadow: var(--sh-pop); }
 .ab-layout { display: flex; flex-direction: column; gap: 3px; }
-.ab-panel canvas { width: 100%; touch-action: none; border: 2px solid #ffd400; border-radius: 4px; }
-.ab-lines { width: 100%; max-width: 980px; flex: none; display: flex; flex-direction: column; gap: 4px; }
+.ab-panel canvas { width: 100%; touch-action: none; outline: 2px solid #ffd400; border-radius: 2px; }
+.ab-lines { width: 100%; flex: none; display: flex; flex-direction: column; gap: 4px; }
 .ab-line { display: grid; grid-template-columns: 100px minmax(0, 1fr); align-items: center; gap: 8px; }
 .ab-scroll { overflow-x: auto; }
-.ab-scroll canvas { display: block; height: 30px; touch-action: none; cursor: grab; }
+.ab-scroll canvas { display: block; height: 36px; touch-action: none; cursor: grab; }
 .ab-film { width: calc(100% - 24px); max-width: 980px; flex: none; align-self: center; margin-top: 6px; border-radius: 4px; }
 .ab-film.off { display: none; }
 .ab-player { width: 100%; max-width: 1004px; flex: none; align-self: center; display: flex; align-items: center; gap: 10px; padding: 8px 12px; }
@@ -1033,3 +1035,25 @@ input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1; }
 .ab-body, .ab-props { display: flex; flex-direction: column; gap: 6px; }
 .ab-video { display: flex; flex-direction: column; gap: 8px; padding: 8px 12px; }
 .ab-frame { width: 100%; background-repeat: no-repeat; border-radius: 4px; }
+.ab-mode { display: flex; flex-direction: column; gap: 6px; padding: 8px 12px; border-bottom: 1px solid var(--line); }
+.ab-chips { display: grid; grid-template-columns: 1fr 64px; gap: 4px 8px; align-items: center; }
+.ab-chips > div { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 3px; }
+.ab-chips > div button { width: 24px; height: 22px; font-size: 11px; background: var(--bg3); color: var(--text); border: 1px solid var(--line); border-bottom-width: 4px; border-radius: 4px; cursor: pointer; }
+.ab-chips > div button.on { outline: 2px solid #ffd400; }
+.ab-cat-head { display: flex; align-items: center; gap: 8px; padding: 10px 12px 4px; }
+.ab-panel-row.open { background: var(--bg2); border-bottom: 1px solid var(--line); }
+.ab-body { padding: 6px 12px 12px; }
+.ab-layer { border: 1px solid var(--line); border-radius: 8px; background: var(--bg3); overflow: hidden; flex: none; }
+.ab-layer.active { border-color: #ffd400; }
+.ab-layer.off .ab-mini, .ab-layer.off .lr-name { opacity: .4; }
+.ab-layer-head { display: flex; align-items: center; gap: 8px; padding: 5px 8px; cursor: pointer; }
+.ab-layer-head .lr-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ab-mini { width: 52px; height: 30px; flex: none; display: grid; place-items: center; background: var(--bg); border-radius: 4px; overflow: hidden; }
+.ab-mini img { max-width: 100%; max-height: 100%; }
+.ab-layer .row { gap: 4px; }
+.ab-layer .row-label { width: 86px; }
+.ab-layer .slider { gap: 4px; min-width: 0; }
+.ab-layer .slider input[type='number'], .ab-layer .slider input.num-box { width: 50px; }
+.ab-body { padding-left: 8px; padding-right: 8px; }
+.ab-layer .ab-props { padding: 6px; border-top: 1px solid var(--line); background: var(--bg2); }
+.ab-foot { flex: none; display: flex; flex-direction: column; gap: 6px; padding: 8px 12px; border-top: 1px solid var(--line); }
