@@ -1013,7 +1013,8 @@ input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1; }
 .ab-stadium { width: 100%; max-width: 980px; touch-action: none; cursor: grab; }
 .ab-panels { width: 100%; max-width: 1200px; display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 10px; }
 .ab-panel { margin: 0; display: flex; flex-direction: column; gap: 3px; }
-.ab-panel canvas { width: 100%; aspect-ratio: 16 / 3; touch-action: none; border: 2px solid var(--line); border-radius: 4px; }
+.ab-layout { display: flex; flex-direction: column; gap: 3px; }
+.ab-panel canvas { width: 100%; touch-action: none; border: 2px solid var(--line); border-radius: 4px; }
 .ab-panel.active canvas { border-color: #ffd400; }
 .ab-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 0 8px; }
 .ab-row input[type='number'] { width: 70px; }

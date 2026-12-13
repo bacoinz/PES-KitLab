@@ -5,7 +5,8 @@ All notable changes to PES KitLab. Newest first. Format based on [Keep a Changel
 ## [Unreleased] - beta build only
 ### Added
 - **Adboard** tab: the LED adboards of the game and of installed packs, grouped by the country of the competition or home team, with a preview of each.
-- **Adboard editor**: the six panels the boards repeat, each with its own pictures and texts; a top view of the stadium where dragging one panel onto another swaps them; a sequence of pictures with duration and scrolling; PNG export and import per panel or for all six.
+- **Adboard editor**: the panels the boards show, each with its own pictures and texts; a top view of the stadium where dragging one panel onto another of the same size swaps them; a sequence of pictures with duration and scrolling; PNG export and import per panel or for all of them.
+- **Board model**: choose between 6 repeating panels (Arsenal, Bayern), 6 panels and a central one (Ligue 1) or one row for each side of the pitch (Botafogo: touchline, right goal, left goal). The saved adboard uses that model's boards, including its carpets beside the goals. These models come from the adboard pack, which must be installed.
 - Video tab: preview of the original video, use one of its moments on the panels, export it (MP4 or the game's USM) or replace it with your own video.
 - Rules tab: pick the competitions and home teams that show the adboard. **Save to the game** writes it to `livecpk\KitCreator` (packs are not changed).
 - **Settings → Adboards → ffmpeg.exe** (needed to read and create the videos).

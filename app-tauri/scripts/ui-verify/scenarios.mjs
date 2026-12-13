@@ -962,6 +962,20 @@ window.__abName=mine?.name; window.__abPv=pv?.url
 return 'saved '+(mine?.name)+' rules '+mine?.conds.length+' video '+pv?.width+'x'+pv?.height+' seconds '+pv?.count`, 500),
     step(`const i=document.createElement('img'); i.src=window.__abPv; i.style.cssText='position:fixed;left:0;top:0;width:1024px;z-index:9999;background:#000'; i.id='abpv'; document.body.appendChild(i); await W(1500); return 'shown'`, 500),
     { shot: `${out}/shots/ab-video.png` },
+    // the other two board layouts: a text on the central / right-goal panel, saved with each model and read back
+    ...[['centre', 6], ['sides', 5]].flatMap(([id, panel]) => [
+      step(`document.getElementById('abpv')?.remove(); const btn=(t)=>Array.from(document.querySelectorAll('button')).find(x=>x.textContent.trim()===t)
+const sel=document.querySelector('.ab-layout select'); Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(sel,'${id}'); sel.dispatchEvent(new Event('change',{bubbles:true})); await W(800)
+document.querySelectorAll('.layers-panel .lrows > .lrow-wrap > .lrow')[${panel}].click(); await W(400); btn('＋ Texto').click(); await W(800)
+return '${id} panels '+document.querySelectorAll('.ab-panel').length`, 500),
+      { shot: `${out}/shots/ab-${id}.png` },
+      step(`const btn=(t)=>Array.from(document.querySelectorAll('button')).find(x=>x.textContent.trim()===t)
+btn('Guardar no jogo').click(); await W(1500); await until(()=>btn('Guardar no jogo')&&!btn('Guardar no jogo').disabled,300000); await W(1000)
+const pv=await window.kc.abPreview(window.__abName,12); const all=new Image(); all.src=pv.url; await all.decode()
+const i=document.createElement('canvas'); i.width=pv.width; i.height=pv.height; i.getContext('2d').drawImage(all,0,-8*pv.height); i.style.cssText='position:fixed;left:0;top:0;width:1200px;z-index:9999;background:#000'; i.id='abpv'; document.body.appendChild(i); await W(500)
+return '${id} saved '+pv.width+'x'+pv.height+' layout '+await window.kc.abLayout(window.__abName)`, 500),
+      { shot: `${out}/shots/ab-${id}-video.png` }
+    ]),
     step(`document.getElementById('abpv').remove(); const dir=await window.kc.pickFolder('x'); await window.kc.abExportVideo(window.__abName, dir+'/adboard.mp4'); await window.kc.abDelete(window.__abName)
 return 'left '+(await window.kc.abList()).patterns.filter(p=>p.source==='own').length+' errors '+JSON.stringify(window.__errs)`, 500),
     { quit: true }

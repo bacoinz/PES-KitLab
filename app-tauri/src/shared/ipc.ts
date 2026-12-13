@@ -135,6 +135,8 @@ export interface KcApi {
   compList(): Promise<CompCatalog>
   // adboards (beta)
   abList(): Promise<AbList>
+  /** 'loop' | 'centre' | 'sides': which of the editor's board layouts a pattern's models use */
+  abLayout(name: string): Promise<string>
   /** one picture per second of the first `secs` seconds of a pattern's video, stacked */
   abPreview(name: string, secs: number): Promise<AbPreview>
   abLoad(name: string): Promise<unknown>

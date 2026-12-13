@@ -18,6 +18,8 @@ use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+/// width of one editor panel in the strips the UI sends (the slide speed is in panels per second)
+const PANEL_PX: f64 = 512.0;
 const BILL: &str = "common/bg/model/bg/bill";
 const MODELS: &str = "Asset/model/bg/common/bill";
 const HIT: &str = "common/render/model/bg/hit/bill";
@@ -102,17 +104,66 @@ fn head(path: &Path, max: u64) -> Result<Vec<u8>> {
     Ok(v)
 }
 
-/// ffmpeg filter that lays the 6-panel strip of one slide into the 4×2 panels of the video frame (slots 6 and 7,
-/// which the boards barely use, repeat panels 1 and 2). `speed` = panels per second, positive moves left.
-fn slide_filter(i: usize, speed: f64, w: u32, h: u32) -> String {
-    let (pw, ph) = (w / 4, h / 2);
-    let scroll = if speed == 0.0 { String::new() } else { format!("scroll=h={:.8},", speed / 6.0 / 30.0) };
-    format!(
-        "[{i}:v]scale={sw}:{ph}:flags=lanczos,format=rgb24,{scroll}split=3[a{i}][b{i}][c{i}];\
-[a{i}]crop={w}:{ph}:0:0[t{i}];[b{i}]crop={half}:{ph}:{w}:0[l{i}];[c{i}]crop={half}:{ph}:0:0[r{i}];\
-[l{i}][r{i}]hstack[u{i}];[t{i}][u{i}]vstack,setsar=1,format=yuv420p[v{i}]",
-        sw = pw * 6, half = pw * 2
-    )
+/// A strip of one track laid onto the frame: `places` = [source x, source width, x, y, width, height].
+struct Track { places: Vec<[u32; 6]>, scroll: bool }
+
+fn tracks(d: &Value) -> Result<Vec<Track>> {
+    let t: Vec<Track> = d["tracks"].as_array().into_iter().flatten().map(|t| Track {
+        scroll: t["scroll"].as_bool().unwrap_or(true),
+        places: t["places"].as_array().into_iter().flatten()
+            .filter_map(|p| { let v: Vec<u32> = p.as_array()?.iter().filter_map(|n| n.as_u64().map(|n| n.min(16384) as u32)).collect(); <[u32; 6]>::try_from(v).ok() })
+            .collect()
+    }).collect();
+    if t.is_empty() || t.iter().any(|t| t.places.is_empty()) { bail!("adboard sem disposição de painéis"); }
+    Ok(t)
+}
+
+/// ffmpeg filter of one slide: a black frame of `w`×`h` with every track's pieces on it. `inputs` = the input number
+/// of each track's strip; `speed` = strip pixels per second, positive moves left (`widths` = strip widths).
+fn slide_filter(slide: usize, inputs: &[usize], widths: &[u32], tracks: &[Track], speed: f64, secs: f64, w: u32, h: u32) -> String {
+    let mut f = format!("color=c=black:s={w}x{h}:r=30:d={secs:.3},format=rgb24[s{slide}_0]");
+    let mut n = 0;
+    for (k, t) in tracks.iter().enumerate() {
+        let scroll = if t.scroll && speed != 0.0 { format!("scroll=h={:.8},", speed / widths[k].max(1) as f64 / 30.0) } else { String::new() };
+        let outs: String = (0..t.places.len()).map(|j| format!("[p{slide}_{k}_{j}]")).collect();
+        f += &format!(";[{}:v]format=rgb24,{scroll}split={}{outs}", inputs[k], t.places.len());
+        for (j, [sx, sw, dx, dy, dw, dh]) in t.places.iter().enumerate() {
+            f += &format!(";[p{slide}_{k}_{j}]crop={sw}:ih:{sx}:0,scale={dw}:{dh}:flags=lanczos[c{slide}_{k}_{j}];[s{slide}_{n}][c{slide}_{k}_{j}]overlay={dx}:{dy}:format=rgb:shortest=1[s{slide}_{}]", n + 1);
+            n += 1;
+        }
+    }
+    f + &format!(";[s{slide}_{n}]setsar=1,format=yuv420p[v{slide}]")
+}
+
+/// Width of a PNG, from its header.
+fn png_width(d: &[u8]) -> u32 { d.get(16..20).map(|b| u32::from_be_bytes(b.try_into().unwrap())).unwrap_or(0) }
+
+/// (file name, data) of the entries of an FPK.
+fn fpk_entries(d: &[u8]) -> Vec<(String, &[u8])> {
+    let u = |o: usize| d.get(o..o + 8).map(|b| u64::from_le_bytes(b.try_into().unwrap()) as usize).unwrap_or(0);
+    let n = d.get(0x24..0x28).map(|b| u32::from_le_bytes(b.try_into().unwrap()) as usize).unwrap_or(0);
+    (0..n.min(256)).filter_map(|i| {
+        let e = 0x30 + i * 48;
+        let name = String::from_utf8_lossy(d.get(u(e + 16)..u(e + 16) + u(e + 24))?).rsplit('/').next()?.to_string();
+        Some((name, d.get(u(e)..u(e) + u(e + 8))?))
+    }).collect()
+}
+
+/// Which of the editor's three layouts a board package uses: "sides" (a row of the video for each side of the
+/// pitch), "centre" (the repeating panels plus a fixed one in the middle of the far side) or "loop".
+pub fn layout_of(fpk: &[u8]) -> &'static str {
+    let mut out = "loop";
+    for (name, data) in fpk_entries(fpk) {
+        let Some(m) = crate::game::fmdl::parse_fmdl(data).ok().and_then(|m| m.into_iter().next()) else { continue };
+        for q in 0..m.positions.len() / 12 {
+            let at = q * 4..q * 4 + 4;
+            let (x, u, v) = at.clone().fold((0.0, 0.0, 0.0), |a, n| (a.0 + m.positions[n * 3] / 4.0, a.1 + m.uvs[n * 2] / 4.0, a.2 + m.uvs[n * 2 + 1] / 4.0));
+            let tall = at.fold((9.0f32, -9.0f32), |a, n| (a.0.min(m.uvs[n * 2 + 1]), a.1.max(m.uvs[n * 2 + 1])));
+            if name == "myclub_bill_left.fmdl" && u <= 1.0 && (tall.1 - tall.0 - 0.25).abs() < 0.02 { return "sides"; }
+            if name == "myclub_bill_back.fmdl" && x.abs() < 5.0 && u > 0.5 && u <= 1.0 && v > 0.5 && v <= 1.0 { out = "centre"; }
+        }
+    }
+    out
 }
 
 const ENCODE: [&str; 15] = ["-an", "-r", "30", "-c:v", "mpeg1video", "-g", "13", "-bf", "2", "-q:v", "2", "-pix_fmt", "yuv420p", "-f", "mpeg1video"];
@@ -198,6 +249,10 @@ impl Store {
         cpk.and_then(|c| c.read(&rel).ok()).ok_or_else(|| anyhow!("{name}: vídeo não encontrado"))
     }
 
+    pub fn ab_layout(&self, name: &str) -> &'static str {
+        self.ab_read(&format!("{MODELS}/{name}/#Win/{name}.fpk"), None).map(|b| layout_of(&b)).unwrap_or("loop")
+    }
+
     /// One frame per second of the first `secs` seconds, stacked in one picture (cached).
     pub fn ab_preview(&self, name: &str, secs: u32, ffmpeg: &str) -> Result<AbPreview> {
         let data = self.ab_movie(name, if secs <= 1 { 3 << 20 } else { 100 << 20 })?;
@@ -240,10 +295,14 @@ impl Store {
     /// the slides, whose 6-panel strips come as PNGs in `strips`.
     pub fn ab_save(&self, design: &Value, strips: &[Vec<u8>], ffmpeg: Option<&str>) -> Result<String> {
         let name = design["name"].as_str().filter(|n| n.starts_with(PREFIX) && *n == safe_name(n)).ok_or_else(|| anyhow!("nome de adboard inválido"))?.to_string();
-        let base = design["base"].as_str().filter(|b| !b.is_empty() && *b == safe_name(b)).ok_or_else(|| anyhow!("falta o adboard de base"))?.to_string();
+        // the board models decide which piece of the video each board shows: they come from the layout's source
+        let source = design["source"].as_str().filter(|b| !b.is_empty() && *b == safe_name(b)).ok_or_else(|| anyhow!("falta o modelo dos painéis"))?.to_string();
+        if self.ab_read(&format!("{MODELS}/{source}/#Win/{source}.fpk"), None).is_none() { bail!("falta o pack de adboards com o modelo {source}"); }
+        let tracks = tracks(design)?;
+        let frame = |i: usize| design["frame"][i].as_u64().filter(|n| (16..=4096).contains(n) && n % 2 == 0).map(|n| n as u32).ok_or_else(|| anyhow!("tamanho de vídeo inválido"));
         let exe = find_ffmpeg(ffmpeg).ok_or_else(|| anyhow!("Falta o ffmpeg (Definições)"))?;
-        let template = self.ab_movie(&base, u64::MAX)?;
-        let (w, h, _) = usm::info(&template)?;
+        let template = self.ab_movie(&source, u64::MAX)?;
+        let (w, h) = (frame(0)?, frame(1)?);
 
         fs::create_dir_all(self.ab_dir())?;
         let tmp = self.ab_dir().join("tmp");
@@ -255,14 +314,20 @@ impl Store {
             args.extend(["-i".into(), video.to_string(), "-vf".into(), format!("scale={w}:{h},setsar=1")]);
         } else {
             let slides = design["slides"].as_array().filter(|s| !s.is_empty()).ok_or_else(|| anyhow!("o adboard não tem imagens"))?;
-            if slides.len() != strips.len() { bail!("faltam imagens dos slides"); }
-            let (mut filter, mut ends) = (vec![], String::new());
-            for (i, (slide, png)) in slides.iter().zip(strips).enumerate() {
-                let path = tmp.join(format!("slide{i}.png"));
-                fs::write(&path, png)?;
+            if slides.len() * tracks.len() != strips.len() { bail!("faltam imagens dos slides"); }
+            let (mut filter, mut ends, mut input) = (vec![], String::new(), 0);
+            for (i, (slide, pngs)) in slides.iter().zip(strips.chunks(tracks.len())).enumerate() {
                 let secs = slide["secs"].as_f64().unwrap_or(5.0).clamp(0.5, 120.0);
-                args.extend(["-framerate".into(), "30".into(), "-loop".into(), "1".into(), "-t".into(), format!("{secs:.3}"), "-i".into(), s(&path)]);
-                filter.push(slide_filter(i, slide["speed"].as_f64().unwrap_or(0.0).clamp(-6.0, 6.0), w, h));
+                let (mut inputs, mut widths) = (vec![], vec![]);
+                for (k, png) in pngs.iter().enumerate() {
+                    let path = tmp.join(format!("slide{i}_{k}.png"));
+                    fs::write(&path, png)?;
+                    args.extend(["-framerate".into(), "30".into(), "-loop".into(), "1".into(), "-t".into(), format!("{secs:.3}"), "-i".into(), s(&path)]);
+                    inputs.push(input);
+                    widths.push(png_width(png));
+                    input += 1;
+                }
+                filter.push(slide_filter(i, &inputs, &widths, &tracks, slide["speed"].as_f64().unwrap_or(0.0).clamp(-6.0, 6.0) * PANEL_PX, secs, w, h));
                 ends.push_str(&format!("[v{i}]"));
             }
             filter.push(format!("{ends}concat=n={}:v=1:a=0[out]", slides.len()));
@@ -274,7 +339,7 @@ impl Store {
         let movie = usm::mux(&template, &fs::read(&m1v)?, w, h)?;
         let _ = fs::remove_dir_all(&tmp);
 
-        self.ab_write_pattern(&name, &base, &movie)?;
+        self.ab_write_pattern(&name, &source, &movie)?;
         fs::write(self.ab_dir().join(format!("{name}.json")), serde_json::to_vec(design)?)?;
         self.ab_write_config()?;
         Ok(name)

@@ -25,3 +25,12 @@ fn config_of_the_pack_is_read() {
     let c = kitcreator_lib::adboard::parse_config(&String::from_utf8_lossy(&xml));
     assert!(c.iter().any(|c| c.hometeamid == 127 && c.pattern == "ger_bayern"));
 }
+
+#[test]
+fn layouts_of_the_pack_are_recognised() {
+    let root = r"D:\Games\SP Football Life 2027\SiderAddons\livecpk\Adboard_FL26\Asset\model\bg\common\bill";
+    for (p, want) in [("ger_bayern", "loop"), ("p_engarsenalprem", "loop"), ("fra_ligue1", "centre"), ("bra_botafogo", "sides")] {
+        let Ok(d) = std::fs::read(format!(r"{root}\{p}\#Win\{p}.fpk")) else { return };
+        assert_eq!(kitcreator_lib::adboard::layout_of(&d), want, "{p}");
+    }
+}
