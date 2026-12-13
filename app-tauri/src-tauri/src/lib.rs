@@ -1158,6 +1158,28 @@ fn list_template_images(st: State<AppState>) -> Vec<Value> {
     walk(&base, "", 0, &re, &mut out);
     out
 }
+/// A texture of the templates folder (never a file outside it).
+fn template_image(dir: &Path, path: &str) -> R<PathBuf> {
+    let p = PathBuf::from(path);
+    let ok = p.extension().is_some_and(|x| ["png", "jpg", "jpeg", "webp"].iter().any(|e| x.eq_ignore_ascii_case(e)));
+    if !ok || !fs::canonicalize(&p).map_err(e2s)?.starts_with(fs::canonicalize(dir).map_err(e2s)?) { return Err("Ficheiro fora da pasta dos templates".into()); }
+    Ok(p)
+}
+/// Renames a texture (same folder, same extension) and returns the new path.
+#[tauri::command]
+fn rename_template_image(st: State<AppState>, path: String, name: String) -> R<String> {
+    let p = template_image(&template_dir(&st), &path)?;
+    let name = name.trim();
+    if name.is_empty() || name.contains(|c: char| c.is_control() || r#"\/:*?"<>|"#.contains(c)) { return Err("Nome inválido".into()); }
+    let ext = p.extension().unwrap_or_default().to_string_lossy().into_owned();
+    let to = p.with_file_name(format!("{name}.{ext}"));
+    // a change of case only is the same file on Windows
+    if to.exists() && to.to_string_lossy().to_lowercase() != p.to_string_lossy().to_lowercase() { return Err("Já existe uma textura com esse nome".into()); }
+    fs::rename(&p, &to).map_err(e2s)?;
+    Ok(to.to_string_lossy().into_owned())
+}
+#[tauri::command]
+fn delete_template_image(st: State<AppState>, path: String) -> R<()> { fs::remove_file(template_image(&template_dir(&st), &path)?).map_err(e2s) }
 #[tauri::command]
 fn template_dir_path(st: State<AppState>) -> String { template_dir(&st).to_string_lossy().into_owned() }
 #[tauri::command]
@@ -1296,7 +1318,7 @@ pub fn run() {
             get_settings, get_version, check_update, install_update, save_settings, pick_folder, export_kitserver, pick_files, save_file, open_game, list_teams, read_kit_texture, thumb_stamp, thumb_get, thumb_put,
             read_emblem, read_model, list_collars, list_number_sets, list_number_groups, read_file, list_fonts, user_font_files, decode_image_file, fetch_url, list_library, list_textures, export_team,
             restore_original, list_snapshots, save_snapshot, rename_snapshot, delete_snapshot, activate_snapshot, load_snapshot_project,
-            export_snapshot_zip, list_stored_teams, read_stored_kit, remap_teams, list_map_lines, list_kit_folders, read_comp_badge, team_badge, list_badge_comps, read_referee_folder, list_comp_groups, check_kits, read_folder_kit, map_folders, backup_original_zip, open_path, save_draft, load_draft, delete_draft, list_drafts, launch_game, save_user_template, export_kitlab, read_kitlab, read_kitlab_bytes, analyze_texture, vectorize_mask, list_user_templates, delete_user_template, save_user_layers, list_user_layers, delete_user_layers, list_template_images, template_dir_path, screen_pixel, licence_hint,
+            export_snapshot_zip, list_stored_teams, read_stored_kit, remap_teams, list_map_lines, list_kit_folders, read_comp_badge, team_badge, list_badge_comps, read_referee_folder, list_comp_groups, check_kits, read_folder_kit, map_folders, backup_original_zip, open_path, save_draft, load_draft, delete_draft, list_drafts, launch_game, save_user_template, export_kitlab, read_kitlab, read_kitlab_bytes, analyze_texture, vectorize_mask, list_user_templates, delete_user_template, save_user_layers, list_user_layers, delete_user_layers, list_template_images, rename_template_image, delete_template_image, template_dir_path, screen_pixel, licence_hint,
             comp_list, comp_preview, comp_set, comp_team_stadium, comp_team_set, comp_reset_all, comp_pending, comp_apply, comp_export, comp_import,
             sb_files, sb_inspect, sb_texture, sb_make_copy, sb_import, sb_variants, sb_team_colors, sb_add_variant_file, sb_replace_texture, sb_export_texture, sb_plate_colors, sb_recolor, sb_set_uv, sb_set_shape, sb_scene, sb_anim, sb_export_images, sb_pieces, sb_export_psd, sb_import_images, sb_swap_images, sb_image_usage,
             script_result

@@ -2091,4 +2091,13 @@ export const DICT: Record<string, [string, string]> = {
   'Guarda este equipamento (camadas, cores, gola, punhos, marca) sem o emblema nem os patrocinadores. Fica em Kits → Templates, na linha da marca.': ['Saves this kit (layers, colours, collar, cuffs, brand) without the crest or the sponsors. It goes to Kits → Templates, in the brand\'s row.', 'Guarda esta equipación (capas, colores, cuello, puños, marca) sin el escudo ni los patrocinadores. Queda en Kits → Plantillas, en la fila de la marca.'],
   'Põe aqui texturas PNG de 2048×2048 no layout do kit (sub-pastas = categorias)': ['Put 2048×2048 PNG textures in the kit layout here (sub-folders = categories)', 'Pon aquí texturas PNG de 2048×2048 en el layout de la equipación (subcarpetas = categorías)'],
   'Põe texturas PNG (2048×2048, layout do kit) na pasta KitCreatorData\\templates. No editor usas uma em Geral → Origem → Copiar de outro kit da app → Templates.': ['Put PNG textures (2048×2048, kit layout) in the KitCreatorData\\templates folder. In the editor you use one in General → Origin → Copy from another kit in the app → Templates.', 'Pon texturas PNG (2048×2048, layout de la equipación) en la carpeta KitCreatorData\\templates. En el editor usas una en General → Origen → Copiar de otra equipación de la app → Plantillas.'],
+  'Renomear…': ['Rename…', 'Renombrar…'],
+  'Exportar .png': ['Export .png', 'Exportar .png'],
+  'Apagar…': ['Delete…', 'Borrar…'],
+  'Marca…': ['Brand…', 'Marca…'],
+  'Nome da textura': ['Texture name', 'Nombre de la textura'],
+  'Abre a textura no editor, para juntar camadas por cima': ['Opens the texture in the editor, to add layers on top', 'Abre la textura en el editor, para añadir capas encima'],
+  'Nome inválido': ['Invalid name', 'Nombre no válido'],
+  'Ficheiro fora da pasta dos templates': ['File outside the templates folder', 'Archivo fuera de la carpeta de plantillas'],
+  'Já existe uma textura com esse nome': ['A texture with that name already exists', 'Ya existe una textura con ese nombre'],
 }

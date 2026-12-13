@@ -2,6 +2,11 @@
 
 All notable changes to PES KitLab. Newest first. Format based on [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.6.155] - 2026-12-13
+### Added
+- **PNG textures in Templates**: **Edit** opens a texture in the editor to add layers on top; **Save** keeps the layered version on the same card (the .png file is not changed). The ⋯ menu can now **Rename…**, **Export .png** and **Delete…**.
+- Clicking a texture now selects it (green outline), as Ctrl+click does.
+
 ## [0.6.154] - 2026-12-12
 ### Changed
 - **Third kit in game**: with no p3 in the app, a version kit (p1x1) is now the third one; the copy of your first kit is used only when there is none. Import the team again to apply it.

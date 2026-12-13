@@ -81,7 +81,7 @@ export const LAYERSET_TEAM = -3
 /** Layers saved from the analyser (KitCreatorData/layers), to insert in other kits. */
 export interface UserLayerSet { id: string; name: string; date: string; layers: OverlayLayer[]; assets: Record<string, Asset>; colors?: Partial<Record<'torso' | 'sleeves' | 'shorts' | 'socks', string>>; thumb?: string }
 /** A saved kit template (KitCreatorData/templates); `brand`: brand tag (model/brands.ts key), '' or missing = none. */
-export interface UserTemplate { id: string; name: string; date: string; kit: KitDesign; assets: Record<string, Asset>; brand?: string }
+export interface UserTemplate { id: string; name: string; date: string; kit: KitDesign; assets: Record<string, Asset>; brand?: string; png?: string /* layered edit of this texture of the templates folder ('category/file') */ }
 export const PRESET_SLOT: Record<PresetType, string> = { home: 'p1', away: 'p2', third: 'p3', fourth: 'p4', gk: 'g1' }
 export const slotType = (slot: string): PresetType => (slot === 'p1' ? 'home' : slot === 'p2' ? 'away' : slot === 'p3' ? 'third' : slot === 'p4' ? 'fourth' : slot[0] === 'p' ? 'fourth' : 'gk')
 /** Template for a new kit in this slot: its own one (editor), else the single saved kit. */

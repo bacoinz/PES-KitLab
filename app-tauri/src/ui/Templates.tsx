@@ -5,7 +5,7 @@
  */
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { create } from 'zustand'
-import { useApp, assetFromFile, previewAssetFromFile, type UserTemplate } from '../state'
+import { useApp, assetFromFile, previewAssetFromFile, rawAssetFromFile, type UserTemplate } from '../state'
 import type { KitDefaults, PresetType } from '@shared/ipc'
 import { defaultDesign, defaultLogos, migrateKit, uid, type KitDesign } from '../model/design'
 import { generateSet } from '../model/templates'
@@ -267,17 +267,62 @@ function ImgThumb({ path }: { path: string }): JSX.Element {
 
 type PngImg = { path: string; name: string; category: string }
 
-/** A PNG kit texture card (sits in its brand's row). */
-function PngCard({ t, onBrand, sel, onSel }: { t: PngImg; onBrand: (t: PngImg) => void; sel: boolean; onSel: (e: React.MouseEvent) => void }): JSX.Element {
+/** How a template points at its texture: folder and file name (the app folder can move). */
+const pngKey = (p: PngImg): string => (p.category ? p.category + '/' : '') + p.path.split(/[\\/]/).pop()
+
+/** The texture as a layered kit: its saved edit, else a new one with the image as the base (written on Guardar). */
+async function editPng(p: PngImg, brand: string, edit?: UserTemplate): Promise<void> {
+  if (!(await leaveOk())) return
+  const st = useApp.getState()
+  if (edit) return st.openUserTemplate(edit)
+  const a = await rawAssetFromFile(p.path)
+  const k = defaultDesign('p1')
+  const off = { ...k.logos.crest, enabled: false }
+  const kit: KitDesign = { ...k, layers: [], base: { kind: 'image', imageAssetId: a.id, recolor: [] }, logos: { ...k.logos, crest: off, brand: { ...k.logos.brand, enabled: false }, shortsCrest: { ...k.logos.shortsCrest, enabled: false }, shortsBrand: { ...k.logos.shortsBrand, enabled: false } } }
+  st.openUserTemplate({ id: uid() + Date.now().toString(36), name: p.name, date: new Date().toISOString(), kit, assets: { [a.id]: a }, brand, png: pngKey(p) })
+}
+
+async function exportPng(p: PngImg, edit?: UserTemplate): Promise<void> {
+  let blob: Blob
+  if (edit) blob = await (await composeKit(edit.kit, edit.assets)).convertToBlob({ type: 'image/png' })
+  else {
+    blob = new Blob([await window.kc.readFile(p.path)])
+    if (!/\.png$/i.test(p.path)) {
+      const bmp = await createImageBitmap(blob), c = new OffscreenCanvas(bmp.width, bmp.height)
+      c.getContext('2d')!.drawImage(bmp, 0, 0)
+      blob = await c.convertToBlob({ type: 'image/png' })
+    }
+  }
+  const out = await window.kc.saveFile(p.name + '.png', new Uint8Array(await blob.arrayBuffer()))
+  if (out) useApp.getState().notify('ok', 'Textura exportada: ' + out)
+}
+
+/** A PNG kit texture card (sits in its brand's row). `edit`: its layered version, once saved. */
+function PngCard({ t, edit, brand, onBrand, onRenamed, onDeleted, sel, onSel }: { t: PngImg; edit?: UserTemplate; brand: string; onBrand: (t: PngImg) => void; onRenamed: (from: PngImg, to: string) => Promise<void>; onDeleted: (t: PngImg) => Promise<void>; sel: boolean; onSel: (e: React.MouseEvent) => void }): JSX.Element {
+  const notify = useApp((s) => s.notify)
+  const run = (f: () => Promise<void>): void => { f().catch((e) => notify('err', String((e as Error).message ?? e))) }
   return (
     <div className={'tpl-card' + (sel ? ' sel' : '')} onClick={onSel}>
-      <ImgThumb path={t.path} />
+      {edit ? <Thumb3d kit={edit.kit} assets={edit.assets} k={'libtpl:' + edit.id + edit.date} cache={'tpl_' + edit.id.replace(/[^\w-]/g, '_')} /> : <ImgThumb path={t.path} />}
       <b title={t.path}>{t.name}</b>
       <span className="muted small">Textura PNG</span>
       <div className="btn-row">
-        <div className="grow" />
+        <button className="btn small" title="Abre a textura no editor, para juntar camadas por cima" onClick={() => run(() => editPng(t, brand, edit))}>Editar</button>
         <Pop iconOnly icon="dotsH" title="Mais ações" align="right">
-          {(close) => <MenuList close={close} items={[{ label: 'Marca…', icon: 'image', onClick: () => onBrand(t) }]} />}
+          {(close) => (
+            <MenuList close={close} items={[
+              { label: 'Renomear…', icon: 'swap', onClick: () => run(async () => {
+                const name = (await askPrompt('Nome da textura', t.name))?.trim()
+                if (name && name !== t.name) await onRenamed(t, name)
+              }) },
+              { label: 'Marca…', icon: 'image', onClick: () => onBrand(t) },
+              { label: 'Exportar .png', icon: 'upload', onClick: () => run(() => exportPng(t, edit)) },
+              'sep',
+              { label: 'Apagar…', icon: 'trash', danger: true, onClick: () => run(async () => {
+                if (await askConfirm(`Apagar a textura "${t.name}"? Não pode ser desfeito.`, { ok: 'Apagar', danger: true })) await onDeleted(t)
+              }) }
+            ]} />
+          )}
         </Pop>
       </div>
     </div>
@@ -310,13 +355,37 @@ export function TemplatesView({ row }: { row: string }): JSX.Element {
   useEffect(loadImgs, [])
   const pngBrands = useApp((s) => s.settings?.pngBrands) ?? {}
   const pngOf = (k: string): PngImg[] => imgs.filter((p) => (pngBrands[p.path] ? rootBrand(pngBrands[p.path], known) : NO_BRAND) === k && (!q || p.name.toLowerCase().includes(q.toLowerCase())))
-  const match = (t: UserTemplate): boolean => !q || t.name.toLowerCase().includes(q.toLowerCase())
-  const rows = [...brands.map((b) => ({ b, list: (byBrand.get(b.key) ?? []).filter(match), pngs: pngOf(b.key) })), { b: { key: NO_BRAND, label: 'Sem marca', logo: '', files: [] } as Brand, list: (byBrand.get(NO_BRAND) ?? []).filter(match), pngs: pngOf(NO_BRAND) }]
-    .filter(({ b, list, pngs }) => (row ? b.key === row : list.length + pngs.length > 0 || (empty && b.key !== NO_BRAND && !q) || (q && b.label.toLowerCase().includes(q.toLowerCase()))))
   const all = [...byBrand.values()].flat()
+  // a saved layered edit of a texture shows as that texture's card, not as one more template
+  const edits = new Map(all.filter((t) => t.png).map((t) => [t.png!, t]))
+  const shown = new Set(imgs.map(pngKey))
+  // click: only this one; ctrl+click adds to the selection (clicks on the card's buttons and menu are not for the card)
+  const pick = (key: string) => (e: React.MouseEvent): void => {
+    if ((e.target as HTMLElement).closest('button')) return
+    if (e.ctrlKey || e.metaKey) toggle(key)(e)
+    else setSel(new Set([key]))
+  }
+  const setPngBrands = async (next: Record<string, string>): Promise<void> => { useApp.setState({ settings: await window.kc.saveSettings({ pngBrands: next }) }) }
+  const renamePng = async (p: PngImg, name: string): Promise<void> => {
+    const path = await window.kc.renameTemplateImage(p.path, name)
+    const edit = edits.get(pngKey(p))
+    if (edit) await window.kc.saveUserTemplate(edit.id, JSON.stringify({ ...edit, name, png: pngKey({ ...p, path }) }))
+    if (pngBrands[p.path]) { const { [p.path]: key, ...rest } = pngBrands; await setPngBrands({ ...rest, [path]: key }) }
+    setSel(new Set()); loadImgs(); await load()
+  }
+  const deletePng = async (p: PngImg): Promise<void> => {
+    await window.kc.deleteTemplateImage(p.path)
+    const edit = edits.get(pngKey(p))
+    if (edit) await window.kc.deleteUserTemplate(edit.id)
+    if (pngBrands[p.path]) { const { [p.path]: _, ...rest } = pngBrands; await setPngBrands(rest) }
+    setSel(new Set()); loadImgs(); await load()
+  }
+  const listed = (t: UserTemplate): boolean => !(t.png && shown.has(t.png)) && (!q || t.name.toLowerCase().includes(q.toLowerCase()))
+  const rows = [...brands.map((b) => ({ b, list: (byBrand.get(b.key) ?? []).filter(listed), pngs: pngOf(b.key) })), { b: { key: NO_BRAND, label: 'Sem marca', logo: '', files: [] } as Brand, list: (byBrand.get(NO_BRAND) ?? []).filter(listed), pngs: pngOf(NO_BRAND) }]
+    .filter(({ b, list, pngs }) => (row ? b.key === row : list.length + pngs.length > 0 || (empty && b.key !== NO_BRAND && !q) || (q && b.label.toLowerCase().includes(q.toLowerCase()))))
   // ⋯ → Marca… on a selected card tags the whole selection
   const tagOf = (key: string, tpls: UserTemplate[], pngs: PngImg[]): void => {
-    if (sel.has(key) && sel.size > 1) setTagging2({ tpls: all.filter((t) => sel.has('t:' + t.id)), pngs: imgs.filter((p) => sel.has('p:' + p.path)) })
+    if (sel.has(key) && sel.size > 1) setTagging2({ tpls: all.filter((t) => sel.has('t:' + t.id) || imgs.some((p) => sel.has('p:' + p.path) && t.png === pngKey(p))), pngs: imgs.filter((p) => sel.has('p:' + p.path)) })
     else setTagging2({ tpls, pngs })
   }
   const exportRow = (label: string, list: UserTemplate[]): void => useKitlabUi.setState({ exp: { source: tplSource(label, list, known), keys: [] } })
@@ -345,7 +414,7 @@ export function TemplatesView({ row }: { row: string }): JSX.Element {
             </div>
             <div className="tpl-strip">
               {list.map((t) => <TemplateCard key={t.id} t={t} sel={sel.has('t:' + t.id)} onSel={toggle('t:' + t.id)} onBrand={(x) => tagOf('t:' + x.id, [x], [])} />)}
-              {pngs.map((p) => <PngCard key={p.path} t={p} sel={sel.has('p:' + p.path)} onSel={toggle('p:' + p.path)} onBrand={(x) => tagOf('p:' + x.path, [], [x])} />)}
+              {pngs.map((p) => <PngCard key={p.path} t={p} edit={edits.get(pngKey(p))} brand={pngBrands[p.path] ?? ''} sel={sel.has('p:' + p.path)} onSel={pick('p:' + p.path)} onBrand={(x) => tagOf('p:' + x.path, edits.has(pngKey(x)) ? [edits.get(pngKey(x))!] : [], [x])} onRenamed={renamePng} onDeleted={deletePng} />)}
               {!list.length && !pngs.length && <div className="muted small pad">Ainda não há templates desta marca.</div>}
             </div>
           </div>
@@ -354,9 +423,9 @@ export function TemplatesView({ row }: { row: string }): JSX.Element {
       </div>
       {creating !== null && <NewTemplateModal brand={creating} onClose={() => setCreating(null)} />}
       {tagging2 && (() => {
-        const { tpls, pngs } = tagging2, n = tpls.length + pngs.length
+        const { tpls, pngs } = tagging2, n = tpls.filter((t) => !t.png).length + pngs.length
         const first = tpls[0]?.brand ?? pngBrands[pngs[0]?.path] ?? ''
-        return <BrandModal name={n === 1 ? (tpls[0]?.name ?? pngs[0].name) : `${n} kits`} brand={n === 1 ? first : ''} onClose={() => setTagging2(null)} onSave={async (key) => {
+        return <BrandModal name={n === 1 ? (pngs[0]?.name ?? tpls[0].name) : `${n} kits`} brand={n === 1 ? first : ''} onClose={() => setTagging2(null)} onSave={async (key) => {
           await Promise.all(tpls.map((t) => window.kc.saveUserTemplate(t.id, JSON.stringify({ ...t, brand: key }))))
           if (tpls.length) await useTemplates.getState().load()
           if (pngs.length) useApp.setState({ settings: await window.kc.saveSettings({ pngBrands: { ...pngBrands, ...Object.fromEntries(pngs.map((p) => [p.path, key])) } }) })

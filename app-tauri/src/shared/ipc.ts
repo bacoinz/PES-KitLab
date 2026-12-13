@@ -195,6 +195,8 @@ export interface KcApi {
   deleteUserTemplate(id: string): Promise<void>
   /** full kit textures (PNG / JPG) in KitCreatorData/templates */
   listTemplateImages(): Promise<{ path: string; name: string; category: string }[]>
+  renameTemplateImage(path: string, name: string): Promise<string>
+  deleteTemplateImage(path: string): Promise<void>
   templateDirPath(): Promise<string>
   /** colour of the screen pixel under the mouse (eyedropper) */
   screenPixel(): Promise<string>

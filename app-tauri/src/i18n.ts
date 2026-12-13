@@ -137,6 +137,7 @@ const RULES: [RegExp, string, string][] = [
   [/^(\d+) template\(s\) importado\(s\)$/, '$1 template(s) imported', '$1 plantilla(s) importada(s)'],
   [/^(\d+) template\(s\)$/, '$1 template(s)', '$1 plantilla(s)'],
   [/^Apagar o template "(.+)"\? Não pode ser desfeito\.$/, 'Delete the template "$1"? This cannot be undone.', '¿Borrar la plantilla "$1"? No se puede deshacer.'],
+  [/^Apagar a textura "(.+)"\? Não pode ser desfeito\.$/, 'Delete the texture "$1"? This cannot be undone.', '¿Borrar la textura "$1"? No se puede deshacer.'],
   [/^Textura exportada: (.+)$/, 'Texture exported: $1', 'Textura exportada: $1'],
   [/^Textura importada: (.+)$/, 'Texture imported: $1', 'Textura importada: $1'],
   [/^Template carregado: (.+)$/, 'Template loaded: $1', 'Plantilla cargada: $1'],

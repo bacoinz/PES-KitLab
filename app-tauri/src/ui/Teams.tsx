@@ -295,7 +295,7 @@ export function Teams(): JSX.Element {
       <aside className="leagues">
         <div className="leagues-fixed">
           <button className={'league' + (showRecent ? ' active' : '')} onClick={() => setF({ recent: true })}><b className="grow">Kits recentes</b></button>
-          <button className={'league' + (tpl !== null ? ' active' : '')} onClick={() => setF({ tpl: '' })}><b className="grow">Templates</b><span>{[...tplRows.byBrand.values()].reduce((n, l) => n + l.length, 0)}</span></button>
+          <button className={'league' + (tpl !== null ? ' active' : '')} onClick={() => setF({ tpl: '' })}><b className="grow">Templates</b><span>{[...tplRows.byBrand.values()].reduce((n, l) => n + l.filter((t) => !t.png).length, 0)}</span></button>
         </div>
         <div className="leagues-head">Países e ligas</div>
         <button className={'league' + (!showRecent && tpl === null && !league && !country ? ' active' : '')} onClick={() => { setF({ league: '', country: '', recent: false }) }}>Todas <span>{teams.filter(isPlayable).length}</span></button>
