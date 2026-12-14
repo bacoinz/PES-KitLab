@@ -15,10 +15,11 @@ import { forgetThumb } from './AbTab'
 import { AbPreviewView } from './AbPreviewView'
 import {
   KINDS, MODELS, PH, PW, SIDES, SIDE_MAX, SOURCE, addPanel, atlas, blank, canRemove, drawShot, emptyShot, fillLayer, layerRect, loadImage, ready,
-  removePanel, renamePanel, setCentral, setCount, setGroups, setMode, shotCanvas, shown, slug, sourceOf, sourceShots, spanOf, swapPanels, toggleSlot, uid, hasCentreOption, upgrade, uses, videoFrame, videoTemplate,
+  removePanel, renamePanel, setCentral, setCount, setGroups, setMode, shotCanvas, shown, slug, sourceOf, sourceShots, spanOf, swapPanels, toggleSlot, uid, FIXED, isFixed, upgrade, uses, videoFrame, videoTemplate,
   CENTRE_FRAME, botaCentre, centreOf, centreTargets, shotsOf, targetsOf,
   type AbDesign, type AbLayer, type AbPanel, type AbShot, type Cat, type Kind, type Mode, type Model, type Side, type Trans
 } from './abModel'
+import { ModelRadios } from './AbNew'
 
 const msg = (e: unknown): string => String((e as Error)?.message ?? e)
 const IMG = [{ name: 'Imagem', extensions: ['png', 'jpg', 'jpeg', 'webp', 'bmp', 'gif'] }]
@@ -38,11 +39,15 @@ const asDataUrl = async (path: string): Promise<string> => {
 }
 const pngBytes = (dataUrl: string): Uint8Array => Uint8Array.from(atob(dataUrl.split(',')[1]), (c) => c.charCodeAt(0))
 
+const MODEL_KEY = 'kc.abModel.'
+
 /** a pattern of the game opened as a design: its own video on its own boards, with its rules */
 async function fromPattern(p: AbPattern): Promise<AbDesign> {
   const layout = await window.kc.abLayout(p.name)
-  const d = blank(p.name, 'video', layout === 'sides' || layout === 'rows' || layout === 'tiers' ? layout : 'loop', p.name)
-  d.central = layout === 'centre' || layout === 'sides'
+  // a model the user chose for this pattern wins over what was recognised
+  const model = (localStorage.getItem(MODEL_KEY + p.name) ?? (layout === 'sides' || layout === 'rows' || layout === 'tiers' ? layout : 'loop')) as Model
+  const d = blank(p.name, 'video', model, p.name)
+  d.central = layout === 'centre' || model !== 'loop'
   d.conds = p.conds.map(({ compeid, hometeamid }) => ({ compeid, hometeamid }))
   return d
 }
@@ -213,9 +218,13 @@ export function AbEditor({ pattern, initial, comps, teams, onClose }: {
           out.frame = CENTRE_FRAME
           out.mainHeight = videoFrame(d.model)[1]
           out.targets = centreTargets(shown(d))
-        } else if (d.model === 'loop' && (d.central || (d.base && (await window.kc.abLayout(d.base)) === 'centre'))) {
+        } else if (d.model === 'loop' && (d.central || d.centralSet)) {
           // the central board takes the two last panels of the video (or stops doing so)
           out.targets = targetsOf(shown(d))
+        } else if (isFixed(d.model) && !d.central) {
+          // only the central boards are pointed elsewhere: at sponsors like the others
+          out.targets = targetsOf(shown(d).filter((b) => b.side === 0 && Math.abs(b.x) < 6))
+          out.mesh = FIXED[d.model].mesh
         }
         await window.kc.abSave(out, [])
       } else {
@@ -276,18 +285,17 @@ export function AbEditor({ pattern, initial, comps, teams, onClose }: {
               <button className="btn small primary" onClick={async () => { const [f] = await window.kc.pickFiles(VIDEO); if (f) change((n) => { n.video = f }) }}>Importar vídeo…</button>
               {d.video && <button className="btn small ghost" onClick={() => change((n) => { n.video = null })}>Retirar vídeo</button>}
               <hr />
-              {hasCentreOption(d.model) && <>
-                <label className="small"><input type="checkbox" checked={d.central} onChange={(ev) => { const on = ev.target.checked; change((n) => { n.central = on }) }} /> <span>Adboard central (lateral oposta à câmara)</span></label>
-                {d.central && <>
-                  {d.centre ? <code className="small" data-notr>{d.centre}</code> : <div className="muted small">{d.model === 'sides' ? 'Sem ficheiro próprio, o central mostra a imagem fixa do pack.' : 'Sem ficheiro próprio, o central mostra o separador central do vídeo (os dois painéis de baixo).'}</div>}
-                  {(d.model === 'sides' || !d.base) && <div className="btn-row">
-                    <button className="btn small" onClick={async () => { const [f] = await window.kc.pickFiles(VIDEO); if (f) change((n) => { n.centre = f }) }}>Vídeo do central…</button>
-                    <button className="btn small" onClick={async () => { const [f] = await window.kc.pickFiles(IMG); if (f) change((n) => { n.centre = f }) }}>Imagem do central…</button>
-                    {d.centre && <button className="btn small ghost" onClick={() => change((n) => { n.centre = null })}>Retirar</button>}
-                  </div>}
-                </>}
-                <hr />
+              <label className="small"><input type="checkbox" checked={d.central} onChange={(ev) => { const on = ev.target.checked; change((n) => { n.central = on; n.centralSet = true }) }} /> <span>Adboard central (lateral oposta à câmara)</span></label>
+              {isFixed(d.model) && <div className="muted small">Ligado, o central mostra a faixa central do vídeo; desligado, mostra patrocinadores como os outros.</div>}
+              {d.central && !isFixed(d.model) && <>
+                {d.centre ? <code className="small" data-notr>{d.centre}</code> : <div className="muted small">{d.model === 'sides' ? 'Sem ficheiro próprio, o central mostra a imagem fixa do pack.' : 'Sem ficheiro próprio, o central mostra o separador central do vídeo (os dois painéis de baixo).'}</div>}
+                {(d.model === 'sides' || !d.base) && <div className="btn-row">
+                  <button className="btn small" onClick={async () => { const [f] = await window.kc.pickFiles(VIDEO); if (f) change((n) => { n.centre = f }) }}>Vídeo do central…</button>
+                  <button className="btn small" onClick={async () => { const [f] = await window.kc.pickFiles(IMG); if (f) change((n) => { n.centre = f }) }}>Imagem do central…</button>
+                  {d.centre && <button className="btn small ghost" onClick={() => change((n) => { n.centre = null })}>Retirar</button>}
+                </div>}
               </>}
+              <hr />
               <div className="muted small">Template com os painéis, no tamanho exato do vídeo, para montares o vídeo num editor.</div>
               <button className="btn small" onClick={() => void savePng(`template_adboard_${d.model}.png`, videoTemplate(d.model))}><span>Descarregar template PNG</span> <span data-notr>{videoFrame(d.model).join('×')}</span></button>
               {(d.base || hist.saved) && (
@@ -468,11 +476,11 @@ function General({ d, at, comps, teams, change, canName, pickPanel }: {
         <Row label="Tipo"><select className="ab-kind" value={d.kind} onChange={(e) => { const v = e.target.value as Kind; change((n) => { n.kind = v }) }}>{(['static', 'anim'] as const).map((k) => <option key={k} value={k}>{KINDS[k]}</option>)}</select></Row>
       )}
       {d.kind === 'video' ? (
-        d.base ? <div className="muted small"><span>Placards do adboard de base</span> <span data-notr>{d.base}</span></div> : (
-          <label className="small muted">Modelo
-            <select value={d.model} onChange={(e) => { const v = e.target.value as Model; change((n) => { n.model = v; n.central = v === 'sides' }) }}>{MODELS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
-          </label>
-        )
+        <>
+          {d.base && <div className="muted small"><span>Placards do adboard de base</span> <span data-notr>{d.base}</span></div>}
+          <div className="small muted">Modelo</div>
+          <ModelRadios model={d.model} set={(v) => { if (d.base) localStorage.setItem(MODEL_KEY + d.base, v); change((n) => { n.model = v; n.central = v !== 'loop' }) }} />
+        </>
       ) : <>
         <label className="small"><input type="checkbox" checked={d.central} onChange={(e) => { const on = e.target.checked; pickPanel(0); change((n) => setCentral(n, on)) }} /> <span>Adboard central (lateral oposta à câmara)</span></label>
         <label className="small"><input type="checkbox" checked={d.separators} onChange={(e) => { const on = e.target.checked; change((n) => { n.separators = on }) }} /> <span>Separadores entre painéis</span></label>

@@ -5,6 +5,14 @@ import type { TeamInfo } from '@shared/types'
 import { groupLabel, groupRank } from './abOwner'
 import { FAR, KINDS, MODELS, SIDE_MAX, blank, init, slug, type AbDesign, type Kind, type Mode, type Model } from './abModel'
 
+export function ModelRadios({ model, set }: { model: Model; set: (m: Model) => void }): JSX.Element {
+  return (
+    <div className="ab-choice">
+      {MODELS.map(([v, l]) => <label key={v}><input type="radio" name="model" checked={model === v} onChange={() => set(v)} /> <span>{l}</span>{v === 'rows' && <em> (menos comum)</em>}</label>)}
+    </div>
+  )
+}
+
 export function AbNew({ country, comps, teams, taken, onCreate, onClose }: {
   /** the country open in the list: its competitions and teams come first */
   country: string | null
@@ -36,7 +44,7 @@ export function AbNew({ country, comps, teams, taken, onCreate, onClose }: {
     let label = chosen.name
     for (let n = 2; taken.has(slug(label)); n++) label = `${chosen.name.slice(0, 14)} ${n}`
     const d = blank(label, kind, model)
-    if (kind === 'video') d.central = model === 'sides'
+    if (kind === 'video') d.central = model !== 'loop'
     d.conds = [who === 'comp' ? { compeid: chosen.id, hometeamid: -1 } : { compeid: -1, hometeamid: chosen.id }]
     if (kind !== 'video') {
       d.central = central
@@ -65,7 +73,7 @@ export function AbNew({ country, comps, teams, taken, onCreate, onClose }: {
         {radio<Kind>(kind, setKind, [['static', KINDS.static], ['anim', KINDS.anim], ['video', KINDS.video]], 'kind')}
         {kind === 'video' ? <>
           <div className="small muted">Modelo</div>
-          {radio<Model>(model, setModel, MODELS, 'model')}
+          <ModelRadios model={model} set={setModel} />
         </> : <>
           <label className="small"><input type="checkbox" checked={central} onChange={(e) => { const on = e.target.checked; setCentral(on); setFar((n) => (on && n === FAR ? FAR - 2 : !on && n === FAR - 2 ? FAR : n)) }} /> <span>Adboard central (lateral oposta à câmara)</span></label>
           <div className="small muted">Disposição dos painéis</div>

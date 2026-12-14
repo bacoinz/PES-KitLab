@@ -64,11 +64,13 @@ export interface AbDesign {
   separators: boolean
   /** video adboards, "loop" model: a video or picture of its own for the central board */
   centre: string | null
+  /** the user switched the central board of an installed adboard */
+  centralSet?: boolean
   conds: AbCond[]
 }
 
 export const KINDS: Record<Kind, string> = { video: 'Vídeo', static: 'Estático', anim: 'Estático com animações' }
-export const MODELS: [Model, string][] = [['loop', 'Igual no estádio todo, 6 painéis'], ['sides', 'Lateral e balizas diferentes'], ['rows', 'Brasileirão, 7 filas com o central'], ['tiers', 'Mundial, 3 filas com o central em baixo']]
+export const MODELS: [Model, string][] = [['loop', 'Igual no estádio todo, 6 painéis'], ['sides', 'Lateral e balizas diferentes'], ['rows', '7 filas com o central'], ['tiers', '3 filas com o central em baixo']]
 
 export const FAR = 22
 /** places behind a goal: the one in the corner (two short boards) and twelve boards */
@@ -426,7 +428,7 @@ function botafogo(centre: 'off' | 'own' | 'fixed'): Shown[] {
 
 // measured in the game's models: [x, z, length, then the rectangle of the video in pixels: x, y, w, h]
 export const FIXED = {
-  rows: { frame: [1920, 504], boards: [
+  rows: { frame: [1920, 504], mesh: 0, off: [[0, 216], [384, 216]], boards: [
     [-53.47, -37.9, 5.09, 0, 216, 384, 72], [-48.37, -37.91, 5.09, 384, 216, 384, 72], [-43.28, -37.9, 5.09, 768, 216, 384, 72], [-38.19, -37.9, 5.09, 1152, 216, 384, 72],
     [-33.1, -37.9, 5.09, 1536, 216, 384, 72], [-28.01, -37.91, 5.09, 0, 216, 384, 72], [-22.91, -37.9, 5.09, 384, 216, 384, 72], [-17.82, -37.91, 5.09, 768, 216, 384, 72],
     [-12.73, -37.9, 5.09, 1152, 216, 384, 72], [-7.64, -37.91, 5.09, 1536, 216, 384, 72], [-2.55, -37.9, 5.09, 1152, 144, 384, 72], [2.55, -37.91, 5.09, 1536, 144, 384, 72],
@@ -441,7 +443,7 @@ export const FIXED = {
     [-57.59, -0.25, 5.09, 0, 72, 384, 72], [-57.58, 4.84, 5.09, 1536, 0, 384, 72], [-57.58, 9.93, 5.09, 1152, 0, 384, 72], [-57.59, 15.03, 5.09, 768, 0, 384, 72],
     [-57.58, 20.12, 5.09, 384, 0, 384, 72], [-57.58, 25.21, 5.09, 0, 0, 384, 72],
   ] },
-  tiers: { frame: [2304, 216], boards: [
+  tiers: { frame: [2304, 216], mesh: 1, off: [[0, 0], [384, 0], [768, 0]], boards: [
     [-55.57, -36.09, 3.62, 768, 0, 384, 72], [-51.2, -37.9, 5.12, 1152, 0, 384, 72], [-46.08, -37.89, 5.12, 1536, 0, 384, 72], [-40.96, -37.91, 5.12, 1920, 0, 384, 72],
     [-35.84, -37.9, 5.12, 0, 0, 384, 72], [-30.72, -37.9, 5.12, 384, 0, 384, 72], [-25.6, -37.89, 5.12, 768, 0, 384, 72], [-20.48, -37.9, 5.12, 1152, 0, 384, 72],
     [-15.36, -37.91, 5.12, 1536, 0, 384, 72], [-10.24, -37.9, 5.12, 1920, 0, 384, 72], [-5.12, -37.9, 5.12, 576, 144, 384, 72], [0, -37.89, 5.12, 960, 144, 384, 72],
@@ -456,21 +458,25 @@ export const FIXED = {
     [-57.38, 4.12, 5.12, 0, 0, 384, 72], [-57.37, 9.24, 5.12, 1920, 0, 384, 72], [-57.39, 14.36, 5.12, 1536, 0, 384, 72], [-57.38, 19.48, 5.12, 1152, 0, 384, 72],
     [-57.37, 24.6, 5.12, 768, 0, 384, 72], [-57.15, 29.71, 5.1, 384, 0, 384, 72], [-56.27, 34.74, 4.95, 0, 0, 384, 72],
   ] },
-} satisfies Record<string, { frame: [number, number]; boards: number[][] }>
+} satisfies Record<string, { frame: [number, number]; mesh: number; off: number[][]; boards: number[][] }>
 /** models whose boards each show a fixed rectangle of the video */
-const isFixed = (m: Model): m is keyof typeof FIXED => m in FIXED
-export const hasCentreOption = (m: Model): boolean => m === 'loop' || m === 'sides'
+export const isFixed = (m: Model): m is keyof typeof FIXED => m in FIXED
 const boardSide = (x: number): number => (x > 55 ? 1 : x < -55 ? 2 : 0)
-function fixedBoards(model: keyof typeof FIXED): Shown[] {
-  const { frame: [W, H], boards } = FIXED[model]
-  return boards.map(([x, z, len, px, py, pw, ph]) => {
+const isCentre = ([x, , , , py]: number[]): boolean => Math.abs(x) < 6 && py === 144
+/** `central` off: the central boards show sponsors like their neighbours, not the video's central strip */
+function fixedBoards(model: keyof typeof FIXED, central: boolean): Shown[] {
+  const { frame: [W, H], boards, off } = FIXED[model]
+  const mid = boards.filter(isCentre).sort((a, b) => a[0] - b[0])
+  return boards.map((b) => {
+    let [x, z, len, px, py, pw, ph] = b
+    if (!central && isCentre(b)) [px, py, pw] = [...off[mid.indexOf(b)], 384]
     const side = boardSide(x), turn = z < -33 && side ? Math.PI / 4 : side ? Math.PI / 2 : 0
     return { side, x, z, len, rot: side === 2 ? -turn : turn, panels: [], line: (pw / ph) * 36, uv: [px / W, py / H, pw / W, ph / H] as Shown['uv'] }
   })
 }
 
 /** the video or picture of its own the central board shows (null: none) */
-export const centreOf = (d: AbDesign): string | null => (d.kind === 'video' && d.central && (d.model === 'sides' || !d.base) ? d.centre : null)
+export const centreOf = (d: AbDesign): string | null => (d.kind === 'video' && d.central && (d.model === 'sides' || (d.model === 'loop' && !d.base)) ? d.centre : null)
 
 export function shown(d: AbDesign): Shown[] {
   const at = (i: number): Pos & { side: number; len: number; line: number; corner: boolean } =>
@@ -482,7 +488,7 @@ export function shown(d: AbDesign): Shown[] {
   }
   const own = !!centreOf(d)
   if (d.model === 'sides') return botafogo(own ? 'own' : d.central ? 'fixed' : 'off')
-  if (isFixed(d.model)) return fixedBoards(d.model)
+  if (isFixed(d.model)) return fixedBoards(d.model, d.central)
   const slot = (n: number): Shown['uv'] => [(n % 4) / 4, Math.floor(n / 4) / 2, 0.25, 0.5]
   return ALL.map((i) => {
     const k = (i - FAR) % GOAL, mid = i < FAR && CENTRE.includes(i)

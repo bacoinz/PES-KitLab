@@ -209,6 +209,42 @@ fn targets_of(design: &Value) -> Vec<Target> {
     design["targets"].as_array().into_iter().flatten().map(|t| Target { x: n(&t["x"]), z: n(&t["z"]), uv: [n(&t["uv"][0]), n(&t["uv"][1]), n(&t["uv"][2]), n(&t["uv"][3])] }).collect()
 }
 
+/// Points only the boards at `targets` at a new piece of the video: each is a connected piece of mesh `mesh` of the far side,
+/// keeping every corner's place inside the rectangle it showed.
+fn patch_some(fpk: &mut [u8], mesh: usize, targets: &[Target]) -> Result<usize> {
+    let mut writes: Vec<(usize, [f32; 2])> = vec![];
+    let mut done = 0;
+    for (name, data) in fpk_entries(fpk) {
+        if name != "myclub_bill_back.fmdl" { continue; }
+        let start = data.as_ptr() as usize - fpk.as_ptr() as usize;
+        let Some(m) = crate::game::fmdl::parse_fmdl(data)?.into_iter().nth(mesh) else { continue };
+        fn root(g: &mut [usize], mut i: usize) -> usize { while g[i] != i { g[i] = g[g[i]]; i = g[i]; } i }
+        let mut g: Vec<usize> = (0..m.uv_at.len()).collect();
+        for t in m.indices.chunks_exact(3) {
+            for &k in &t[1..] { let (a, b) = (root(&mut g, t[0] as usize), root(&mut g, k as usize)); g[a] = b; }
+        }
+        let mut pieces: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
+        for i in 0..g.len() { let r = root(&mut g, i); pieces.entry(r).or_default().push(i); }
+        for p in pieces.values() {
+            let span = |a: &[f32], step: usize, off: usize| p.iter().map(|&n| a[n * step + off]).fold((f32::MAX, f32::MIN), |s, v| (s.0.min(v), s.1.max(v)));
+            let (x, y, z) = (span(&m.positions, 3, 0), span(&m.positions, 3, 1), span(&m.positions, 3, 2));
+            let (u, v) = (span(&m.uvs, 2, 0), span(&m.uvs, 2, 1));
+            let (cx, cz) = ((x.0 + x.1) / 2.0, (z.0 + z.1) / 2.0);
+            if (y.0 + y.1) / 2.0 > 1.5 || y.1 - y.0 < 0.5 || u.0 < -0.01 || u.1 > 1.01 || v.0 < -0.01 || v.1 > 1.01 { continue; }
+            let Some(t) = targets.iter().find(|t| (t.x - cx).abs() < 1.0 && (t.z - cz).abs() < 1.0) else { continue };
+            for &n in p {
+                let ru = ((m.uvs[n * 2] - u.0) / (u.1 - u.0).max(1e-6)).clamp(0.0, 1.0);
+                let rv = ((m.uvs[n * 2 + 1] - v.0) / (v.1 - v.0).max(1e-6)).clamp(0.0, 1.0);
+                writes.push((start + m.uv_at[n], [t.uv[0] + ru * t.uv[2], t.uv[1] + rv * t.uv[3]]));
+            }
+            done += 1;
+        }
+    }
+    if done < targets.len() { bail!("o modelo não tem um painel central reconhecido"); }
+    write_uvs(fpk, &writes)?;
+    Ok(done)
+}
+
 /// The Botafogo model: the central board (first mesh of the far side, its own picture) takes the material of the
 /// video and is pointed at `centre` (one rectangle per half); the boards already on the video keep their place in
 /// a frame `scale` times as tall as it was.
@@ -538,6 +574,8 @@ impl Store {
                 if centre_uv {
                     let uv = |k: usize| std::array::from_fn(|i| design["centreUv"][k][i].as_f64().unwrap_or(0.0) as f32);
                     patch_centre(&mut b, [uv(0), uv(1)], main as f32 / h as f32)?;
+                } else if let Some(mesh) = design["mesh"].as_u64() {
+                    patch_some(&mut b, mesh as usize, &targets_of(design))?;
                 } else if patch_boards(&mut b, &targets_of(design))? == 0 {
                     bail!("o modelo {source} não tem placards reconhecidos");
                 }
@@ -551,7 +589,7 @@ impl Store {
         self.ab_write_pattern(&name, &source, &movie, fpk)?;
         fs::write(self.ab_dir().join(format!("{name}.json")), serde_json::to_vec(&{
             let mut d = design.clone();
-            if let Some(o) = d.as_object_mut() { for k in ["sources", "copies", "targets", "source", "frame", "mainHeight", "centreSize", "centreUv"] { o.remove(k); } }
+            if let Some(o) = d.as_object_mut() { for k in ["sources", "copies", "targets", "source", "frame", "mainHeight", "mesh", "centreSize", "centreUv"] { o.remove(k); } }
             d
         })?)?;
         self.ab_write_config()?;
@@ -684,6 +722,19 @@ mod tests {
         let out = merge_config(base, &[AbCond { compeid: -1, hometeamid: 101, pattern: "kc_a".into() }], &[]).unwrap();
         let p: Vec<String> = parse_config(&out).into_iter().map(|c| c.pattern).collect();
         assert_eq!(p, ["kc_a", "a", "kc_a"]);
+    }
+
+    #[test]
+    fn the_central_boards_of_the_row_models_can_be_repointed() {
+        for (name, mesh, xs) in [("bra_seriea", 0, &[-2.55f32, 2.55][..]), ("fifa_worldcup", 1, &[-5.12, 0.0, 5.12][..])] {
+            let at = format!(r"D:\Games\SP Football Life 2027\SiderAddons\livecpk\Adboard_FL26\Asset\model\bg\common\bill\{name}\#Win\{name}.fpk");
+            let Ok(mut fpk) = fs::read(at) else { return };
+            let before = fpk.clone();
+            let targets: Vec<Target> = xs.iter().map(|&x| Target { x, z: -37.9, uv: [0.0, 0.0, 0.2, 0.1] }).collect();
+            assert_eq!(patch_some(&mut fpk, mesh, &targets).unwrap(), xs.len(), "{name}");
+            let changed = fpk.iter().zip(&before).filter(|(a, b)| a != b).count();
+            assert!(changed > 0 && changed <= xs.len() * 4 * 4, "{name}: {changed}");
+        }
     }
 
     #[test]
