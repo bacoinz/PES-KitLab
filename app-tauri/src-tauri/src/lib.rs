@@ -1055,10 +1055,10 @@ async fn ab_layout(app: AppHandle, name: String) -> R<String> {
     blocking(move || Ok(app.state::<AppState>().store()?.ab_layout(&name).to_string())).await
 }
 #[tauri::command]
-async fn ab_player(app: AppHandle, source: String) -> R<String> {
+async fn ab_player(app: AppHandle, source: String) -> R<tauri::ipc::Response> {
     blocking(move || {
         let exe = adboard::find_ffmpeg(ffmpeg_setting(&app).as_deref()).ok_or("Falta o ffmpeg (Definições)")?;
-        app.state::<AppState>().store()?.ab_player(&source, &exe).map_err(e2s)
+        app.state::<AppState>().store()?.ab_player(&source, &exe).map(tauri::ipc::Response::new).map_err(e2s)
     }).await
 }
 #[tauri::command]

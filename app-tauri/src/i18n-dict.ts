@@ -2297,4 +2297,5 @@ export const DICT: Record<string, [string, string]> = {
   'Entrar no Discord': ['Join the Discord', 'Entrar en Discord'],
   'Servidor da comunidade: partilha templates, assets e kits que criaste, abre tickets de bugs e pede acesso à beta.': ['Community server: share templates, assets and kits you made, open bug tickets and ask for beta access.', 'Servidor de la comunidad: comparte plantillas, recursos y kits que hayas creado, abre tickets de errores y pide acceso a la beta.'],
   '＋ Novo adboard': ['＋ New adboard', '＋ Nuevo adboard'],
+  'A preparar o vídeo…': ['Preparing the video…', 'Preparando el vídeo…'],
 }

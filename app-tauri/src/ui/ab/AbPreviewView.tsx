@@ -155,7 +155,7 @@ export function AbPreviewView({ children, d, sel, mark: marked, tick, redraw, vi
                 onLoadedMetadata={(e) => setFilmSecs(e.currentTarget.duration || 1)} onLoadedData={() => paintRef.current(0)} onSeeked={() => paintRef.current(t)} onCanPlay={() => paintRef.current(t)} />
             </figure>
           )}
-          {centre && (centre.startsWith('data:video')
+          {centre && (centre.startsWith('blob:')
             ? <video ref={own} src={centre} className="ab-own" muted loop playsInline onLoadedData={() => paintRef.current(t)} onSeeked={() => paintRef.current(t)} />
             : <img ref={own} src={centre} className="ab-own" alt="" onLoad={() => paintRef.current(t)} />)}
         </div>

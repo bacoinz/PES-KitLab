@@ -2322,4 +2322,5 @@ export const DE: Record<string, string> = {
   "Entrar no Discord": "Discord beitreten",
   "Servidor da comunidade: partilha templates, assets e kits que criaste, abre tickets de bugs e pede acesso à beta.": "Community-Server: Teile Vorlagen, Assets und eigene Kits, eröffne Bug-Tickets und frage nach Beta-Zugang.",
   "＋ Novo adboard": "＋ Neue Werbebande",
+  "A preparar o vídeo…": "Video wird vorbereitet…",
 }

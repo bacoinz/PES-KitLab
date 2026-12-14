@@ -88,13 +88,17 @@ export function AbEditor({ pattern, initial, comps, teams, onClose }: {
   useEffect(() => {
     setFilm(null); setOwn(null); setFilmError('')
     let live = true
+    const made: string[] = []
     void (async () => {
       const main = source ? await window.kc.abPlayer(source) : null
+      if (main) made.push(main)
       if (live) setFilm(main)
       const c = !centre ? null : /\.(png|jpe?g|webp|bmp)$/i.test(centre) ? await asDataUrl(centre) : await window.kc.abPlayer(centre)
+      if (c) made.push(c)
       if (live) setOwn(c)
+      else made.forEach((u) => URL.revokeObjectURL(u))
     })().catch((e) => { if (live) setFilmError(msg(e)) })
-    return () => { live = false }
+    return () => { live = false; made.forEach((u) => URL.revokeObjectURL(u)) }
   }, [source, centre])
 
   /** a step of history; `merge` folds drags and typing into the previous one */
@@ -265,6 +269,7 @@ export function AbEditor({ pattern, initial, comps, teams, onClose }: {
               <div className="lrow ab-lrow active"><span className="lr-ico"><Icon name="panel" /></span><span className="lr-name">Vídeo</span></div>
               {d.video ? <code className="small" data-notr>{d.video}</code> : <div className="muted small">{d.base ? <><span>Vídeo do adboard de base</span> <span data-notr>{d.base}</span></> : 'Ainda sem vídeo.'}</div>}
               {filmError && <div className="muted small">{filmError}</div>}
+              {source && !film && !filmError && <div className="muted small">A preparar o vídeo…</div>}
               <button className="btn small primary" onClick={async () => { const [f] = await window.kc.pickFiles(VIDEO); if (f) change((n) => { n.video = f }) }}>Importar vídeo…</button>
               {d.video && <button className="btn small ghost" onClick={() => change((n) => { n.video = null })}>Retirar vídeo</button>}
               <hr />

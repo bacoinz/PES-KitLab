@@ -2,6 +2,10 @@
 
 All notable changes to PES KitLab. Newest first. Format based on [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.6.159] - 2026-12-14
+### Changed
+- The adboard editor's preview plays the whole video instead of only its first 120 seconds.
+
 ## [0.6.158] - 2026-12-14
 ### Added
 - A **Join the Discord** button in Settings, and thin separators that group the top tabs.

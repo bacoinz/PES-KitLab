@@ -452,21 +452,23 @@ impl Store {
         Ok(())
     }
 
-    /// A small MP4 (data URL) of a pattern's video or of a video file of the user's, for the editor's player.
-    pub fn ab_player(&self, source: &str, ffmpeg: &str) -> Result<String> {
+    /// The whole video of a pattern or of a file of the user's as WebM, for the editor's player.
+    pub fn ab_player(&self, source: &str, ffmpeg: &str) -> Result<Vec<u8>> {
         let tmp = self.ab_dir().join("cache");
         fs::create_dir_all(&tmp)?;
-        let out = tmp.join("player.webm");
+        // long videos take a while to convert: each call has its own working files
+        static CALLS: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+        let n = CALLS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let (out, own) = (tmp.join(format!("player-{n}.webm")), tmp.join(format!("player-{n}.m1v")));
         let input = if Path::new(source).is_file() { PathBuf::from(source) } else {
-            let m1v = tmp.join("player.m1v");
-            fs::write(&m1v, usm::demux(&self.ab_movie(source, u64::MAX)?))?;
-            m1v
+            fs::write(&own, usm::demux(&self.ab_movie(source, u64::MAX)?))?;
+            own.clone()
         };
-        run(ffmpeg, &["-i".into(), s(&input), "-an".into(), "-t".into(), "120".into(), "-c:v".into(), "libvpx".into(), "-b:v".into(), "3M".into(), "-deadline".into(), "realtime".into(), "-cpu-used".into(), "4".into(), "-pix_fmt".into(), "yuv420p".into(), s(&out)])?;
-        let url = format!("data:video/webm;base64,{}", b64(&fs::read(&out)?));
+        run(ffmpeg, &["-i".into(), s(&input), "-an".into(), "-c:v".into(), "libvpx".into(), "-b:v".into(), "1500k".into(), "-threads".into(), "8".into(), "-deadline".into(), "realtime".into(), "-cpu-used".into(), "4".into(), "-pix_fmt".into(), "yuv420p".into(), s(&out)])?;
+        let video = fs::read(&out)?;
         let _ = fs::remove_file(&out);
-        let _ = fs::remove_file(tmp.join("player.m1v"));
-        Ok(url)
+        let _ = fs::remove_file(&own);
+        Ok(video)
     }
 
     /// Writes our pattern `design.name`. Its board models and ball collision come from `design.source`; the video is
