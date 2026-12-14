@@ -20,6 +20,16 @@ fn usm_remux_keeps_the_file() {
 }
 
 #[test]
+fn a_video_is_cut_to_its_first_second() {
+    let Ok(orig) = std::fs::read(format!(r"{PACK}\global\movie\global.usm")) else { return };
+    let cut = usm::short(&orig[..orig.len().min(16 << 20)], &orig[orig.len() - 4096..]).unwrap();
+    let (w, h, frames) = usm::info(&cut).unwrap();
+    assert_eq!((w, h), (1024, 96));
+    assert!((30..90).contains(&frames) && cut.len() < orig.len() / 5, "{frames} frames, {} bytes", cut.len());
+    assert!(usm::demux(&orig).starts_with(&usm::demux(&cut)));
+}
+
+#[test]
 fn config_of_the_pack_is_read() {
     let Ok(xml) = std::fs::read(format!(r"{PACK}\config\config.xml")) else { return };
     let c = kitcreator_lib::adboard::parse_config(&String::from_utf8_lossy(&xml));

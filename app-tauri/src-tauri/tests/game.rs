@@ -408,7 +408,13 @@ fn competitions_catalog_and_apply() {
     let maps = ["stadiums/map_competitions.txt", "stadiums/map_teams.txt", "scoreboards/map_competitions.txt", "omb/map_competitions.txt", "SleeveBadge/map.txt"];
     copy("SiderAddons/sider.ini", &sider.join("sider.ini"));
     copy("SiderAddons/content/kits/map.txt", &sider.join("content/kits/map.txt"));
-    for m in maps { copy(&format!("SiderAddons/content/{m}"), &sider.join("content").join(m)); }
+    for m in maps {
+        copy(&format!("SiderAddons/content/{m}"), &sider.join("content").join(m));
+        // the installed map may already have rows of ours: the copy starts clean
+        let p = sider.join("content").join(m);
+        let text = fs::read_to_string(&p).unwrap();
+        fs::write(&p, kitcreator_lib::game::sidermaps::apply(&text, &Default::default(), &[])).unwrap();
+    }
     let mut gi = GameIndex::build(Path::new(GAME), &out().join("index.json"), &|_| {}).unwrap();
     gi.paths.sider_dir = Some(sider.clone());
     gi.paths.kits_root = Some(sider.join("content/kits"));
@@ -490,4 +496,39 @@ fn competitions_catalog_and_apply() {
     assert!(norm("scoreboards/map_competitions.txt").contains("2, UCL2"));
     store.comps_reset_all().unwrap();
     for (m, b) in maps.iter().zip(&before) { assert_eq!(&norm(m), b, "{m} restored again"); }
+}
+
+#[test]
+fn adboard_models_survive_without_the_pack() {
+    let pack = Path::new(GAME).join("SiderAddons/livecpk/Adboard_FL26");
+    if !pack.is_dir() { return; }
+    let scr = out().join("fakegame_adboards");
+    let _ = fs::remove_dir_all(&scr);
+    let sider = scr.join("SiderAddons");
+    fs::create_dir_all(&sider).unwrap();
+    let ini = sider.join("sider.ini");
+    fs::write(&ini, format!("[sider]\r\ncpk.root = \"{}\"\r\n", pack.display())).unwrap();
+    let mut gi = GameIndex::build(Path::new(GAME), &out().join("index.json"), &|_| {}).unwrap();
+    gi.paths.sider_dir = Some(sider.clone());
+    let store = Store { data_dir: scr.join("data"), gi: Arc::new(RwLock::new(gi)) };
+    store.ab_list(None).unwrap();
+    let cache = scr.join("data/ab_models/common/bg/model/bg/bill");
+    for n in ["ger_bayern", "bra_botafogo", "bra_seriea", "fifa_worldcup"] { assert!(cache.join(n).join("movie").is_dir(), "{n} copied"); }
+    // the pack is gone
+    fs::write(&ini, "[sider]\r\n").unwrap();
+    let still = scr.join("still.png");
+    image::RgbaImage::from_pixel(64, 32, image::Rgba([200, 30, 30, 255])).save(&still).unwrap();
+    for n in ["ger_bayern", "bra_botafogo"] {
+        let design = serde_json::json!({ "name": format!("kc_{n}"), "source": n, "video": still.to_string_lossy(), "frame": [1024, 96] });
+        match store.ab_save(&design, &[], None) {
+            Err(e) if e.to_string().contains("ffmpeg") => return println!("no ffmpeg: {e}"),
+            r => { r.unwrap(); }
+        }
+        assert!(sider.join(format!("livecpk/KitCreator/Asset/model/bg/common/bill/kc_{n}/#Win/kc_{n}.fpk")).is_file());
+    }
+    // the textures the models show came back under our root
+    assert!(sider.join("livecpk/KitCreator/Asset/model/bg/common/bill/bra_botafogo/sourceimages").is_dir());
+    // the copy's one second of video is not taken as an adboard's own
+    let e = store.ab_save(&serde_json::json!({ "name": "kc_x", "source": "ger_bayern" }), &[], None).unwrap_err();
+    assert!(e.to_string().contains("foi apagado"), "{e}");
 }

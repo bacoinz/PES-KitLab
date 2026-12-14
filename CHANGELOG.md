@@ -2,6 +2,10 @@
 
 All notable changes to PES KitLab. Newest first. Format based on [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.6.165] - 2026-12-14
+### Changed
+- New adboards no longer depend on the installed packs: the first time the Adboards tab opens, the app keeps a copy of the 4 models it builds from (`KitCreatorData\ab_models`, about 25 MB). Deleting those adboards takes nothing away.
+
 ## [0.6.164] - 2026-12-14
 ### Added
 - **Delete adboard**: adboards installed by packs can now be deleted too (trash button on the card, or **Delete** in the editor), with their video, board models and match rules. It cannot be undone. Textures other adboards use are kept.

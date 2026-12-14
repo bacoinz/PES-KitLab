@@ -2102,7 +2102,6 @@ export const FR: Record<string, string> = {
   "Tamanho horizontal": "Taille horizontale",
   "Tamanho vertical": "Taille verticale",
   "Apagar este adboard? São apagados o vídeo, os modelos dos placards e as regras dos jogos, mesmo que tenha sido instalado fora da app. Esta ação é irremediável.": "Supprimer cet adboard ? La vidéo, les modèles des panneaux et les règles des matchs sont supprimés, même s'il a été installé hors de l'application. Cette action est irréversible.",
-  "Atenção: a app usa este adboard como modelo para criar adboards novos. Sem ele, deixa de conseguir criar alguns tipos.": "Attention : l'application utilise cet adboard comme modèle pour les nouveaux adboards. Sans lui, certains types ne pourront plus être créés.",
   "Apagar adboard": "Supprimer l'adboard",
   "Exportar como template (sem emblema nem patrocinadores)": "Exporter comme modèle (sans écusson ni sponsors)",
   "Leva só o desenho, a marca (peito, mangas, calções e meias) e os números / nome (incluindo o ficheiro .ftex): sem emblema, patrocinadores nem outros símbolos": "Ne prend que le design, la marque (poitrine, manches, short et chaussettes) et les numéros / le nom (fichier .ftex compris) : sans écusson, sponsors ni autres badges",

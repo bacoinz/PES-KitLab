@@ -25,6 +25,7 @@ const BILL: &str = "common/bg/model/bg/bill";
 const MODELS: &str = "Asset/model/bg/common/bill";
 const HIT: &str = "common/render/model/bg/hit/bill";
 pub const PREFIX: &str = "kc_";
+static TEXTURE_DIR: std::sync::LazyLock<regex::bytes::Regex> = std::sync::LazyLock::new(|| regex::bytes::Regex::new(r"common/bill/([A-Za-z0-9_\-]+)/").unwrap());
 const BEGIN: &str = "// KitCreator begin";
 const END: &str = "// KitCreator end";
 
@@ -379,10 +380,60 @@ impl Store {
 
     fn ab_cpk(&self) -> Option<Cpk> { Cpk::open(&self.gi.read().unwrap().paths.root.join("Data").join("dt90_x64.cpk")).ok() }
 
-    /// A file of a pattern: ours first, then the packs, then the game.
+    /// Our copy of the pack patterns that new adboards are built from, so deleting the pack's takes nothing away.
+    fn ab_models_dir(&self) -> PathBuf { self.data_dir.join("ab_models") }
+
+    /// Copies the ones not copied yet. Videos are cut to their first second.
+    fn ab_cache_models(&self) -> Result<()> {
+        let (cache, roots) = (self.ab_models_dir(), self.ab_roots());
+        for n in MODEL_PATTERNS {
+            let movies = format!("{BILL}/{n}/movie");
+            // the video is written last: with it there, the copy is whole
+            if cache.join(&movies).is_dir() { continue; }
+            let Some(root) = roots.iter().find(|r| r.join(&movies).is_dir()) else { continue };
+            for dir in [format!("{BILL}/{n}"), format!("{MODELS}/{n}"), format!("{HIT}/{n}")] { copy_tree(&root.join(&dir), &cache.join(&dir), "movie")?; }
+            // the textures its boards ask for in other patterns' folders
+            let fpk = fs::read(root.join(format!("{MODELS}/{n}/#Win/{n}.fpk"))).unwrap_or_default();
+            for c in TEXTURE_DIR.captures_iter(&fpk) {
+                let dir = format!("{MODELS}/{}/sourceimages", String::from_utf8_lossy(&c[1]));
+                if let Some(r) = roots.iter().find(|r| r.join(&dir).is_dir()) { copy_tree(&r.join(&dir), &cache.join(&dir), "")?; }
+            }
+            let mut cut = vec![];
+            for e in fs::read_dir(root.join(&movies))?.flatten() {
+                use std::io::{Read, Seek, SeekFrom};
+                let start = head(&e.path(), 16 << 20)?;
+                let mut f = fs::File::open(e.path())?;
+                f.seek(SeekFrom::End(-(f.metadata()?.len().min(4096) as i64)))?;
+                let mut tail = vec![];
+                f.read_to_end(&mut tail)?;
+                cut.push((e.file_name(), usm::short(&start, &tail)?));
+            }
+            fs::create_dir_all(cache.join(&movies))?;
+            for (file, data) in cut { fs::write(cache.join(&movies).join(file), data)?; }
+        }
+        Ok(())
+    }
+
+    /// Puts back, in our root, the textures of the copied models that nothing installed has any more.
+    fn ab_restore_textures(&self) -> Result<()> {
+        let (cache, ours, cpk) = (self.ab_models_dir(), self.our_livecpk()?, self.ab_cpk());
+        for d in fs::read_dir(cache.join(MODELS)).into_iter().flatten().flatten() {
+            let dir = format!("{MODELS}/{}/sourceimages", d.file_name().to_string_lossy());
+            for f in walk(&cache.join(&dir)) {
+                let rel = format!("{dir}/{}", f.strip_prefix(cache.join(&dir))?.to_string_lossy().replace('\\', "/"));
+                if self.ab_roots().iter().chain([&ours]).any(|r| r.join(&rel).is_file()) || cpk.as_ref().is_some_and(|c| c.files.contains_key(&rel)) { continue; }
+                let to = ours.join(&rel);
+                if let Some(p) = to.parent() { fs::create_dir_all(p)?; }
+                fs::copy(&f, to)?;
+            }
+        }
+        Ok(())
+    }
+
+    /// A file of a pattern: ours first, then the packs, then our copy of the models, then the game.
     fn ab_read(&self, rel: &str, cpk: Option<&Cpk>) -> Option<Vec<u8>> {
         let ours = self.our_livecpk().ok();
-        ours.into_iter().chain(self.ab_roots()).find_map(|r| fs::read(r.join(rel)).ok()).or_else(|| cpk?.read(rel).ok())
+        ours.into_iter().chain(self.ab_roots()).chain([self.ab_models_dir()]).find_map(|r| fs::read(r.join(rel)).ok()).or_else(|| cpk?.read(rel).ok())
     }
 
     /// The highest priority config that is not ours.
@@ -407,6 +458,8 @@ impl Store {
     }
 
     pub fn ab_list(&self, ffmpeg: Option<&str>) -> Result<AbList> {
+        // best effort here; deleting insists on it
+        let _ = self.ab_cache_models();
         let conds = parse_config(&self.ab_config().unwrap_or_default());
         let mut found: BTreeMap<String, &'static str> = BTreeMap::new();
         if let Some(c) = self.ab_cpk() {
@@ -442,7 +495,7 @@ impl Store {
         let xml = String::from_utf8_lossy(&xml);
         let rel = MOVIE.captures(&xml).map(|c| c[1].trim_start_matches("./").to_string()).ok_or_else(|| anyhow!("{name} não tem vídeo"))?;
         let rel = format!("{BILL}/{name}/{rel}");
-        for r in self.our_livecpk().ok().into_iter().chain(self.ab_roots()) {
+        for r in self.our_livecpk().ok().into_iter().chain(self.ab_roots()).chain([self.ab_models_dir()]) {
             let p = r.join(&rel);
             if p.is_file() { return head(&p, max); }
         }
@@ -525,6 +578,12 @@ impl Store {
         let fpk_at = format!("{MODELS}/{source}/#Win/{source}.fpk");
         let exe = find_ffmpeg(ffmpeg).ok_or_else(|| anyhow!("Falta o ffmpeg (Definições)"))?;
         let template = self.ab_movie(&source, u64::MAX)?;
+        // our copy of a model has one second of its video: not one to keep as the adboard's own
+        if !design["sources"].is_array() && design["video"].as_str().is_none_or(str::is_empty)
+            && !self.our_livecpk()?.join(BILL).join(&source).is_dir() && self.ab_roots().iter().all(|r| !r.join(BILL).join(&source).is_dir())
+            && self.ab_models_dir().join(BILL).join(&source).is_dir() {
+            bail!("o vídeo do modelo {source} foi apagado; escolhe um vídeo");
+        }
 
         fs::create_dir_all(self.ab_dir())?;
         let tmp = self.ab_dir().join("tmp");
@@ -600,6 +659,7 @@ impl Store {
         self.ab_drop_carpets(&name, &dirs)?;
 
         self.ab_write_pattern(&name, &source, &movie, fpk)?;
+        self.ab_restore_textures()?;
         fs::write(self.ab_dir().join(format!("{name}.json")), serde_json::to_vec(&{
             let mut d = design.clone();
             if let Some(o) = d.as_object_mut() { for k in ["sources", "copies", "targets", "source", "frame", "carpetPngs", "carpetDirs", "mainHeight", "mesh", "centreSize", "centreUv"] { o.remove(k); } }
@@ -707,6 +767,7 @@ impl Store {
     pub fn ab_delete(&self, name: &str) -> Result<()> {
         if name != safe_name(name) || name.eq_ignore_ascii_case("config") || name == "_" { bail!("nome de adboard inválido"); }
         let ours = self.our_livecpk()?;
+        self.ab_cache_models()?;
         if name.starts_with(PREFIX) {
             self.ab_drop_carpets(name, &[])?;
             remove_pattern(&[ours.clone()], &self.ab_roots(), name)?;
@@ -735,6 +796,25 @@ impl Store {
         if self.ab_assign_file().is_file() { fs::write(self.ab_assign_file(), serde_json::to_vec(&picks)?)?; }
         self.ab_write_config()
     }
+}
+
+/// The pack patterns new adboards are built from (abModel.ts `SOURCE`).
+const MODEL_PATTERNS: [&str; 4] = ["ger_bayern", "bra_botafogo", "bra_seriea", "fifa_worldcup"];
+
+fn walk(dir: &Path) -> Vec<PathBuf> {
+    fs::read_dir(dir).into_iter().flatten().flatten().flat_map(|e| if e.path().is_dir() { walk(&e.path()) } else { vec![e.path()] }).collect()
+}
+
+/// Every file under `from` to the same place under `to`, leaving out the folder `skip`.
+fn copy_tree(from: &Path, to: &Path, skip: &str) -> Result<()> {
+    for f in walk(from) {
+        let rel = f.strip_prefix(from)?;
+        if !skip.is_empty() && rel.starts_with(skip) { continue; }
+        let p = to.join(rel);
+        if let Some(d) = p.parent() { fs::create_dir_all(d)?; }
+        fs::copy(&f, p)?;
+    }
+    Ok(())
 }
 
 /// config.xml without the rules of this pattern (every other byte stays).

@@ -2102,7 +2102,6 @@ export const DE: Record<string, string> = {
   "Tamanho horizontal": "Horizontale Größe",
   "Tamanho vertical": "Vertikale Größe",
   "Apagar este adboard? São apagados o vídeo, os modelos dos placards e as regras dos jogos, mesmo que tenha sido instalado fora da app. Esta ação é irremediável.": "Dieses Adboard löschen? Video, Bandenmodelle und Spielregeln werden gelöscht, auch wenn es außerhalb der App installiert wurde. Das lässt sich nicht rückgängig machen.",
-  "Atenção: a app usa este adboard como modelo para criar adboards novos. Sem ele, deixa de conseguir criar alguns tipos.": "Achtung: Die App nutzt dieses Adboard als Vorlage für neue Adboards. Ohne es können einige Arten nicht mehr erstellt werden.",
   "Apagar adboard": "Adboard löschen",
   "Exportar como template (sem emblema nem patrocinadores)": "Als Vorlage exportieren (ohne Wappen und Sponsoren)",
   "Leva só o desenho, a marca (peito, mangas, calções e meias) e os números / nome (incluindo o ficheiro .ftex): sem emblema, patrocinadores nem outros símbolos": "Nimmt nur das Design, die Marke (Brust, Ärmel, Hose und Stutzen) und die Nummern / den Namen (inklusive der .ftex-Datei): ohne Wappen, Sponsoren oder andere Abzeichen",

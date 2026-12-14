@@ -2,7 +2,6 @@
 import type { AbPattern, CompCatalog } from '@shared/ipc'
 import { t as tr } from '../../i18n'
 import { askConfirm } from '../dialogs'
-import { SOURCE } from './abModel'
 import type { TeamInfo } from '@shared/types'
 
 export const OTHER = 'Outros'
@@ -58,7 +57,6 @@ export const byOwner = (a: Owner, b: Owner): number => a.order - b.order || a.ti
 /** Asks, then deletes the adboard (ours or a pack's). True when it is gone. */
 export async function deleteAdboard(name: string, title = name): Promise<boolean> {
   let msg = `${title}\n\n` + tr('Apagar este adboard? São apagados o vídeo, os modelos dos placards e as regras dos jogos, mesmo que tenha sido instalado fora da app. Esta ação é irremediável.')
-  if (Object.values(SOURCE).includes(name)) msg += '\n\n' + tr('Atenção: a app usa este adboard como modelo para criar adboards novos. Sem ele, deixa de conseguir criar alguns tipos.')
   if (!(await askConfirm(msg, { ok: 'Apagar', danger: true }))) return false
   await window.kc.abDelete(name)
   return true

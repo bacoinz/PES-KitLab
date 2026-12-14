@@ -189,6 +189,20 @@ pub fn mux(template: &[u8], m1v: &[u8], width: u32, height: u32) -> Result<Vec<u
     Ok(out)
 }
 
+/// The first second or so of a video, from the start of its file (`head`, a few MB) and its last bytes (`tail`).
+pub fn short(head: &[u8], tail: &[u8]) -> Result<Vec<u8>> {
+    let (w, h, _) = info(head)?;
+    let m1v = demux(head);
+    // cut where a new group of pictures starts
+    let cut = frames(&m1v).iter().enumerate().find(|(i, f)| *i >= 30 && f.2).map(|(_, f)| f.0).ok_or_else(|| anyhow!("vídeo demasiado curto"))?;
+    let at = tail.windows(4).rposition(|b| b == b"@SFV").ok_or_else(|| anyhow!("USM sem marcador final"))?;
+    // a small file fits in `head` whole: its own end marker is left out, the one from `tail` closes the template
+    let mut video = false;
+    let mut template: Vec<u8> = chunks(head).iter().take_while(|c| { video |= c.sig == b"@SFV" && c.typ == 0; !(video && c.typ == 2) }).flat_map(|c| c.all.iter().copied()).collect();
+    template.extend(&tail[at..]);
+    mux(&template, &m1v[..cut], w, h)
+}
+
 #[cfg(test)]
 mod tests {
     #[test]
