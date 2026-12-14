@@ -5,7 +5,7 @@
 **Design football kits with a live 3D preview and export them straight to the game.**<br>
 A portable Windows app for SP Football Life 2027 (PES 2021 base) and Sider's kit-server.
 
-<a href="https://github.com/bacoinz/PES-KitLab/releases/latest"><img src="https://img.shields.io/github/v/release/bacoinz/PES-KitLab?style=flat-square&label=download&color=22c55e&labelColor=16161d" alt="Latest release"></a> <a href="LICENSE.md"><img src="https://img.shields.io/badge/license-PolyForm%20Noncommercial-22c55e?style=flat-square&labelColor=16161d" alt="License: PolyForm Noncommercial"></a> <img src="https://img.shields.io/badge/Windows-portable-22c55e?style=flat-square&logo=windows&logoColor=white&labelColor=16161d" alt="Windows portable"> <img src="https://img.shields.io/badge/Tauri%202-Rust%20%C2%B7%20React%20%C2%B7%20three.js-22c55e?style=flat-square&logo=tauri&logoColor=white&labelColor=16161d" alt="Tauri 2, Rust, React, three.js"> <img src="https://img.shields.io/badge/interface-PT%20%C2%B7%20EN%20%C2%B7%20ES-22c55e?style=flat-square&labelColor=16161d" alt="Interface: Portuguese, English, Spanish"> <a href="https://ko-fi.com/bacoinz"><img src="https://img.shields.io/badge/Ko--fi-support%20PES%20KitLab-22c55e?style=flat-square&logo=kofi&logoColor=white&labelColor=16161d" alt="Support PES KitLab on Ko-fi"></a> <a href="https://github.com/sponsors/bacoinz"><img src="https://img.shields.io/badge/Sponsor-on%20GitHub-22c55e?style=flat-square&logo=githubsponsors&logoColor=white&labelColor=16161d" alt="Sponsor on GitHub"></a> <a href="https://discord.gg/Y9vFzueQWw"><img src="https://img.shields.io/badge/Discord-join%20the%20server-22c55e?style=flat-square&logo=discord&logoColor=white&labelColor=16161d" alt="Join the PES KitLab Discord"></a>
+<a href="https://github.com/bacoinz/PES-KitLab/releases/latest"><img src="https://img.shields.io/github/v/release/bacoinz/PES-KitLab?style=flat-square&label=download&color=22c55e&labelColor=16161d" alt="Latest release"></a> <a href="LICENSE.md"><img src="https://img.shields.io/badge/license-PolyForm%20Noncommercial-22c55e?style=flat-square&labelColor=16161d" alt="License: PolyForm Noncommercial"></a> <img src="https://img.shields.io/badge/Windows-portable-22c55e?style=flat-square&logo=windows&logoColor=white&labelColor=16161d" alt="Windows portable"> <img src="https://img.shields.io/badge/Tauri%202-Rust%20%C2%B7%20React%20%C2%B7%20three.js-22c55e?style=flat-square&logo=tauri&logoColor=white&labelColor=16161d" alt="Tauri 2, Rust, React, three.js"> <img src="https://img.shields.io/badge/interface-PT%20%C2%B7%20EN%20%C2%B7%20ES%20%C2%B7%20FR%20%C2%B7%20DE%20%C2%B7%20IT-22c55e?style=flat-square&labelColor=16161d" alt="Interface: Portuguese, English, Spanish, French, German, Italian"> <a href="https://ko-fi.com/bacoinz"><img src="https://img.shields.io/badge/Ko--fi-support%20PES%20KitLab-22c55e?style=flat-square&logo=kofi&logoColor=white&labelColor=16161d" alt="Support PES KitLab on Ko-fi"></a> <a href="https://github.com/sponsors/bacoinz"><img src="https://img.shields.io/badge/Sponsor-on%20GitHub-22c55e?style=flat-square&logo=githubsponsors&logoColor=white&labelColor=16161d" alt="Sponsor on GitHub"></a> <a href="https://discord.gg/Y9vFzueQWw"><img src="https://img.shields.io/badge/Discord-join%20the%20server-22c55e?style=flat-square&logo=discord&logoColor=white&labelColor=16161d" alt="Join the PES KitLab Discord"></a>
 
 [Download](https://github.com/bacoinz/PES-KitLab/releases/latest) · [Features](#features) · [How to use](#how-to-use) · [Build from source](#build-from-source) · [Changelog](CHANGELOG.md) · [🇵🇹 Português](README.pt-PT.md)
 
@@ -23,11 +23,12 @@ PES KitLab does the whole chain:
 - You design on the 2D texture or the 3D model, with layers, and see both at the same time.
 - It exports to Sider's kit-server in one click, and restoring the original is one more.
 
-It writes its own files and its own sections of the Sider maps, and what it changes can be restored.
+It writes its own files and its own sections of the Sider maps, and what it changes can be restored. The one exception is deleting an installed adboard, which asks first and cannot be undone.
 
 ## Highlights of 0.6
 
 - **Competitions tab.** Change a competition's logo, sleeve badge, ball and scoreboard, and each team's stadium, crest, names, coach, rivals and colours.
+- **Adboard tab.** Make the LED boards of a competition or a club: static, animated or video, with a preview of the whole stadium, and edit the carpets beside the goals.
 - **Referee kits and competition kits.** One referee set per competition, and kits used only in a given competition.
 - **Cleaner imports.** Lasso the parts to remove from an imported kit and let content-aware fill rebuild them, or start from another kit of the game.
 - **A fresh look.** New visual identity (logo and Sora wordmark), a darker palette with hairline borders, new line icons and a tidier layout with "View" and "Export" menus and collapsible sections.
@@ -81,6 +82,14 @@ It writes its own files and its own sections of the Sider maps, and what it chan
 - One referee set per competition, with five kits (up to nine for the Euro and the AFC Champions League).
 - Shows the kits the game already has and imports any referee kit folder.
 
+**Adboards**
+
+- Every adboard of the game and of your installed packs, grouped by country, with a preview. The ones you made have a yellow border.
+- **New adboard** for a competition or a club: **Static** (grouped, symmetric or all different panels), **Static with animations** or **Video**, with or without a central board.
+- Pictures and texts in layers on every panel, PNG templates at the exact size, and the carpets on the grass beside the goals.
+- **Delete** also removes adboards installed by packs. It cannot be undone.
+- Needs an adboard pack installed once (the app keeps a copy of the 4 board models it builds from) and ffmpeg, which the tab can download for you.
+
 **Teams and export**
 
 - Reads every team of the game (1,000+), shows their current kits and lets you edit the in-game kit.
@@ -114,6 +123,8 @@ It writes its own files and its own sections of the Sider maps, and what it chan
 5. Press **ABRIR JOGO**.
 
 For competitions, open the **Competitions** tab, pick a competition or a team and change what you want: each choice is applied to the game's Sider folders as you make it.
+
+For adboards, open the **Adboard** tab, press **New adboard**, pick who it is for and press **Save to the game**.
 
 ### Optional: the asset packs (brands, graphics, patterns)
 

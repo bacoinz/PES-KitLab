@@ -5,7 +5,7 @@
 **Cria equipamentos de futebol com pré-visualização 3D e exporta-os direto para o jogo.**<br>
 App portátil para Windows para o SP Football Life 2027 (base PES 2021) e o kit-server do Sider.
 
-<a href="https://github.com/bacoinz/PES-KitLab/releases/latest"><img src="https://img.shields.io/github/v/release/bacoinz/PES-KitLab?style=flat-square&label=download&color=22c55e&labelColor=16161d" alt="Última versão"></a> <a href="LICENSE.md"><img src="https://img.shields.io/badge/licen%C3%A7a-PolyForm%20Noncommercial-22c55e?style=flat-square&labelColor=16161d" alt="Licença: PolyForm Noncommercial"></a> <img src="https://img.shields.io/badge/Windows-port%C3%A1til-22c55e?style=flat-square&logo=windows&logoColor=white&labelColor=16161d" alt="Windows portátil"> <img src="https://img.shields.io/badge/Tauri%202-Rust%20%C2%B7%20React%20%C2%B7%20three.js-22c55e?style=flat-square&logo=tauri&logoColor=white&labelColor=16161d" alt="Tauri 2, Rust, React, three.js"> <img src="https://img.shields.io/badge/interface-PT%20%C2%B7%20EN%20%C2%B7%20ES-22c55e?style=flat-square&labelColor=16161d" alt="Interface: português, inglês, espanhol"> <a href="https://ko-fi.com/bacoinz"><img src="https://img.shields.io/badge/Ko--fi-apoiar%20o%20PES%20KitLab-22c55e?style=flat-square&logo=kofi&logoColor=white&labelColor=16161d" alt="Apoiar o PES KitLab no Ko-fi"></a> <a href="https://github.com/sponsors/bacoinz"><img src="https://img.shields.io/badge/Sponsor-no%20GitHub-22c55e?style=flat-square&logo=githubsponsors&logoColor=white&labelColor=16161d" alt="Patrocinar no GitHub"></a> <a href="https://discord.gg/Y9vFzueQWw"><img src="https://img.shields.io/badge/Discord-entrar%20no%20servidor-22c55e?style=flat-square&logo=discord&logoColor=white&labelColor=16161d" alt="Entrar no Discord do PES KitLab"></a>
+<a href="https://github.com/bacoinz/PES-KitLab/releases/latest"><img src="https://img.shields.io/github/v/release/bacoinz/PES-KitLab?style=flat-square&label=download&color=22c55e&labelColor=16161d" alt="Última versão"></a> <a href="LICENSE.md"><img src="https://img.shields.io/badge/licen%C3%A7a-PolyForm%20Noncommercial-22c55e?style=flat-square&labelColor=16161d" alt="Licença: PolyForm Noncommercial"></a> <img src="https://img.shields.io/badge/Windows-port%C3%A1til-22c55e?style=flat-square&logo=windows&logoColor=white&labelColor=16161d" alt="Windows portátil"> <img src="https://img.shields.io/badge/Tauri%202-Rust%20%C2%B7%20React%20%C2%B7%20three.js-22c55e?style=flat-square&logo=tauri&logoColor=white&labelColor=16161d" alt="Tauri 2, Rust, React, three.js"> <img src="https://img.shields.io/badge/interface-PT%20%C2%B7%20EN%20%C2%B7%20ES%20%C2%B7%20FR%20%C2%B7%20DE%20%C2%B7%20IT-22c55e?style=flat-square&labelColor=16161d" alt="Interface: português, inglês, espanhol, francês, alemão, italiano"> <a href="https://ko-fi.com/bacoinz"><img src="https://img.shields.io/badge/Ko--fi-apoiar%20o%20PES%20KitLab-22c55e?style=flat-square&logo=kofi&logoColor=white&labelColor=16161d" alt="Apoiar o PES KitLab no Ko-fi"></a> <a href="https://github.com/sponsors/bacoinz"><img src="https://img.shields.io/badge/Sponsor-no%20GitHub-22c55e?style=flat-square&logo=githubsponsors&logoColor=white&labelColor=16161d" alt="Patrocinar no GitHub"></a> <a href="https://discord.gg/Y9vFzueQWw"><img src="https://img.shields.io/badge/Discord-entrar%20no%20servidor-22c55e?style=flat-square&logo=discord&logoColor=white&labelColor=16161d" alt="Entrar no Discord do PES KitLab"></a>
 
 [Descarregar](https://github.com/bacoinz/PES-KitLab/releases/latest) · [O que faz](#o-que-faz) · [Como usar](#como-usar) · [Compilar](#compilar) · [Changelog](CHANGELOG.md) · [🇬🇧 English](README.md)
 
@@ -23,11 +23,12 @@ O PES KitLab faz a cadeia toda:
 - Desenhas na textura 2D ou no modelo 3D, com camadas, e vês os dois ao mesmo tempo.
 - Exporta para o kit-server do Sider com um clique, e repor o original é mais um.
 
-Escreve os seus ficheiros e as suas secções nos mapas do Sider, e o que muda pode ser reposto.
+Escreve os seus ficheiros e as suas secções nos mapas do Sider, e o que muda pode ser reposto. A única exceção é apagar um adboard instalado, que pede confirmação e não se pode desfazer.
 
 ## Destaques da 0.6
 
 - **Separador Competições.** Muda o logo, o badge da manga, a bola e o scoreboard de uma competição, e o estádio, emblema, nomes, treinador, rivais e cores de cada equipa.
+- **Separador Adboard.** Faz os placards LED de uma competição ou de um clube: estáticos, animados ou em vídeo, com pré-visualização do estádio inteiro, e edita os tapetes ao lado das balizas.
 - **Kits de árbitro e kits por competição.** Um conjunto de árbitro por competição, e kits usados só numa competição.
 - **Importações mais limpas.** Contorna com o laço as partes a retirar de um kit importado e o preenchimento sensível ao conteúdo reconstrói-as, ou parte de outro kit do jogo.
 - **Um novo visual.** Nova identidade visual (logo e texto em Sora), paleta mais escura com bordas finas, ícones de linha novos e uma organização mais limpa, com menus "Vista" e "Exportar" e secções que se recolhem.
@@ -74,6 +75,14 @@ Escreve os seus ficheiros e as suas secções nos mapas do Sider, e o que muda p
 - **Por equipa:** estádio, emblema, nome completo e curto, treinador (com foto), até 3 rivais, cores da equipa e as cores de todos os kits.
 - **Repor** devolve o original; partilha as tuas escolhas num ficheiro `.kcpack`.
 
+**Adboards**
+
+- Todos os adboards do jogo e dos packs instalados, agrupados por país, com pré-visualização. Os que criaste têm um rebordo amarelo.
+- **Novo adboard** para uma competição ou um clube: **Estático** (painéis agrupados, simétricos ou todos diferentes), **Estático com animações** ou **Vídeo**, com ou sem placard central.
+- Imagens e textos em camadas em cada painel, templates PNG no tamanho exato e os tapetes no relvado ao lado das balizas.
+- **Apagar** também remove adboards instalados por packs. Não se pode desfazer.
+- Precisa de um pack de adboards instalado uma vez (a app guarda uma cópia dos 4 modelos de placards que usa) e do ffmpeg, que o separador pode descarregar por ti.
+
 **Árbitros**
 
 - Um conjunto de árbitro por competição, com cinco kits (até nove no Euro e na Liga dos Campeões da AFC).
@@ -112,6 +121,8 @@ Escreve os seus ficheiros e as suas secções nos mapas do Sider, e o que muda p
 5. Carrega em **ABRIR JOGO**.
 
 Para as competições, abre o separador **Competições**, escolhe uma competição ou uma equipa e muda o que quiseres: cada escolha é aplicada nas pastas do Sider quando a fazes.
+
+Para os adboards, abre o separador **Adboard**, carrega em **Novo adboard**, escolhe para quem é e carrega em **Guardar no jogo**.
 
 ### Opcional: os pacotes de assets (marcas, gráficos, padrões)
 
