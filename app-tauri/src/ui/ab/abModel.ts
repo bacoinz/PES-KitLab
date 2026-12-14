@@ -719,7 +719,7 @@ export function videoTemplate(model: Model): HTMLCanvasElement {
 }
 
 // ---------------------------------------------------------------- top view of the stadium (metres, far side up)
-export const VIEW = { x0: -64, z0: -43, w: 128, h: 78, depth: 1.3 }
+export const VIEW = { x0: -62.5, z0: -40, w: 125, h: 76.5, depth: 1.3 }
 
 // ---------------------------------------------------------------- carpets
 /** how wide a carpet is, in panels: what `spanOf` is for a panel */

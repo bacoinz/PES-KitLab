@@ -6,7 +6,10 @@ import type { AbCarpet } from '../../shared/ipc'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { LEN, VIEW, atlas, duration, reading, renderAtlas, shown, sourceShots, type AbDesign, type Shown } from './abModel'
 
-const S = 10
+const S = 14
+// the boards sit a little further out than in the game, so the carpets have grass round them
+const OUT = 1.05
+const wide = (b: Shown): { x: number; len: number } => ({ x: b.x * OUT, len: b.len * (1 + (OUT - 1) * Math.abs(Math.cos(b.rot))) })
 const LINES = ['Lateral', 'Baliza direita', 'Baliza esquerda']
 const clock = (t: number): string => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}.${Math.floor((t * 10) % 10)}`
 
@@ -72,7 +75,7 @@ export function AbPreviewView({ children, d, sel, mark: marked, tick, redraw, vi
       ctx.setTransform(1, 0, 0, 1, 0, 0)
       ctx.clearRect(0, 0, VIEW.w * S, VIEW.h * S)
       ctx.setTransform(S, 0, 0, S, -VIEW.x0 * S, -VIEW.z0 * S)
-      ctx.fillStyle = '#1f5c33'; ctx.fillRect(-56, -36, 112, 72)
+      ctx.fillStyle = '#1f5c33'; ctx.fillRect(-59, -36, 118, 72)
       ctx.strokeStyle = '#ffffff99'; ctx.lineWidth = 0.25
       ctx.strokeRect(-52.5, -34, 105, 68)
       ctx.beginPath(); ctx.moveTo(0, -34); ctx.lineTo(0, 34); ctx.stroke()
@@ -86,10 +89,12 @@ export function AbPreviewView({ children, d, sel, mark: marked, tick, redraw, vi
           ctx.strokeRect(Math.min(...xs), Math.min(...zs), Math.max(...xs) - Math.min(...xs), Math.max(...zs) - Math.min(...zs))
         }
       }
+      drawGoals(ctx)
       for (const b of boards) {
+        const { x, len } = wide(b)
         ctx.save()
-        ctx.translate(b.x, b.z); ctx.rotate(b.rot)
-        board(ctx, b, -b.len / 2, -VIEW.depth / 2, b.len, VIEW.depth, 1 / S)
+        ctx.translate(x, b.z); ctx.rotate(b.rot)
+        board(ctx, b, -len / 2, -VIEW.depth / 2, len, VIEW.depth, 1 / S)
         ctx.restore()
       }
     }
@@ -134,8 +139,9 @@ export function AbPreviewView({ children, d, sel, mark: marked, tick, redraw, vi
     const x = VIEW.x0 + ((e.clientX - r.left) / r.width) * VIEW.w, z = VIEW.z0 + ((e.clientY - r.top) / r.height) * VIEW.h
     const i = boards.findIndex((b) => {
       // in the board's own axes; boards are thin on screen, so the hit area is a bit deeper
-      const along = (x - b.x) * Math.cos(b.rot) + (z - b.z) * Math.sin(b.rot), across = (z - b.z) * Math.cos(b.rot) - (x - b.x) * Math.sin(b.rot)
-      return Math.abs(along) <= b.len / 2 && Math.abs(across) <= 1.5
+      const w = wide(b)
+      const along = (x - w.x) * Math.cos(b.rot) + (z - b.z) * Math.sin(b.rot), across = (z - b.z) * Math.cos(b.rot) - (x - w.x) * Math.sin(b.rot)
+      return Math.abs(along) <= w.len / 2 && Math.abs(across) <= 1.5
     })
     return i < 0 ? null : i
   }
@@ -190,6 +196,23 @@ export function AbPreviewView({ children, d, sel, mark: marked, tick, redraw, vi
       )}
     </>
   )
+}
+
+/** both goals from above: posts on the goal line, the net behind it */
+function drawGoals(ctx: CanvasRenderingContext2D): void {
+  const half = 3.66, depth = 2.2
+  for (const side of [-1, 1]) {
+    const line = side * 52.5, back = line + side * depth
+    ctx.strokeStyle = '#ffffff66'; ctx.lineWidth = 0.08
+    ctx.beginPath()
+    for (let z = -half + 0.61; z < half; z += 0.61) { ctx.moveTo(line, z); ctx.lineTo(back, z) }
+    for (let k = 1; k < 4; k++) { const x = line + side * depth * (k / 4); ctx.moveTo(x, -half); ctx.lineTo(x, half) }
+    ctx.stroke()
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 0.3
+    ctx.beginPath(); ctx.moveTo(line, -half); ctx.lineTo(back, -half); ctx.lineTo(back, half); ctx.lineTo(line, half); ctx.stroke()
+    ctx.fillStyle = '#ffffff'
+    for (const z of [-half, half]) { ctx.beginPath(); ctx.arc(line, z, 0.4, 0, Math.PI * 2); ctx.fill() }
+  }
 }
 
 /** one carpet mesh on the pitch: each triangle takes its part of the picture */

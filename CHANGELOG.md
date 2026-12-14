@@ -2,6 +2,11 @@
 
 All notable changes to PES KitLab. Newest first. Format based on [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.6.163] - 2026-12-14
+### Changed
+- Adboard preview: the grass is wider behind the goals, so the carpets lie on it with some margin, and both goals are drawn.
+- The pitch preview grows with the window, and the adboards with it.
+
 ## [0.6.162] - 2026-12-14
 ### Added
 - Carpets in the adboard editor: a *Carpets* category lists the carpets on the grass beside the goals, with the same layer tools as the adboard panels (pictures, text, colours, outline), PNG import and export, a *Transparent background* option and *Back to the original*.
