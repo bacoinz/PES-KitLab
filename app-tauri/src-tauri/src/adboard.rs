@@ -411,6 +411,12 @@ impl Store {
     }
 
     pub fn ab_layout(&self, name: &str) -> &'static str {
+        // two formats are told apart by the size of their video
+        match self.ab_movie(name, 3 << 20).and_then(|d| usm::info(&d)) {
+            Ok((1920, 504, _)) => return "rows",
+            Ok((2304, 216, _)) => return "tiers",
+            _ => {}
+        }
         self.ab_read(&format!("{MODELS}/{name}/#Win/{name}.fpk"), None).map(|b| layout_of(&b)).unwrap_or("loop")
     }
 
@@ -527,7 +533,7 @@ impl Store {
             } else {
                 fs::rename(&own, &m1v)?;
             }
-            if centre_uv || centre.is_some() {
+            if centre_uv || centre.is_some() || design["targets"].is_array() {
                 let mut b = self.ab_read(&fpk_at, None).ok_or_else(|| anyhow!("falta o pack de adboards com o modelo {source}"))?;
                 if centre_uv {
                     let uv = |k: usize| std::array::from_fn(|i| design["centreUv"][k][i].as_f64().unwrap_or(0.0) as f32);

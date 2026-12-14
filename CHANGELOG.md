@@ -2,6 +2,11 @@
 
 All notable changes to PES KitLab. Newest first. Format based on [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.6.160] - 2026-12-14
+### Added
+- Video adboards: two more models, **Brasileirão** (7 rows, centre included, as in `bra_seriea` and `bra_serieb`) and **World Cup** (3 rows, centre at the bottom, as in `fifa_worldcup`), with their exact boards in the preview and in the PNG template.
+- On the 6-panel model the central board can show the two unused bottom panels of the video, labelled **CENTRE SEPARATOR (OPTIONAL)** in the template.
+
 ## [0.6.159] - 2026-12-14
 ### Changed
 - The adboard editor's preview plays the whole video instead of only its first 120 seconds.

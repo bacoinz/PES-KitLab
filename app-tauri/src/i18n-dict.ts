@@ -2298,4 +2298,9 @@ export const DICT: Record<string, [string, string]> = {
   'Servidor da comunidade: partilha templates, assets e kits que criaste, abre tickets de bugs e pede acesso à beta.': ['Community server: share templates, assets and kits you made, open bug tickets and ask for beta access.', 'Servidor de la comunidad: comparte plantillas, recursos y kits que hayas creado, abre tickets de errores y pide acceso a la beta.'],
   '＋ Novo adboard': ['＋ New adboard', '＋ Nuevo adboard'],
   'A preparar o vídeo…': ['Preparing the video…', 'Preparando el vídeo…'],
+  'Brasileirão, 7 filas com o central': ['Brasileirão, 7 rows with the centre', 'Brasileirão, 7 filas con el central'],
+  'Mundial, 3 filas com o central em baixo': ['World Cup, 3 rows with the centre at the bottom', 'Mundial, 3 filas con el central abajo'],
+  'Sem ficheiro próprio, o central mostra o separador central do vídeo (os dois painéis de baixo).': ['Without a file of its own, the central board shows the middle separator of the video (the two bottom panels).', 'Sin archivo propio, el central muestra el separador central del vídeo (los dos paneles de abajo).'],
+  'SEPARADOR CENTRAL (OPCIONAL)': ['CENTRE SEPARATOR (OPTIONAL)', 'SEPARADOR CENTRAL (OPCIONAL)'],
+  'CENTRAL': ['CENTRE', 'CENTRAL'],
 }

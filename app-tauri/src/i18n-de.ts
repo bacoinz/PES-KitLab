@@ -2323,4 +2323,9 @@ export const DE: Record<string, string> = {
   "Servidor da comunidade: partilha templates, assets e kits que criaste, abre tickets de bugs e pede acesso à beta.": "Community-Server: Teile Vorlagen, Assets und eigene Kits, eröffne Bug-Tickets und frage nach Beta-Zugang.",
   "＋ Novo adboard": "＋ Neue Werbebande",
   "A preparar o vídeo…": "Video wird vorbereitet…",
+  "Brasileirão, 7 filas com o central": "Brasileirão, 7 Reihen mit Mittelbande",
+  "Mundial, 3 filas com o central em baixo": "WM, 3 Reihen mit Mittelbande unten",
+  "Sem ficheiro próprio, o central mostra o separador central do vídeo (os dois painéis de baixo).": "Ohne eigene Datei zeigt die Mittelbande den Mitteltrenner des Videos (die zwei unteren Felder).",
+  "SEPARADOR CENTRAL (OPCIONAL)": "MITTELTRENNER (OPTIONAL)",
+  "CENTRAL": "MITTE",
 }

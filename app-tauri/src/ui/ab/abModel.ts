@@ -10,7 +10,7 @@ export const PW = 512
 export const PH = 96
 
 export type Kind = 'static' | 'anim' | 'video'
-export type Model = 'loop' | 'sides'
+export type Model = 'loop' | 'sides' | 'rows' | 'tiers'
 export type Trans = 'none' | 'left' | 'right' | 'up' | 'down'
 
 export interface AbLayer {
@@ -68,7 +68,7 @@ export interface AbDesign {
 }
 
 export const KINDS: Record<Kind, string> = { video: 'Vídeo', static: 'Estático', anim: 'Estático com animações' }
-export const MODELS: [Model, string][] = [['loop', 'Igual no estádio todo, 6 painéis'], ['sides', 'Lateral e balizas diferentes']]
+export const MODELS: [Model, string][] = [['loop', 'Igual no estádio todo, 6 painéis'], ['sides', 'Lateral e balizas diferentes'], ['rows', 'Brasileirão, 7 filas com o central'], ['tiers', 'Mundial, 3 filas com o central em baixo']]
 
 export const FAR = 22
 /** places behind a goal: the one in the corner (two short boards) and twelve boards */
@@ -77,7 +77,7 @@ export const GOAL = 13
 export const CENTRE = [10, 11]
 export const LEN = 5.09
 /** pack patterns whose board models have each layout */
-export const SOURCE: Record<Model, string> = { loop: 'ger_bayern', sides: 'bra_botafogo' }
+export const SOURCE: Record<Model, string> = { loop: 'ger_bayern', sides: 'bra_botafogo', rows: 'bra_seriea', tiers: 'fifa_worldcup' }
 export const sourceOf = (d: AbDesign): string => (d.kind === 'video' ? d.base || SOURCE[d.model] : SOURCE.loop)
 
 const range = (a: number, n: number): number[] => Array.from({ length: n }, (_, i) => a + i)
@@ -424,6 +424,51 @@ function botafogo(centre: 'off' | 'own' | 'fixed'): Shown[] {
   return out
 }
 
+// measured in the game's models: [x, z, length, then the rectangle of the video in pixels: x, y, w, h]
+export const FIXED = {
+  rows: { frame: [1920, 504], boards: [
+    [-53.47, -37.9, 5.09, 0, 216, 384, 72], [-48.37, -37.91, 5.09, 384, 216, 384, 72], [-43.28, -37.9, 5.09, 768, 216, 384, 72], [-38.19, -37.9, 5.09, 1152, 216, 384, 72],
+    [-33.1, -37.9, 5.09, 1536, 216, 384, 72], [-28.01, -37.91, 5.09, 0, 216, 384, 72], [-22.91, -37.9, 5.09, 384, 216, 384, 72], [-17.82, -37.91, 5.09, 768, 216, 384, 72],
+    [-12.73, -37.9, 5.09, 1152, 216, 384, 72], [-7.64, -37.91, 5.09, 1536, 216, 384, 72], [-2.55, -37.9, 5.09, 1152, 144, 384, 72], [2.55, -37.91, 5.09, 1536, 144, 384, 72],
+    [7.64, -37.9, 5.09, 0, 216, 384, 72], [12.73, -37.91, 5.09, 384, 216, 384, 72], [17.82, -37.9, 5.09, 768, 216, 384, 72], [22.91, -37.9, 5.09, 1152, 216, 384, 72],
+    [28.01, -37.91, 5.09, 1536, 216, 384, 72], [33.1, -37.9, 5.09, 0, 216, 384, 72], [38.19, -37.91, 5.09, 384, 216, 384, 72], [43.28, -37.9, 5.09, 768, 216, 384, 72],
+    [48.37, -37.91, 5.09, 1152, 216, 384, 72], [53.47, -37.9, 5.09, 1536, 216, 384, 72], [56.8, -36.9, 2.01, 0, 288, 192, 72], [57.58, -34.62, 2.55, 192, 288, 192, 72],
+    [57.58, -30.8, 5.09, 384, 288, 384, 72], [57.59, -25.71, 5.09, 768, 288, 384, 72], [57.58, -20.62, 5.09, 1152, 288, 384, 72], [57.59, -15.53, 5.09, 1536, 288, 384, 72],
+    [57.58, -10.43, 5.09, 0, 360, 384, 72], [57.59, -5.34, 5.09, 384, 360, 384, 72], [57.58, -0.25, 5.09, 768, 360, 384, 72], [57.58, 4.84, 5.09, 1152, 360, 384, 72],
+    [57.59, 9.93, 5.09, 1536, 360, 384, 72], [57.58, 15.03, 5.09, 0, 432, 384, 72], [57.59, 20.12, 5.09, 384, 432, 384, 72], [57.58, 25.21, 5.09, 768, 432, 384, 72],
+    [-56.8, -36.9, 2.01, 960, 144, 192, 72], [-57.58, -34.62, 2.55, 768, 144, 192, 72], [-57.58, -30.8, 5.09, 384, 144, 384, 72], [-57.59, -25.71, 5.09, 0, 144, 384, 72],
+    [-57.58, -20.62, 5.09, 1536, 72, 384, 72], [-57.58, -15.53, 5.09, 1152, 72, 384, 72], [-57.59, -10.43, 5.09, 768, 72, 384, 72], [-57.58, -5.34, 5.09, 384, 72, 384, 72],
+    [-57.59, -0.25, 5.09, 0, 72, 384, 72], [-57.58, 4.84, 5.09, 1536, 0, 384, 72], [-57.58, 9.93, 5.09, 1152, 0, 384, 72], [-57.59, 15.03, 5.09, 768, 0, 384, 72],
+    [-57.58, 20.12, 5.09, 384, 0, 384, 72], [-57.58, 25.21, 5.09, 0, 0, 384, 72],
+  ] },
+  tiers: { frame: [2304, 216], boards: [
+    [-55.57, -36.09, 3.62, 768, 0, 384, 72], [-51.2, -37.9, 5.12, 1152, 0, 384, 72], [-46.08, -37.89, 5.12, 1536, 0, 384, 72], [-40.96, -37.91, 5.12, 1920, 0, 384, 72],
+    [-35.84, -37.9, 5.12, 0, 0, 384, 72], [-30.72, -37.9, 5.12, 384, 0, 384, 72], [-25.6, -37.89, 5.12, 768, 0, 384, 72], [-20.48, -37.9, 5.12, 1152, 0, 384, 72],
+    [-15.36, -37.91, 5.12, 1536, 0, 384, 72], [-10.24, -37.9, 5.12, 1920, 0, 384, 72], [-5.12, -37.9, 5.12, 576, 144, 384, 72], [0, -37.89, 5.12, 960, 144, 384, 72],
+    [5.12, -37.9, 5.12, 1344, 144, 384, 72], [10.24, -37.9, 5.12, 0, 72, 384, 72], [15.36, -37.9, 5.12, 384, 72, 384, 72], [20.48, -37.89, 5.12, 768, 72, 384, 72],
+    [25.6, -37.91, 5.12, 1152, 72, 384, 72], [30.72, -37.9, 5.12, 1536, 72, 384, 72], [35.84, -37.89, 5.12, 1920, 72, 384, 72], [40.96, -37.9, 5.12, 0, 72, 384, 72],
+    [46.08, -37.9, 5.12, 384, 72, 384, 72], [51.2, -37.9, 5.12, 768, 72, 384, 72], [55.57, -36.09, 3.62, 1152, 72, 384, 72], [57.38, -31.72, 5.12, 1536, 72, 384, 72],
+    [57.39, -26.6, 5.12, 1920, 72, 384, 72], [57.37, -21.48, 5.12, 0, 72, 384, 72], [57.38, -16.36, 5.12, 384, 72, 384, 72], [57.38, -11.24, 5.12, 768, 72, 384, 72],
+    [57.37, -6.12, 5.12, 1152, 72, 384, 72], [57.38, -1, 5.12, 1536, 72, 384, 72], [57.39, 4.12, 5.12, 1920, 72, 384, 72], [57.37, 9.24, 5.12, 0, 72, 384, 72],
+    [57.38, 14.36, 5.12, 384, 72, 384, 72], [57.38, 19.48, 5.12, 768, 72, 384, 72], [57.39, 24.6, 5.12, 1152, 72, 384, 72], [57.17, 29.71, 5.1, 1536, 72, 384, 72],
+    [56.28, 34.73, 4.95, 1920, 72, 384, 72], [-57.38, -31.72, 5.12, 384, 0, 384, 72], [-57.38, -26.6, 5.12, 0, 0, 384, 72], [-57.38, -21.48, 5.12, 1920, 0, 384, 72],
+    [-57.39, -16.36, 5.12, 1536, 0, 384, 72], [-57.38, -11.24, 5.12, 1152, 0, 384, 72], [-57.37, -6.12, 5.12, 768, 0, 384, 72], [-57.38, -1, 5.12, 384, 0, 384, 72],
+    [-57.38, 4.12, 5.12, 0, 0, 384, 72], [-57.37, 9.24, 5.12, 1920, 0, 384, 72], [-57.39, 14.36, 5.12, 1536, 0, 384, 72], [-57.38, 19.48, 5.12, 1152, 0, 384, 72],
+    [-57.37, 24.6, 5.12, 768, 0, 384, 72], [-57.15, 29.71, 5.1, 384, 0, 384, 72], [-56.27, 34.74, 4.95, 0, 0, 384, 72],
+  ] },
+} satisfies Record<string, { frame: [number, number]; boards: number[][] }>
+/** models whose boards each show a fixed rectangle of the video */
+const isFixed = (m: Model): m is keyof typeof FIXED => m in FIXED
+export const hasCentreOption = (m: Model): boolean => m === 'loop' || m === 'sides'
+const boardSide = (x: number): number => (x > 55 ? 1 : x < -55 ? 2 : 0)
+function fixedBoards(model: keyof typeof FIXED): Shown[] {
+  const { frame: [W, H], boards } = FIXED[model]
+  return boards.map(([x, z, len, px, py, pw, ph]) => {
+    const side = boardSide(x), turn = z < -33 && side ? Math.PI / 4 : side ? Math.PI / 2 : 0
+    return { side, x, z, len, rot: side === 2 ? -turn : turn, panels: [], line: (pw / ph) * 36, uv: [px / W, py / H, pw / W, ph / H] as Shown['uv'] }
+  })
+}
+
 /** the video or picture of its own the central board shows (null: none) */
 export const centreOf = (d: AbDesign): string | null => (d.kind === 'video' && d.central && (d.model === 'sides' || !d.base) ? d.centre : null)
 
@@ -437,13 +482,14 @@ export function shown(d: AbDesign): Shown[] {
   }
   const own = !!centreOf(d)
   if (d.model === 'sides') return botafogo(own ? 'own' : d.central ? 'fixed' : 'off')
+  if (isFixed(d.model)) return fixedBoards(d.model)
   const slot = (n: number): Shown['uv'] => [(n % 4) / 4, Math.floor(n / 4) / 2, 0.25, 0.5]
   return ALL.map((i) => {
     const k = (i - FAR) % GOAL, mid = i < FAR && CENTRE.includes(i)
     if (own && mid) return { ...at(i), panels: [], centre: true, uv: [(i - CENTRE[0]) / 2, 0, 0.5, 1] }
     let n: number
-    // a pack pattern with a central board has its own two pictures in the last slots
-    if (i < FAR) n = d.base && d.central && mid ? 6 + i - CENTRE[0] : (i + 1) % 6
+    // the central board shows the two last panels of the video, the middle separator
+    if (i < FAR) n = d.central && mid ? 6 + i - CENTRE[0] : (i + 1) % 6
     else if (i < FAR + GOAL) n = k ? (k - 1) % 6 : 5
     else n = k ? (12 - k) % 6 : 0
     return { ...at(i), panels: [], uv: slot(n) }
@@ -612,7 +658,7 @@ export async function ready(d: AbDesign): Promise<void> {
 }
 
 // ---------------------------------------------------------------- video templates
-export const videoFrame = (model: Model): [number, number] => (model === 'loop' ? [1536, 144] : [1920, 144])
+export const videoFrame = (model: Model): [number, number] => (isFixed(model) ? [FIXED[model].frame[0], FIXED[model].frame[1]] : model === 'loop' ? [1536, 144] : [1920, 144])
 /** a guide picture for a video editor, at the exact size of the video: each panel in its colour */
 export function videoTemplate(model: Model): HTMLCanvasElement {
   const [W, H] = videoFrame(model)
@@ -627,7 +673,26 @@ export function videoTemplate(model: Model): HTMLCanvasElement {
     ctx.fillText(text, x + w / 2, y + h / 2, w - 4)
   }
   if (model === 'loop') {
-    for (let i = 0; i < 8; i++) box((i % 4) * 384, Math.floor(i / 4) * 72, 384, 72, i < 6 ? COLORS[i] : '#333333', i < 6 ? `${t('PAINEL')} ${i + 1} · 384×72` : t('NÃO APARECE'))
+    for (let i = 0; i < 6; i++) box((i % 4) * 384, Math.floor(i / 4) * 72, 384, 72, COLORS[i], `${t('PAINEL')} ${i + 1} · 384×72`)
+    box(768, 72, 768, 72, '#333333', `${t('SEPARADOR CENTRAL (OPCIONAL)')} · 2× 384×72`)
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(1151, 72, 2, 12); ctx.fillRect(1151, 132, 2, 12)
+  } else if (isFixed(model)) {
+    // one box per panel of the video, saying which boards show it; corners (half a panel) go on top
+    const boards = [...FIXED[model].boards].sort((a, b) => b[5] - a[5])
+    const centre = boards.filter((b) => Math.abs(b[0]) < 6 && b[4] === 144)
+    const names = (x: number, y: number): string => [...new Set(boards.filter((b) => b[3] === x && b[4] === y && b[5] === 384 && !centre.includes(b))
+      .map((b) => t(boardSide(b[0]) === 1 ? 'DIREITA' : boardSide(b[0]) === 2 ? 'ESQUERDA' : 'LATERAL')))].join(' · ')
+    const x0 = Math.min(...centre.map((b) => b[3])), x1 = Math.max(...centre.map((b) => b[3] + b[5])), split = x0 % 384 !== 0
+    for (let y = 0; y < H; y += 72) for (let x = 0; x < W; x += 384) {
+      const n = names(x, y)
+      // a central strip off the grid: its row is drawn after, as one box on each side of it
+      if (split && y === 144 && !n) continue
+      box(x, y, 384, 72, n ? COLORS[(x / 384 + y / 72) % 8] : '#333333', n ? `${n} · 384×72` : t('NÃO APARECE'))
+    }
+    for (const b of boards) if (b[5] < 384) box(b[3], b[4], b[5], b[6], '#555555', t('CANTO'))
+    // the central boards share one strip, which need not fall on the grid
+    if (split) { box(0, 144, x0, 72, '#333333', t('NÃO APARECE')); box(x1, 144, W - x1, 72, '#333333', t('NÃO APARECE')) }
+    box(x0, 144, x1 - x0, 72, '#a04000', `${t('CENTRAL')} · ${x1 - x0}×72`)
   } else {
     for (let i = 0; i < 6; i++) box(i * 320, 0, 320, 72, COLORS[i], `${t('LATERAL')} ${i + 1} · 320×72`)
     // behind the right goal the short panel comes first, behind the left one last
