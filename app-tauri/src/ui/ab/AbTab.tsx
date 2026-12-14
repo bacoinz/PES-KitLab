@@ -7,12 +7,15 @@ import type { AbList, AbPattern, CompCatalog } from '@shared/ipc'
 import type { TeamInfo } from '@shared/types'
 import { useApp } from '../../state'
 import { Flag } from '../Flag'
+import { Emblem } from '../Teams'
+import { Prev } from '../comp/shared'
+import { OTHER, byOwner, groupRank, ownerOf, type Owner } from './abOwner'
 import { AbEditor } from './AbEditor'
 import { AbNew } from './AbNew'
+import { FfmpegSetup } from './Ffmpeg'
 import type { AbDesign } from './abModel'
 
 const MINE = 'Os meus adboards'
-const OTHER = 'Outros'
 
 // thumbnails: the game files are big, so at most two are read at a time
 const thumbs = new Map<string, string>()
@@ -31,7 +34,7 @@ async function thumb(name: string): Promise<string> {
 }
 export const forgetThumb = (name: string): void => { thumbs.delete(name) }
 
-function Thumb({ name }: { name: string }): JSX.Element {
+export function Thumb({ name }: { name: string }): JSX.Element {
   const [url, setUrl] = useState(thumbs.get(name) ?? '')
   const [failed, setFailed] = useState(false)
   useEffect(() => {
@@ -62,31 +65,42 @@ export function AbTab(): JSX.Element {
   }, [notify])
   useEffect(() => { void reload() }, [reload])
 
-  const groupOf = useCallback((p: AbPattern): string => {
-    if (p.source === 'own') return MINE
-    for (const c of p.conds) {
-      const g = c.hometeamid >= 0 ? teams.find((t) => t.id === c.hometeamid)?.country : comps.find((x) => x.id === c.compeid)?.group
-      if (g) return g
-    }
-    return OTHER
-  }, [comps, teams])
+  const owners = useMemo(() => new Map((list?.patterns ?? []).map((p) => [p.name, ownerOf(p, comps, teams)])), [list, comps, teams])
+  const groupOf = useCallback((p: AbPattern): string => (p.source === 'own' ? MINE : owners.get(p.name)?.group ?? OTHER), [owners])
   const groups = useMemo(() => {
     const m = new Map<string, number>()
     for (const p of list?.patterns ?? []) m.set(groupOf(p), (m.get(groupOf(p)) ?? 0) + 1)
-    const rank = (g: string): number => (g === MINE ? -1 : g === OTHER ? 2 : g.startsWith('Competições') ? 0 : 1)
+    const rank = (g: string): number => (g === MINE ? -1 : groupRank(g))
     return [...m.entries()].sort((a, b) => rank(a[0]) - rank(b[0]) || a[0].localeCompare(b[0], 'pt'))
   }, [list, groupOf])
   const cur = group ?? groups[0]?.[0] ?? null
   const n = q.trim().toLowerCase()
-  const shown = (list?.patterns ?? []).filter((p) => (n ? (p.name + ' ' + (p.label ?? '') + ' ' + groupOf(p)).toLowerCase().includes(n) : groupOf(p) === cur))
+  const of = (p: AbPattern): Owner => owners.get(p.name)!
+  const shown = (list?.patterns ?? []).filter((p) => (n ? (p.name + ' ' + (p.label ?? '') + ' ' + of(p).title + ' ' + groupOf(p)).toLowerCase().includes(n) : groupOf(p) === cur))
+    .sort((a, b) => byOwner(of(a), of(b)))
 
-  const uses = (p: AbPattern): string => [...new Set(p.conds.map((c) => (c.hometeamid >= 0 ? teams.find((t) => t.id === c.hometeamid)?.name : comps.find((x) => x.id === c.compeid)?.name) ?? ''))].filter(Boolean).slice(0, 3).join(' · ')
+  const card = (p: AbPattern): JSX.Element => {
+    const o = of(p), named = o.team != null || o.comp != null
+    return (
+      <div key={p.name} className="team-card sb-card" onDoubleClick={() => setOpen({ pattern: p, initial: null })}>
+        <Thumb name={p.name} />
+        <div className="ab-owner">
+          {o.team != null ? <Emblem id={o.team} size={36} /> : o.comp != null ? <Prev kind="logo" id={String(o.comp)} size={36} /> : <Flag name={o.group} />}
+          <b data-notr={named || undefined}>{o.title}</b>
+          <span className="muted small" data-notr>{p.label ?? p.name}</span>
+        </div>
+        <button className="btn small primary" onClick={() => setOpen({ pattern: p, initial: null })}>Editar</button>
+      </div>
+    )
+  }
+  const clubs = shown.filter((p) => of(p).team != null)
 
   if (!list) return <div className="pv-empty"><div className="muted">A ler adboards…</div></div>
   if (!list.ffmpeg) return (
-    <div className="pv-empty">
-      <div className="muted">Os adboards são vídeos: é preciso o ffmpeg.exe. Escolhe-o nas Definições.</div>
-      <button className="btn primary" onClick={() => setView('settings')}>Abrir as Definições</button>
+    <div className="ab-need">
+      <b>Os adboards são vídeos: é preciso o ffmpeg.exe.</b>
+      <FfmpegSetup onDone={() => void reload()} />
+      <button className="btn small ghost" onClick={() => setView('settings')}>Já o tenho: escolher nas Definições</button>
     </div>
   )
   if (open) return <AbEditor {...open} comps={comps} teams={teams} onClose={() => { setOpen(null); void reload() }} />
@@ -110,14 +124,9 @@ export function AbTab(): JSX.Element {
           <input type="range" min={240} max={620} value={size} title="Tamanho dos cartões" onChange={(e) => { setSize(Number(e.target.value)); localStorage.setItem('kc.abGrid', e.target.value) }} />
         </div>
         <div className="team-grid" style={{ gridTemplateColumns: `repeat(auto-fill, minmax(${size}px, 1fr))` }}>
-          {shown.map((p) => (
-            <div key={p.name} className="team-card sb-card" onDoubleClick={() => setOpen({ pattern: p, initial: null })}>
-              <Thumb name={p.name} />
-              <b data-notr>{p.label ?? p.name}</b>
-              <span className="muted small" data-notr>{uses(p) || p.name}</span>
-              <button className="btn small primary" onClick={() => setOpen({ pattern: p, initial: null })}>Editar</button>
-            </div>
-          ))}
+          {shown.filter((p) => of(p).team == null).map(card)}
+          {clubs.length > 0 && <h4 className="ab-sub">Clubes</h4>}
+          {clubs.map(card)}
         </div>
       </section>
       {creating && <AbNew country={cur} comps={comps} teams={teams} taken={new Set(list.patterns.map((p) => p.name))}

@@ -195,12 +195,16 @@ impl Store {
                     let f = m.file.as_str();
                     let (key, kind, tier) = if let Some(c) = re.captures(f) { (c[1].to_string(), if &c[3] == "LEAGUE" { 0 } else { 1 }, c[2].parse::<u32>().unwrap_or(1)) }
                         else if let Some(c) = sc.captures(f) { (c[1].to_string(), 3, 1) } else if let Some(c) = cup1.captures(f) { (c[1].to_string(), 1, 1) } else { (String::new(), 9, 1) };
+                    // a promotion play-off belongs to its country too, after the divisions
+                    let playoff = f.split_once("_D").filter(|(_, rest)| rest.ends_with("_PLAYOFF")).and_then(|(k, _)| crate::game::teams::country_name(k));
+                    if let Some(g) = playoff { (pretty(&m.file), g.to_string(), 5, vec![]) } else {
                     match crate::game::teams::country_name(&key) {
                         Some(g) if kind < 9 => {
                             let name = match (kind, tier) { (0, 1) => format!("Liga ({g})"), (0, t) => format!("Liga ({g}) - {t}ª divisão"), (1, _) => format!("Taça ({g})"), _ => format!("Supertaça ({g})") };
                             (name, g.to_string(), kind as u32 * 10 + tier, vec![])
                         }
                         _ => (pretty(&m.file), "Outras competições".to_string(), 900, vec![]),
+                    }
                     }
                 }
             };
@@ -609,6 +613,7 @@ impl Store {
 
     /// Puts everything back as the game had it.
     pub fn comps_reset_all(&self) -> Result<()> {
+        self.ab_reset_assign()?;
         let old = self.comp_state();
         let mine = if old.pending { old.applied_emblems.clone() } else { old.emblem_teams() };
         let st = CompState { applied_emblems: mine, ..Default::default() };

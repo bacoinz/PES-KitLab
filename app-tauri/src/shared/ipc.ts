@@ -66,6 +66,7 @@ export interface NumberSet { id: string; label: string; back?: string; leg?: str
 
 export interface DraftInfo { teamId: number; savedAt: string; exportedAt?: string; thumbs: Record<string, string> }
 
+export type AbPicks = { comps: Record<string, string>; teams: Record<string, string> }
 export type KitlabRaw = { kit: unknown; assets: Record<string, { name: string; dataUrl: string; w: number; h: number }> }
 export interface ExportResult { ok: boolean; message: string; folder?: string; snapshotId?: string }
 
@@ -145,6 +146,15 @@ export interface KcApi {
   abSave(design: unknown, strips: string[]): Promise<string>
   abDelete(name: string): Promise<void>
   abExportVideo(name: string, dest: string): Promise<void>
+  /** which pattern each competition and club shows, and the picks made in the Competitions tab */
+  /** the ffmpeg in use and whether the app installed its own copy; `size` is the download in bytes */
+  ffmpegInfo(): Promise<{ ours: boolean; found: string | null; size: number }>
+  /** downloads and installs ffmpeg into KitCreatorData (only on the user's click) */
+  ffmpegInstall(): Promise<Settings>
+  ffmpegRemove(): Promise<Settings>
+  onFfmpegProgress(cb: (pct: number) => void): () => void
+  abAssigned(): Promise<{ now: AbPicks; mine: AbPicks }>
+  abAssign(kind: 'comp' | 'team', id: number, pattern: string | null): Promise<void>
   compPreview(kind: 'stadium' | 'ball' | 'logo' | 'badge' | 'coach' | 'emblem' | 'scoreboard', key: string): Promise<string | null>
   compSet(id: number, patch: CompPatch): Promise<CompState>
   compTeamStadium(teamId: number, pick: StadiumPick | null): Promise<CompState>

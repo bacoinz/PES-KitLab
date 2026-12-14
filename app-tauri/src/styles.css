@@ -1062,3 +1062,19 @@ input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1; }
 .ab-overlay .ab-film { width: 70%; }
 .ab-overlay .ab-film.off, .ab-overlay .ab-own { display: none; }
 .ab-overlay .ab-film video { width: 100%; }
+.ab-sub { grid-column: 1 / -1; margin: 8px 0 0; }
+.ab-owner { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.ab-owner .comp-prev, .ab-owner .emblem { flex: none; }
+.ab-owner b, .ab-owner span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ab-owner span { flex: 1; }
+.comp-top.five { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.comp-team-second { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 3fr); gap: 16px; align-items: start; }
+.ab-choice-box { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; min-width: 0; }
+.ab-choice-box .ab-thumb { align-self: stretch; }
+.comp-pick .ab-thumb { width: 100%; }
+.ab-need { flex: 1; align-self: stretch; min-height: 60vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; text-align: center; padding: 24px; }
+.ffmpeg-setup { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.ab-need .ffmpeg-setup { align-items: center; }
+.ffmpeg-setup progress { width: 320px; max-width: 100%; }
+.nav-sep { align-self: center; width: 1px; height: 18px; margin: 0 6px; background: var(--line); }
+.kofi-btn.discord { background: #5865f2; border-color: #5865f2; color: #fff; }

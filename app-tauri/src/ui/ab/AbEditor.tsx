@@ -2,6 +2,7 @@
  * Adboard editor. Left: "general" (name, type, how many panels, rules) and "layers" (one parent layer per panel
  * with its pictures, or the single video layer). Right: the panel being edited, the stadium and the player.
  */
+import { t } from '../../i18n'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { AbPattern, CompCatalog } from '@shared/ipc'
 import type { TeamInfo } from '@shared/types'
@@ -61,6 +62,7 @@ export function AbEditor({ pattern, initial, comps, teams, onClose }: {
   const [lid, setLid] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [strip, setStrip] = useState(true)
+  const [bare, setBare] = useState(false) // no outline on the boards
   const [film, setFilm] = useState<string | null>(null)
   const [filmError, setFilmError] = useState('')
   const [own, setOwn] = useState<string | null>(null)
@@ -156,7 +158,7 @@ export function AbEditor({ pattern, initial, comps, teams, onClose }: {
 
   const savePng = async (name: string, c: HTMLCanvasElement): Promise<void> => {
     const to = await window.kc.saveFile(name, pngBytes(c.toDataURL('image/png')))
-    if (to) notify('ok', 'Guardado em ' + to)
+    if (to) notify('ok', t('Guardado em') + ' ' + to)
   }
   const template = (): { panel: number; w: number; y: number }[] => d.panels.map((_, i) => ({ panel: i, w: Math.round(PW * spanOf(d, i)), y: i * PH }))
   const exportAll = async (): Promise<void> => {
@@ -243,7 +245,7 @@ export function AbEditor({ pattern, initial, comps, teams, onClose }: {
     setBusy(true)
     const from = hist.saved ? d.name : d.base
     const to = `${dir}\\${from}.${ext}`
-    try { await window.kc.abExportVideo(from, to); notify('ok', 'Guardado em ' + to) } catch (e) { notify('err', msg(e)) } finally { setBusy(false) }
+    try { await window.kc.abExportVideo(from, to); notify('ok', t('Guardado em') + ' ' + to) } catch (e) { notify('err', msg(e)) } finally { setBusy(false) }
   }
 
   return (
@@ -380,14 +382,15 @@ export function AbEditor({ pattern, initial, comps, teams, onClose }: {
         <div className="stage-bar">
           {d.kind !== 'video' && <span className="muted small">Arrasta um painel para cima de outro para trocarem de lugar.</span>}
           <div className="grow" />
-          {d.kind === 'video' && <label className="small muted"><input type="checkbox" checked={strip} onChange={(e) => setStrip(e.target.checked)} /> <span>Vídeo a passar</span></label>}
+          {d.kind === 'video' ? <label className="small muted"><input type="checkbox" checked={strip} onChange={(e) => setStrip(e.target.checked)} /> <span>Template no centro</span></label>
+            : <label className="small muted"><input type="checkbox" checked={bare} onChange={(e) => setBare(e.target.checked)} /> <span>Remover seleção</span></label>}
           <button className="btn ghost" disabled={!hist.at} onClick={undo} title="Desfazer (Ctrl+Z)" aria-label="Desfazer"><Icon name="undo" size={16} /></button>
           <button className="btn ghost" disabled={hist.at >= hist.steps.length - 1} onClick={redo} title="Refazer (Ctrl+Y)" aria-label="Refazer"><Icon name="redo" size={16} /></button>
           {pattern?.source === 'own' || hist.saved ? <button className="btn small ghost danger" disabled={busy} onClick={() => void remove()}>Apagar</button> : null}
           <button className="btn small primary" disabled={busy} onClick={() => void save()}>{busy ? 'A criar o vídeo…' : 'Guardar no jogo'}</button>
           <button className="btn small" onClick={() => void close()}>Fechar</button>
         </div>
-        <AbPreviewView d={d} sel={at} tick={tick} redraw={redraw} video={film} centre={own} strip={strip} pick={pickBoard} swap={(a, b) => swap(boardPanel(a), boardPanel(b))} place={(b, p) => swap(p, boardPanel(b))}>
+        <AbPreviewView d={d} sel={at} mark={!bare} tick={tick} redraw={redraw} video={film} centre={own} strip={strip} pick={pickBoard} swap={(a, b) => swap(boardPanel(a), boardPanel(b))} place={(b, p) => swap(p, boardPanel(b))}>
           {d.kind !== 'video' && panel && shot && (
             <PanelCanvas width={Math.round(PW * span)} name={panel.name} shot={shot} layer={lid} tick={tick} redraw={redraw}
               pick={(id) => { setLid(id); setTab('layers') }}

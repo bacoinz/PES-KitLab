@@ -10,11 +10,12 @@ import { useApp } from '../state'
 import { LIGHT_PRESETS, readLight } from '../three/KitViewer'
 import { ColorInput } from './common'
 import { GUIDE_COLOR, PRESET_COLOR, SNAP_ANGLE } from './guides'
-import { Footer, KofiButton } from './Footer'
+import { DiscordButton, Footer, KofiButton } from './Footer'
 import { ShortcutSettings } from './ShortcutSettings'
 import { checkForUpdates } from './UpdateModal'
 import { checkWorldMismatch } from './WorldMismatch'
 import { KitCheck } from './KitCheck'
+import { FfmpegSetup } from './ab/Ffmpeg'
 import type { Settings as S } from '@shared/ipc'
 
 const ls = (k: string, d: string): string => { try { return localStorage.getItem(k) ?? d } catch { return d } }
@@ -72,20 +73,14 @@ export function Settings(): JSX.Element {
         <div className="set-row">
           <button className="btn small" onClick={() => void checkWorldMismatch(true)} title="Compara os kits guardados em KitCreatorData/teams com as equipas do jogo (depois de atualizar o mundo)">Verificar IDs das equipas</button>
         </div>
-
+            <div className="set-sub">Adboards · ffmpeg.exe</div>
+            <div className="set-row"><code className="grow" data-notr>{settings?.ffmpeg || 'ffmpeg (PATH)'}</code>
+              <button className="btn small" onClick={async () => { const [f] = await window.kc.pickFiles([{ name: 'ffmpeg', extensions: ['exe'] }]); if (f) await save({ ffmpeg: f }) }}>Alterar…</button>
+              {settings?.ffmpeg && <button className="btn small ghost" onClick={() => void save({ ffmpeg: '' })}>Limpar</button>}
+            </div>
+            <FfmpegSetup />
+            <div className="muted small">Os adboards do jogo são vídeos: a app usa o ffmpeg para os ler e criar.</div>
       </section>
-
-      {import.meta.env.VITE_NO_SB !== '1' && (
-        <section className="set-card">
-          <h3>Adboards</h3>
-          <div className="set-sub">ffmpeg.exe</div>
-          <div className="set-row"><code className="grow" data-notr>{settings?.ffmpeg || 'ffmpeg (PATH)'}</code>
-            <button className="btn small" onClick={async () => { const [f] = await window.kc.pickFiles([{ name: 'ffmpeg', extensions: ['exe'] }]); if (f) await save({ ffmpeg: f }) }}>Alterar…</button>
-            {settings?.ffmpeg && <button className="btn small ghost" onClick={() => void save({ ffmpeg: '' })}>Limpar</button>}
-          </div>
-          <div className="muted small">Os adboards do jogo são vídeos: a app usa o ffmpeg para os ler e criar.</div>
-        </section>
-      )}
 
       <section className="set-card">
         <h3>Exportação</h3>
@@ -148,6 +143,8 @@ export function Settings(): JSX.Element {
         <h3>Apoiar o projeto</h3>
         <div className="muted small">O PES KitLab é gratuito. Se te poupa tempo, podes ajudar a manter o desenvolvimento.</div>
         <div className="set-row"><KofiButton /></div>
+        <div className="set-row"><DiscordButton /></div>
+        <div className="muted small">Servidor da comunidade: partilha templates, assets e kits que criaste, abre tickets de bugs e pede acesso à beta.</div>
       </section>
     </div>
     <Footer />

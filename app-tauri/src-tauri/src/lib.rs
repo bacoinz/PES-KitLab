@@ -4,6 +4,7 @@ pub mod fonts;
 pub mod game;
 pub mod kitlab;
 pub mod store;
+mod ffmpeg;
 pub mod comps;
 pub mod sb;
 pub mod adboard;
@@ -996,7 +997,55 @@ async fn sb_set_shape(app: AppHandle, folder: String, rel: String, index: usize,
 }
 // ---------------------------------------------------------------- competitions tab (see comps.rs)
 // ---------------------------------------------------------------- adboards (beta)
-fn ffmpeg_setting(app: &AppHandle) -> Option<String> { app.state::<AppState>().settings.lock().unwrap()["ffmpeg"].as_str().map(str::to_string) }
+/// The chosen ffmpeg.exe; the one the app installed when there is none (or it moved).
+fn ffmpeg_setting(app: &AppHandle) -> Option<String> {
+    let st = app.state::<AppState>();
+    let set = st.settings.lock().unwrap()["ffmpeg"].as_str().map(str::to_string).filter(|p| Path::new(p).is_file());
+    set.or_else(|| Some(ffmpeg::exe(&st.data_dir)).filter(|p| p.is_file()).map(|p| p.to_string_lossy().into_owned()))
+}
+
+#[tauri::command]
+async fn ffmpeg_info(app: AppHandle) -> R<Value> {
+    blocking(move || {
+        let found = adboard::find_ffmpeg(ffmpeg_setting(&app).as_deref());
+        Ok(serde_json::json!({ "ours": ffmpeg::exe(&app.state::<AppState>().data_dir).is_file(), "found": found, "size": ffmpeg::SIZE }))
+    }).await
+}
+
+/// Points the setting at the installed copy (or clears it when `path` is None and it pointed there).
+fn set_ffmpeg(app: &AppHandle, path: Option<&Path>) -> R<Value> {
+    let st = app.state::<AppState>();
+    let ours = ffmpeg::exe(&st.data_dir);
+    {
+        let mut s = st.settings.lock().unwrap();
+        match path {
+            Some(p) => s["ffmpeg"] = Value::from(p.to_string_lossy().into_owned()),
+            None if s["ffmpeg"].as_str().is_some_and(|x| Path::new(x) == ours) => s["ffmpeg"] = Value::from(""),
+            None => {}
+        }
+    }
+    st.save_settings()?;
+    let s = st.settings.lock().unwrap().clone();
+    Ok(s)
+}
+
+/// Downloads ffmpeg (only when the user asks) and returns the new settings.
+#[tauri::command]
+async fn ffmpeg_install(app: AppHandle) -> R<Value> {
+    blocking(move || {
+        let a = app.clone();
+        let exe = ffmpeg::install(&app.state::<AppState>().data_dir, move |p| { let _ = a.emit("kc:ffmpeg-progress", p); }).map_err(|e| format!("{e:#}"))?;
+        set_ffmpeg(&app, Some(&exe))
+    }).await
+}
+
+#[tauri::command]
+async fn ffmpeg_remove(app: AppHandle) -> R<Value> {
+    blocking(move || {
+        ffmpeg::remove(&app.state::<AppState>().data_dir).map_err(e2s)?;
+        set_ffmpeg(&app, None)
+    }).await
+}
 #[tauri::command]
 async fn ab_list(app: AppHandle) -> R<adboard::AbList> {
     blocking(move || app.state::<AppState>().store()?.ab_list(ffmpeg_setting(&app).as_deref()).map_err(e2s)).await
@@ -1063,6 +1112,14 @@ async fn comp_team_stadium(app: AppHandle, team_id: u32, pick: Option<game::side
 #[tauri::command]
 async fn comp_team_set(app: AppHandle, team_id: u32, patch: Value) -> R<comps::CompState> {
     blocking(move || app.state::<AppState>().store()?.comp_team_set(team_id, &patch).map_err(e2s)).await
+}
+#[tauri::command]
+async fn ab_assigned(app: AppHandle) -> R<adboard::AbAssigned> {
+    blocking(move || app.state::<AppState>().store()?.ab_assigned().map_err(e2s)).await
+}
+#[tauri::command]
+async fn ab_assign(app: AppHandle, kind: String, id: i64, pattern: Option<String>) -> R<()> {
+    blocking(move || app.state::<AppState>().store()?.ab_assign(&kind, id, pattern).map_err(e2s)).await
 }
 #[tauri::command]
 async fn comp_reset_all(app: AppHandle) -> R<()> {
@@ -1368,7 +1425,7 @@ pub fn run() {
             export_snapshot_zip, list_stored_teams, read_stored_kit, remap_teams, list_map_lines, list_kit_folders, read_comp_badge, team_badge, list_badge_comps, read_referee_folder, list_comp_groups, check_kits, read_folder_kit, map_folders, backup_original_zip, open_path, save_draft, load_draft, delete_draft, list_drafts, launch_game, save_user_template, export_kitlab, read_kitlab, read_kitlab_bytes, analyze_texture, vectorize_mask, list_user_templates, delete_user_template, save_user_layers, list_user_layers, delete_user_layers, list_template_images, rename_template_image, delete_template_image, template_dir_path, screen_pixel, licence_hint,
             comp_list, comp_preview, comp_set, comp_team_stadium, comp_team_set, comp_reset_all, comp_pending, comp_apply, comp_export, comp_import,
             sb_files, sb_inspect, sb_texture, sb_make_copy, sb_import, sb_variants, sb_team_colors, sb_add_variant_file, sb_replace_texture, sb_export_texture, sb_plate_colors, sb_recolor, sb_set_uv, sb_set_shape, sb_scene, sb_anim, sb_export_images, sb_pieces, sb_export_psd, sb_import_images, sb_swap_images, sb_image_usage,
-            ab_list, ab_layout, ab_player, ab_preview, ab_load, ab_save, ab_delete, ab_export_video,
+            ab_list, ab_layout, ab_player, ab_preview, ab_load, ab_save, ab_delete, ab_export_video, ab_assigned, ab_assign, ffmpeg_info, ffmpeg_install, ffmpeg_remove,
             script_result
         ])
         .setup(|app| {

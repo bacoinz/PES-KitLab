@@ -7,6 +7,7 @@ import { Section } from './common'
 import { askConfirm } from './dialogs'
 import { ImagePick, PickModal, Prev, mem, forgetPreviews } from './comp/shared'
 import { TeamPanel } from './comp/TeamPanel'
+import { AbChoice } from './ab/AbChoice'
 
 const INTL = ['Competições internacionais (seleções)', 'Competições internacionais (clubes)']
 const OTHER = 'Outras competições'
@@ -96,7 +97,7 @@ export function Competitions(): JSX.Element {
         </div>
         {cur && (
           <div className="comp-body">
-            <div className="comp-top">
+            <div className="comp-top five">
               {cur.id !== 65535 && (
                 <Section title="Logo da competição">
                   <ImagePick kind="logo" id={String(cur.id)} ver={ver} has={!!a.logo} label="Escolher logo…" onPick={(p) => set({ logoPath: p }, 'Logo aplicado')} onClear={() => set({ logoPath: null })} />
@@ -119,6 +120,11 @@ export function Competitions(): JSX.Element {
                       </div>
                     </div>
                   ) : <div className="muted small">Servidor de bolas do Sider não encontrado.</div>}
+                </Section>
+              )}
+              {cur.id !== 65535 && (
+                <Section title="Adboard Genérico">
+                  <AbChoice kind="comp" id={cur.id} comps={cat.comps} ver={ver} />
                 </Section>
               )}
               {sider && (
@@ -154,7 +160,7 @@ export function Competitions(): JSX.Element {
               </Section>
             )}
             {team != null && byId.get(team) && (
-              <TeamPanel cat={cat} teamId={team} ver={ver} busy={busy} hasStadium={has('stadiums/map_teams.txt')} apply={applyTeam(team)}
+              <TeamPanel cat={cat} compId={cur.id} teamId={team} ver={ver} busy={busy} hasStadium={has('stadiums/map_teams.txt')} apply={applyTeam(team)}
                 stadium={cat.state.teamStadiums[team]} onStadium={(p) => run(() => window.kc.compTeamStadium(team, p), p ? 'Estádio aplicado' : 'Estádio reposto')} />
             )}
           </div>

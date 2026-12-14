@@ -9,10 +9,12 @@ const S = 10
 const LINES = ['Lateral', 'Baliza direita', 'Baliza esquerda']
 const clock = (t: number): string => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}.${Math.floor((t * 10) % 10)}`
 
-export function AbPreviewView({ children, d, sel, tick, redraw, video, centre, strip, pick, swap, place }: {
+export function AbPreviewView({ children, d, sel, mark: marked, tick, redraw, video, centre, strip, pick, swap, place }: {
   /** shown over the middle of the pitch (the panel being edited) */
   children?: React.ReactNode
   d: AbDesign; sel: number; tick: number; redraw: () => void
+  /** outline the boards of the selected panel */
+  mark: boolean
   /** data URL of the video (video adboards) */
   video: string | null
   /** the central board's own video or picture (data URL) */
@@ -41,6 +43,8 @@ export function AbPreviewView({ children, d, sel, tick, redraw, video, centre, s
     let src: CanvasImageSource | null = null, W = 0, H = 0
     if (d.kind === 'video') {
       const v = film.current
+      // while it seeks there is no frame to draw: keep the last picture instead of blanking the boards
+      if (v && v.videoWidth && (v.seeking || v.readyState < 2)) return
       if (v && v.readyState >= 2) { src = v; W = v.videoWidth; H = v.videoHeight }
     } else if (plan) {
       renderAtlas(d, plan, time, pictures, frame.current, work.current)
@@ -51,9 +55,13 @@ export function AbPreviewView({ children, d, sel, tick, redraw, video, centre, s
       const [from, fw, fh] = !b.centre ? [src, W, H] : !c ? [null, 0, 0] : [c, c.videoWidth ?? c.naturalWidth, c.videoHeight ?? c.naturalHeight]
       if (b.fixed || !from || !fw) {
         ctx.fillStyle = b.fixed ? '#4a4a4a' : '#333'; ctx.fillRect(x, y, w, h)
-      } else ctx.drawImage(from, b.uv[0] * fw, b.uv[1] * fh, b.uv[2] * fw, b.uv[3] * fh, x, y, w, h)
+      } else {
+        // a video row touches the next one: stay inside it, or scaling picks up the neighbour
+        const [px, py] = d.kind === 'video' ? [0.5, 1] : [0, 0]
+        ctx.drawImage(from, b.uv[0] * fw + px, b.uv[1] * fh + py, b.uv[2] * fw - 2 * px, b.uv[3] * fh - 2 * py, x, y, w, h)
+      }
       // top and bottom only, so a panel over several boards is not cut up
-      if (b.panels.includes(sel)) { ctx.fillStyle = '#ffd400'; ctx.fillRect(x, y, w, 3 * mark); ctx.fillRect(x, y + h - 3 * mark, w, 3 * mark) }
+      if (marked && b.panels.includes(sel)) { ctx.fillStyle = '#ffd400'; ctx.fillRect(x, y, w, 3 * mark); ctx.fillRect(x, y + h - 3 * mark, w, 3 * mark) }
     }
     const ctx = stadium.current?.getContext('2d')
     if (ctx) {

@@ -2,17 +2,18 @@
 
 All notable changes to PES KitLab. Newest first. Format based on [Keep a Changelog](https://keepachangelog.com/).
 
-## [Unreleased] - beta build only
+## [0.6.158] - 2026-12-14
 ### Added
+- A **Join the Discord** button in Settings, and thin separators that group the top tabs.
 - **Adboard** tab: the LED adboards of the game and of installed packs, grouped by the country of the competition or home team, with a preview of each.
 - **New adboard**: for a competition or a club, with or without a central board, as **Video**, **Static** or **Static with animations**.
 - **Static** adboards, three arrangements: **Grouped** (each position of the touchline and goals is put in one of your groups), **Symmetric** (the touchline mirrors about the middle and both goals mirror each other) or **All different**, chosen in **General options**. In **Grouped**, clicking a position again takes it out of the group. Adding or deleting a panel makes the others on that side narrower or wider. Categories can be collapsed, every panel can be renamed, and optional separators follow the panel edges.
 - Each panel has a background colour, pictures (file, link, library or Ctrl+V) and texts, as separate layers with preview, show/hide, colour, outline, size, position and rotation. Panels can be exported and imported one by one or as one general template.
 - **Static with animations**: several pictures per panel, with one duration, slide direction and transition time for the whole adboard. Static and animated can be switched in **General options**.
 - **Video** adboards: one video layer, two models (the same all round the stadium, or different touchline and goals), a PNG template at the exact size of the video, import and export.
-- The Botafogo model is previewed and templated with its real boards (20 on the touchline plus the fixed central one, 12 plus 2 short ones behind each goal). The video preview sits over the pitch, both models can have a central board with its own video or picture, and on the Botafogo one it can also be removed. The corner boards behind each goal are now shown and filled (13 places per goal).
+- The Botafogo model is previewed and templated with its real boards (20 on the touchline plus the fixed central one, 12 plus 2 short ones behind each goal). The video preview sits over the pitch, both models can have a central board with its own video or picture, and on the Botafogo one it can also be removed. The corner boards behind each goal are now shown and filled (13 places per goal). Adboard cards show the competition or club logo and name, competitions first (divisions, then cups) and clubs below in their own section; the new-adboard list is ordered the same way, international competitions first. Play-offs now sit under their country. A **Remove selection outline** box hides the yellow outline on static adboards. Previews no longer pick up a line of the row below or blank while the video is scrubbed. In **Competitions**, a competition has a **Generic adboard** and each club an **Adboard** of its own for home games, which wins over the generic one; **Back to the competition's adboard** undoes it. Without ffmpeg, the Adboard tab offers to **download and install** it (about 114 MB, pinned official build, checked before use); **Settings → General** can reinstall or uninstall it. All beta texts and the PNG template labels are translated into the app's languages.
 - Preview: the stadium from above, each side in a line at its real proportion, the video passing underneath (can be hidden) and a player.
-- **Save to the game** writes to `livecpk\KitCreator` (packs are not changed). It needs the adboard pack (board models) and **Settings → Adboards → ffmpeg.exe**.
+- **Save to the game** writes to `livecpk\KitCreator` (packs are not changed). It needs the adboard pack (board models) and **Settings → General → ffmpeg.exe**.
 
 Not included yet: preview backgrounds from in-game screenshots, and the carpet ads on the grass beside the goals.
 

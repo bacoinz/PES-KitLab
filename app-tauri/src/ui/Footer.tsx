@@ -2,6 +2,7 @@
 const REPO = 'https://github.com/bacoinz/PES-KitLab'
 const SITE = 'https://bacoinz.github.io/'
 const KOFI = 'https://ko-fi.com/bacoinz'
+const DISCORD = 'https://discord.gg/Y9vFzueQWw'
 
 const GithubIcon = (): JSX.Element => (
   <svg viewBox="0 0 16 16" width="13" height="13" fill="currentColor" aria-hidden="true">
@@ -16,6 +17,14 @@ export function KofiButton(): JSX.Element {
   return (
     <a className="kofi-btn" href={KOFI} onClick={open(KOFI)} title={KOFI}>
       <span aria-hidden="true">☕</span> Doar um café no Ko-fi
+    </a>
+  )
+}
+
+export function DiscordButton(): JSX.Element {
+  return (
+    <a className="kofi-btn discord" href={DISCORD} onClick={open(DISCORD)} title={DISCORD}>
+      <span aria-hidden="true">💬</span> Entrar no Discord
     </a>
   )
 }

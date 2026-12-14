@@ -5,6 +5,7 @@
  *  - video: the user's video is the whole frame and the models keep their own layout: "loop" (4×2 slots, six of
  *    them repeating round the pitch) or "sides" (a row for the far touchline and one for each goal line).
  */
+import { t } from '../../i18n'
 export const PW = 512
 export const PH = 96
 
@@ -67,7 +68,7 @@ export interface AbDesign {
 }
 
 export const KINDS: Record<Kind, string> = { video: 'Vídeo', static: 'Estático', anim: 'Estático com animações' }
-export const MODELS: [Model, string][] = [['loop', 'Igual no estádio todo, 6 painéis (Arsenal)'], ['sides', 'Lateral e balizas diferentes (Botafogo)']]
+export const MODELS: [Model, string][] = [['loop', 'Igual no estádio todo, 6 painéis'], ['sides', 'Lateral e balizas diferentes']]
 
 export const FAR = 22
 /** places behind a goal: the one in the corner (two short boards) and twelve boards */
@@ -105,10 +106,11 @@ export const SIDES: Side[] = ['far', 'right', 'left']
 export const SIDE_MAX: Record<Side, number> = { far: FAR * 2, right: GOAL * 2, left: GOAL * 2 }
 const BASE: Record<Cat, string> = { mid: 'Central', far: 'Lateral', right: 'Direita', left: 'Esquerda', goal: 'Baliza', group: 'Grupo', solo: 'Painel' }
 const freeName = (panels: AbPanel[], cat: Cat): string => {
-  if (cat === 'mid') return BASE.mid
+  if (cat === 'mid') return t(BASE.mid)
+  const base = t(BASE[cat])
   let n = 1
-  while (panels.some((p) => p.name === `${BASE[cat]} ${n}`)) n++
-  return `${BASE[cat]} ${n}`
+  while (panels.some((p) => p.name === `${base} ${n}`)) n++
+  return `${base} ${n}`
 }
 /** a copy under another name (a label nobody touched follows the name) */
 const copyPanel = (p: AbPanel, name: string, cat: Cat): AbPanel => {
@@ -127,7 +129,7 @@ export function setMode(d: AbDesign, mode: Mode, groups?: number): void {
   const panels: AbPanel[] = []
   const add = (p: AbPanel, cat: Cat): number => panels.push(copyPanel(p, freeName(panels, cat), cat)) - 1
   const slots: AbDesign['slots'] = { far: [], right: [], left: [] }
-  const mid = d.central ? add(old[d.mid] ?? newPanel('Central', 'mid', 7), 'mid') : -1
+  const mid = d.central ? add(old[d.mid] ?? newPanel(t('Central'), 'mid', 7), 'mid') : -1
   if (mode === 'all') {
     for (const side of SIDES) slots[side] = cur[side].map((p) => add(p, side))
   } else if (mode === 'symmetric') {
@@ -139,7 +141,7 @@ export function setMode(d: AbDesign, mode: Mode, groups?: number): void {
   } else {
     const distinct = [...new Set(SIDES.flatMap((side) => cur[side]))]
     const g = Math.max(1, groups ?? Math.min(12, distinct.length))
-    const made = range(0, g).map((k) => add(distinct[k] ?? newPanel(`Grupo ${k + 1}`, 'group', k), 'group'))
+    const made = range(0, g).map((k) => add(distinct[k] ?? newPanel(`${t('Grupo')} ${k + 1}`, 'group', k), 'group'))
     for (const side of SIDES) slots[side] = cur[side].map((p, k) => made[distinct.indexOf(p)] ?? made[k % g])
   }
   d.mode = mode; d.panels = panels; d.slots = slots; d.mid = mid
@@ -151,7 +153,7 @@ export function init(d: AbDesign, mode: Mode, far: number, goal: number, groups:
   d.panels = []; d.mid = -1; d.mode = 'all'
   for (const side of SIDES) d.slots[side] = range(0, Math.max(1, Math.min(SIDE_MAX[side], n[side]))).map(() => d.panels.push(newPanel(freeName(d.panels, side), side, d.panels.length)) - 1)
   if (mode !== 'all') setMode(d, mode, groups)
-  else if (d.central) d.mid = d.panels.push(newPanel('Central', 'mid', 7)) - 1
+  else if (d.central) d.mid = d.panels.push(newPanel(t('Central'), 'mid', 7)) - 1
 }
 
 function dropPanel(d: AbDesign, at: number): void {
@@ -239,7 +241,7 @@ export function setCentral(d: AbDesign, on: boolean): void {
   // 22 positions do not fit evenly on the 20 boards the central one leaves
   if (d.mode === 'groups' && d.slots.far.length === (on ? FAR : FAR - 2)) setCount(d, 'far', on ? FAR - 2 : FAR)
   if (on) {
-    d.mid = d.panels.push(newPanel('Central', 'mid', 7)) - 1
+    d.mid = d.panels.push(newPanel(t('Central'), 'mid', 7)) - 1
     if (d.mode === 'symmetric' && d.slots.far.length % 2) d.slots.far = mirror(half(d), d.slots.far.length + 1)
   } else if (d.mid >= 0) {
     const at = d.mid
@@ -625,14 +627,14 @@ export function videoTemplate(model: Model): HTMLCanvasElement {
     ctx.fillText(text, x + w / 2, y + h / 2, w - 4)
   }
   if (model === 'loop') {
-    for (let i = 0; i < 8; i++) box((i % 4) * 384, Math.floor(i / 4) * 72, 384, 72, i < 6 ? COLORS[i] : '#333333', i < 6 ? `PAINEL ${i + 1} · 384×72` : 'NÃO APARECE')
+    for (let i = 0; i < 8; i++) box((i % 4) * 384, Math.floor(i / 4) * 72, 384, 72, i < 6 ? COLORS[i] : '#333333', i < 6 ? `${t('PAINEL')} ${i + 1} · 384×72` : t('NÃO APARECE'))
   } else {
-    for (let i = 0; i < 6; i++) box(i * 320, 0, 320, 72, COLORS[i], `LATERAL ${i + 1} · 320×72`)
+    for (let i = 0; i < 6; i++) box(i * 320, 0, 320, 72, COLORS[i], `${t('LATERAL')} ${i + 1} · 320×72`)
     // behind the right goal the short panel comes first, behind the left one last
     for (const [row, start, short] of [[72, 93, 0], [108, 0, 1827]]) {
-      const side = row === 72 ? 'DIREITA' : 'ESQUERDA'
-      for (let i = 0; i < 9; i++) box(start + i * 203, row, 203, 36, COLORS[(i + row / 36) % 8], `${side} ${i + 1}`)
-      box(short, row, 93, 36, '#333333', 'CANTO')
+      const side = t(row === 72 ? 'DIREITA' : 'ESQUERDA')
+      for (let i = 0; i < 9; i++) box(start + i * 203, row, 203, 36, COLORS[(i + row / 36) % 8], `${side} ${i + 1}${i ? '' : ' · 203×36'}`)
+      box(short, row, 93, 36, '#333333', row === 72 ? '93×36' : t('CANTO'))
     }
   }
   return c

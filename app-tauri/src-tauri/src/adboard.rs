@@ -61,18 +61,35 @@ pub fn parse_config(xml: &str) -> Vec<AbCond> {
 }
 
 /// The base config with our rules both first and last, so they win whichever way the game reads the list.
-pub fn merge_config(base: &str, rules: &[AbCond]) -> Result<String> {
-    let block: String = std::iter::once(BEGIN.to_string())
-        .chain(rules.iter().map(|r| {
-            let excl = if r.hometeamid >= 0 { 0 } else { -1 };
-            format!(r#"  <condition stid="-1" compeid="{}" hometeamid="{}" teamexclusion="{excl}" language="-1" region="-1" title="-1" pattern="{}" />"#, r.compeid, r.hometeamid, r.pattern)
-        }))
-        .chain([END.to_string()])
-        .collect::<Vec<_>>().join("\r\n");
+/// A club's rule must beat its competition's generic one: whenever we add a competition rule, the base club rules are
+/// repeated on the club side of each block. `generic` are clubs sent back to the competition: their rules are dropped.
+pub fn merge_config(base: &str, rules: &[AbCond], generic: &[i64]) -> Result<String> {
+    let line = |r: &AbCond| {
+        let excl = if r.hometeamid >= 0 { 0 } else { -1 };
+        format!(r#"  <condition stid="-1" compeid="{}" hometeamid="{}" teamexclusion="{excl}" language="-1" region="-1" title="-1" pattern="{}" />"#, r.compeid, r.hometeamid, r.pattern)
+    };
+    let club = |l: &str| parse_config(l).first().map(|c| c.hometeamid).filter(|&t| t >= 0);
+    let base: String = base.split_inclusive('\n').filter(|l| !club(l).is_some_and(|t| generic.contains(&t))).collect();
+    let mut clubs: Vec<String> = rules.iter().filter(|r| r.hometeamid >= 0).map(line).collect();
+    let comps: Vec<String> = rules.iter().filter(|r| r.hometeamid < 0).map(line).collect();
+    if !comps.is_empty() {
+        let ours: Vec<i64> = rules.iter().map(|r| r.hometeamid).collect();
+        clubs.extend(base.lines().filter(|l| club(l).is_some_and(|t| !ours.contains(&t))).map(str::to_string));
+    }
+    let block = |a: &[String], b: &[String]| [BEGIN.to_string()].into_iter().chain(a.iter().cloned()).chain(b.iter().cloned()).chain([END.to_string()]).collect::<Vec<_>>().join("\r\n");
     let open = base.find("<bill>").ok_or_else(|| anyhow!("config.xml sem <bill>"))? + "<bill>".len();
     let close = base.rfind("</bill>").ok_or_else(|| anyhow!("config.xml sem </bill>"))?;
-    Ok(format!("{}\r\n{block}{}\r\n{block}\r\n{}", &base[..open], &base[open..close].trim_end(), &base[close..]))
+    Ok(format!("{}\r\n{}{}\r\n{}\r\n{}", &base[..open], block(&clubs, &comps), &base[open..close].trim_end(), block(&comps, &clubs), &base[close..]))
 }
+
+/// What the user picked in the Competitions tab: pattern per competition and per club ("" = the competition's one).
+#[derive(Serialize, serde::Deserialize, Default, Clone)]
+pub struct AbAssign { #[serde(default)] pub comps: BTreeMap<i64, String>, #[serde(default)] pub teams: BTreeMap<i64, String> }
+
+#[derive(Serialize)]
+pub struct AbAssigned { /// what each competition and club shows now
+    pub now: AbAssign, /// what was picked here
+    pub mine: AbAssign }
 
 /// The `ffmpeg` of the settings, else the one on the PATH.
 pub fn find_ffmpeg(setting: Option<&str>) -> Option<String> {
@@ -563,16 +580,66 @@ impl Store {
         self.ensure_livecpk_root()
     }
 
-    /// Our copy of config.xml: present only while one of our patterns has a rule.
+    fn ab_assign_file(&self) -> PathBuf { self.ab_dir().join("assign.rules") }
+
+    fn ab_picks(&self) -> AbAssign {
+        fs::read(self.ab_assign_file()).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default()
+    }
+
+    /// Our rules: the saved designs', with the picks of the Competitions tab over them.
+    fn ab_rules(&self) -> (Vec<AbCond>, Vec<i64>) {
+        let picks = self.ab_picks();
+        let mut rules: Vec<AbCond> = self.ab_designs().iter().flat_map(design_conds)
+            .filter(|c| if c.hometeamid >= 0 { !picks.teams.contains_key(&c.hometeamid) } else { !picks.comps.contains_key(&c.compeid) }).collect();
+        rules.extend(picks.comps.iter().map(|(&compeid, p)| AbCond { compeid, hometeamid: -1, pattern: p.clone() }));
+        rules.extend(picks.teams.iter().filter(|(_, p)| !p.is_empty()).map(|(&hometeamid, p)| AbCond { compeid: -1, hometeamid, pattern: p.clone() }));
+        let generic = picks.teams.iter().filter(|(_, p)| p.is_empty()).map(|(&t, _)| t).collect();
+        (rules, generic)
+    }
+
+    pub fn ab_assigned(&self) -> Result<AbAssigned> {
+        let mut now = AbAssign::default();
+        // the last rule of the list wins here: the packs put their real choice after the fallbacks
+        for c in parse_config(&self.ab_config().unwrap_or_default()) {
+            if c.hometeamid >= 0 { now.teams.insert(c.hometeamid, c.pattern); } else if c.compeid >= 0 { now.comps.insert(c.compeid, c.pattern); }
+        }
+        let (rules, generic) = self.ab_rules();
+        for t in generic { now.teams.remove(&t); }
+        for c in rules { if c.hometeamid >= 0 { now.teams.insert(c.hometeamid, c.pattern); } else { now.comps.insert(c.compeid, c.pattern); } }
+        Ok(AbAssigned { now, mine: self.ab_picks() })
+    }
+
+    /// `kind` "comp" or "team"; `pattern` None forgets the pick, "" (clubs) goes back to the competition's adboard.
+    pub fn ab_assign(&self, kind: &str, id: i64, pattern: Option<String>) -> Result<()> {
+        let mut picks = self.ab_picks();
+        let map = match kind { "comp" => &mut picks.comps, "team" => &mut picks.teams, _ => bail!("tipo de regra inválido") };
+        match pattern {
+            Some(p) if valid_pick(kind, &p) => { map.insert(id, p); }
+            Some(_) => bail!("nome de adboard inválido"),
+            None => { map.remove(&id); }
+        }
+        fs::create_dir_all(self.ab_dir())?;
+        fs::write(self.ab_assign_file(), serde_json::to_vec(&picks)?)?;
+        self.ab_write_config()?;
+        self.ensure_livecpk_root()
+    }
+
+    pub(crate) fn ab_reset_assign(&self) -> Result<()> {
+        if !self.ab_assign_file().is_file() { return Ok(()); }
+        fs::remove_file(self.ab_assign_file())?;
+        self.ab_write_config()
+    }
+
+    /// Our copy of config.xml: present only while we have a rule of our own or one to take out.
     fn ab_write_config(&self) -> Result<()> {
         let path = self.our_livecpk()?.join(BILL).join("config").join("config.xml");
-        let rules: Vec<AbCond> = self.ab_designs().iter().flat_map(design_conds).collect();
-        if rules.is_empty() {
+        let (rules, generic) = self.ab_rules();
+        if rules.is_empty() && generic.is_empty() {
             if path.is_file() { fs::remove_file(path)?; }
             return Ok(());
         }
         fs::create_dir_all(path.parent().unwrap())?;
-        fs::write(path, merge_config(&self.ab_config()?, &rules)?)?;
+        fs::write(path, merge_config(&self.ab_config()?, &rules, &generic)?)?;
         Ok(())
     }
 
@@ -587,6 +654,9 @@ impl Store {
         self.ab_write_config()
     }
 }
+
+/// A pattern folder name; "" only for a club (back to the competition's adboard).
+fn valid_pick(kind: &str, p: &str) -> bool { if p.is_empty() { kind == "team" } else { p == safe_name(p) } }
 
 fn design_conds(d: &Value) -> Vec<AbCond> {
     let Some(name) = d["name"].as_str() else { return vec![] };
@@ -603,9 +673,25 @@ mod tests {
     #[test]
     fn our_rules_go_first_and_last() {
         let base = "<bill>\r\n//x\r\n  <condition compeid=\"9\" hometeamid=\"-1\" pattern=\"a\" />\r\n</bill>\r\n";
-        let out = merge_config(base, &[AbCond { compeid: -1, hometeamid: 101, pattern: "kc_a".into() }]).unwrap();
+        let out = merge_config(base, &[AbCond { compeid: -1, hometeamid: 101, pattern: "kc_a".into() }], &[]).unwrap();
         let p: Vec<String> = parse_config(&out).into_iter().map(|c| c.pattern).collect();
         assert_eq!(p, ["kc_a", "a", "kc_a"]);
+    }
+
+    #[test]
+    fn only_a_club_can_go_back_to_the_competitions_adboard() {
+        assert!(valid_pick("team", "") && valid_pick("comp", "eng_premierleague"));
+        assert!(!valid_pick("comp", "") && !valid_pick("team", "../x"));
+    }
+
+    #[test]
+    fn a_clubs_adboard_beats_the_competitions() {
+        let base = "<bill>\r\n  <condition compeid=\"-1\" hometeamid=\"101\" pattern=\"ars\" />\r\n  <condition compeid=\"-1\" hometeamid=\"102\" pattern=\"che\" />\r\n</bill>\r\n";
+        let pick = AbCond { compeid: 9, hometeamid: -1, pattern: "kc_league".into() };
+        let out = merge_config(base, &[pick], &[102]).unwrap();
+        let p: Vec<String> = parse_config(&out).into_iter().map(|c| c.pattern).collect();
+        // first-wins and last-wins readers both see the club before the league; club 102 lost its rule
+        assert_eq!(p, ["ars", "kc_league", "ars", "kc_league", "ars"]);
     }
 
     #[test]

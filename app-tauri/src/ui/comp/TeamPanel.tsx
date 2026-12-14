@@ -5,6 +5,7 @@ import { fillMain, slotLabel, solid, type KitColors } from '../../model/design'
 import { Emblem, forgetEmblem } from '../Teams'
 import { ColorInput, Row, useDebounced } from '../common'
 import { ImagePick, PickModal, Prev, mem } from './shared'
+import { AbChoice } from '../ab/AbChoice'
 
 const COLOR_ROWS: [keyof KitColors, string][] = [
   ['shirt', 'Camisola'], ['shirt2', 'Camisola 2'], ['shirt3', 'Camisola 3'], ['sleeves', 'Mangas'], ['cuffs', 'Punhos'], ['collar', 'Gola'],
@@ -56,8 +57,8 @@ function KitColorsModal({ teamId, onClose }: { teamId: number; onClose: () => vo
 }
 
 /** One team: crest, names, stadium, rivals, coach and kit colours. Names, coach and rivals go to a copy of the game's tables (see comps.rs). */
-export function TeamPanel({ cat, teamId, ver, busy, hasStadium, apply, stadium, onStadium }: {
-  cat: CompCatalog; teamId: number; ver: number; busy: boolean; hasStadium: boolean
+export function TeamPanel({ cat, compId, teamId, ver, busy, hasStadium, apply, stadium, onStadium }: {
+  cat: CompCatalog; compId: number; teamId: number; ver: number; busy: boolean; hasStadium: boolean
   apply: (p: TeamPatch, ok?: string) => Promise<void>
   stadium: StadiumPick | undefined; onStadium: (p: StadiumPick | null) => void
 }): JSX.Element {
@@ -130,6 +131,11 @@ export function TeamPanel({ cat, teamId, ver, busy, hasStadium, apply, stadium, 
           </div>
         </div>
       </div>
+      <div className="comp-team-second">
+        <div className="comp-box">
+          <b>Adboard</b>
+          <AbChoice kind="team" id={teamId} comp={compId} comps={cat.comps} ver={ver} />
+        </div>
       <div className="comp-box comp-rivals">
         <div className="muted small">{`Rivais (derbis) · ${rivals.length}/3`}</div>
         {rivals.length < 3 && <input className="search comp-wide-search" placeholder="Procurar equipa para adicionar…" value={rq} onChange={(e) => setRq(e.target.value)} />}
@@ -145,6 +151,7 @@ export function TeamPanel({ cat, teamId, ver, busy, hasStadium, apply, stadium, 
         <div className="comp-teams">
           {rivals.map((id) => <span key={id} className="comp-team"><Emblem id={id} size={32} /><span className="grow">{byId.get(id)?.name ?? id}</span><button className="btn tiny ghost" title="Remover" onClick={() => apply({ rivals: rivals.filter((r) => r !== id) })}>✕</button></span>)}
         </div>
+      </div>
       </div>
       {(ed.name || ed.abbr || ed.emblem || ed.color1 || ed.color2 || ed.coachKey != null || ed.coachName || ed.rivals) && <div><button className="btn small danger" onClick={() => apply({ reset: true }, 'Equipa reposta')}>Repor dados desta equipa</button></div>}
       {pickSt && <PickModal title="Escolher estádio" items={cat.stadiums.map((s) => ({ key: s.folder, label: s.name, sub: 'ID ' + s.id, group: s.group, node: <Prev kind="stadium" id={s.folder} size={84} /> }))}

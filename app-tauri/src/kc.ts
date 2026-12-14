@@ -128,6 +128,17 @@ export const kc: KcApi & { launchGame(): Promise<string> } = {
   abSave: (design, strips) => call('ab_save', { design, strips }),
   abDelete: (name) => call('ab_delete', { name }),
   abExportVideo: (name, dest) => call('ab_export_video', { name, dest }),
+  onFfmpegProgress: (cb) => {
+    let off: (() => void) | null = null
+    let dead = false
+    listen<number>('kc:ffmpeg-progress', (e) => cb(e.payload)).then((u) => { if (dead) u(); else off = u })
+    return () => { dead = true; off?.() }
+  },
+  ffmpegInfo: () => call('ffmpeg_info'),
+  ffmpegInstall: () => call('ffmpeg_install'),
+  ffmpegRemove: () => call('ffmpeg_remove'),
+  abAssigned: () => call('ab_assigned'),
+  abAssign: (kind, id, pattern) => call('ab_assign', { kind, id, pattern }),
   compPreview: (kind, key) => call('comp_preview', { kind, key }),
   compSet: (id, patch) => call('comp_set', { id, patch }),
   compTeamStadium: (teamId, pick) => call('comp_team_stadium', { teamId, pick }),

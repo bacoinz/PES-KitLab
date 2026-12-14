@@ -2,7 +2,7 @@
 import { Icon } from './ui/icons'
 import { DialogHost } from './ui/dialogs'
 import { installSliders } from './ui/sliders'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, Fragment } from 'react'
 import { useApp, type View } from './state'
 import { Teams } from './ui/Teams'
 import { Editor } from './ui/Editor'
@@ -26,7 +26,9 @@ import { dropKitlab, pickKitlab } from './kitlab'
 
 const BETA = import.meta.env.VITE_BETA === '1' ? ' beta' : ''
 // public releases leave the unfinished Scoreboards tabs out: build with VITE_NO_SB=1
-const NAV = ([['teams', 'Kits'], ['editor', 'Editor'], ['bulk', 'Gerador em massa'], ['analyzer', 'Analisador'], ['competitions', 'Competições'], ['sb', 'Scoreboards'], ['scoreboards', 'Scoreboards (old)'], ['ab', 'Adboard'], ['library', 'Biblioteca'], ['settings', 'Definições']] as [View, string][]).filter(([v]) => import.meta.env.VITE_NO_SB !== '1' || (v !== 'sb' && v !== 'scoreboards' && v !== 'ab'))
+// a thin line before these splits the tabs in three: kits, competitions and adboards, the rest
+const NAV_SEP: View[] = ['competitions', 'library']
+const NAV = ([['teams', 'Kits'], ['editor', 'Editor'], ['bulk', 'Gerador em massa'], ['analyzer', 'Analisador'], ['competitions', 'Competições'], ['sb', 'Scoreboards'], ['scoreboards', 'Scoreboards (old)'], ['ab', 'Adboard'], ['library', 'Biblioteca'], ['settings', 'Definições']] as [View, string][]).filter(([v]) => import.meta.env.VITE_NO_SB !== '1' || (v !== 'sb' && v !== 'scoreboards'))
 
 function Wordmark(): JSX.Element {
   return <span className="wordmark">PES Kit<span>Lab</span></span>
@@ -154,7 +156,10 @@ export function App(): JSX.Element {
         {status && (
           <nav>
             {NAV.map(([v, l]) => (
-              <button key={v} className={'nav' + (view === v ? ' active' : '')} onClick={() => setView(v)} disabled={v === 'editor' && !project}>{l}</button>
+              <Fragment key={v}>
+              {NAV_SEP.includes(v) && <span className="nav-sep" aria-hidden="true" />}
+              <button className={'nav' + (view === v ? ' active' : '')} onClick={() => setView(v)} disabled={v === 'editor' && !project}>{l}</button>
+              </Fragment>
             ))}
           </nav>
         )}

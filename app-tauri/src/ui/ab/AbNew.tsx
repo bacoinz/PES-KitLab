@@ -2,6 +2,7 @@
 import { useState } from 'react'
 import type { CompCatalog } from '@shared/ipc'
 import type { TeamInfo } from '@shared/types'
+import { groupLabel, groupRank } from './abOwner'
 import { FAR, KINDS, MODELS, SIDE_MAX, blank, init, slug, type AbDesign, type Kind, type Mode, type Model } from './abModel'
 
 export function AbNew({ country, comps, teams, taken, onCreate, onClose }: {
@@ -22,10 +23,12 @@ export function AbNew({ country, comps, teams, taken, onCreate, onClose }: {
   const [far, setFar] = useState(22)
   const [goal, setGoal] = useState(13)
 
-  const all = who === 'comp' ? comps.map((c) => ({ id: c.id, name: c.name, group: c.group })) : teams.map((t) => ({ id: t.id, name: t.name, group: t.country }))
-  const byName = (a: { name: string }, b: { name: string }): number => a.name.localeCompare(b.name, 'pt')
-  // one list per country, the open one first
-  const countries = [...new Set(all.map((x) => x.group || 'Outros'))].sort((a, b) => Number(b === country) - Number(a === country) || a.localeCompare(b, 'pt'))
+  const all = who === 'comp' ? comps.map((c) => ({ id: c.id, name: c.name, group: groupLabel(c.group), order: c.order })) : teams.map((t) => ({ id: t.id, name: t.name, group: groupLabel(t.country), order: 0 }))
+  // divisions first, then the cups; clubs by name
+  const inOrder = (a: { name: string; order: number }, b: { name: string; order: number }): number => a.order - b.order || a.name.localeCompare(b.name, 'pt')
+  // one list per country: international first, then the open one
+  const rank = (g: string): number => (g === country && groupRank(g) === 10 ? 5 : groupRank(g))
+  const countries = [...new Set(all.map((x) => x.group))].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b, 'pt'))
   const chosen = all.find((x) => x.id === id)
 
   const create = (): void => {
@@ -55,7 +58,7 @@ export function AbNew({ country, comps, teams, taken, onCreate, onClose }: {
         <select value={id} aria-label="Competição ou clube" onChange={(e) => setId(e.target.value ? Number(e.target.value) : '')}>
           <option value="">Escolhe…</option>
           {countries.map((g) => (
-            <optgroup key={g} label={g}>{all.filter((x) => (x.group || 'Outros') === g).sort(byName).map((x) => <option key={x.id} value={x.id} data-notr>{x.name}</option>)}</optgroup>
+            <optgroup key={g} label={g}>{all.filter((x) => x.group === g).sort(inOrder).map((x) => <option key={x.id} value={x.id} data-notr>{x.name}</option>)}</optgroup>
           ))}
         </select>
         <div className="small muted">Tipo</div>
