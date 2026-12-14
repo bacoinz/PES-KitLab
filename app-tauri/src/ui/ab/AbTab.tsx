@@ -9,7 +9,8 @@ import { useApp } from '../../state'
 import { Flag } from '../Flag'
 import { Emblem } from '../Teams'
 import { Prev } from '../comp/shared'
-import { OTHER, byOwner, groupRank, ownerOf, type Owner } from './abOwner'
+import { OTHER, byOwner, deleteAdboard, groupRank, ownerOf, type Owner } from './abOwner'
+import { Icon } from '../icons'
 import { AbEditor } from './AbEditor'
 import { AbNew } from './AbNew'
 import { FfmpegSetup } from './Ffmpeg'
@@ -66,30 +67,41 @@ export function AbTab(): JSX.Element {
   useEffect(() => { void reload() }, [reload])
 
   const owners = useMemo(() => new Map((list?.patterns ?? []).map((p) => [p.name, ownerOf(p, comps, teams)])), [list, comps, teams])
-  const groupOf = useCallback((p: AbPattern): string => (p.source === 'own' ? MINE : owners.get(p.name)?.group ?? OTHER), [owners])
+  // ours show twice: under "mine" and under their country
+  const groupsOf = useCallback((p: AbPattern): string[] => { const g = owners.get(p.name)?.group ?? OTHER; return p.source === 'own' ? [MINE, g] : [g] }, [owners])
   const groups = useMemo(() => {
     const m = new Map<string, number>()
-    for (const p of list?.patterns ?? []) m.set(groupOf(p), (m.get(groupOf(p)) ?? 0) + 1)
+    for (const p of list?.patterns ?? []) for (const g of groupsOf(p)) m.set(g, (m.get(g) ?? 0) + 1)
     const rank = (g: string): number => (g === MINE ? -1 : groupRank(g))
     return [...m.entries()].sort((a, b) => rank(a[0]) - rank(b[0]) || a[0].localeCompare(b[0], 'pt'))
-  }, [list, groupOf])
+  }, [list, groupsOf])
   const cur = group ?? groups[0]?.[0] ?? null
   const n = q.trim().toLowerCase()
   const of = (p: AbPattern): Owner => owners.get(p.name)!
-  const shown = (list?.patterns ?? []).filter((p) => (n ? (p.name + ' ' + (p.label ?? '') + ' ' + of(p).title + ' ' + groupOf(p)).toLowerCase().includes(n) : groupOf(p) === cur))
+  const shown = (list?.patterns ?? []).filter((p) => (n ? (p.name + ' ' + (p.label ?? '') + ' ' + of(p).title + ' ' + groupsOf(p).join(' ')).toLowerCase().includes(n) : groupsOf(p).includes(cur!)))
     .sort((a, b) => byOwner(of(a), of(b)))
 
+  const remove = async (p: AbPattern, title: string): Promise<void> => {
+    try {
+      if (!(await deleteAdboard(p.name, p.label ?? `${title} (${p.name})`))) return
+      forgetThumb(p.name)
+      await reload()
+    } catch (e) { notify('err', String((e as Error)?.message ?? e)) }
+  }
   const card = (p: AbPattern): JSX.Element => {
     const o = of(p), named = o.team != null || o.comp != null
     return (
-      <div key={p.name} className="team-card sb-card" onDoubleClick={() => setOpen({ pattern: p, initial: null })}>
+      <div key={p.name} className={'team-card sb-card' + (p.source === 'own' ? ' ab-own' : '')} onDoubleClick={() => setOpen({ pattern: p, initial: null })}>
         <Thumb name={p.name} />
         <div className="ab-owner">
           {o.team != null ? <Emblem id={o.team} size={36} /> : o.comp != null ? <Prev kind="logo" id={String(o.comp)} size={36} /> : <Flag name={o.group} />}
           <b data-notr={named || undefined}>{o.title}</b>
           <span className="muted small" data-notr>{p.label ?? p.name}</span>
         </div>
-        <button className="btn small primary" onClick={() => setOpen({ pattern: p, initial: null })}>Editar</button>
+        <div className="ab-card-acts">
+          <button className="btn small primary" onClick={() => setOpen({ pattern: p, initial: null })}>Editar</button>
+          {p.source !== 'game' && <button className="btn small ghost danger" title="Apagar adboard" aria-label="Apagar adboard" onDoubleClick={(e) => e.stopPropagation()} onClick={() => void remove(p, named ? o.title : p.name)}><Icon name="trash" size={14} /></button>}
+        </div>
       </div>
     )
   }

@@ -703,17 +703,81 @@ impl Store {
         Ok(())
     }
 
+    /// Deletes an adboard: one of ours, or one a pack installed. There is no way back.
     pub fn ab_delete(&self, name: &str) -> Result<()> {
-        if !name.starts_with(PREFIX) || name != safe_name(name) { bail!("só dá para apagar adboards criados na app"); }
+        if name != safe_name(name) || name.eq_ignore_ascii_case("config") || name == "_" { bail!("nome de adboard inválido"); }
         let ours = self.our_livecpk()?;
-        self.ab_drop_carpets(name, &[])?;
-        for base in [BILL, MODELS, HIT] {
-            let d = ours.join(base).join(name);
-            if d.is_dir() { fs::remove_dir_all(d)?; }
+        if name.starts_with(PREFIX) {
+            self.ab_drop_carpets(name, &[])?;
+            remove_pattern(&[ours.clone()], &self.ab_roots(), name)?;
+            let _ = fs::remove_file(self.ab_dir().join(format!("{name}.json")));
+            return self.ab_write_config();
         }
-        let _ = fs::remove_file(self.ab_dir().join(format!("{name}.json")));
+        let roots = self.ab_roots();
+        let mine: Vec<PathBuf> = roots.iter().filter(|r| r.join(BILL).join(name).join("movie").is_dir()).cloned().collect();
+        if mine.is_empty() { bail!("só dá para apagar adboards instalados fora do jogo ou criados na app"); }
+        let others: Vec<PathBuf> = roots.iter().chain([&ours]).cloned().collect();
+        remove_pattern(&mine, &others, name)?;
+        // one of the game's own under the same name shows up again: its rules stay
+        if self.ab_cpk().is_some_and(|c| c.files.keys().any(|k| k.starts_with(&format!("{BILL}/{name}/")))) { return Ok(()); }
+        for (i, r) in roots.iter().enumerate() {
+            let p = r.join(BILL).join("config").join("config.xml");
+            let Ok(b) = fs::read(&p) else { continue };
+            let out = without_rules(&b, name);
+            if out != b {
+                self.backup_once(&p, &format!("adboard-config-{i}.xml"))?;
+                fs::write(&p, out)?;
+            }
+        }
+        let mut picks = self.ab_picks();
+        picks.comps.retain(|_, p| !p.eq_ignore_ascii_case(name));
+        picks.teams.retain(|_, p| !p.eq_ignore_ascii_case(name));
+        if self.ab_assign_file().is_file() { fs::write(self.ab_assign_file(), serde_json::to_vec(&picks)?)?; }
         self.ab_write_config()
     }
+}
+
+/// config.xml without the rules of this pattern (every other byte stays).
+fn without_rules(config: &[u8], name: &str) -> Vec<u8> {
+    config.split_inclusive(|&c| c == b'\n').filter(|l| !parse_config(&String::from_utf8_lossy(l)).iter().any(|c| c.pattern.eq_ignore_ascii_case(name))).flatten().copied().collect()
+}
+
+/// Whether a pattern other than `name`, in any of these roots, asks for a file under `…bill/<name>/`: its XML
+/// (`dir` = BILL, `ext` = "xml") or its board models (`dir` = MODELS, textures).
+fn used_by_others(roots: &[PathBuf], dir: &str, name: &str) -> bool {
+    let needle = format!("bill/{name}/").into_bytes();
+    let asks = |p: &Path| fs::read(p).is_ok_and(|b| b.windows(needle.len()).any(|w| w.eq_ignore_ascii_case(&needle)));
+    roots.iter().flat_map(|r| fs::read_dir(r.join(dir)).into_iter().flatten().flatten())
+        .filter(|e| !e.file_name().to_string_lossy().eq_ignore_ascii_case(name))
+        .any(|e| {
+            let p = if dir == MODELS { e.path().join("#Win") } else { e.path() };
+            fs::read_dir(p).into_iter().flatten().flatten().any(|f| {
+                let ext = f.path().extension().map(|x| x.to_string_lossy().to_ascii_lowercase()).unwrap_or_default();
+                matches!(ext.as_str(), "xml" | "fpk" | "fpkd") && asks(&f.path())
+            })
+        })
+}
+
+/// Removes the folders of a pattern from `from`. What another pattern (looked for in `others`) still uses stays:
+/// packs share textures and small XML files between patterns.
+fn remove_pattern(from: &[PathBuf], others: &[PathBuf], name: &str) -> Result<()> {
+    let shared_xml = used_by_others(others, BILL, name);
+    let shared_tex = used_by_others(others, MODELS, name);
+    let drop = |p: &Path| -> Result<()> {
+        if p.is_dir() { fs::remove_dir_all(p)?; } else if p.is_file() { fs::remove_file(p)?; }
+        Ok(())
+    };
+    for r in from {
+        let (bill, model) = (r.join(BILL).join(name), r.join(MODELS).join(name));
+        if shared_xml {
+            // without its video and its four XML files it is no longer an adboard; the rest may be asked for
+            drop(&bill.join("movie"))?;
+            for v in ["df", "dr", "nf", "nr"] { drop(&bill.join(format!("{name}_{v}.xml")))?; }
+        } else { drop(&bill)?; }
+        if shared_tex { drop(&model.join("#Win"))?; } else { drop(&model)?; }
+        drop(&r.join(HIT).join(name))?;
+    }
+    Ok(())
 }
 
 /// A pattern folder name; "" only for a club (back to the competition's adboard).
@@ -793,6 +857,26 @@ mod tests {
         assert_eq!(data[m[0].info_at + 4..m[0].info_at + 6], data[m[1].info_at + 4..m[1].info_at + 6]);
         let u = |i: usize| m[0].uvs.chunks(2).map(|c| c[i]).fold((9.0f32, -9.0f32), |a, v| (a.0.min(v), a.1.max(v)));
         assert_eq!((u(0), u(1)), ((0.0, 0.5), (0.5, 0.75)));
+    }
+
+    #[test]
+    fn deleting_keeps_what_others_use() {
+        let root = std::env::temp_dir().join(format!("kc-abdel-{}", std::process::id()));
+        let put = |rel: String, body: &str| { let p = root.join(rel); fs::create_dir_all(p.parent().unwrap()).unwrap(); fs::write(p, body).unwrap(); };
+        for n in ["a", "b"] {
+            put(format!("{BILL}/{n}/movie/{n}.usm"), "v");
+            put(format!("{MODELS}/{n}/#Win/{n}.fpk"), "/Assets/pes16/model/bg/common/bill/a/sourceimages/");
+            put(format!("{MODELS}/{n}/sourceimages/t.ftex"), "t");
+        }
+        let roots = [root.clone()];
+        remove_pattern(&roots, &roots, "a").unwrap();
+        assert!(!root.join(BILL).join("a").exists() && !root.join(MODELS).join("a/#Win").exists());
+        assert!(root.join(MODELS).join("a/sourceimages/t.ftex").is_file(), "b still shows a's texture");
+        remove_pattern(&roots, &roots, "b").unwrap();
+        assert!(!root.join(MODELS).join("b").exists() && !root.join(BILL).join("b").exists());
+        fs::remove_dir_all(&root).unwrap();
+        let config = b"<bill>\r\n//\xff pattern=\"a\"\r\n  <condition compeid=\"9\" pattern=\"a\" />\r\n  <condition compeid=\"2\" pattern=\"b\" />\r\n</bill>";
+        assert_eq!(without_rules(config, "A"), b"<bill>\r\n//\xff pattern=\"a\"\r\n  <condition compeid=\"2\" pattern=\"b\" />\r\n</bill>".to_vec());
     }
 
     #[test]

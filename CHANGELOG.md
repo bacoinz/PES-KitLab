@@ -2,6 +2,15 @@
 
 All notable changes to PES KitLab. Newest first. Format based on [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.6.164] - 2026-12-14
+### Added
+- **Delete adboard**: adboards installed by packs can now be deleted too (trash button on the card, or **Delete** in the editor), with their video, board models and match rules. It cannot be undone. Textures other adboards use are kept.
+- Carpets: **Horizontal size** and **Vertical size** for each picture or text.
+### Changed
+- Adboards you create also show under their country, not only under **My adboards**, with a yellow border.
+- Exporting an adboard PNG (templates, panels, carpets) opens the folder it was saved in.
+- **Import .kitlab** moved from the top bar to the bottom of the Kits sidebar.
+
 ## [0.6.163] - 2026-12-14
 ### Changed
 - Adboard preview: the grass is wider behind the goals, so the carpets lie on it with some margin, and both goals are drawn.

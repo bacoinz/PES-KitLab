@@ -1083,3 +1083,9 @@ input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1; }
 .ab-rug { width: 48px; height: 32px; flex: none; border-radius: 3px; }
 .ab-rug-note { padding: 2px 12px 6px; }
 
+
+.leagues-foot { position: sticky; bottom: -8px; z-index: 2; margin: auto -8px -8px; padding: 8px; background: var(--bg2); border-top: 1px solid var(--line); display: flex; flex-direction: column; }
+.leagues-foot .btn { justify-content: center; }
+.team-card.ab-own, .team-card.ab-own:hover { border-color: #f2c230; }
+.ab-card-acts { display: flex; gap: 6px; }
+.ab-card-acts .primary { flex: 1; justify-content: center; }

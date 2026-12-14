@@ -22,7 +22,7 @@ import { AbTab } from './ui/ab/AbTab'
 import { CommandPalette, ShortcutSheet } from './ui/CommandPalette'
 import { installShortcuts, registerHandlers, setUserKeys } from './ui/shortcuts'
 import { KitlabDialogs } from './ui/KitlabImportModal'
-import { dropKitlab, pickKitlab } from './kitlab'
+import { dropKitlab } from './kitlab'
 
 const BETA = import.meta.env.VITE_BETA === '1' ? ' beta' : ''
 // public releases leave the unfinished Scoreboards tabs out: build with VITE_NO_SB=1
@@ -165,7 +165,6 @@ export function App(): JSX.Element {
         )}
         <div className="grow" />
         {status && progress && <div className="progress"><span className="spinner" />{progress}</div>}
-        <button className="btn small" title="Abre um ficheiro .kitlab e põe os kits numa versão nova de uma equipa (também podes arrastar o ficheiro para a janela)" onClick={() => pickKitlab()}><Icon name="download" size={12} /> Importar .kitlab</button>
         <button className="btn play small" title="Arranca o Sider (se não estiver aberto) e depois o jogo" onClick={() => {
           window.kc.launchGame().then((m) => notify('ok', m), (e) => notify('err', String((e as Error)?.message ?? e)))
         }}><Icon name="play" size={12} /> Abrir jogo</button>

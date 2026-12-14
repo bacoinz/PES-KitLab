@@ -324,6 +324,9 @@ export function Teams(): JSX.Element {
             <button className={'league' + (!showRecent && tpl === null && country === REFEREES ? ' active' : '')} onClick={() => { setCountry(REFEREES); setLeague('') }}><b className="grow">Kits de árbitro</b><span>{refCount}</span></button>
           </>
         )}
+        <div className="leagues-foot">
+          <button className="btn small" title="Abre um ficheiro .kitlab e põe os kits numa versão nova de uma equipa (também podes arrastar o ficheiro para a janela)" onClick={() => pickKitlab()}><Icon name="download" size={12} /> Importar .kitlab</button>
+        </div>
       </aside>
       {tpl !== null ? <section className="team-list"><TemplatesView row={tpl} /></section> : showRecent ? <section className="team-list"><Recent /></section> : <section className="team-list">
         <div className="toolbar">

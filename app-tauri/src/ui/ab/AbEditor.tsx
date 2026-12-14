@@ -12,6 +12,7 @@ import { askConfirm } from '../dialogs'
 import { AssetPicker, ColorInput, Row, Slider } from '../common'
 import { sbHooks } from '../sb/sbHistory'
 import { forgetThumb } from './AbTab'
+import { deleteAdboard } from './abOwner'
 import { AbPreviewView } from './AbPreviewView'
 import {
   carpetNo, carpetPng, carpetShot, carpetSpan, dropBlank,
@@ -186,7 +187,9 @@ export function AbEditor({ pattern, initial, comps, teams, onClose }: {
 
   const savePng = async (name: string, c: HTMLCanvasElement): Promise<void> => {
     const to = await window.kc.saveFile(name, pngBytes(c.toDataURL('image/png')))
-    if (to) notify('ok', t('Guardado em') + ' ' + to)
+    if (!to) return
+    notify('ok', t('Guardado em') + ' ' + to)
+    void window.kc.openPath(to.replace(/[\\/][^\\/]*$/, ''))
   }
   const template = (): { panel: number; w: number; y: number }[] => d.panels.map((_, i) => ({ panel: i, w: Math.round(PW * spanOf(d, i)), y: i * PH }))
   const exportAll = async (): Promise<void> => {
@@ -275,9 +278,10 @@ export function AbEditor({ pattern, initial, comps, teams, onClose }: {
     if (hist.saved !== d && (hist.at > 0 || (!!initial && !hist.saved)) && !(await askConfirm('Há alterações por guardar. Fechar o editor?', { ok: 'Fechar', danger: true }))) return
     onClose()
   }
+  // ours once saved, else the pack's one that is open (the game's own cannot be deleted)
+  const doomed = hist.saved ? d.name : pattern && pattern.source !== 'game' ? pattern.name : null
   const remove = async (): Promise<void> => {
-    if (!(await askConfirm('Apagar este adboard do jogo e da app?', { ok: 'Apagar', danger: true }))) return
-    try { await window.kc.abDelete(d.name); onClose() } catch (e) { notify('err', msg(e)) }
+    try { if (await deleteAdboard(doomed!, hist.saved ? d.label : doomed!)) { forgetThumb(doomed!); onClose() } } catch (e) { notify('err', msg(e)) }
   }
   const exportVideo = async (ext: string): Promise<void> => {
     const dir = await window.kc.pickFolder('Pasta onde guardar o vídeo')
@@ -298,7 +302,7 @@ export function AbEditor({ pattern, initial, comps, teams, onClose }: {
                       <button className="btn tiny ghost" title="Trazer para a frente" onClick={(e) => { e.stopPropagation(); editShot((x) => { const k = x.layers.findIndex((y) => y.id === l.id); x.layers.push(...x.layers.splice(k, 1)) }) }}>↑</button>
                       <button className="btn tiny ghost danger" title="Apagar camada" onClick={(e) => { e.stopPropagation(); editShot((x) => { x.layers = x.layers.filter((y) => y.id !== l.id) }) }}><Icon name="trash" size={14} /></button>
                     </div>
-                    {lid === l.id && <LayerProps l={l} span={span} edit={(fn, merge) => editLayer(l.id, fn, merge)} />}
+                    {lid === l.id && <LayerProps l={l} span={span} stretch={!!carpet} edit={(fn, merge) => editLayer(l.id, fn, merge)} />}
                   </div>
                 ))}
                 <div className="btn-row">
@@ -469,7 +473,7 @@ export function AbEditor({ pattern, initial, comps, teams, onClose }: {
             : <label className="small muted"><input type="checkbox" checked={bare} onChange={(e) => setBare(e.target.checked)} /> <span>Remover seleção</span></label>}
           <button className="btn ghost" disabled={!hist.at} onClick={undo} title="Desfazer (Ctrl+Z)" aria-label="Desfazer"><Icon name="undo" size={16} /></button>
           <button className="btn ghost" disabled={hist.at >= hist.steps.length - 1} onClick={redo} title="Refazer (Ctrl+Y)" aria-label="Refazer"><Icon name="redo" size={16} /></button>
-          {pattern?.source === 'own' || hist.saved ? <button className="btn small ghost danger" disabled={busy} onClick={() => void remove()}>Apagar</button> : null}
+          {doomed ? <button className="btn small ghost danger" disabled={busy} onClick={() => void remove()}>Apagar</button> : null}
           <button className="btn small primary" disabled={busy} onClick={() => void save()}>{busy ? 'A criar o vídeo…' : 'Guardar no jogo'}</button>
           <button className="btn small" onClick={() => void close()}>Fechar</button>
         </div>
@@ -603,11 +607,11 @@ function General({ d, at, comps, teams, change, canName, pickPanel }: {
 }
 
 /** the controls of the selected picture or text */
-function LayerProps({ l, span, edit }: { l: AbLayer; span: number; edit: (fn: (l: AbLayer) => void, merge: string) => void }): JSX.Element {
+function LayerProps({ l, span, stretch, edit }: { l: AbLayer; span: number; /** carpets: width and height apart */ stretch: boolean; edit: (fn: (l: AbLayer) => void, merge: string) => void }): JSX.Element {
   const set = (fn: (x: AbLayer) => void, key: string): void => edit(fn, key + l.id)
   const fit = (cover: boolean): void => void loadImage(l.src!).then((im) => {
     const k = ((PW * span) / PH) * (im.naturalHeight / im.naturalWidth)
-    edit((x) => { x.x = 0.5; x.y = 0.5; x.rot = 0; x.h = cover ? Math.max(1, k) : Math.min(1, k) }, '')
+    edit((x) => { x.x = 0.5; x.y = 0.5; x.rot = 0; delete x.sx; x.h = cover ? Math.max(1, k) : Math.min(1, k) }, '')
   })
   return (
     <div className="ab-props">
@@ -621,7 +625,11 @@ function LayerProps({ l, span, edit }: { l: AbLayer; span: number; edit: (fn: (l
       </>}
       <Row label="Contorno"><Slider value={l.outline ?? 0} min={0} max={30} onChange={(v) => set((x) => { x.outline = v }, 'outline')} /></Row>
       {!!l.outline && <Row label="Cor do contorno"><ColorInput value={l.outlineColor ?? '#000000'} onChange={(v) => set((x) => { x.outlineColor = v }, 'outlineColor')} /></Row>}
-      <Row label="Tamanho"><Slider value={Math.round(l.h * 100)} min={5} max={1000} onChange={(v) => set((x) => { x.h = v / 100 }, 'size')} /></Row>
+      {stretch ? <>
+        <Row label="Tamanho horizontal"><Slider value={Math.round(l.h * (l.sx ?? 1) * 100)} min={5} max={1000} onChange={(v) => set((x) => { x.sx = v / 100 / x.h }, 'width')} /></Row>
+        {/* the width stays put while the height changes */}
+        <Row label="Tamanho vertical"><Slider value={Math.round(l.h * 100)} min={5} max={1000} onChange={(v) => set((x) => { x.sx = (x.h * (x.sx ?? 1)) / (v / 100); x.h = v / 100 }, 'size')} /></Row>
+      </> : <Row label="Tamanho"><Slider value={Math.round(l.h * 100)} min={5} max={1000} onChange={(v) => set((x) => { x.h = v / 100 }, 'size')} /></Row>}
       <Row label="Esquerda / direita"><Slider value={Math.round((l.x - 0.5) * 100)} min={-100} max={100} snaps={[0]} onChange={(v) => set((x) => { x.x = 0.5 + v / 100 }, 'x')} /></Row>
       <Row label="Baixo / cima"><Slider value={Math.round((0.5 - l.y) * 100)} min={-100} max={100} snaps={[0]} onChange={(v) => set((x) => { x.y = 0.5 - v / 100 }, 'y')} /></Row>
       <Row label="Rotação"><Slider value={l.rot ?? 0} min={-180} max={180} snaps={[0]} onChange={(v) => set((x) => { x.rot = v }, 'rot')} /></Row>

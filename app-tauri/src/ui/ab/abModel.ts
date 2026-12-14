@@ -22,6 +22,8 @@ export interface AbLayer {
   y: number
   /** height as a fraction of the panel's */
   h: number
+  /** width stretched by this much (carpets); 1 = the picture's own proportion */
+  sx?: number
   /** degrees */
   rot?: number
   src?: string
@@ -554,6 +556,7 @@ export function layerRect(ctx: CanvasRenderingContext2D, l: AbLayer, pw: number,
     ctx.font = `bold ${h}px "${l.font || 'Arial'}", sans-serif`
     w = ctx.measureText(l.text || '').width
   }
+  w *= l.sx ?? 1
   return { x: l.x * pw - w / 2, y: l.y * PH - h / 2, w, h }
 }
 
@@ -569,7 +572,9 @@ function stamp(l: AbLayer, box: Rect, k: number, onload?: () => void): { c: HTML
   else {
     g.font = `bold ${r.h}px "${l.font || 'Arial'}", sans-serif`
     g.fillStyle = l.color || '#ffffff'; g.textAlign = 'center'; g.textBaseline = 'middle'
-    g.fillText(l.text || '', plain.width / 2, plain.height / 2)
+    const sx = l.sx ?? 1
+    g.scale(sx, 1)
+    g.fillText(l.text || '', plain.width / 2 / sx, plain.height / 2)
   }
   const paint = (color: string): HTMLCanvasElement => {
     const c = document.createElement('canvas')
