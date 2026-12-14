@@ -1,3 +1,4 @@
+import type { AbCarpet } from '../../shared/ipc'
 /**
  * The boards as the game shows them: seen from above, each side in a line at the real proportion, the video that
  * feeds them and the player. Click a board to pick its panel; drag one onto another to swap; drop a panel on one.
@@ -9,7 +10,7 @@ const S = 10
 const LINES = ['Lateral', 'Baliza direita', 'Baliza esquerda']
 const clock = (t: number): string => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}.${Math.floor((t * 10) % 10)}`
 
-export function AbPreviewView({ children, d, sel, mark: marked, tick, redraw, video, centre, strip, pick, swap, place }: {
+export function AbPreviewView({ children, d, sel, mark: marked, tick, redraw, video, centre, strip, carpets, carpet, pick, swap, place }: {
   /** shown over the middle of the pitch (the panel being edited) */
   children?: React.ReactNode
   d: AbDesign; sel: number; tick: number; redraw: () => void
@@ -21,6 +22,9 @@ export function AbPreviewView({ children, d, sel, mark: marked, tick, redraw, vi
   centre: string | null
   /** show the whole video over the pitch */
   strip: boolean
+  /** the carpets on the grass and the one being edited */
+  carpets: { face: string; rect: [number, number, number, number]; width: number; height: number; places: AbCarpet['places']; pic: HTMLCanvasElement }[]
+  carpet: string | null
   pick: (board: number) => void; swap: (a: number, b: number) => void; place: (board: number, panel: number) => void
 }): JSX.Element {
   const stadium = useRef<HTMLCanvasElement>(null)
@@ -74,6 +78,14 @@ export function AbPreviewView({ children, d, sel, mark: marked, tick, redraw, vi
       ctx.beginPath(); ctx.moveTo(0, -34); ctx.lineTo(0, 34); ctx.stroke()
       ctx.beginPath(); ctx.arc(0, 0, 9.15, 0, Math.PI * 2); ctx.stroke()
       for (const x of [-52.5, 36]) ctx.strokeRect(x, -20.15, 16.5, 40.3)
+      for (const r of carpets) for (const p of r.places) {
+        drawPlace(ctx, p, r)
+        if (marked && r.face === carpet) {
+          const xs = p.points.map((q) => q[0]), zs = p.points.map((q) => q[1])
+          ctx.strokeStyle = '#ffd400'; ctx.lineWidth = 0.4
+          ctx.strokeRect(Math.min(...xs), Math.min(...zs), Math.max(...xs) - Math.min(...xs), Math.max(...zs) - Math.min(...zs))
+        }
+      }
       for (const b of boards) {
         ctx.save()
         ctx.translate(b.x, b.z); ctx.rotate(b.rot)
@@ -178,4 +190,23 @@ export function AbPreviewView({ children, d, sel, mark: marked, tick, redraw, vi
       )}
     </>
   )
+}
+
+/** one carpet mesh on the pitch: each triangle takes its part of the picture */
+function drawPlace(ctx: CanvasRenderingContext2D, p: AbCarpet['places'][number], r: { rect: [number, number, number, number]; width: number; height: number; pic: HTMLCanvasElement }): void {
+  const [rx, ry, rw, rh] = r.rect
+  for (let i = 0; i + 2 < p.tris.length; i += 3) {
+    const [a, b, c] = [0, 1, 2].map((k) => p.points[p.tris[i + k]])
+    // picture pixels of each corner, then the affine that takes them to the grass
+    const [s, q, u] = [a, b, c].map((v) => [((v[2] * r.width - rx) / rw) * r.pic.width, ((v[3] * r.height - ry) / rh) * r.pic.height])
+    const [ux, uy, vx, vy] = [q[0] - s[0], q[1] - s[1], u[0] - s[0], u[1] - s[1]], det = ux * vy - vx * uy
+    if (!det) continue
+    const m11 = ((b[0] - a[0]) * vy - (c[0] - a[0]) * uy) / det, m21 = ((c[0] - a[0]) * ux - (b[0] - a[0]) * vx) / det
+    const m12 = ((b[1] - a[1]) * vy - (c[1] - a[1]) * uy) / det, m22 = ((c[1] - a[1]) * ux - (b[1] - a[1]) * vx) / det
+    ctx.save()
+    ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.lineTo(c[0], c[1]); ctx.closePath(); ctx.clip()
+    ctx.transform(m11, m12, m21, m22, a[0] - m11 * s[0] - m21 * s[1], a[1] - m12 * s[0] - m22 * s[1])
+    ctx.drawImage(r.pic, 0, 0)
+    ctx.restore()
+  }
 }

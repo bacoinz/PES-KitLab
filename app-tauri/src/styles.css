@@ -1078,3 +1078,7 @@ input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1; }
 .ffmpeg-setup progress { width: 320px; max-width: 100%; }
 .nav-sep { align-self: center; width: 1px; height: 18px; margin: 0 6px; background: var(--line); }
 .kofi-btn.discord { background: #5865f2; border-color: #5865f2; color: #fff; }
+.ab-clear { background: repeating-conic-gradient(#8884 0 25%, #8881 0 50%) 0 0 / 16px 16px; }
+.ab-rug { width: 48px; height: 32px; flex: none; border-radius: 3px; }
+.ab-rug-note { padding: 2px 12px 6px; }
+

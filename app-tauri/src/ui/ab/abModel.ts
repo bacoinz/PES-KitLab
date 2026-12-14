@@ -6,6 +6,7 @@
  *    them repeating round the pitch) or "sides" (a row for the far touchline and one for each goal line).
  */
 import { t } from '../../i18n'
+import type { AbCarpet } from '../../shared/ipc'
 export const PW = 512
 export const PH = 96
 
@@ -66,6 +67,8 @@ export interface AbDesign {
   centre: string | null
   /** the user switched the central board of an installed adboard */
   centralSet?: boolean
+  /** carpets the user changed, by texture name (the others stay as the model has them) */
+  carpets?: Record<string, AbShot>
   conds: AbCond[]
 }
 
@@ -555,8 +558,10 @@ export function layerRect(ctx: CanvasRenderingContext2D, l: AbLayer, pw: number,
 }
 
 /** the picture or text of a layer on its own canvas, with its colour and outline; `pad` = the margin round it */
-function stamp(l: AbLayer, r: Rect, onload?: () => void): { c: HTMLCanvasElement; pad: number } {
-  const pad = Math.ceil(l.outline ?? 0) + 2
+function stamp(l: AbLayer, box: Rect, k: number, onload?: () => void): { c: HTMLCanvasElement; pad: number } {
+  // drawn at the size it will have on the target, so big pictures (carpets) stay sharp
+  const r = { w: box.w * k, h: box.h * k }, outline = (l.outline ?? 0) * k
+  const pad = Math.ceil(outline) + 2
   const plain = document.createElement('canvas')
   plain.width = Math.ceil(r.w) + pad * 2; plain.height = Math.ceil(r.h) + pad * 2
   const g = plain.getContext('2d')!
@@ -576,13 +581,13 @@ function stamp(l: AbLayer, r: Rect, onload?: () => void): { c: HTMLCanvasElement
     return c
   }
   const body = l.kind === 'img' && l.tint === 'mono' ? paint(l.color || '#ffffff') : plain
-  if (!l.outline) return { c: body, pad }
+  if (!outline) return { c: body, pad }
   const out = document.createElement('canvas')
   out.width = plain.width; out.height = plain.height
   const o = out.getContext('2d')!
   // grown a little at a time: one jump of the whole width leaves a jagged edge
   let edge = paint(l.outlineColor || '#000000')
-  for (let left = l.outline; left > 0; left -= 1.5) {
+  for (let left = outline; left > 0; left -= 1.5) {
     const next = document.createElement('canvas')
     next.width = edge.width; next.height = edge.height
     const n = next.getContext('2d')!, r = Math.min(1.5, left)
@@ -596,16 +601,17 @@ function stamp(l: AbLayer, r: Rect, onload?: () => void): { c: HTMLCanvasElement
 }
 
 export function drawShot(ctx: CanvasRenderingContext2D, s: AbShot, pw: number, onload?: () => void): void {
+  const t = ctx.getTransform(), k = Math.max(1, Math.abs(t.a), Math.abs(t.d))
   ctx.save()
   ctx.beginPath(); ctx.rect(0, 0, pw, PH); ctx.clip()
-  ctx.fillStyle = s.bg; ctx.fillRect(0, 0, pw, PH)
+  if (s.bg !== 'transparent') { ctx.fillStyle = s.bg; ctx.fillRect(0, 0, pw, PH) }
   for (const l of s.layers) {
     const r = !l.hidden && layerRect(ctx, l, pw, onload)
     if (!r || r.w < 1) continue
-    const { c, pad } = stamp(l, r, onload)
+    const { c, pad } = stamp(l, r, k, onload)
     ctx.save()
     ctx.translate(l.x * pw, l.y * PH); ctx.rotate(((l.rot ?? 0) * Math.PI) / 180)
-    ctx.drawImage(c, -r.w / 2 - pad, -r.h / 2 - pad)
+    ctx.drawImage(c, -r.w / 2 - pad / k, -r.h / 2 - pad / k, c.width / k, c.height / k)
     ctx.restore()
   }
   ctx.restore()
@@ -661,6 +667,7 @@ export function renderAtlas(d: AbDesign, a: Atlas, t: number, shots: HTMLCanvasE
 /** every image of a design decoded (before rendering it for the game) */
 export async function ready(d: AbDesign): Promise<void> {
   await Promise.all(d.panels.flatMap((p) => p.shots.flatMap((s) => s.layers.filter((l) => l.src).map((l) => loadImage(l.src!)))))
+  await Promise.all(Object.values(d.carpets ?? {}).flatMap((s) => s.layers.filter((l) => l.src).map((l) => loadImage(l.src!))))
 }
 
 // ---------------------------------------------------------------- video templates
@@ -713,3 +720,30 @@ export function videoTemplate(model: Model): HTMLCanvasElement {
 
 // ---------------------------------------------------------------- top view of the stadium (metres, far side up)
 export const VIEW = { x0: -64, z0: -43, w: 128, h: 78, depth: 1.3 }
+
+// ---------------------------------------------------------------- carpets
+/** how wide a carpet is, in panels: what `spanOf` is for a panel */
+export const carpetSpan = (c: AbCarpet): number => (c.rect[2] / c.rect[3]) * (PH / PW)
+/** the number in the texture's name ("90systemAd_face_03_…") */
+export const carpetNo = (face: string): number => Number(/face_(\d+)/.exec(face)?.[1] ?? 0)
+/** a carpet as the model has it */
+export const carpetShot = (c: AbCarpet): AbShot => ({ bg: 'transparent', layers: c.image ? [{ ...fillLayer(c.image), id: 'orig-' + c.face }] : [] })
+/** the models keep textures for places without a carpet, fully transparent */
+export async function dropBlank(list: AbCarpet[]): Promise<AbCarpet[]> {
+  return Promise.all(list.map(async (c) => {
+    if (!c.image) return c
+    const im = await loadImage(c.image), probe = document.createElement('canvas')
+    probe.width = probe.height = 64
+    const g = probe.getContext('2d')!
+    g.drawImage(im, 0, 0, 64, 64)
+    return g.getImageData(0, 0, 64, 64).data.some((v, i) => i % 4 === 3 && v > 8) ? c : { ...c, image: null }
+  }))
+}
+/** the whole texture of a carpet, its picture in the part that shows */
+export function carpetPng(c: AbCarpet, s: AbShot): string {
+  const out = document.createElement('canvas')
+  out.width = c.width; out.height = c.height
+  const [x, y, w, h] = c.rect
+  out.getContext('2d')!.drawImage(shotCanvas(s, carpetSpan(c), w, h), x, y)
+  return out.toDataURL('image/png')
+}

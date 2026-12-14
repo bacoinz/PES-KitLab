@@ -137,6 +137,7 @@ export interface KcApi {
   // adboards (beta)
   abList(): Promise<AbList>
   /** a small video (data URL) of a pattern or of a video file, for the editor's player */
+  abCarpets(name: string): Promise<AbCarpet[]>
   abPlayer(source: string): Promise<string>
   /** 'loop' | 'centre' | 'sides': which of the editor's board layouts a pattern's models use */
   abLayout(name: string): Promise<string>
@@ -279,3 +280,13 @@ export interface SbColor { rgb: [number, number, number]; count: number }
 export interface AbPattern { name: string; source: 'pack' | 'game' | 'own'; conds: { compeid: number; hometeamid: number; pattern: string }[]; label: string | null }
 export interface AbList { patterns: AbPattern[]; ffmpeg: string | null }
 export interface AbPreview { url: string; count: number; width: number; height: number }
+/** a carpet on the grass beside a goal: one texture, the part of it that shows and where it lies */
+export interface AbCarpet {
+  face: string
+  side: 'left' | 'right'
+  width: number
+  height: number
+  rect: [number, number, number, number]
+  image: string | null
+  places: { points: [number, number, number, number][]; tris: number[] }[]
+}

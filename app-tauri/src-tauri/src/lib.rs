@@ -1062,6 +1062,10 @@ async fn ab_player(app: AppHandle, source: String) -> R<tauri::ipc::Response> {
     }).await
 }
 #[tauri::command]
+async fn ab_carpets(app: AppHandle, name: String) -> R<Vec<adboard::Carpet>> {
+    blocking(move || app.state::<AppState>().store()?.ab_carpets(&name).map_err(e2s)).await
+}
+#[tauri::command]
 async fn ab_preview(app: AppHandle, name: String, secs: u32) -> R<adboard::AbPreview> {
     blocking(move || {
         let exe = adboard::find_ffmpeg(ffmpeg_setting(&app).as_deref()).ok_or("Falta o ffmpeg (Definições)")?;
@@ -1425,7 +1429,7 @@ pub fn run() {
             export_snapshot_zip, list_stored_teams, read_stored_kit, remap_teams, list_map_lines, list_kit_folders, read_comp_badge, team_badge, list_badge_comps, read_referee_folder, list_comp_groups, check_kits, read_folder_kit, map_folders, backup_original_zip, open_path, save_draft, load_draft, delete_draft, list_drafts, launch_game, save_user_template, export_kitlab, read_kitlab, read_kitlab_bytes, analyze_texture, vectorize_mask, list_user_templates, delete_user_template, save_user_layers, list_user_layers, delete_user_layers, list_template_images, rename_template_image, delete_template_image, template_dir_path, screen_pixel, licence_hint,
             comp_list, comp_preview, comp_set, comp_team_stadium, comp_team_set, comp_reset_all, comp_pending, comp_apply, comp_export, comp_import,
             sb_files, sb_inspect, sb_texture, sb_make_copy, sb_import, sb_variants, sb_team_colors, sb_add_variant_file, sb_replace_texture, sb_export_texture, sb_plate_colors, sb_recolor, sb_set_uv, sb_set_shape, sb_scene, sb_anim, sb_export_images, sb_pieces, sb_export_psd, sb_import_images, sb_swap_images, sb_image_usage,
-            ab_list, ab_layout, ab_player, ab_preview, ab_load, ab_save, ab_delete, ab_export_video, ab_assigned, ab_assign, ffmpeg_info, ffmpeg_install, ffmpeg_remove,
+            ab_list, ab_layout, ab_carpets, ab_player, ab_preview, ab_load, ab_save, ab_delete, ab_export_video, ab_assigned, ab_assign, ffmpeg_info, ffmpeg_install, ffmpeg_remove,
             script_result
         ])
         .setup(|app| {

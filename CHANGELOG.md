@@ -2,6 +2,12 @@
 
 All notable changes to PES KitLab. Newest first. Format based on [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.6.162] - 2026-12-14
+### Added
+- Carpets in the adboard editor: a *Carpets* category lists the carpets on the grass beside the goals, with the same layer tools as the adboard panels (pictures, text, colours, outline), PNG import and export, a *Transparent background* option and *Back to the original*.
+- Empty carpet places can be filled with a new carpet, and the carpets are drawn on the pitch preview.
+- Edited carpets are written to a texture folder of the app's own; the textures of the base pattern are not touched.
+
 ## [0.6.161] - 2026-12-14
 ### Changed
 - The model of an installed video adboard can be changed, in case it was recognised wrongly; the choice is remembered.

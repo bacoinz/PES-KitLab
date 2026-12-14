@@ -121,6 +121,7 @@ export const kc: KcApi & { launchGame(): Promise<string> } = {
   listCompGroups: () => call('list_comp_groups'),
   compList: () => call('comp_list'),
   abList: () => call('ab_list'),
+  abCarpets: (name) => call('ab_carpets', { name }),
   abPlayer: async (source) => URL.createObjectURL(new Blob([await call<ArrayBuffer>('ab_player', { source })], { type: 'video/webm' })),
   abLayout: (name) => call('ab_layout', { name }),
   abPreview: (name, secs) => call('ab_preview', { name, secs }),

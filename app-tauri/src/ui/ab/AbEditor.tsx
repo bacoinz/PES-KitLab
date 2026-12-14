@@ -3,8 +3,8 @@
  * with its pictures, or the single video layer). Right: the panel being edited, the stadium and the player.
  */
 import { t } from '../../i18n'
-import { useCallback, useEffect, useRef, useState } from 'react'
-import type { AbPattern, CompCatalog } from '@shared/ipc'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import type { AbCarpet, AbPattern, CompCatalog } from '@shared/ipc'
 import type { TeamInfo } from '@shared/types'
 import { useApp } from '../../state'
 import { Icon } from '../icons'
@@ -14,6 +14,7 @@ import { sbHooks } from '../sb/sbHistory'
 import { forgetThumb } from './AbTab'
 import { AbPreviewView } from './AbPreviewView'
 import {
+  carpetNo, carpetPng, carpetShot, carpetSpan, dropBlank,
   KINDS, MODELS, PH, PW, SIDES, SIDE_MAX, SOURCE, addPanel, atlas, blank, canRemove, drawShot, emptyShot, fillLayer, layerRect, loadImage, ready,
   removePanel, renamePanel, setCentral, setCount, setGroups, setMode, shotCanvas, shown, slug, sourceOf, sourceShots, spanOf, swapPanels, toggleSlot, uid, FIXED, isFixed, upgrade, uses, videoFrame, videoTemplate,
   CENTRE_FRAME, botaCentre, centreOf, centreTargets, shotsOf, targetsOf,
@@ -74,6 +75,22 @@ export function AbEditor({ pattern, initial, comps, teams, onClose }: {
   const [closed, setClosed] = useState<Cat[]>([])
   const [tick, setTick] = useState(0) // redraw when a picture finishes loading
   const redraw = useCallback(() => setTick((t) => t + 1), [])
+  // the carpets of the model the adboard is saved with; `cp` = the one being edited
+  const [carpets, setCarpets] = useState<AbCarpet[] | null>(null)
+  const [cp, setCp] = useState<string | null>(null)
+  const [rugsShut, setRugsShut] = useState(true)
+  const rugSource = d ? sourceOf(d) : ''
+  useEffect(() => {
+    setCarpets(null); setCp(null)
+    if (!rugSource) return
+    let live = true
+    void window.kc.abCarpets(rugSource).then(dropBlank).then((l) => { if (live) setCarpets(l) }).catch((e) => { if (live) { setCarpets([]); notify('err', msg(e)) } })
+    return () => { live = false }
+  }, [rugSource, notify])
+  const rugs = useMemo(() => (carpets ?? []).map((c) => {
+    const s = d?.carpets?.[c.face] ?? carpetShot(c)
+    return { face: c.face, places: c.places, rect: c.rect, width: c.width, height: c.height, pic: shotCanvas(s, carpetSpan(c), Math.ceil(c.rect[2] / 2), Math.ceil(c.rect[3] / 2), redraw) }
+  }), [carpets, d?.carpets, tick, redraw])
 
   useEffect(() => {
     if (!pattern) return
@@ -125,9 +142,10 @@ export function AbEditor({ pattern, initial, comps, teams, onClose }: {
   const at = d ? Math.min(pi, d.panels.length - 1) : -1
   const panel: AbPanel | null = d?.panels[at] ?? null
   const sIdx = panel && d?.kind === 'anim' ? Math.min(si, panel.shots.length - 1) : 0
-  const shot: AbShot | null = panel?.shots[sIdx] ?? null
+  const carpet = carpets?.find((c) => c.face === cp) ?? null
+  const shot: AbShot | null = carpet ? d.carpets?.[carpet.face] ?? carpetShot(carpet) : panel?.shots[sIdx] ?? null
 
-  const editShot = (fn: (s: AbShot) => void, merge = ''): void => change((n) => fn(n.panels[at].shots[sIdx]), merge)
+  const editShot = (fn: (s: AbShot) => void, merge = ''): void => change((n) => fn(carpet ? ((n.carpets ??= {})[carpet.face] ??= carpetShot(carpet)) : n.panels[at].shots[sIdx]), merge)
   const editLayer = (id: string, fn: (l: AbLayer) => void, merge: string): void => editShot((s) => { const l = s.layers.find((x) => x.id === id); if (l) fn(l) }, merge)
   const add_ = (l: AbLayer): void => { editShot((s) => { s.layers = [...s.layers.filter((x) => !x.auto), l] }); setLid(l.id) }
   const addPicture = async (src: string, replace: boolean): Promise<void> => {
@@ -142,7 +160,7 @@ export function AbEditor({ pattern, initial, comps, teams, onClose }: {
   }
   // Ctrl+V: a picture copied from the web or anywhere goes into the panel
   const paste = useRef<(f: File) => void>(() => {})
-  paste.current = (f) => { if (shot && d?.kind !== 'video') void blobUrl(f).then((u) => addPicture(u, false)).catch((e) => notify('err', msg(e))) }
+  paste.current = (f) => { if (shot && (carpet || d?.kind !== 'video')) void blobUrl(f).then((u) => addPicture(u, false)).catch((e) => notify('err', msg(e))) }
   useEffect(() => {
     const onPaste = (e: ClipboardEvent): void => {
       const f = [...(e.clipboardData?.files ?? [])].find((x) => x.type.startsWith('image/'))
@@ -154,8 +172,9 @@ export function AbEditor({ pattern, initial, comps, teams, onClose }: {
 
   if (!d) return <div className="pv-empty"><div className="muted">A ler adboard…</div></div>
   const layer = shot?.layers.find((l) => l.id === lid) ?? null
-  const pickPanel = (i: number): void => { setPi(i); setSi(0); setLid(null) }
-  const span = panel ? spanOf(d, at) : 1
+  const pickPanel = (i: number): void => { setPi(i); setSi(0); setLid(null); setCp(null) }
+  const span = carpet ? carpetSpan(carpet) : panel ? spanOf(d, at) : 1
+  const pickCarpet = (face: string): void => { setCp(cp === face ? null : face); setLid(null) }
   /** two panels change places (pictures only): every board showing one now shows the other */
   const swap = (a: number, b: number): void => {
     if (d.kind === 'video' || a === b || !d.panels[a] || !d.panels[b] || d.panels[a].cat === 'mid' || d.panels[b].cat === 'mid') return
@@ -201,6 +220,11 @@ export function AbEditor({ pattern, initial, comps, teams, onClose }: {
     setBusy(true)
     try {
       const out: Record<string, unknown> = { ...d, source: sourceOf(d) }
+      if (d.carpets && Object.keys(d.carpets).length) {
+        await ready(d)
+        const list = carpets ?? await window.kc.abCarpets(sourceOf(d))
+        out.carpetPngs = list.filter((c) => d.carpets![c.face]).map((c) => ({ face: c.face, png: carpetPng(c, d.carpets![c.face]) }))
+      }
       if (d.kind === 'video') {
         if (!d.video && !d.base) throw new Error('Importa primeiro um vídeo.')
         out.frame = videoFrame(d.model)
@@ -264,6 +288,62 @@ export function AbEditor({ pattern, initial, comps, teams, onClose }: {
     try { await window.kc.abExportVideo(from, to); notify('ok', t('Guardado em') + ' ' + to) } catch (e) { notify('err', msg(e)) } finally { setBusy(false) }
   }
 
+  const layerList = (s: AbShot): JSX.Element => (<>
+                {[...s.layers].reverse().map((l) => (
+                  <div key={l.id} className={'ab-layer' + (lid === l.id ? ' active' : '') + (l.hidden ? ' off' : '')}>
+                    <div className="ab-layer-head" onClick={() => setLid(lid === l.id ? null : l.id)}>
+                      <span className="ab-mini">{l.kind === 'img' ? <img src={l.src} alt="" /> : <b>T</b>}</span>
+                      <span className="lr-name" data-notr={l.kind === 'text' || undefined}>{l.kind === 'img' ? 'Imagem' : l.text || '…'}</span>
+                      <button className="btn tiny ghost" title={l.hidden ? 'Mostrar camada' : 'Esconder camada'} aria-pressed={!l.hidden} onClick={(e) => { e.stopPropagation(); editLayer(l.id, (x) => { x.hidden = !x.hidden }, '') }}><Icon name={l.hidden ? 'eyeOff' : 'eye'} size={14} /></button>
+                      <button className="btn tiny ghost" title="Trazer para a frente" onClick={(e) => { e.stopPropagation(); editShot((x) => { const k = x.layers.findIndex((y) => y.id === l.id); x.layers.push(...x.layers.splice(k, 1)) }) }}>↑</button>
+                      <button className="btn tiny ghost danger" title="Apagar camada" onClick={(e) => { e.stopPropagation(); editShot((x) => { x.layers = x.layers.filter((y) => y.id !== l.id) }) }}><Icon name="trash" size={14} /></button>
+                    </div>
+                    {lid === l.id && <LayerProps l={l} span={span} edit={(fn, merge) => editLayer(l.id, fn, merge)} />}
+                  </div>
+                ))}
+                <div className="btn-row">
+                  <AssetPicker label="＋ Imagem" onPick={(a) => void addPicture(a.dataUrl, false).catch((e) => notify('err', msg(e)))} />
+                  <button className="btn small" onClick={() => add_({ id: uid(), kind: 'text', x: 0.5, y: 0.5, h: carpet ? 0.25 : 0.6, text: 'TEXTO', color: '#ffffff', font: 'Arial Black' })}>＋ Texto</button>
+                </div>
+  </>)
+  const carpetList = (): JSX.Element => (
+    <div className="ab-cat">
+      <div className="ab-cat-head">
+        <button className="ab-fold" aria-expanded={!rugsShut} onClick={() => { setRugsShut(!rugsShut); setCp(null); setLid(null) }}>
+          <span aria-hidden="true">{rugsShut ? '▸' : '▾'}</span> <b>Tapetes</b> <span className="muted small" data-notr>{carpets?.length ?? ''}</span>
+        </button>
+      </div>
+      {!rugsShut && !carpets && <div className="muted small ab-rug-note">A ler os tapetes…</div>}
+      {!rugsShut && carpets && <div className="muted small ab-rug-note">{carpets.length ? 'Ficam na relva atrás das linhas de baliza.' : 'Este adboard não tem tapetes.'}</div>}
+      {!rugsShut && carpets?.map((c) => {
+        const open = cp === c.face, pic = rugs.find((r) => r.face === c.face)?.pic
+        return (
+          <div key={c.face} className={'lrow-wrap ab-panel-row' + (open ? ' open' : '')}>
+            <div className={'lrow ab-lrow' + (open ? ' active' : '')} onClick={() => pickCarpet(c.face)}>
+              <canvas className="ab-rug ab-clear" width={48} height={32} ref={(el) => { if (el && pic) { const g = el.getContext('2d')!; g.clearRect(0, 0, 48, 32); g.drawImage(pic, 0, 0, 48, 32) } }} />
+              <span className="lr-name"><span>Tapete</span> <span data-notr>{carpetNo(c.face)}</span></span>
+              <span className="muted small">{c.side === 'left' ? 'esquerda' : 'direita'}</span>
+            </div>
+            {open && shot && <div className="ab-body">
+              <label className="small"><input type="checkbox" checked={shot.bg === 'transparent'} onChange={(ev) => { const on = ev.target.checked; editShot((x) => { x.bg = on ? 'transparent' : '#000000' }) }} /> <span>Fundo transparente</span></label>
+              {shot.bg !== 'transparent' && <Row label="Fundo"><ColorInput value={shot.bg} onChange={(v) => editShot((x) => { x.bg = v }, 'bg' + c.face)} /></Row>}
+              {layerList(shot)}
+              <div className="btn-row">
+                <button className="btn small" title="Troca tudo o que o tapete tem por uma imagem" onClick={() => void addImage()}>Importar tapete em PNG</button>
+                <button className="btn small" onClick={() => void savePng(`${d.name}_tapete${carpetNo(c.face)}.png`, shotCanvas(shot, span, c.rect[2], c.rect[3]))}><span>Exportar tapete em PNG</span> <span data-notr>{c.rect[2]}×{c.rect[3]}</span></button>
+              </div>
+              <div className="btn-row">
+                <button className="btn small ghost" onClick={() => { editShot((x) => { x.layers = [] }); setLid(null) }}>Limpar</button>
+                {d.carpets?.[c.face] && <button className="btn small ghost" onClick={() => { change((n) => { delete n.carpets![c.face] }); setLid(null) }}>Voltar ao original</button>}
+              </div>
+              <div className="muted small">Ctrl+V cola uma imagem copiada da net.</div>
+            </div>}
+          </div>
+        )
+      })}
+    </div>
+  )
+
   return (
     <div className="editor">
       <aside className="panel">
@@ -304,6 +384,7 @@ export function AbEditor({ pattern, initial, comps, teams, onClose }: {
                   <button className="btn small ghost" disabled={busy} title="O ficheiro do jogo, tal como está" onClick={() => void exportVideo('usm')}>Exportar USM…</button>
                 </div>
               )}
+              {carpetList()}
             </div>
           )}
 
@@ -311,17 +392,17 @@ export function AbEditor({ pattern, initial, comps, teams, onClose }: {
             const list = (cat: Cat): number[] => d.panels.map((_, i) => i).filter((i) => d.panels[i].cat === cat)
             const add = (cat: Cat): void => { change((n) => { addPanel(n, cat) }); pickPanel(d.panels.length) }
             const row = (i: number): JSX.Element => {
-              const p = d.panels[i]
+              const p = d.panels[i], here = !carpet && at === i
               return (
-                <div key={i} className={'lrow-wrap ab-panel-row' + (at === i ? ' open' : '')}
+                <div key={i} className={'lrow-wrap ab-panel-row' + (here ? ' open' : '')}
                   onDragOver={(e) => { if (e.dataTransfer.types.includes('text/ab-panel')) e.preventDefault() }}
                   onDrop={(e) => { const from = e.dataTransfer.getData('text/ab-panel'); if (from) { e.preventDefault(); swap(Number(from), i) } }}>
-                  <div className={'lrow ab-lrow' + (at === i ? ' active' : '')} draggable onDragStart={(e) => e.dataTransfer.setData('text/ab-panel', String(i))} onClick={() => pickPanel(i)}>
+                  <div className={'lrow ab-lrow' + (here ? ' active' : '')} draggable onDragStart={(e) => e.dataTransfer.setData('text/ab-panel', String(i))} onClick={() => pickPanel(i)}>
                     <span className="lr-ico"><Icon name="panel" /></span>
                     <span className="lr-name" data-notr>{p.name}</span>
                     <span className="muted small" title="Placards que mostram este painel" data-notr>{uses(d, i)}×</span>
                   </div>
-                  {at === i && body(p, i)}
+                  {here && body(p, i)}
                 </div>
               )
             }
@@ -336,22 +417,7 @@ export function AbEditor({ pattern, initial, comps, teams, onClose }: {
                   </div>
                 </>}
                 <Row label="Fundo"><ColorInput value={shot.bg} onChange={(v) => editShot((x) => { x.bg = v }, 'bg' + i + sIdx)} /></Row>
-                {[...shot.layers].reverse().map((l) => (
-                  <div key={l.id} className={'ab-layer' + (lid === l.id ? ' active' : '') + (l.hidden ? ' off' : '')}>
-                    <div className="ab-layer-head" onClick={() => setLid(lid === l.id ? null : l.id)}>
-                      <span className="ab-mini">{l.kind === 'img' ? <img src={l.src} alt="" /> : <b>T</b>}</span>
-                      <span className="lr-name" data-notr={l.kind === 'text' || undefined}>{l.kind === 'img' ? 'Imagem' : l.text || '…'}</span>
-                      <button className="btn tiny ghost" title={l.hidden ? 'Mostrar camada' : 'Esconder camada'} aria-pressed={!l.hidden} onClick={(e) => { e.stopPropagation(); editLayer(l.id, (x) => { x.hidden = !x.hidden }, '') }}><Icon name={l.hidden ? 'eyeOff' : 'eye'} size={14} /></button>
-                      <button className="btn tiny ghost" title="Trazer para a frente" onClick={(e) => { e.stopPropagation(); editShot((x) => { const k = x.layers.findIndex((y) => y.id === l.id); x.layers.push(...x.layers.splice(k, 1)) }) }}>↑</button>
-                      <button className="btn tiny ghost danger" title="Apagar camada" onClick={(e) => { e.stopPropagation(); editShot((x) => { x.layers = x.layers.filter((y) => y.id !== l.id) }) }}><Icon name="trash" size={14} /></button>
-                    </div>
-                    {lid === l.id && <LayerProps l={l} span={span} edit={(fn, merge) => editLayer(l.id, fn, merge)} />}
-                  </div>
-                ))}
-                <div className="btn-row">
-                  <AssetPicker label="＋ Imagem" onPick={(a) => void addPicture(a.dataUrl, false).catch((e) => notify('err', msg(e)))} />
-                  <button className="btn small" onClick={() => add_({ id: uid(), kind: 'text', x: 0.5, y: 0.5, h: 0.6, text: 'TEXTO', color: '#ffffff', font: 'Arial Black' })}>＋ Texto</button>
-                </div>
+                {layerList(shot)}
                 <div className="btn-row">
                   <button className="btn small" title="Troca tudo o que o painel tem por uma imagem" onClick={() => void addImage()}>Importar painel em PNG</button>
                   <button className="btn small" onClick={() => void savePng(`${d.name}_${p.name}.png`.replace(/[\\/:*?"<>| ]+/g, '_'), shotCanvas(shot, span, Math.round(PW * span) * 2, PH * 2))}>Exportar painel em PNG</button>
@@ -382,6 +448,7 @@ export function AbEditor({ pattern, initial, comps, teams, onClose }: {
                       </div>
                     )
                   })}
+                  {carpetList()}
                 </div>
               </div>
             )
@@ -406,9 +473,9 @@ export function AbEditor({ pattern, initial, comps, teams, onClose }: {
           <button className="btn small primary" disabled={busy} onClick={() => void save()}>{busy ? 'A criar o vídeo…' : 'Guardar no jogo'}</button>
           <button className="btn small" onClick={() => void close()}>Fechar</button>
         </div>
-        <AbPreviewView d={d} sel={at} mark={!bare} tick={tick} redraw={redraw} video={film} centre={own} strip={strip} pick={pickBoard} swap={(a, b) => swap(boardPanel(a), boardPanel(b))} place={(b, p) => swap(p, boardPanel(b))}>
-          {d.kind !== 'video' && panel && shot && (
-            <PanelCanvas width={Math.round(PW * span)} name={panel.name} shot={shot} layer={lid} tick={tick} redraw={redraw}
+        <AbPreviewView d={d} sel={at} mark={!bare} tick={tick} redraw={redraw} video={film} centre={own} strip={strip} carpets={rugs} carpet={cp} pick={pickBoard} swap={(a, b) => swap(boardPanel(a), boardPanel(b))} place={(b, p) => swap(p, boardPanel(b))}>
+          {shot && (carpet || (d.kind !== 'video' && panel)) && (
+            <PanelCanvas width={Math.round(PW * span)} res={carpet ? carpet.rect[3] / PH : 2} name={carpet ? `${t('Tapete')} ${carpetNo(carpet.face)}` : panel!.name} shot={shot} layer={lid} tick={tick} redraw={redraw}
               pick={(id) => { setLid(id); setTab('layers') }}
               move={(id, x, y) => editLayer(id, (l) => { l.x = x; l.y = y }, 'move' + id)}
               zoom={(id, k) => editLayer(id, (l) => { l.h = Math.max(0.05, Math.min(10, l.h * k)) }, 'size' + id)} />
@@ -420,7 +487,9 @@ export function AbEditor({ pattern, initial, comps, teams, onClose }: {
 }
 
 /** the picture being edited: drag its layers, the wheel zooms the selected one */
-function PanelCanvas({ width, name, shot, layer, tick, redraw, pick, move, zoom }: {
+function PanelCanvas({ width, res, name, shot, layer, tick, redraw, pick, move, zoom }: {
+  /** canvas pixels per unit of the drawing */
+  res: number
   width: number; name: string; shot: AbShot; layer: string | null; tick: number; redraw: () => void
   pick: (id: string | null) => void; move: (id: string, x: number, y: number) => void; zoom: (id: string, k: number) => void
 }): JSX.Element {
@@ -428,11 +497,13 @@ function PanelCanvas({ width, name, shot, layer, tick, redraw, pick, move, zoom 
   const drag = useRef<{ id: string; dx: number; dy: number } | null>(null)
   useEffect(() => {
     const ctx = ref.current!.getContext('2d')!
+    ctx.setTransform(res, 0, 0, res, 0, 0)
+    ctx.clearRect(0, 0, width, PH)
     drawShot(ctx, shot, width, redraw)
     const l = shot.layers.find((x) => x.id === layer)
     const r = l && layerRect(ctx, l, width)
     if (r) { ctx.strokeStyle = '#ffd400'; ctx.lineWidth = 2; ctx.setLineDash([6, 4]); ctx.strokeRect(r.x, r.y, r.w, r.h); ctx.setLineDash([]) }
-  }, [shot, width, layer, tick, redraw])
+  }, [shot, width, res, layer, tick, redraw])
   const at = (e: React.PointerEvent): { x: number; y: number } => {
     const b = ref.current!.getBoundingClientRect()
     return { x: (e.clientX - b.left) / b.width, y: (e.clientY - b.top) / b.height }
@@ -440,7 +511,7 @@ function PanelCanvas({ width, name, shot, layer, tick, redraw, pick, move, zoom 
   return (
     <figure className="ab-panel" style={{ width: `${Math.max(30, Math.min(94, (width / PW) * 52))}%` }}>
       <figcaption className="muted small" data-notr>{name}</figcaption>
-      <canvas ref={ref} width={width} height={PH} style={{ aspectRatio: `${width} / ${PH}` }}
+      <canvas ref={ref} className={shot.bg === 'transparent' ? 'ab-clear' : undefined} width={Math.round(width * res)} height={Math.round(PH * res)} style={{ aspectRatio: `${width} / ${PH}` }}
         onPointerDown={(e) => {
           const p = at(e), ctx = ref.current!.getContext('2d')!
           const hit = [...shot.layers].reverse().find((l) => { const r = layerRect(ctx, l, width); return r && p.x * width >= r.x && p.x * width <= r.x + r.w && p.y * PH >= r.y && p.y * PH <= r.y + r.h })

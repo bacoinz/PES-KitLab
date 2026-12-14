@@ -6,6 +6,9 @@
 use crate::game::cpk::Cpk;
 use crate::game::index::read_sider_roots;
 use crate::game::usm;
+#[path = "carpets.rs"]
+mod carpets;
+pub use carpets::Carpet;
 use crate::store::{b64, safe_name, Store};
 use anyhow::{anyhow, bail, Context, Result};
 use once_cell::sync::Lazy;
@@ -586,10 +589,21 @@ impl Store {
         let movie = usm::mux(&template, &fs::read(&m1v)?, w, h)?;
         let _ = fs::remove_dir_all(&tmp);
 
+        let carpets = design["carpetPngs"].as_array().cloned().unwrap_or_default();
+        let mut dirs = vec![];
+        if !carpets.is_empty() {
+            let mut b = match fpk.take() { Some(b) => b, None => self.ab_read(&fpk_at, None).ok_or_else(|| anyhow!("falta o pack de adboards com o modelo {source}"))? };
+            dirs = self.ab_write_carpets(&name, &mut b, &carpets)?;
+            fpk = Some(b);
+        }
+        // after the new ones are written: the source may be reading from the folders of the last save
+        self.ab_drop_carpets(&name, &dirs)?;
+
         self.ab_write_pattern(&name, &source, &movie, fpk)?;
         fs::write(self.ab_dir().join(format!("{name}.json")), serde_json::to_vec(&{
             let mut d = design.clone();
-            if let Some(o) = d.as_object_mut() { for k in ["sources", "copies", "targets", "source", "frame", "mainHeight", "mesh", "centreSize", "centreUv"] { o.remove(k); } }
+            if let Some(o) = d.as_object_mut() { for k in ["sources", "copies", "targets", "source", "frame", "carpetPngs", "carpetDirs", "mainHeight", "mesh", "centreSize", "centreUv"] { o.remove(k); } }
+            if !dirs.is_empty() { d["carpetDirs"] = dirs.into(); }
             d
         })?)?;
         self.ab_write_config()?;
@@ -692,6 +706,7 @@ impl Store {
     pub fn ab_delete(&self, name: &str) -> Result<()> {
         if !name.starts_with(PREFIX) || name != safe_name(name) { bail!("só dá para apagar adboards criados na app"); }
         let ours = self.our_livecpk()?;
+        self.ab_drop_carpets(name, &[])?;
         for base in [BILL, MODELS, HIT] {
             let d = ours.join(base).join(name);
             if d.is_dir() { fs::remove_dir_all(d)?; }
