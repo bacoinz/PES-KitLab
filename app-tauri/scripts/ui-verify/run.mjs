@@ -28,12 +28,11 @@ if (!/assets\/index-[A-Za-z0-9_-]+\.js/.test(fs.readFileSync(exe, 'latin1'))) {
   process.exit(2)
 }
 
-/** Stops what a killed run leaves behind: the app and its WebView2 processes (they lock the data folder and the next start panics with 0x800700AA). */
+/** Stops what a killed run leaves behind: the test exe (matched by its own path, so a copy the user is working in is never touched) and its whole process tree, WebView2 included. */
 function cleanup() {
   const ps = `for ($i = 0; $i -lt 30; $i++) {
-    Get-Process -Name 'pes-kit-creator' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
-    $w = @(Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe'" | Where-Object { $_.CommandLine -match 'pt\\.kitcreator\\.pes' })
-    if (-not $w.Count) { if ($i -ge 3) { break } } else { $w | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue } }
+    $p = @(Get-Process -Name 'pes-kit-creator' -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq '${exe.replace(/'/g, "''")}' })
+    if (-not $p.Count) { if ($i -ge 3) { break } } else { $p | ForEach-Object { taskkill /F /T /PID $_.Id | Out-Null } }
     Start-Sleep -Seconds 1
   }`
   spawnSync('powershell', ['-NoProfile', '-Command', ps], { stdio: 'ignore' })
