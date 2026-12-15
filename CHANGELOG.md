@@ -7,6 +7,7 @@ All notable changes to PES KitLab. Newest first. Format based on [Keep a Changel
 - Numbers and names drawn with a PC font on teams whose name texture is half size (1024x256) now come out right, also in the number set previews.
 - Teams whose kit-server folder only has player kits now show the game's goalkeeper kits, and exporting the set keeps them. Projects saved before get them added when opened.
 - Clubs added with Misc. Editor / MEGA EDITOR (`FLOTPE\<id>_<name>` folders) are listed under their country instead of a league called "FLOTPE".
+- Development: the UI test runner only stops its own test build, never a copy of the app that is already open.
 
 ## [0.6.165] - 2026-12-14
 ### Changed
