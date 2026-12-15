@@ -2,6 +2,12 @@
 
 All notable changes to PES KitLab. Newest first. Format based on [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.6.166] - 2026-12-15
+### Fixed
+- Numbers and names drawn with a PC font on teams whose name texture is half size (1024x256) now come out right, also in the number set previews.
+- Teams whose kit-server folder only has player kits now show the game's goalkeeper kits, and exporting the set keeps them. Projects saved before get them added when opened.
+- Clubs added with Misc. Editor / MEGA EDITOR (`FLOTPE\<id>_<name>` folders) are listed under their country instead of a league called "FLOTPE".
+
 ## [0.6.165] - 2026-12-14
 ### Changed
 - New adboards no longer depend on the installed packs: the first time the Adboards tab opens, the app keeps a copy of the 4 models it builds from (`KitCreatorData\ab_models`, about 25 MB). Deleting those adboards takes nothing away.
