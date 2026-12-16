@@ -10,6 +10,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
+#[derive(Serialize)]
+pub struct BallModel { pub meshes: Vec<crate::game::fmdl::MeshData>, pub texture: String }
+
 pub const EXHIBITION: u32 = 65535;
 /// emblemLc variants the game reads (all PNG in a livecpk root): name suffix, size.
 const LOGO_VARIANTS: [(&str, u32); 6] = [("_l", 256), ("_ll", 512), ("_b_l", 256), ("_b_ll", 512), ("_w_l", 256), ("_w_ll", 512)];
@@ -285,6 +288,28 @@ impl Store {
     }
 
     // ------------------------------------------------------------ previews (data URLs)
+    /// The model and colour texture of a ball folder of content\omb, for the 3D viewer.
+    pub fn ball_model(&self, key: &str) -> Result<BallModel> {
+        let content = self.sider_dir().ok_or_else(|| anyhow!("Sider não encontrado"))?.join("content");
+        let ball = sm::list_balls(&content).into_iter().find(|b| b.folder.eq_ignore_ascii_case(key)).ok_or_else(|| anyhow!("bola não encontrada"))?;
+        let dir = content.join("omb").join(&ball.folder).join("Asset").join("model").join("ball").join(format!("ball{}", ball.id));
+        let fpk = fs::read(dir.join("#Win").join("ball.fpk"))?;
+        let mut meshes = vec![];
+        for (name, data) in crate::adboard::fpk_entries(&fpk) {
+            if name.ends_with(".fmdl") { meshes = crate::game::fmdl::parse_fmdl(data)?; break; }
+        }
+        if meshes.is_empty() { anyhow::bail!("esta bola não tem modelo"); }
+        let tex = fs::read_dir(dir.join("#windx11"))?.flatten().map(|e| e.path())
+            .find(|p| p.file_name().and_then(|n| n.to_str()).is_some_and(|n| n.to_ascii_lowercase().contains("_bsm") && n.ends_with(".ftex")))
+            .ok_or_else(|| anyhow!("esta bola não tem textura"))?;
+        let mut im = decode_ftex(&fs::read(tex)?, 0)?;
+        // the alpha is the shine, not a cut-out
+        for px in im.data.chunks_exact_mut(4) { px[3] = 255; }
+        let mut png = std::io::Cursor::new(Vec::new());
+        image::RgbaImage::from_raw(im.width, im.height, im.data).ok_or_else(|| anyhow!("textura inválida"))?.write_to(&mut png, image::ImageFormat::Png)?;
+        Ok(BallModel { meshes, texture: format!("data:image/png;base64,{}", b64(png.get_ref())) })
+    }
+
     pub fn comp_preview(&self, kind: &str, key: &str) -> Result<Option<String>> {
         let content = self.content_dir()?;
         Ok(match kind {

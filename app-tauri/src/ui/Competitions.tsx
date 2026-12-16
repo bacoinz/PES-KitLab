@@ -7,6 +7,8 @@ import { Section } from './common'
 import { askConfirm } from './dialogs'
 import { ImagePick, PickModal, Prev, mem, forgetPreviews } from './comp/shared'
 import { TeamPanel } from './comp/TeamPanel'
+import { BallViewer } from './comp/BallViewer'
+import { Icon } from './icons'
 import { AbChoice } from './ab/AbChoice'
 
 const INTL = ['Competições internacionais (seleções)', 'Competições internacionais (clubes)']
@@ -22,6 +24,7 @@ export function Competitions(): JSX.Element {
   const [q, setQ] = useState('')
   const [ver, setVer] = useState(0)
   const [pickBall, setPickBall] = useState(false)
+  const [ball3d, setBall3d] = useState('')
   const [pickSb, setPickSb] = useState(false)
   const [team, setTeam0] = useState<number | null>(mem.team)
   const setTeam = (v: number | null): void => { mem.team = v; setTeam0(v) }
@@ -116,7 +119,7 @@ export function Competitions(): JSX.Element {
                       <div className="comp-img-btns">
                         <b>{a.ball ? a.ball.name : 'Original do jogo'}</b>
                         <span className="muted small">No jogo: {ballName(cur.now[2]) || '—'}</span>
-                        <div><button className="btn small" onClick={() => setPickBall(true)}>Escolher bola…</button> {a.ball && <button className="btn small ghost" onClick={() => set({ ball: null })}>Repor</button>}</div>
+                        <div><button className="btn small" onClick={() => setPickBall(true)}>Escolher bola…</button> {(a.ball?.folder || cur.now[2]) && <button className="btn small" title="Ver em 3D" aria-label="Ver em 3D" onClick={() => setBall3d(a.ball?.folder || cur.now[2])}><Icon name="spin" size={13} /> 3D</button>} {a.ball && <button className="btn small ghost" onClick={() => set({ ball: null })}>Repor</button>}</div>
                       </div>
                     </div>
                   ) : <div className="muted small">Servidor de bolas do Sider não encontrado.</div>}
@@ -170,6 +173,7 @@ export function Competitions(): JSX.Element {
         <PickModal wide title="Escolher scoreboard" items={cat.scoreboards.map((s) => ({ key: s.folder, label: s.name, sub: s.folder, group: s.group, node: s.preview ? <Prev kind="scoreboard" id={s.folder} size={72} /> : undefined }))}
           onClose={() => setPickSb(false)} onPick={(k) => { setPickSb(false); void set({ scoreboard: k }, 'Scoreboard aplicado') }} />
       )}
+      {ball3d && <BallViewer folder={ball3d} title={ballName(ball3d)} onClose={() => setBall3d('')} />}
       {pickBall && (
         <PickModal title="Escolher bola" items={cat.balls.map((b) => ({ key: b.folder, label: b.name, sub: b.folder + ' · ID ' + b.id, group: b.group, node: b.preview ? <Prev kind="ball" id={b.folder} size={84} /> : <div className="comp-prev" style={{ width: 84, height: 84 }} /> }))}
           onClose={() => setPickBall(false)} onPick={(k) => { const b = cat.balls.find((x) => x.folder === k)!; setPickBall(false); const bp: BallPick = { id: b.id, name: b.name, folder: b.folder }; void set({ ball: bp }, 'Bola aplicada') }} />

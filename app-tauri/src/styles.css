@@ -1090,3 +1090,8 @@ input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1; }
 .ab-card-acts { display: flex; gap: 6px; }
 .ab-card-acts .primary { flex: 1; justify-content: center; }
 .comp-top.five > .section:has(.comp-sb) { grid-column-start: 1; }
+.ball-modal { width: 560px; max-width: 92vw; }
+.ball-view { height: min(520px, 70vh); cursor: grab; touch-action: none; }
+.ball-view:active { cursor: grabbing; }
+.ball-view canvas { display: block; }
+.ball-hint { padding: 8px 14px 12px; text-align: center; }

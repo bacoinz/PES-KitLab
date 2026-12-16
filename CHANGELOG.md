@@ -2,6 +2,10 @@
 
 All notable changes to PES KitLab. Newest first. Format based on [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.6.169] - 2026-12-16
+### Added
+- **Competitions & Clubs**: a **3D** button next to the ball opens it in a viewer. Drag to turn it, or flick it to keep it spinning.
+
 ## [0.6.168] - 2026-12-16
 ### Changed
 - The "Competitions" tab is now called "Competitions & Clubs".

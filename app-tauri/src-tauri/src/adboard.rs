@@ -340,7 +340,7 @@ fn encode_panels(exe: &str, sources: &[Source], copies: &[Copy], w: usize, h: us
 }
 
 /// (file name, data) of the entries of an FPK.
-fn fpk_entries(d: &[u8]) -> Vec<(String, &[u8])> {
+pub(crate) fn fpk_entries(d: &[u8]) -> Vec<(String, &[u8])> {
     let u = |o: usize| d.get(o..o + 8).map(|b| u64::from_le_bytes(b.try_into().unwrap()) as usize).unwrap_or(0);
     let n = d.get(0x24..0x28).map(|b| u32::from_le_bytes(b.try_into().unwrap()) as usize).unwrap_or(0);
     (0..n.min(256)).filter_map(|i| {

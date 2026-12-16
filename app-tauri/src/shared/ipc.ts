@@ -157,6 +157,8 @@ export interface KcApi {
   abAssigned(): Promise<{ now: AbPicks; mine: AbPicks }>
   abAssign(kind: 'comp' | 'team', id: number, pattern: string | null): Promise<void>
   compPreview(kind: 'stadium' | 'ball' | 'logo' | 'badge' | 'coach' | 'emblem' | 'scoreboard', key: string): Promise<string | null>
+  /** the model and colour texture of a ball folder */
+  ballModel(folder: string): Promise<{ meshes: { positions: number[]; uvs: number[]; normals: number[] | null; indices: number[] }[]; texture: string }>
   compSet(id: number, patch: CompPatch): Promise<CompState>
   compTeamStadium(teamId: number, pick: StadiumPick | null): Promise<CompState>
   compTeamSet(teamId: number, patch: TeamPatch): Promise<CompState>

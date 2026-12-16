@@ -141,6 +141,7 @@ export const kc: KcApi & { launchGame(): Promise<string> } = {
   abAssigned: () => call('ab_assigned'),
   abAssign: (kind, id, pattern) => call('ab_assign', { kind, id, pattern }),
   compPreview: (kind, key) => call('comp_preview', { kind, key }),
+  ballModel: (folder) => call('ball_model', { folder }),
   compSet: (id, patch) => call('comp_set', { id, patch }),
   compTeamStadium: (teamId, pick) => call('comp_team_stadium', { teamId, pick }),
   compTeamSet: (teamId, patch) => call('comp_team_set', { teamId, patch }),
