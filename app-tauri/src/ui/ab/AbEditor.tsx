@@ -10,7 +10,7 @@ import { useApp } from '../../state'
 import { Icon } from '../icons'
 import { askConfirm } from '../dialogs'
 import { AssetPicker, ColorInput, Row, Slider } from '../common'
-import { sbHooks } from '../sb/sbHistory'
+import { sbHooks, tabDirty } from '../sb/sbHistory'
 import { forgetThumb } from './AbTab'
 import { deleteAdboard } from './abOwner'
 import { AbPreviewView } from './AbPreviewView'
@@ -54,11 +54,11 @@ async function fromPattern(p: AbPattern): Promise<AbDesign> {
   return d
 }
 
-export function AbEditor({ pattern, initial, comps, teams, onClose }: {
+export function AbEditor({ pattern, initial, comps, teams, active, onClose }: {
   pattern: AbPattern | null
   /** a new design from the "new adboard" dialog */
   initial: AbDesign | null
-  comps: CompCatalog['comps']; teams: TeamInfo[]; onClose: () => void
+  comps: CompCatalog['comps']; teams: TeamInfo[]; active: boolean; onClose: () => void
 }): JSX.Element {
   const notify = useApp((s) => s.notify)
   const [hist, setHist] = useState<{ steps: AbDesign[]; at: number; saved: AbDesign | null }>({ steps: initial ? [initial] : [], at: 0, saved: null })
@@ -138,7 +138,7 @@ export function AbEditor({ pattern, initial, comps, teams, onClose }: {
   }, [])
   const undo = useCallback(() => { last.current = ''; setHist((h) => ({ ...h, at: Math.max(0, h.at - 1) })) }, [])
   const redo = useCallback(() => { last.current = ''; setHist((h) => ({ ...h, at: Math.min(h.steps.length - 1, h.at + 1) })) }, [])
-  useEffect(() => { sbHooks.undo = undo; sbHooks.redo = redo; return () => { sbHooks.undo = sbHooks.redo = undefined } }, [undo, redo])
+  useEffect(() => { if (!active) return; sbHooks.undo = undo; sbHooks.redo = redo; return () => { sbHooks.undo = sbHooks.redo = undefined } }, [active, undo, redo])
 
   const at = d ? Math.min(pi, d.panels.length - 1) : -1
   const panel: AbPanel | null = d?.panels[at] ?? null
@@ -163,14 +163,17 @@ export function AbEditor({ pattern, initial, comps, teams, onClose }: {
   const paste = useRef<(f: File) => void>(() => {})
   paste.current = (f) => { if (shot && (carpet || d?.kind !== 'video')) void blobUrl(f).then((u) => addPicture(u, false)).catch((e) => notify('err', msg(e))) }
   useEffect(() => {
+    if (!active) return
     const onPaste = (e: ClipboardEvent): void => {
       const f = [...(e.clipboardData?.files ?? [])].find((x) => x.type.startsWith('image/'))
       if (f) { e.preventDefault(); paste.current(f) }
     }
     window.addEventListener('paste', onPaste)
     return () => window.removeEventListener('paste', onPaste)
-  }, [])
+  }, [active])
 
+  const dirty = !!d && hist.saved !== d && (hist.at > 0 || (!!initial && !hist.saved))
+  useEffect(() => { tabDirty.ab = dirty; return () => { tabDirty.ab = false } }, [dirty])
   if (!d) return <div className="pv-empty"><div className="muted">A ler adboard…</div></div>
   const layer = shot?.layers.find((l) => l.id === lid) ?? null
   const pickPanel = (i: number): void => { setPi(i); setSi(0); setLid(null); setCp(null) }
@@ -275,7 +278,7 @@ export function AbEditor({ pattern, initial, comps, teams, onClose }: {
     } catch (e) { notify('err', msg(e)) } finally { setBusy(false) }
   }
   const close = async (): Promise<void> => {
-    if (hist.saved !== d && (hist.at > 0 || (!!initial && !hist.saved)) && !(await askConfirm('Há alterações por guardar. Fechar o editor?', { ok: 'Fechar', danger: true }))) return
+    if (dirty && !(await askConfirm('Há alterações por guardar. Fechar o editor?', { ok: 'Fechar', danger: true }))) return
     onClose()
   }
   // ours once saved, else the pack's one that is open (the game's own cannot be deleted)
@@ -475,9 +478,9 @@ export function AbEditor({ pattern, initial, comps, teams, onClose }: {
           <button className="btn ghost" disabled={hist.at >= hist.steps.length - 1} onClick={redo} title="Refazer (Ctrl+Y)" aria-label="Refazer"><Icon name="redo" size={16} /></button>
           {doomed ? <button className="btn small ghost danger" disabled={busy} onClick={() => void remove()}>Apagar</button> : null}
           <button className="btn small primary" disabled={busy} onClick={() => void save()}>{busy ? 'A criar o vídeo…' : 'Guardar no jogo'}</button>
-          <button className="btn small" onClick={() => void close()}>Fechar</button>
+          <button className="btn ghost" onClick={() => void close()} title="Fechar o editor" aria-label="Fechar o editor"><Icon name="close" size={15} /></button>
         </div>
-        <AbPreviewView d={d} sel={at} mark={!bare} tick={tick} redraw={redraw} video={film} centre={own} strip={strip} carpets={rugs} carpet={cp} pick={pickBoard} swap={(a, b) => swap(boardPanel(a), boardPanel(b))} place={(b, p) => swap(p, boardPanel(b))}>
+        <AbPreviewView active={active} d={d} sel={at} mark={!bare} tick={tick} redraw={redraw} video={film} centre={own} strip={strip} carpets={rugs} carpet={cp} pick={pickBoard} swap={(a, b) => swap(boardPanel(a), boardPanel(b))} place={(b, p) => swap(p, boardPanel(b))}>
           {shot && (carpet || (d.kind !== 'video' && panel)) && (
             <PanelCanvas width={Math.round(PW * span)} res={carpet ? carpet.rect[3] / PH : 2} name={carpet ? `${t('Tapete')} ${carpetNo(carpet.face)}` : panel!.name} shot={shot} layer={lid} tick={tick} redraw={redraw}
               pick={(id) => { setLid(id); setTab('layers') }}

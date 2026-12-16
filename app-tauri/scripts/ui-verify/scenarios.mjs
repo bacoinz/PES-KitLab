@@ -608,35 +608,6 @@ return out.join(' | ')`, 500),
     step(`return 'errors '+JSON.stringify(window.__errs)`),
     { quit: true }
   ],
-  // Scoreboards tab (read-only, nothing is written): lists the packs, opens ARG, shows the named plates over a texture, steps through the files and textures
-  scoreboards: () => [
-    step(`${OPEN}
-window.__kc.getState().setView('scoreboards'); await W(2500); const n=document.querySelectorAll('.leagues .league').length; return 'view '+window.__kc.getState().view+' packs '+n`, 1000),
-    step(`const b=Array.from(document.querySelectorAll('.leagues .league')).find(x=>x.title==='ARG'); if(!b) return 'no ARG pack'; b.click()
-await until(()=>!!document.querySelector('.sb-scene')&&document.querySelector('.sb-scene').naturalWidth>0,60000); await W(500)
-const sc='scene '+document.querySelector('.sb-scene').naturalWidth+'x'+document.querySelector('.sb-scene').naturalHeight+' states '+document.querySelectorAll('.sb-state').length+' scenes '+(document.querySelectorAll('.sb-files')[2]?document.querySelectorAll('.sb-files')[2].querySelectorAll('button').length:0)
-const tb=Array.from(document.querySelectorAll('button')).find(x=>x.textContent.includes('Texturas e placas')); tb.click()
-await until(()=>document.querySelectorAll('.sb-uv').length>0&&!!document.querySelector('.sb-frame img'),60000); await W(800)
-const files=Array.from(document.querySelectorAll('.sb-files')[0].querySelectorAll('button')).map(x=>x.textContent); const texs=Array.from(Array.from(document.querySelectorAll('.sb-files')).pop().querySelectorAll('button')).map(x=>x.textContent)
-const rows=Array.from(document.querySelectorAll('.sb-uvrow')).map(x=>x.textContent); const img=document.querySelector('.sb-frame img')
-return sc+' | files '+files.length+' ['+files.join(', ')+'] | textures '+texs.join(' ; ')+' | uvs '+document.querySelectorAll('.sb-uv').length+' | plateMain '+rows.some(r=>/score-plateMain/.test(r))+' | img '+img.naturalWidth+'x'+img.naturalHeight+' | copy button '+!!Array.from(document.querySelectorAll('button')).find(x=>/Criar cópia/.test(x.innerText))+' | replace button '+!!Array.from(document.querySelectorAll('button')).find(x=>/Substituir textura/.test(x.innerText))`, 500),
-    { shot: 'scoreboards-tab.png' },
-    step(`const r=Array.from(document.querySelectorAll('.sb-uvrow')).find(x=>/score-plateMain/.test(x.innerText)); r.click(); await W(500); const on=document.querySelectorAll('.sb-uv.on').length; const b=Array.from(document.querySelectorAll('.sb-files')[0].querySelectorAll('button')).find(x=>/game2dPesEnter/.test(x.title)); b.click()
-await until(()=>!!document.querySelector('.sb-scene'),60000); await W(800)
-const names=Array.from(document.querySelectorAll('.sb-files')[2].querySelectorAll('button')).map(x=>x.textContent).join(' / ')
-const tb=Array.from(document.querySelectorAll('button')).find(x=>x.textContent.includes('Texturas e placas')); tb.click()
-await until(()=>Array.from(document.querySelectorAll('.sb-files')).pop().querySelectorAll('button').length>=6,60000); await until(()=>!!document.querySelector('.sb-frame img'),60000); await W(800)
-return 'selected '+on+' | enter scenes '+names+' | enter textures '+Array.from(document.querySelectorAll('.sb-files')).pop().querySelectorAll('button').length+' | uvs '+document.querySelectorAll('.sb-uv').length`, 500),
-    { shot: 'scoreboards-enter.png' },
-    step(`const f=Array.from(document.querySelectorAll('.sb-files')[0].querySelectorAll('button')).find(x=>/general[/]pauseMenu[.]bin/.test(x.title)); f.click()
-await until(()=>!!document.querySelector('.sb-scene')&&document.querySelectorAll('.sb-files')[2]&&/completo/.test(document.querySelectorAll('.sb-files')[2].textContent),60000); await until(()=>document.querySelector('.sb-scene').naturalWidth>0,60000); await W(800)
-const btns=Array.from(document.querySelectorAll('.sb-files')[2].querySelectorAll('button')).map(x=>x.textContent)
-const tx=Array.from(document.querySelectorAll('.sb-txt')).map(x=>x.textContent)
-const crest=Array.from(document.querySelectorAll('label')).some(x=>/Emblemas e fotos de exemplo/.test(x.textContent))
-return 'pause screens '+btns.length+' first '+btns[0]+' | crest switch '+crest+' | texts '+tx.length+' ['+tx.slice(0,6).join(', ')+'] | image '+document.querySelector('.sb-scene').naturalWidth+'x'+document.querySelector('.sb-scene').naturalHeight+' | states '+Array.from(document.querySelectorAll('.sb-state')).map(x=>x.textContent.split(' ')[0]).join(',')`, 500),
-    step(`return 'errors '+JSON.stringify(window.__errs)`),
-    { quit: true }
-  ],
   // Scoreboards tab, editing: copies ARG to KitCreator_uitest (the runner's caller deletes it afterwards), moves a plate, recolours it, edits a shape,
   // checks the game's own pack refuses writes, then looks for the editors in the UI. Nothing of the game's own packs changes.
   // "Cenários do jogo": every scenario and view draws its layers over the game screenshot; shots of the live game, the pause menu and the line-up
@@ -677,93 +648,6 @@ const g=[{name:'Marcador',x:99,y:50,pieces:pcs}]; const layers=await window.kc.s
 const untouched=await window.kc.sbImportImages(nf,dir+'/psd')
 const u=await window.kc.sbImageUsage(src,[['licence/game2dPes.bin','game2d_score'],['licence/game2dPes.bin','game2d_card']])
 return 'exported '+n+' | '+refused+' | unchanged import wrote '+same.changed+' | psd layers '+layers+' untouched wrote '+untouched.changed+' | unused '+u.length+' | copy '+nf`, 500),
-    step(`return 'errors '+JSON.stringify(window.__errs)`),
-    { quit: true }
-  ],
-  scoreboardScenarios: () => [
-    step(`${OPEN}
-window.__kc.getState().setView('scoreboards'); await W(2500)
-const b=Array.from(document.querySelectorAll('.leagues .league')).find(x=>x.title==='ARG'); b.click()
-await until(()=>!!document.querySelector('.sb-scene')&&document.querySelector('.sb-scene').naturalWidth>0,60000); await W(500)
-const tb=Array.from(document.querySelectorAll('button')).find(x=>x.textContent.includes('Cenários do jogo')); tb.click(); await W(500)
-const btn=(t)=>Array.from(document.querySelectorAll('.sb-files button')).filter(x=>x.textContent.trim()===t).pop()
-const out=[]
-for(const sc of ['Jogo','Marcador depois do golo','Entrada em campo','Menu de pausa','Penáltis','Resultado final']){
-  const bb=btn(sc); if(!bb){ out.push(sc+' MISSING'); continue } bb.click(); await W(600)
-  out.push(sc+' layers '+document.querySelectorAll('.sb-sc-layer').length)
-}
-return out.join(' | ')`, 500),
-    step(`const btn=(t)=>Array.from(document.querySelectorAll('.sb-files button')).filter(x=>x.textContent.trim()===t).pop()
-btn('Jogo').click(); await until(()=>document.querySelectorAll('.sb-sc-layer').length>=1,30000); await W(1200); return 'jogo layers '+document.querySelectorAll('.sb-sc-layer').length+' shot '+!!document.querySelector('.sb-sc-shot')`, 500),
-    { wait: 300, shot: 'scenario-game.png' },
-    step(`const hide=Array.from(document.querySelectorAll('label')).find(x=>x.textContent.includes('Mostrar a imagem do jogo')).querySelector('input'); hide.click(); await W(600); return 'jogo sem imagem'`, 300),
-    { wait: 300, shot: 'scenario-game-noshot.png' },
-    step(`const hide=Array.from(document.querySelectorAll('label')).find(x=>x.textContent.includes('Mostrar a imagem do jogo')).querySelector('input'); hide.click(); await W(300); return 'imagem de volta'`, 300),
-    step(`const btn=(t)=>Array.from(document.querySelectorAll('.sb-files button')).filter(x=>x.textContent.trim()===t).pop()
-btn('Menu de pausa').click(); await until(()=>document.querySelectorAll('.sb-sc-layer').length>=3,60000); await W(1500); return 'pausa layers '+document.querySelectorAll('.sb-sc-layer').length`, 500),
-    { wait: 300, shot: 'scenario-pause.png' },
-    step(`const btn=(t)=>Array.from(document.querySelectorAll('.sb-files button')).filter(x=>x.textContent.trim()===t).pop()
-btn('Entrada em campo').click(); await W(500); const lh=btn('Formação (casa)'); lh.click(); await until(()=>document.querySelectorAll('.sb-sc-layer').length>=1,60000); await W(1500)
-return 'formacao layers '+document.querySelectorAll('.sb-sc-layer').length`, 500),
-    { wait: 300, shot: 'scenario-formation.png' },
-    step(`const btn=(t)=>Array.from(document.querySelectorAll('.sb-files button')).filter(x=>x.textContent.trim()===t).pop()
-btn('Resultado final').click(); await W(500); btn('Fim do jogo').click(); await until(()=>document.querySelectorAll('.sb-sc-layer').length>=3,60000); await W(2000); return 'final layers '+document.querySelectorAll('.sb-sc-layer').length`, 500),
-    { wait: 300, shot: 'scenario-final.png' },
-    step(`const btn=(t)=>Array.from(document.querySelectorAll('.sb-files button')).filter(x=>x.textContent.trim()===t).pop()
-btn('Estatísticas do jogo').click(); await until(()=>document.querySelectorAll('.sb-sc-layer').length>=1,60000); await W(2000); return 'result stats layers '+document.querySelectorAll('.sb-sc-layer').length`, 500),
-    { wait: 300, shot: 'scenario-result-stats.png' },
-    step(`const btn=(t)=>Array.from(document.querySelectorAll('.sb-files button')).filter(x=>x.textContent.trim()===t).pop()
-btn('Menu de pausa').click(); await W(500); const v=btn('Áreas de ataque'); v.click(); await until(()=>document.querySelectorAll('.sb-sc-layer').length>=3,60000); await W(2000)
-const hide=Array.from(document.querySelectorAll('label')).find(x=>x.textContent.includes('Mostrar a imagem do jogo')).querySelector('input'); hide.click(); await W(400)
-return 'ataque layers '+document.querySelectorAll('.sb-sc-layer').length+' shot hidden '+!document.querySelector('.sb-sc-shot')`, 500),
-    { wait: 300, shot: 'scenario-attack-noshot.png' },
-    step(`return 'errors '+JSON.stringify(window.__errs)`),
-    { quit: true }
-  ],
-  scoreboardEdit: () => [
-    step(`${OPEN}\nwindow.__kc.getState().setView('scoreboards'); await W(1500); return 'view '+window.__kc.getState().view`, 500),
-    step(`const out=[]; const own='KitCreator_uitest'; const rel='licence/game2dPes.bin'
-try{ await window.kc.sbMakeCopy('ARG','uitest') }catch(e){ out.push('copy '+(e.message||e)) }
-const before=await window.kc.sbInspect(own,rel); const u0=before.uvs.find(u=>u.name==='game2dPes-score-plateMain'); out.push('uv before '+[u0.x1,u0.y1,u0.x2,u0.y2])
-await window.kc.sbSetUv(own,rel,u0.index,[u0.x1+4,u0.y1+2,u0.x2-4,u0.y2-2])
-const after=await window.kc.sbInspect(own,rel); const u1=after.uvs.find(u=>u.index===u0.index); out.push('uv after '+[u1.x1,u1.y1,u1.x2,u1.y2])
-const cols=await window.kc.sbPlateColors(own,rel,u0.index); out.push('colours '+cols.map(c=>c.rgb.join('/')+'x'+c.count).join(' '))
-const n=await window.kc.sbRecolor(own,rel,u0.index,cols[0].rgb,[200,20,20],8); out.push('recoloured '+n)
-const cols2=await window.kc.sbPlateColors(own,rel,u1.index); out.push('after '+cols2.map(c=>c.rgb.join('/')+'x'+c.count).join(' '))
-const sh=after.shapes.find(s=>s.name==='game2d_card_shape8'); await window.kc.sbSetShape(own,rel,sh.index,sh.vertices.map(([x,y])=>[x+1,y])); const s2=(await window.kc.sbInspect(own,rel)).shapes.find(s=>s.index===sh.index); out.push('shape '+JSON.stringify(s2.vertices))
-let refused='NOT refused'; try{ await window.kc.sbSetUv('ARG',rel,u0.index,[0,0,1,1]) }catch(e){ refused='refused: '+String(e.message||e).slice(0,50) }; out.push(refused)
-let refused2='NOT refused'; try{ await window.kc.sbRecolor('ARG',rel,u0.index,[0,0,0],[1,1,1],8) }catch(e){ refused2='refused: '+String(e.message||e).slice(0,50) }; out.push(refused2)
-return out.join(' | ')`, 500),
-    step(`const out=[]; try{ const nf=await window.kc.sbImport('D:/Games/SP Football Life 2027/SiderAddons/content/scoreboards/ARG','uitestimp'); const f=await window.kc.sbFiles(nf); out.push('import '+nf+' files '+f.length) }catch(e){ out.push('import fail '+(e.message||e)) }
-let bad='NOT refused'; try{ await window.kc.sbImport('D:/Games/SP Football Life 2027/SiderAddons/content/stadiums','uitestbad') }catch(e){ bad='refused: '+String(e.message||e).slice(0,60) }; out.push(bad)
-return out.join(' | ')`, 500),
-    step(`const out=[]; const own='KitCreator_uitest'; const rel='licence/game2dPes.bin'; const v='teams_color/red/blue'
-try{ await window.kc.sbAddVariantFile(own,v,rel); const vs=await window.kc.sbVariants(own); out.push('variants '+vs.map(x=>x.path+':'+x.files).join(',')); const f=await window.kc.sbFiles(own+'/'+v); out.push('variant files '+f.length); const sc=await window.kc.sbScene(own+'/'+v,rel,'game2d_score',{},null); out.push('scene '+sc.width+'x'+sc.height+' missing '+sc.missing.length) }catch(e){ out.push('variant fail '+(e.message||e)) }
-let bad='NOT refused'; try{ await window.kc.sbAddVariantFile('ARG','teams_color/red/blue',rel) }catch(e){ bad='refused: '+String(e.message||e).slice(0,40) }; out.push(bad)
-let bad2='NOT refused'; try{ await window.kc.sbAddVariantFile(own,'teams_color/../x/y',rel) }catch(e){ bad2='refused: '+String(e.message||e).slice(0,40) }; out.push(bad2)
-const tc=await window.kc.sbTeamColors(); out.push('colours '+tc.length+' '+tc.slice(0,3).map(c=>c.color+'x'+c.teams.length).join(','))
-return out.join(' | ')`, 500),
-    step(`window.__kc.getState().setView('teams'); await W(800); window.__kc.getState().setView('scoreboards'); await W(2500)
-const b=Array.from(document.querySelectorAll('.leagues .league')).find(x=>x.title==='KitCreator_uitest'); if(!b) return 'own pack not listed'; b.click()
-await until(()=>!!document.querySelector('.sb-scene'),60000); await W(500)
-const tb=Array.from(document.querySelectorAll('button')).find(x=>x.textContent.includes('Texturas e placas')); tb.click()
-await until(()=>document.querySelectorAll('.sb-uvrow').length>0&&!!document.querySelector('.sb-frame img'),60000); await W(600)
-const r=Array.from(document.querySelectorAll('.sb-uvrow')).find(x=>x.textContent.includes('score-plateMain')); r.click(); await until(()=>document.querySelectorAll('.sb-edit-grid input').length===4,10000); await W(1200)
-const ins=Array.from(document.querySelectorAll('.sb-edit-grid input')); const sw=document.querySelectorAll('.sb-color').length
-const out=['plate inputs '+ins.length+' enabled '+ins.every(i=>!i.disabled)+' values '+ins.map(i=>i.value).join(',')+' colours '+sw]
-const dg=document.querySelector('.sb-drag'); if(dg){ const r=dg.getBoundingClientRect(); const fire=(t,x,y,el)=>el.dispatchEvent(new PointerEvent(t,{bubbles:true,clientX:x,clientY:y,pointerId:1}))
-const cx=r.left+r.width/2, cy=r.top+r.height/2; fire('pointerdown',cx,cy,dg); fire('pointermove',cx+30,cy+10,window); fire('pointerup',cx+30,cy+10,window); await W(300)
-out.push('drag moved '+Array.from(document.querySelectorAll('.sb-edit-grid input')).map(i=>i.value).join(','))
-const hd=document.querySelector('.sb-h-se'); const hr=hd.getBoundingClientRect(); fire('pointerdown',hr.left+4,hr.top+4,hd); fire('pointermove',hr.left+44,hr.top+24,window); fire('pointerup',hr.left+44,hr.top+24,window); await W(300)
-out.push('resized '+Array.from(document.querySelectorAll('.sb-edit-grid input')).map(i=>i.value).join(',')) } else out.push('no drag box')
-const sr=Array.from(document.querySelectorAll('.sb-uvrow')).find(x=>x.textContent.includes('card_shape8')); sr.click(); await until(()=>document.querySelectorAll('.sb-vert').length>0,10000)
-out.push('shape vertices '+document.querySelectorAll('.sb-vert').length)
-const g=Array.from(document.querySelectorAll('.leagues .league')).find(x=>x.title==='ARG'); g.click(); await until(()=>!!document.querySelector('.sb-scene'),60000); await W(500)
-const tb2=Array.from(document.querySelectorAll('button')).find(x=>x.textContent.includes('Texturas e placas')); tb2.click()
-await until(()=>document.querySelectorAll('.sb-uvrow').length>0&&!!document.querySelector('.sb-frame img'),60000); await W(600)
-const r2=Array.from(document.querySelectorAll('.sb-uvrow')).find(x=>x.textContent.includes('score-plateMain')); r2.click(); await until(()=>document.querySelectorAll('.sb-edit-grid input').length===4,10000); await W(800)
-const ins2=Array.from(document.querySelectorAll('.sb-edit-grid input')); out.push('game pack inputs disabled '+ins2.every(i=>i.disabled))
-return out.join(' | ')`, 500),
     step(`return 'errors '+JSON.stringify(window.__errs)`),
     { quit: true }
   ],
@@ -936,6 +820,26 @@ return 'referee groups order: '+heads.join(' ; ')+' | Portugal: '+names.join(' >
   // the texture analyser: a PNG file (KC_PICK_FILE), then a kit read from the game; analyse, merge rows, switch a row off, undo, apply to the kit
   // Adboard tab (beta build): tree + thumbnails, edits ger_bayern, saves it to the game (guarded), reads the video back, deletes it.
   // Needs an ffmpeg: KC_FFMPEG or the one on the PATH.
+  // editor tabs (read-only): they exist only while their editor is open, survive tab changes, and their X closes them
+  edtabs: () => {
+    const NAV = `const nav=()=>Array.from(document.querySelectorAll('.topbar nav .nav')).map(b=>b.textContent);const tab=async(t,n=0)=>{Array.from(document.querySelectorAll('.topbar nav .nav')).filter(b=>b.textContent===t)[n].click(); await W(1200)}
+const x=async()=>{Array.from(document.querySelectorAll('[aria-label="Fechar o editor"]')).find(b=>b.offsetParent).click(); await W(1200)}`
+    const run = (body) => step(`${NAV}\n${body}`, 500)
+    return [
+      step(`${OPEN}\nreturn 'open'`, 500),
+      run(`const a=nav().join(','); await tab('Competições'); const b=nav().includes('Editor'); await tab('Editor'); const c=!!document.querySelector('.stage-bar'); await x(); return 'kit nav '+a+' | kept '+b+' editor '+c+' | closed, view '+window.__kc.getState().view+' tab '+nav().includes('Editor')`),
+      run(`await tab('Adboards'); await until(()=>document.querySelector('.sb-card .btn.primary'),60000); if(!document.querySelector('.sb-card .btn.primary')) return 'no adboards (ffmpeg?)'
+document.querySelector('.sb-card .btn.primary').click(); await until(()=>document.querySelector('.stage-bar'),60000); await W(2000); const a=nav().join(','); const el=document.querySelector('.stage-bar')
+await tab('Adboards'); const list=!!document.querySelector('.sb-card'); await tab('Editor'); const same=el===document.querySelector('.stage-bar')&&el.offsetParent!==null; await x()
+return 'ab nav '+a+' | list '+list+' same editor '+same+' | closed, view '+window.__kc.getState().view+' tab '+nav().includes('Editor')`),
+      run(`if(!nav().includes('Scoreboards')) return 'no scoreboards in this build'
+await tab('Scoreboards'); await until(()=>document.querySelector('.sb-card .btn'),60000); document.querySelector('.sb-card .btn').click(); await until(()=>document.querySelector('.sb-sc-stage'),60000); await W(2000); const a=nav().join(','); const el=document.querySelector('.sb-sc-stage')
+await tab('Kits'); await tab('Editor'); const same=el===document.querySelector('.sb-sc-stage')&&el.offsetParent!==null; await x()
+return 'sb nav '+a+' | same editor '+same+' | closed, view '+window.__kc.getState().view+' tab '+nav().includes('Editor')`),
+      step(`return 'errors '+JSON.stringify(window.__errs)`),
+      { quit: true }
+    ]
+  },
   adboard: ({ out }) => {
     const UI = `const btn=(t)=>Array.from(document.querySelectorAll('button')).find(x=>x.textContent.trim()===t)
 const set=(el,v)=>{Object.getOwnPropertyDescriptor(el.constructor.prototype,'value').set.call(el,v); el.dispatchEvent(new Event(el.tagName==='SELECT'?'change':'input',{bubbles:true}))}
@@ -981,7 +885,7 @@ return 'picker '+Array.from(document.querySelectorAll('.side-fly .picker-top but
       run(`document.querySelector('.side-fly .flyout-head button').click(); await W(400); return 'closed '+!document.querySelector('.side-fly')`),
       run(`await save(); const mine=(await window.kc.abList()).patterns.find(p=>p.source==='own'&&!window.__made.includes(p.name)); window.__made.push(mine.name)
 const {pv,im}=await video(mine.name); await show(im,pv.height,0,1); return 'static saved '+mine.name+' rules '+mine.conds.length+' video '+pv.width+'x'+pv.height+' toast '+window.__kc.getState().toast?.text`),
-      run(`hide(); btn('Fechar').click(); await until(()=>document.querySelector('.sb-card'),30000); await W(1500)
+      run(`hide(); document.querySelector('[aria-label="Fechar o editor"]').click(); await until(()=>document.querySelector('.sb-card'),30000); await W(1500)
 await create(1); rows()[0].querySelector('.lrow').click(); await W(300)
 document.querySelector('.slot-tab[title^="Junta"]').click(); await W(400); btn('＋ Texto').click(); await W(400); await tab('Opções gerais'); set(Array.from(document.querySelectorAll('.ab-video select')).find(x=>x.querySelector('option[value=up]')),'up'); await W(400)
 set(document.querySelector('select.ab-kind'),'static'); await W(500); window.__static=!document.querySelector('.ab-player'); set(document.querySelector('select.ab-kind'),'anim'); await W(500)
@@ -990,7 +894,7 @@ btn('Reproduzir').click(); await W(5300); const at=document.querySelector('.ab-p
 return 'anim playing at '+at+' | static has no player '+window.__static`),
       run(`await save(); const mine=(await window.kc.abList()).patterns.find(p=>p.source==='own'&&!window.__made.includes(p.name)); window.__made.push(mine.name)
 const {pv,im}=await video(mine.name); await show(im,pv.height,3,5); return 'anim saved video '+pv.width+'x'+pv.height+' seconds '+pv.count`),
-      run(`hide(); btn('Fechar').click(); await until(()=>document.querySelector('.sb-card'),30000); await W(1500)
+      run(`hide(); document.querySelector('[aria-label="Fechar o editor"]').click(); await until(()=>document.querySelector('.sb-card'),30000); await W(1500)
 await create(2, async(m)=>{ m.querySelectorAll('input[name=model]')[1].click(); await W(200) })
 btn('Camadas').click(); await W(300); Array.from(document.querySelectorAll('button')).find(b=>/template PNG/.test(b.textContent)).click(); await W(1500)
 const template=Array.from(document.querySelectorAll('button')).length; await window.kc.abExportVideo('ger_bayern', (await window.kc.pickFolder('x'))+'/clip.mp4'); btn('Importar vídeo…').click(); await until(()=>document.querySelector('.ab-film video')?.readyState>=2,120000); await W(1500)
@@ -1003,12 +907,12 @@ const off=await video(mine.name)
 document.querySelector('.ab-video input[type=checkbox]').click(); await W(600); btn('Vídeo do central…').click(); await until(()=>document.querySelector('video.ab-own')?.readyState>=2,240000); await W(1500); await save()
 const own=await video(mine.name)
 return 'video saved '+pv.width+'x'+pv.height+' layout '+layout+' | central off '+off.pv.width+'x'+off.pv.height+' | own central '+own.pv.width+'x'+own.pv.height+' toast '+window.__kc.getState().toast?.text`),
-      run(`btn('Fechar').click(); await until(()=>document.querySelector('.sb-card'),30000); await W(1500)
+      run(`document.querySelector('[aria-label="Fechar o editor"]').click(); await until(()=>document.querySelector('.sb-card'),30000); await W(1500)
 await create(2); await tab('Camadas'); document.querySelector('.ab-video input[type=checkbox]').click(); await W(500)
 btn('Importar vídeo…').click(); await W(500); btn('Vídeo do central…').click(); await until(()=>document.querySelector('video.ab-own')?.readyState>=2&&document.querySelector('.ab-film video')?.readyState>=2,240000); await W(1500)
 await save(); const mine=(await window.kc.abList()).patterns.find(p=>p.source==='own'&&!window.__made.includes(p.name)); window.__made.push(mine.name)
 const {pv}=await video(mine.name); return 'centre saved '+pv.width+'x'+pv.height+' toast '+window.__kc.getState().toast?.text`),
-      run(`btn('Fechar').click(); await until(()=>document.querySelector('.sb-card'),30000); await W(1500)
+      run(`document.querySelector('[aria-label="Fechar o editor"]').click(); await until(()=>document.querySelector('.sb-card'),30000); await W(1500)
 set(document.querySelector('.comp-search'),'fra_ligue1'); await W(1000); Array.from(document.querySelectorAll('.sb-card')).find(c=>c.textContent.includes('fra_ligue1')&&!c.textContent.includes('p_')).querySelector('.btn').click()
 await until(()=>document.querySelector('.ab-film video')?.readyState>=2,120000); await W(2000); return 'game pattern opened as '+document.querySelector('.team-title .small').textContent`),
       run(`const dir=await window.kc.pickFolder('x'); await window.kc.abExportVideo(window.__made[0], dir+'/adboard.mp4'); for(const n of window.__made) await window.kc.abDelete(n)

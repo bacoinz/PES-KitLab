@@ -163,7 +163,12 @@ export function StageBar({ stage, prefs, project, kit, ab, setAb, busy, dirty, d
           <button className="btn primary save-btn" disabled={busy || !dirty} onClick={async () => { await doSave(); if (useApp.getState().toast?.kind !== 'err') { setSavedFlash(true); setTimeout(() => setSavedFlash(false), 1600) } }}>
             {busy ? 'A guardar…' : savedFlash ? <><Icon name="check" size={14} /> Guardado</> : 'Guardar'}
           </button>
-          <button className="btn ghost" aria-label="Fechar o editor" onClick={() => setView(presetMode ? 'settings' : tplMode || lsMode ? 'library' : 'teams')} title={presetMode ? 'Voltar às Definições' : tplMode || lsMode ? 'Voltar à Biblioteca' : 'Voltar às equipas'}><Icon name="close" size={15} /></button>
+          <button className="btn ghost" aria-label="Fechar o editor" onClick={async () => {
+            // past / future: a kit opened and not touched is not asked about
+            const s = useApp.getState()
+            if (dirty && (s.past.length || s.future.length) && !(await askConfirm('Há alterações por guardar. Fechar o editor?', { ok: 'Fechar', danger: true }))) return
+            setView(presetMode ? 'settings' : tplMode || lsMode ? 'library' : 'teams'); s.closeEditor()
+          }} title={presetMode ? 'Voltar às Definições' : tplMode || lsMode ? 'Voltar à Biblioteca' : 'Voltar às equipas'}><Icon name="close" size={15} /></button>
         </div>
   )
 }

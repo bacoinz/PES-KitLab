@@ -11,7 +11,6 @@ import { Emblem } from '../Teams'
 import { Prev } from '../comp/shared'
 import { OTHER, byOwner, deleteAdboard, groupRank, ownerOf, type Owner } from './abOwner'
 import { Icon } from '../icons'
-import { AbEditor } from './AbEditor'
 import { AbNew } from './AbNew'
 import { FfmpegSetup } from './Ffmpeg'
 import type { AbDesign } from './abModel'
@@ -55,9 +54,9 @@ export function AbTab(): JSX.Element {
   const [q, setQ] = useState('')
   const [group, setGroup] = useState<string | null>(null)
   const [size, setSize] = useState(() => Number(localStorage.getItem('kc.abGrid')) || 320)
-  const [open, setOpen] = useState<{ pattern: AbPattern | null; initial: AbDesign | null } | null>(null)
   const [creating, setCreating] = useState(false)
 
+  const open = (pattern: AbPattern | null, initial: AbDesign | null = null): void => { void useApp.getState().openAb({ pattern, initial, comps, teams }) }
   const reload = useCallback(async () => {
     try {
       const [l, c, t] = await Promise.all([window.kc.abList(), window.kc.compList(), window.kc.listTeams()])
@@ -85,13 +84,14 @@ export function AbTab(): JSX.Element {
     try {
       if (!(await deleteAdboard(p.name, p.label ?? `${title} (${p.name})`))) return
       forgetThumb(p.name)
+      if (useApp.getState().abOpen?.pattern?.name === p.name) useApp.setState({ abOpen: null })
       await reload()
     } catch (e) { notify('err', String((e as Error)?.message ?? e)) }
   }
   const card = (p: AbPattern): JSX.Element => {
     const o = of(p), named = o.team != null || o.comp != null
     return (
-      <div key={p.name} className={'team-card sb-card' + (p.source === 'own' ? ' ab-own' : '')} onDoubleClick={() => setOpen({ pattern: p, initial: null })}>
+      <div key={p.name} className={'team-card sb-card' + (p.source === 'own' ? ' ab-own' : '')} onDoubleClick={() => open(p)}>
         <Thumb name={p.name} />
         <div className="ab-owner">
           {o.team != null ? <Emblem id={o.team} size={36} /> : o.comp != null ? <Prev kind="logo" id={String(o.comp)} size={36} /> : <Flag name={o.group} />}
@@ -99,7 +99,7 @@ export function AbTab(): JSX.Element {
           <span className="muted small" data-notr>{p.label ?? p.name}</span>
         </div>
         <div className="ab-card-acts">
-          <button className="btn small primary" onClick={() => setOpen({ pattern: p, initial: null })}>Editar</button>
+          <button className="btn small primary" onClick={() => open(p)}>Editar</button>
           {p.source !== 'game' && <button className="btn small ghost danger" title="Apagar adboard" aria-label="Apagar adboard" onDoubleClick={(e) => e.stopPropagation()} onClick={() => void remove(p, named ? o.title : p.name)}><Icon name="trash" size={14} /></button>}
         </div>
       </div>
@@ -115,7 +115,6 @@ export function AbTab(): JSX.Element {
       <button className="btn small ghost" onClick={() => setView('settings')}>Já o tenho: escolher nas Definições</button>
     </div>
   )
-  if (open) return <AbEditor {...open} comps={comps} teams={teams} onClose={() => { setOpen(null); void reload() }} />
   return (
     <div className="teams">
       <aside className="leagues comp-leagues">
@@ -142,7 +141,7 @@ export function AbTab(): JSX.Element {
         </div>
       </section>
       {creating && <AbNew country={cur} comps={comps} teams={teams} taken={new Set(list.patterns.map((p) => p.name))}
-        onCreate={(d) => { setCreating(false); setOpen({ pattern: null, initial: d }) }} onClose={() => setCreating(false)} />}
+        onCreate={(d) => { setCreating(false); open(null, d) }} onClose={() => setCreating(false)} />}
     </div>
   )
 }

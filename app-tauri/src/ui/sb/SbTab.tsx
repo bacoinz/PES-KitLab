@@ -7,7 +7,6 @@ import type { CompCatalog } from '@shared/ipc'
 import { useApp } from '../../state'
 import { Flag } from '../Flag'
 import { Prev } from '../comp/shared'
-import { SbEditor } from './SbEditor'
 
 const OWN = 'KitCreator_'
 const MINE = 'Os meus packs'
@@ -22,7 +21,7 @@ export function SbTab(): JSX.Element {
   const [q, setQ] = useState('')
   const [group, setGroup] = useState<string | null>(null)
   const [size, setSize] = useState(() => Number(localStorage.getItem('kc.sbGrid')) || 260)
-  const [open, setOpen] = useState<string | null>(null)
+  const open = useApp((s) => s.openSb)
 
   const reload = useCallback(async () => { try { setCat(await window.kc.compList()) } catch (e) { notify('err', String((e as Error)?.message ?? e)) } }, [notify])
   useEffect(() => { void reload() }, [reload])
@@ -43,7 +42,6 @@ export function SbTab(): JSX.Element {
     return n ? all : all.filter((s) => (s.folder.startsWith(OWN) ? MINE : s.group || OTHER) === cur)
   }, [cat, n, cur])
 
-  if (open) return <SbEditor folder={open} onClose={() => { setOpen(null); void reload() }} onFolder={(f) => { setOpen(f); void reload() }} />
   if (!cat) return <div className="pv-empty"><div className="muted">A ler scoreboards…</div></div>
   return (
     <div className="teams">
@@ -65,11 +63,11 @@ export function SbTab(): JSX.Element {
         </div>
         <div className="team-grid" style={{ gridTemplateColumns: `repeat(auto-fill, minmax(${size}px, 1fr))` }}>
           {shown.map((s) => (
-            <div key={s.folder} className="team-card sb-card" onDoubleClick={() => setOpen(s.folder)}>
+            <div key={s.folder} className="team-card sb-card" onDoubleClick={() => open(s.folder)}>
               <Prev kind="scoreboard" id={s.folder} size={size - 24} fill />
               <b>{s.name}</b>
               <span className="muted small">{s.folder}</span>
-              <button className="btn small primary" onClick={() => setOpen(s.folder)}>Editar</button>
+              <button className="btn small primary" onClick={() => open(s.folder)}>Editar</button>
             </div>
           ))}
         </div>

@@ -1,4 +1,8 @@
 import { create } from 'zustand'
+import type { AbPattern, CompCatalog } from '@shared/ipc'
+import type { AbDesign } from './ui/ab/abModel'
+import { askConfirm } from './ui/dialogs'
+import { tabDirty } from './ui/sb/sbHistory'
 import { texturePreview3d, draftThumb3d, shirtPng } from './previews'
 import { warmRecentThumbs } from './draftThumbs'
 import type { GameStatus, TeamInfo, TeamExport, KitExport } from '@shared/types'
@@ -13,7 +17,10 @@ import { palette, dataUrlFromBytes, rgbaToCanvas, canvasToDataUrl, canvasRgba, l
 import { findBoxes, recolorNumbers, renderNumbers, type NumberPart } from './compositor/numbers'
 import { atlasImage } from './compositor/atlases'
 
-export type View = 'teams' | 'editor' | 'bulk' | 'analyzer' | 'competitions' | 'sb' | 'scoreboards' | 'ab' | 'library' | 'settings'
+/** what the adboard editor is opened with */
+export interface AbOpen { pattern: AbPattern | null; initial: AbDesign | null; comps: CompCatalog['comps']; teams: TeamInfo[] }
+
+export type View = 'teams' | 'editor' | 'bulk' | 'analyzer' | 'competitions' | 'sb' | 'sbEdit' | 'ab' | 'abEdit' | 'library' | 'settings'
 
 interface State {
   settings: Settings | null
@@ -22,6 +29,13 @@ interface State {
   progress: string
   toast: { kind: 'ok' | 'err'; text: string } | null
   view: View
+  /** the adboard / scoreboard open in its own editor tab; `n` changes when another one is opened */
+  abOpen: (AbOpen & { n: number }) | null
+  sbOpen: { folder: string; n: number } | null
+  openAb(o: AbOpen): Promise<void>
+  openSb(folder: string): void
+  /** the kit editor's X: the project leaves and so does its tab */
+  closeEditor(): void
   project: TeamProject | null
   savedProject: TeamProject | null // last saved version of the open project
   drafts: DraftInfo[]
@@ -109,6 +123,20 @@ export const useApp = create<State>((set, get) => ({
   progress: '',
   toast: null,
   view: 'teams',
+  abOpen: null,
+  sbOpen: null,
+  openAb: async (o) => {
+    const name = (x: AbOpen): string | undefined => x.pattern?.name ?? x.initial?.name
+    const cur = get().abOpen
+    if (cur && name(cur) === name(o)) { set({ view: 'abEdit' }); return }
+    if (cur && tabDirty.ab && !(await askConfirm('Há alterações por guardar. Fechar o editor?', { ok: 'Fechar', danger: true }))) return
+    set({ abOpen: { ...o, n: (cur?.n ?? 0) + 1 }, view: 'abEdit' })
+  },
+  openSb: (folder) => {
+    const cur = get().sbOpen
+    set({ sbOpen: cur?.folder === folder ? cur : { folder, n: (cur?.n ?? 0) + 1 }, view: 'sbEdit' })
+  },
+  closeEditor: () => set({ project: null, savedProject: null, past: [], future: [] }),
   project: null,
   savedProject: null,
   drafts: [],

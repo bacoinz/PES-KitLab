@@ -4,6 +4,9 @@ import { useState } from 'react'
 /** `where` = the screen the step was made on; `swap` = an import, whose files are swapped when the step is crossed. */
 export interface Step<T> { snap: T; label: string; time: number; where: string; swap?: { folder: string; id: string } }
 
+/** Unsaved changes of an editor tab that is mounted, asked about before it is replaced. */
+export const tabDirty = { ab: false }
+
 /** Filled while the editor is open: the app's undo / redo shortcuts go to it. */
 export const sbHooks: { undo?: () => void; redo?: () => void } = {}
 

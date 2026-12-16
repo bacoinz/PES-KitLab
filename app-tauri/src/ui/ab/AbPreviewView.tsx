@@ -13,7 +13,9 @@ const wide = (b: Shown): { x: number; len: number } => ({ x: b.x * OUT, len: b.l
 const LINES = ['Lateral', 'Baliza direita', 'Baliza esquerda']
 const clock = (t: number): string => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}.${Math.floor((t * 10) % 10)}`
 
-export function AbPreviewView({ children, d, sel, mark: marked, tick, redraw, video, centre, strip, carpets, carpet, pick, swap, place }: {
+export function AbPreviewView({ active, children, d, sel, mark: marked, tick, redraw, video, centre, strip, carpets, carpet, pick, swap, place }: {
+  /** false while another tab is shown: playback stops */
+  active: boolean
   /** shown over the middle of the pitch (the panel being edited) */
   children?: React.ReactNode
   d: AbDesign; sel: number; tick: number; redraw: () => void
@@ -119,7 +121,7 @@ export function AbPreviewView({ children, d, sel, mark: marked, tick, redraw, vi
   }, [video, d.kind])
   useEffect(() => {
     const both = [film.current, own.current?.play ? own.current : null]
-    if (!playing) { for (const x of both) x?.pause(); return }
+    if (!playing || !active) { for (const x of both) x?.pause(); return }
     for (const x of both) void x?.play()
     let raf = 0
     let last = performance.now()
@@ -131,7 +133,7 @@ export function AbPreviewView({ children, d, sel, mark: marked, tick, redraw, vi
     }
     raf = requestAnimationFrame(step)
     return () => cancelAnimationFrame(raf)
-  }, [playing, total, video])
+  }, [playing, active, total, video])
 
   const seek = (v: number): void => { setT(v); if (film.current) film.current.currentTime = v; const c = own.current; if (c?.play && c.duration) c.currentTime = v % c.duration }
   const hitStadium = (e: { clientX: number; clientY: number }): number | null => {

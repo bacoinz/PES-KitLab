@@ -2,6 +2,15 @@
 
 All notable changes to PES KitLab. Newest first. Format based on [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.6.167] - 2026-12-16
+### Changed
+- The Editor tab is only in the menu while an editor is open: it appears next to Kits and stays until you close it with its X (with a confirmation if there are unsaved edits).
+- Adboards now open in their own Editor tab, to the right of Adboards, so you can switch tabs and come back without losing the work. The "Close" button is now the same X as the kit editor's.
+- The "Adboard" tab is now called "Adboards".
+- Scoreboards editor (beta builds): same Editor tab and X.
+### Removed
+- The old Scoreboards screen.
+
 ## [0.6.166] - 2026-12-15
 ### Fixed
 - Numbers and names drawn with a PC font on teams whose name texture is half size (1024x256) now come out right, also in the number set previews.

@@ -53,7 +53,7 @@ async function backdrop(shot: string | null, colour: string, opacity: number): P
   return c.toDataURL('image/png').split(',')[1]
 }
 
-export function SbEditor({ folder, onClose, onFolder }: { folder: string; onClose: () => void; onFolder: (f: string) => void }): JSX.Element {
+export function SbEditor({ folder, active, onClose, onFolder }: { folder: string; active: boolean; onClose: () => void; onFolder: (f: string) => void }): JSX.Element {
   const teams = useApp((s) => s.teams)
   const notify = useApp((s) => s.notify)
   const [ver, setVer] = useState(0) // bumps after an import: every layer is drawn again
@@ -263,9 +263,12 @@ export function SbEditor({ folder, onClose, onFolder }: { folder: string; onClos
       else if (where === here) for (const x of view.layers) if (!x.with && isOn(x) !== isOn(x, to)) void change(x, flags, to)
     })
   }
-  sbHooks.undo = () => jump(hist.at - 1)
-  sbHooks.redo = () => jump(hist.at + 1)
-  useEffect(() => () => { delete sbHooks.undo; delete sbHooks.redo }, [])
+  useEffect(() => {
+    if (!active) return
+    sbHooks.undo = () => jump(hist.at - 1)
+    sbHooks.redo = () => jump(hist.at + 1)
+    return () => { delete sbHooks.undo; delete sbHooks.redo }
+  })
   const [histOpen, setHistOpen] = useState(false)
   useDismiss(histOpen, () => setHistOpen(false), false)
 
@@ -481,7 +484,7 @@ export function SbEditor({ folder, onClose, onFolder }: { folder: string; onClos
           <button className="btn small" disabled={busy} title="O ecrã como está, com cada camada da app numa pasta de camadas e as peças no sítio" onClick={() => void exportPsd()}>Exportar PSD…</button>
           <button className="btn small" disabled={busy} title="Volta a pôr no pack os PNGs ou as camadas do PSD alteradas" onClick={() => void importPngs()}>Importar PNGs / PSD…</button>
           <button className="btn small" disabled={busy} title="Imagens do pack que nenhum destes ecrãs usa" onClick={() => void listUnused()}>Imagens não usadas…</button>
-          <button className="btn small" onClick={onClose}>Fechar</button>
+          <button className="btn ghost" onClick={onClose} title="Fechar o editor" aria-label="Fechar o editor"><Icon name="close" size={15} /></button>
         </div>
         <div className="sb-view checker-bg" style={{ margin: 12 }}>
           <div className="sb-sc-stage" style={{ aspectRatio: `${W} / ${H}`, background: photo ? undefined : bg }}>
