@@ -2,7 +2,7 @@
 
 All notable changes to PES KitLab. Newest first. Format based on [Keep a Changelog](https://keepachangelog.com/).
 
-## [0.6.170] - 2026-12-16
+## [0.7.0] - 2026-12-16
 ### Added
 - **Corner Flags** tab: the flags of the `Stadium_CornerFlag` pack and your own, grouped by country and competition, with clubs listed by division. One card per club or competition with all its flags.
 - **New flag**: choose Club or Competition, then which one. It starts in the club's main colour (white for competitions) with the emblem on.

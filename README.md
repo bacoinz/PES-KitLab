@@ -25,7 +25,7 @@ PES KitLab does the whole chain:
 
 It writes its own files and its own sections of the Sider maps, and what it changes can be restored. The one exception is deleting an installed adboard, which asks first and cannot be undone.
 
-## Highlights of 0.6
+## Highlights of 0.7
 
 - **Corner flags.** Design the corner flags of a club or a competition, see them waving in 3D and save them straight to the game.
 - **3D ball viewer.** Turn the ball of a competition, or flick it to keep it spinning.
@@ -104,6 +104,7 @@ It writes its own files and its own sections of the Sider maps, and what it chan
 
 - The flags of the `Stadium_CornerFlag` pack and your own, grouped by country and competition, clubs by division.
 - Layers, emblem, designs, four shapes, stitching, fabric, pole and cap colours, with a waving 3D preview.
+- **Copy a flag** from another club or competition and give it to the club you choose.
 - A club can have its own flag and use the competition's flag in a given competition.
 
 ## Screenshots

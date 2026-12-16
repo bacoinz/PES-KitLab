@@ -25,7 +25,7 @@ O PES KitLab faz a cadeia toda:
 
 Escreve os seus ficheiros e as suas secções nos mapas do Sider, e o que muda pode ser reposto. A única exceção é apagar um adboard instalado, que pede confirmação e não se pode desfazer.
 
-## Destaques da 0.6
+## Destaques da 0.7
 
 - **Bandeiras de canto.** Desenha as bandeiras de um clube ou de uma competição, vê-as a ondular em 3D e guarda-as diretamente no jogo.
 - **Bola em 3D.** Roda a bola de uma competição, ou atira-a para ficar a girar.
@@ -102,6 +102,7 @@ Escreve os seus ficheiros e as suas secções nos mapas do Sider, e o que muda p
 
 - As bandeiras do pack `Stadium_CornerFlag` e as tuas, agrupadas por país e competição, os clubes por divisão.
 - Camadas, emblema, desenhos, quatro feitios, costuras, tecido, cores do poste e da tampa, com pré-visualização 3D a ondular.
+- **Copiar uma bandeira** de outro clube ou competição e dá-la ao clube que escolheres.
 - Um clube pode ter a sua bandeira e usar a da competição numa dada competição.
 
 ## Capturas de ecrã
