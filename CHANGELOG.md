@@ -2,6 +2,17 @@
 
 All notable changes to PES KitLab. Newest first. Format based on [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.6.170] - 2026-12-16
+### Added
+- **Corner Flags** tab: the flags of the `Stadium_CornerFlag` pack and your own, grouped by country and competition, with clubs listed by division. One card per club or competition with all its flags.
+- **New flag**: choose Club or Competition, then which one. It starts in the club's main colour (white for competitions) with the emblem on.
+- Flag editor in its own **Editor** tab, with **General options** and **Layers**: emblem (size, offset, rotation, outline), pole sleeve, stitching, fabric, creases, **Shape** (rectangular, square, two triangles), stripes, checks, shapes and crosses, **Waving** 3D preview and **Flat** view, pole and cap colours.
+- A club flag shows in the club's home matches, in all competitions or only the chosen ones.
+- **Competitions & Clubs**: a **Corner Flag** picker for each competition and each club. A club can use the competition's flag in that competition and its own everywhere else.
+- Your flags are served by their own Sider module (`KitCreator_CornerFlag.lua`, `content\KitCreator_CornerFlag`); the pack is never changed.
+### Fixed
+- DXT3 textures with FTEX format code 3 (used by some flags) are now read.
+
 ## [0.6.169] - 2026-12-16
 ### Added
 - **Competitions & Clubs**: a **3D** button next to the ball opens it in a viewer. Drag to turn it, or flick it to keep it spinning.

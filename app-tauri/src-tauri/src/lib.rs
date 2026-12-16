@@ -8,6 +8,7 @@ mod ffmpeg;
 pub mod comps;
 pub mod sb;
 pub mod adboard;
+pub mod cornerflag;
 
 use game::fmdl::{parse_fmdl, MeshData};
 use game::index::GameIndex;
@@ -1093,6 +1094,42 @@ async fn ab_export_video(app: AppHandle, name: String, dest: String) -> R<()> {
 }
 
 #[tauri::command]
+async fn cf_list(app: AppHandle) -> R<cornerflag::CfList> {
+    blocking(move || app.state::<AppState>().store()?.cf_list().map_err(e2s)).await
+}
+#[tauri::command]
+async fn cf_atlas(app: AppHandle, source: String, id: String, target: String) -> R<String> {
+    blocking(move || app.state::<AppState>().store()?.cf_atlas(&source, &id, &target).map_err(e2s)).await
+}
+#[tauri::command]
+async fn cf_cloth(app: AppHandle, target: String, shape: String) -> R<[u32; 4]> {
+    blocking(move || Ok(app.state::<AppState>().store()?.cf_cloth(&target, &shape))).await
+}
+#[tauri::command]
+async fn cf_load(app: AppHandle, name: String) -> R<Option<Value>> {
+    blocking(move || Ok(app.state::<AppState>().store()?.cf_load(&name))).await
+}
+#[tauri::command]
+async fn cf_save(app: AppHandle, design: Value, atlases: BTreeMap<String, String>) -> R<()> {
+    blocking(move || {
+        let pngs = atlases.into_iter().map(|(t, s)| Some((t, kitlab::b64_decode(s.split(',').next_back().unwrap_or(""))?))).collect::<Option<Vec<_>>>().ok_or("imagem inválida")?;
+        app.state::<AppState>().store()?.cf_save(&design, &pngs).map_err(e2s)
+    }).await
+}
+#[tauri::command]
+async fn cf_assigned(app: AppHandle) -> R<Value> {
+    blocking(move || Ok(app.state::<AppState>().store()?.cf_assigned())).await
+}
+#[tauri::command]
+async fn cf_assign(app: AppHandle, kind: String, key: String, value: Value) -> R<()> {
+    blocking(move || app.state::<AppState>().store()?.cf_assign(&kind, &key, value).map_err(e2s)).await
+}
+#[tauri::command]
+async fn cf_delete(app: AppHandle, name: String) -> R<()> {
+    blocking(move || app.state::<AppState>().store()?.cf_delete(&name).map_err(e2s)).await
+}
+
+#[tauri::command]
 async fn comp_list(app: AppHandle) -> R<comps::Catalog> {
     blocking(move || {
         let st = app.state::<AppState>();
@@ -1433,6 +1470,7 @@ pub fn run() {
             export_snapshot_zip, list_stored_teams, read_stored_kit, remap_teams, list_map_lines, list_kit_folders, read_comp_badge, team_badge, list_badge_comps, read_referee_folder, list_comp_groups, check_kits, read_folder_kit, map_folders, backup_original_zip, open_path, save_draft, load_draft, delete_draft, list_drafts, launch_game, save_user_template, export_kitlab, read_kitlab, read_kitlab_bytes, analyze_texture, vectorize_mask, list_user_templates, delete_user_template, save_user_layers, list_user_layers, delete_user_layers, list_template_images, rename_template_image, delete_template_image, template_dir_path, screen_pixel, licence_hint,
             comp_list, comp_preview, ball_model, comp_set, comp_team_stadium, comp_team_set, comp_reset_all, comp_pending, comp_apply, comp_export, comp_import,
             sb_files, sb_inspect, sb_texture, sb_make_copy, sb_import, sb_variants, sb_team_colors, sb_add_variant_file, sb_replace_texture, sb_export_texture, sb_plate_colors, sb_recolor, sb_set_uv, sb_set_shape, sb_scene, sb_anim, sb_export_images, sb_pieces, sb_export_psd, sb_import_images, sb_swap_images, sb_image_usage,
+            cf_list, cf_atlas, cf_cloth, cf_load, cf_save, cf_delete, cf_assigned, cf_assign,
             ab_list, ab_layout, ab_carpets, ab_player, ab_preview, ab_load, ab_save, ab_delete, ab_export_video, ab_assigned, ab_assign, ffmpeg_info, ffmpeg_install, ffmpeg_remove,
             script_result
         ])

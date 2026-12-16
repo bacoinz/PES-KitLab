@@ -48,7 +48,9 @@ export const newLogo = (size: number, extra: Partial<LogoPlacement> = {}): LogoP
 /** Colour slots a design layer uses (designs with "Número de cores" use that many). */
 export function designCols(L: OverlayLayer): number {
   const def = designDef(L.design)
-  return def.params.some((x) => x.key === 'n') ? Math.min(def.colors, Math.max(1, Math.round(Number(dp<number>(L, 'n'))))) : def.colors
+  // flag stripes: "n" is the number of stripes, "nc" of colours
+  const key = def.params.some((x) => x.key === 'nc') ? 'nc' : 'n'
+  return def.params.some((x) => x.key === key) ? Math.min(def.colors, Math.max(1, Math.round(Number(dp<number>(L, key))))) : def.colors
 }
 /** "Ombro · Riscas (2 cores)": every panel is labelled the same way. */
 export function panelLabel(L: OverlayLayer): string {

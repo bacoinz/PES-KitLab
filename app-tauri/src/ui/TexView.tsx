@@ -17,6 +17,8 @@ import { GuidePopup } from './GuidePopup'
 export type Tool2D = 'hand' | 'select' | 'clean' | 'picker'
 
 export interface TexViewProps {
+  /** no ruler nor guide lines (the flag's flat view) */
+  noGuides?: boolean
   tex: HTMLCanvasElement | OffscreenCanvas | null
   version: number
   bg: string
@@ -33,6 +35,8 @@ export interface TexViewProps {
   overlay?: (g: CanvasRenderingContext2D, px: number) => void // draws selection boxes (in texture px, scale = px)
   /** reference image shown over / under the kit (editor only; never part of the texture) */
   reference?: { img: HTMLImageElement; o: RefOverlay } | null
+  /** part of the texture the view fits instead of all of it */
+  focus?: { x: number; y: number; w: number; h: number }
 }
 
 const RULER = 18 // screen px
@@ -50,7 +54,7 @@ function paintRef(g: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2
   g.restore()
 }
 
-export function TexView({ tex, version, bg, showBg, islands, outline, tool, setTool, onPick, onSelect, overlay, reference }: TexViewProps): JSX.Element {
+export function TexView({ tex, version, bg, showBg, islands, outline, tool, setTool, onPick, onSelect, overlay, reference, focus, noGuides }: TexViewProps): JSX.Element {
   const host = useRef<HTMLDivElement>(null)
   const cv = useRef<HTMLCanvasElement>(null)
   const [view, setView] = useState({ z: 0, x: 0, y: 0 }) // z = 0 → fit
@@ -58,7 +62,8 @@ export function TexView({ tex, version, bg, showBg, islands, outline, tool, setT
   const drag = useRef<{ x: number; y: number; vx: number; vy: number; pan: boolean } | null>(null)
   const space = useRef(false)
   const [hover, setHover] = useState<string | null>(null)
-  const { list: guides, show: showGuides, ruler, setList, setShow } = useGuides()
+  const { list: guides, show, ruler: rulerOn, setList, setShow } = useGuides()
+  const showGuides = show && !noGuides, ruler = rulerOn && !noGuides
   const guideColor = useApp((s) => s.settings?.guideColor) ?? GUIDE_COLOR
   const guideTags = useApp((s) => s.settings?.guideTags) ?? true
   const presetColor = useApp((s) => s.settings?.guidePresetColor) ?? PRESET_COLOR
@@ -83,10 +88,11 @@ export function TexView({ tex, version, bg, showBg, islands, outline, tool, setT
   }, [])
 
   // fit scale and effective transform
-  const fit = Math.min(size.w, size.h) / 2048 * 0.96
+  const box = focus ?? { x: 0, y: 0, w: 2048, h: 2048 }
+  const fit = Math.min(size.w / box.w, size.h / box.h) * (focus ? 0.9 : 0.96)
   const scale = view.z || fit
-  const ox = view.z ? view.x : (size.w - 2048 * fit) / 2
-  const oy = view.z ? view.y : (size.h - 2048 * fit) / 2
+  const ox = view.z ? view.x : size.w / 2 - (box.x + box.w / 2) * fit
+  const oy = view.z ? view.y : size.h / 2 - (box.y + box.h / 2) * fit
 
   useEffect(() => {
     const c = cv.current
@@ -292,7 +298,7 @@ export function TexView({ tex, version, bg, showBg, islands, outline, tool, setT
         <div className="tex-tools">
           {([['hand', 'hand', 'Mão / navegar (M) — roda = zoom, arrastar = mover'], ['select', 'move', 'Selecionar / transformar (V): mexe no que a aba aberta edita; Shift prende o ângulo'], ['picker', 'picker', 'Conta-gotas (I): copia a cor para o último campo de cor usado']] as const).map(([t, icon, title]) => <button key={t} data-tool={t} className={tool === t ? 'active' : ''} title={title} aria-label={title} onClick={() => setTool(t)}><Icon name={icon} /></button>)}
           <span className="sep" />
-          <button data-tool="guides" className={showGuides ? 'active' : ''} title="Mostrar / esconder as guias" aria-label="Mostrar / esconder as guias" onClick={() => setShow(!showGuides)}><Icon name="guides" /></button>
+          {!noGuides && <button data-tool="guides" className={showGuides ? 'active' : ''} title="Mostrar / esconder as guias" aria-label="Mostrar / esconder as guias" onClick={() => setShow(!showGuides)}><Icon name="guides" /></button>}
           <span className="sep" />
           <button title="Afastar" aria-label="Afastar" onClick={() => zoomAt(size.w / 2, size.h / 2, 1 / 1.25)}><Icon name="minus" /></button>
           <span className="zoom">{Math.round((scale / fit) * 100)}%</span>

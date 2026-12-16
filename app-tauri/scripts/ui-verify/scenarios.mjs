@@ -840,6 +840,64 @@ return 'sb nav '+a+' | same editor '+same+' | closed, view '+window.__kc.getStat
       { quit: true }
     ]
   },
+  cornerflag: ({ out }) => {
+    const UI = `const btn=(t,r=document)=>Array.from(r.querySelectorAll('button')).find(x=>x.textContent.trim()===t)
+const set=(el,v)=>{Object.getOwnPropertyDescriptor(el.constructor.prototype,'value').set.call(el,v); el.dispatchEvent(new Event(el.tagName==='SELECT'?'change':'input',{bubbles:true}))}
+const row=(t)=>Array.from(document.querySelectorAll('.layers-panel label.row')).find(r=>r.querySelector('.row-label')?.textContent===t)
+const cards=()=>document.querySelectorAll('.sb-card')
+const st=()=>window.__kc.getState()
+const slots=()=>Array.from(document.querySelectorAll('.panel-head .slot-tab')).map(x=>x.textContent)
+const own=async()=>(await window.kc.cfList()).flags.filter(f=>f.source==='own')
+const save=async()=>{document.querySelector('.save-btn').click(); await W(1500); await until(()=>!/A guardar/.test(document.querySelector('.save-btn').textContent),120000); await W(800)}
+const newFlag=async(kind,pick)=>{btn('＋ Nova bandeira').click(); await W(500); const m=document.querySelector('.ab-new'); set(m.querySelectorAll('select')[0],kind); await W(400); const sel=m.querySelectorAll('select')[1]; set(sel,pick(sel)); await W(300); btn('Criar',m).click(); await until(()=>document.querySelector('.save-btn'),30000); await W(3000)}
+const shape=async(v)=>{set(row('Feitio').querySelector('select'),v); await W(2500)}
+const close=async()=>{document.querySelector('.stage-bar button[aria-label="Fechar o editor"]').click(); await W(400); btn('Fechar')?.click(); await until(()=>cards().length,30000); await W(2000)}
+window.__made=window.__made||[]`
+    const run = (body) => step(`${UI}\n${body}`, 500)
+    return [
+      step(`${OPEN}
+window.__kc.getState().setView('cf'); await until(()=>document.querySelectorAll('.sb-card').length>0,60000); await W(6000)
+return 'groups '+document.querySelectorAll('.leagues .league').length+' cards '+document.querySelectorAll('.sb-card').length+' thumbs '+document.querySelectorAll('.cf-thumb img').length`, 500),
+      { wait: 500, shot: `${out}/shots/cf-list.png` },
+      run(`set(document.querySelector('.comp-search'),'girona'); await W(3000); const n=cards().length; btn('Editar',cards()[0]).click(); await until(()=>document.querySelector('.save-btn'),30000); await W(4000)
+return 'view '+st().view+' | found '+n+' title '+document.querySelector('.team-title b').textContent+' slots '+slots().join(' | ')+' shape '+st().project.kits[0].flag.shape`),
+      { wait: 1500, shot: `${out}/shots/cf-pack.png` },
+      run(`await close(); set(document.querySelector('.comp-search'),''); await W(500)
+let opts=[]; await newFlag('team',sel=>{opts=Array.from(sel.querySelectorAll('optgroup')).map(g=>g.label); return '71583'})
+return 'club groups '+opts.length+' | '+st().project.teamName+' color '+st().project.kits[0].colors.shirt+' crest '+st().project.kits[0].flag.crest.on+' slots '+slots().join(' | ')`),
+      { wait: 1500, shot: `${out}/shots/cf-new-club.png` },
+      run(`document.querySelector('.lrow.fixed').click(); await W(600); btn('Costura à volta').click(); set(row('Parte do poste').querySelector('select'),'color'); await W(1500); return 'rows '+Array.from(document.querySelectorAll('.layers-panel .lrow .lr-name')).map(x=>x.textContent).join(',')+' | fields '+Array.from(document.querySelectorAll('.layers-panel .row-label')).map(x=>x.textContent).join(',')`),
+      { wait: 1500, shot: `${out}/shots/cf-base.png` },
+      run(`await shape('tri1'); return 'shape '+st().project.kits[0].flag.shape`),
+      { wait: 1500, shot: `${out}/shots/cf-tri.png` },
+      run(`await shape('tri2'); await shape('square'); return 'shape '+st().project.kits[0].flag.shape`),
+      { wait: 800, shot: `${out}/shots/cf-square.png` },
+      run(`await shape('rect'); btn('Contorno').click(); await W(400); set(row('Cor do contorno').querySelector('input'),'#ffd000'); const sl=(t,v)=>set(row(t).querySelector('input[type=range]'),v); sl('Escala','200'); sl('Intensidade','80'); await W(2500); return 'stitch '+JSON.stringify(st().project.kits[0].flag.stitch)+' crest '+st().project.kits[0].flag.crest.line`),
+      { wait: 800, shot: `${out}/shots/cf-outline.png` },
+      run(`window.__kc.getState().setView('editor'); await W(2500); const kit=st().project.teamName; return 'kit editor shows '+kit`),
+      { wait: 500, shot: `${out}/shots/cf-kit.png` },
+      run(`window.__kc.getState().setView('cfEdit'); await until(()=>document.querySelector('.save-btn'),30000); await W(3000); document.querySelector('.lrow.fixed').click(); await W(600); return 'back on '+st().project.teamName`),
+      run(`btn('Plana').click(); await W(1500); set(row('Feitio').querySelector('select'),'rect'); await W(500); btn('Adicionar camada').click(); await W(400); const menu=Array.from(document.querySelectorAll('button')).map(b=>b.textContent.trim()); btn('Designs').click(); await W(6000); return 'menu has Caneta '+menu.includes('Caneta')+' Padrão '+menu.includes('Padrão')`),
+      { wait: 2000, shot: `${out}/shots/cf-designs.png` },
+      run(`const k=st().project.kits[0]; st().setFlag({pole:'#1030c0',cap:'#ffffff'}); const b=Array.from(document.querySelectorAll('button')).find(x=>/Riscas de bandeira/.test(x.textContent+x.title)); b?.click(); await W(2500); return 'stripes '+(b?'picked':'NOT FOUND')+' layers '+st().project.kits[0].layers.map(l=>l.design).join()`),
+      { wait: 1500, shot: `${out}/shots/cf-stripes.png` },
+      run(`await save(); window.__made.push(...(await own()).map(f=>f.id)); const first=window.__made.length
+btn('+ bandeira').click(); await W(800); const ask=btn('Mudar'); if(ask){ask.click()} await W(3500); btn('Geral').click(); await W(600)
+const sel=Array.from(document.querySelectorAll('.panel-scroll .layer-body select'))[0]; const o=Array.from(sel.options).find(x=>/Liga|Primeira|Portugal/.test(x.textContent))||sel.options[1]; set(sel,o.value); await W(800); await save()
+return 'first '+first+' mine '+(await own()).map(f=>f.id+' t'+f.teams+' c'+f.comps+' '+f.targets).join(' ; ')+' | slots '+slots().join(' | ')+' toast '+st().toast?.text`),
+      { wait: 1000, shot: `${out}/shots/cf-general.png` },
+      run(`await close(); await newFlag('comp',sel=>Array.from(sel.options).find(o=>/Premier League/.test(o.textContent))?.value||sel.options[1].value); await save()
+const a=await window.kc.cfAtlas('own',(await own()).find(f=>!f.teams.length).id,'common'); document.getElementById('cfpv')?.remove(); const im=new Image(); im.id='cfpv'; im.src=a; im.style.cssText='position:fixed;left:0;top:0;width:700px;z-index:9999'; document.body.appendChild(im); await W(800)
+return 'comp flag '+st().project.teamName+' | general '+st().editingFlag.rules.comps.join()`),
+      { wait: 500, shot: `${out}/shots/cf-atlas.png` },
+      run(`document.getElementById('cfpv')?.remove(); await close(); document.querySelector('.leagues .league').click(); await W(4000); return 'mine group '+document.querySelector('.toolbar b').textContent+' cards '+cards().length+' flags '+document.querySelectorAll('.cf-slot').length`),
+      { wait: 1000, shot: `${out}/shots/cf-mine.png` },
+      run(`for(const f of await own()) await window.kc.cfDelete(f.id)
+return 'left '+(await own()).length+' errors '+JSON.stringify(window.__errs)`),
+      { quit: true }
+    ]
+  },
+  // editor tabs (read-only): they exist only while their editor is open, survive tab changes, and their X closes them
   adboard: ({ out }) => {
     const UI = `const btn=(t)=>Array.from(document.querySelectorAll('button')).find(x=>x.textContent.trim()===t)
 const set=(el,v)=>{Object.getOwnPropertyDescriptor(el.constructor.prototype,'value').set.call(el,v); el.dispatchEvent(new Event(el.tagName==='SELECT'?'change':'input',{bubbles:true}))}

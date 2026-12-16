@@ -3,7 +3,7 @@ import type { StageState } from './useStage'
 import type { ViewPrefs } from './useViewPrefs'
 import { askConfirm } from '../dialogs'
 import { useState } from 'react'
-import { useApp, PRESET_TEAM, USER_TPL_TEAM, LAYERSET_TEAM, stepTime } from '../../state'
+import { useApp, PRESET_TEAM, USER_TPL_TEAM, LAYERSET_TEAM, FLAG_TEAM, stepTime } from '../../state'
 import { describeStep } from '../history'
 import { SLOT_LABEL, isRefereeId, slotLabel } from '../../model/design'
 import { composeKit } from '../../compositor/compose'
@@ -52,7 +52,8 @@ export function StageBar({ stage, prefs, project, kit, ab, setAb, busy, dirty, d
   const { showNames, setShowNames, sampleName, setSampleName, sampleNum, setSampleNum, showFabric, setShowFabric, showStitch, setShowStitch, tucked, setTucked, showMesh, setShowMesh, view3d, setView3d } = prefs
   const { savedProject, past, future, undo, redo, jumpHistory, notify, setProject, setActiveSlot, discardAll, setView } = useApp()
   const ruler = useGuides((s) => s.ruler), setRuler = useGuides((s) => s.setRuler)
-  const isReferee = isRefereeId(project.teamId) // no captain armband and no sample name / number on a referee
+  const flag = project.teamId === FLAG_TEAM
+  const isReferee = flag || isRefereeId(project.teamId) // no captain armband and no sample name / number on a referee
   const presetMode = project.teamId === PRESET_TEAM, tplMode = project.teamId === USER_TPL_TEAM, lsMode = project.teamId === LAYERSET_TEAM
   const [histOpen, setHistOpen] = useState(false)
   useDismiss(histOpen, () => setHistOpen(false), false)
@@ -60,11 +61,11 @@ export function StageBar({ stage, prefs, project, kit, ab, setAb, busy, dirty, d
   return (
         <div className="stage-bar">
           <div className="seg">
-            <button className={mode === '3d' ? 'active' : ''} onClick={() => setMode('3d')}>3D</button>
-            <button className={mode === '2d' ? 'active' : ''} onClick={() => setMode('2d')}>Textura</button>
+            <button className={mode === '3d' ? 'active' : ''} onClick={() => setMode('3d')}>{flag ? 'A ondular' : '3D'}</button>
+            <button className={mode === '2d' ? 'active' : ''} onClick={() => setMode('2d')}>{flag ? 'Plana' : 'Textura'}</button>
           </div>
 
-          <Pop label="Vista" icon="eye" title="Mostrar ou esconder partes, luz e fundo da pré-visualização">
+          {!flag && <Pop label="Vista" icon="eye" title="Mostrar ou esconder partes, luz e fundo da pré-visualização">
             {() => (<>
               {mode === '2d' ? (
               <MenuList items={[
@@ -97,7 +98,7 @@ export function StageBar({ stage, prefs, project, kit, ab, setAb, busy, dirty, d
               <div className="pop-sep" />
               <GuideMenu />
             </>)}
-          </Pop>
+          </Pop>}
           <div className="grow" />
           {mode === '2d' && <><div id="tex-tool-slot" /><div className="grow" /></>}
           <button className="btn ghost" disabled={!past.length} onClick={undo} title="Desfazer (Ctrl+Z)" aria-label="Desfazer"><Icon name="undo" size={16} /></button>
@@ -127,7 +128,7 @@ export function StageBar({ stage, prefs, project, kit, ab, setAb, busy, dirty, d
               )
             })()}
           </span>
-          <Pop label="Exportar" icon="download" align="right" title="Guardar imagens e ficheiros deste kit">
+          {!flag && <><Pop label="Exportar" icon="download" align="right" title="Guardar imagens e ficheiros deste kit">
             {(close) => (
               <MenuList close={close} items={[
                 { label: 'PNG da textura', icon: 'image', onClick: async () => {
@@ -159,16 +160,17 @@ export function StageBar({ stage, prefs, project, kit, ab, setAb, busy, dirty, d
                 } }
               ]} />
             )}
-          </Pop>
+          </Pop></>}
           <button className="btn primary save-btn" disabled={busy || !dirty} onClick={async () => { await doSave(); if (useApp.getState().toast?.kind !== 'err') { setSavedFlash(true); setTimeout(() => setSavedFlash(false), 1600) } }}>
             {busy ? 'A guardar…' : savedFlash ? <><Icon name="check" size={14} /> Guardado</> : 'Guardar'}
           </button>
           <button className="btn ghost" aria-label="Fechar o editor" onClick={async () => {
+            if (flag) { if (!dirty || await askConfirm('Há alterações por guardar nesta bandeira. Fechar na mesma e perdê-las?', { ok: 'Fechar', danger: true })) { useApp.getState().closeFlag(); setView('cf') } return }
             // past / future: a kit opened and not touched is not asked about
             const s = useApp.getState()
             if (dirty && (s.past.length || s.future.length) && !(await askConfirm('Há alterações por guardar. Fechar o editor?', { ok: 'Fechar', danger: true }))) return
             setView(presetMode ? 'settings' : tplMode || lsMode ? 'library' : 'teams'); s.closeEditor()
-          }} title={presetMode ? 'Voltar às Definições' : tplMode || lsMode ? 'Voltar à Biblioteca' : 'Voltar às equipas'}><Icon name="close" size={15} /></button>
+          }} title={flag ? 'Voltar às bandeiras' : presetMode ? 'Voltar às Definições' : tplMode || lsMode ? 'Voltar à Biblioteca' : 'Voltar às equipas'}><Icon name="close" size={15} /></button>
         </div>
   )
 }

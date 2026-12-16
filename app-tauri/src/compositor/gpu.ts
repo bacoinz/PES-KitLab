@@ -221,7 +221,7 @@ const FR_INV = FRAMES.map((f) => invAffine(f.m))
 // context into another took ~40 ms on every change). Each context keeps its own program and caches.
 interface Ctx {
   gl: WebGL2RenderingContext; canvas: HTMLCanvasElement | null; prog: WebGLProgram; U: Record<string, WebGLUniformLocation | null>
-  mapTex: WebGLTexture; vbo: WebGLBuffer; loc: number; targets: Map<number, Target>; masks: Lru<WebGLTexture>; rgbas: Lru<WebGLTexture>
+  mapTex: WebGLTexture; flagTex?: WebGLTexture; vbo: WebGLBuffer; loc: number; targets: Map<number, Target>; masks: Lru<WebGLTexture>; rgbas: Lru<WebGLTexture>
   images: WeakMap<object, WebGLTexture>; prefix: Map<number, { last: string[]; cp?: Checkpoint }>; out?: { tex: WebGLTexture; fb: WebGLFramebuffer }
 }
 let gl: WebGL2RenderingContext | null = null
@@ -286,6 +286,22 @@ function buildMap(): Uint8Array {
     out[i + 3] = bits & 8 ? (shortL(x) ? 2 : 3) : frame
   }
   return out
+}
+
+/** The region map of a corner flag: the value of the middle of the shirt front, everywhere. */
+function flagMap(g: WebGL2RenderingContext): WebGLTexture {
+  const c = cur!
+  if (!c.flagTex) {
+    const all = buildMap(), at = (1351 * S + 1024) * 4, px = all.slice(at, at + 4)
+    for (let i = 0; i < all.length; i += 4) all.set(px, i)
+    c.flagTex = g.createTexture()!
+    g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, c.flagTex)
+    g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false)
+    g.texImage2D(g.TEXTURE_2D, 0, g.RGBA8, S, S, 0, g.RGBA, g.UNSIGNED_BYTE, all)
+    g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true)
+    for (const [k, v] of [[g.TEXTURE_MIN_FILTER, g.NEAREST], [g.TEXTURE_MAG_FILTER, g.NEAREST], [g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE], [g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE]]) g.texParameteri(g.TEXTURE_2D, k, v)
+  }
+  return c.flagTex
 }
 
 function makeCtx(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement | null): Ctx {
@@ -484,7 +500,8 @@ const rgb = (h: string): number[] => hexToRgb(h).map((v) => v / 255)
 const hexAlpha = (h: string): number => (/^#[0-9a-f]{8}$/i.test(h) ? parseInt(h.slice(7, 9), 16) / 255 : 1)
 
 // ---------------------------------------------------------------- render
-export interface RenderOptions { size?: number; s2s?: boolean }
+/** `flag`: every texel is shirt front (a corner flag has no sleeves, collar…). */
+export interface RenderOptions { size?: number; s2s?: boolean; flag?: boolean }
 
 // ---------------------------------------------------------------- prefix cache
 // While a slider moves, only one layer changes: the passes before it give the same picture every time. The result
@@ -542,8 +559,9 @@ function runPasses(passes: Pass[], opt: RenderOptions): Target {
   g.viewport(0, 0, size, size)
   g.uniform2f(U.u_size, size, size)
   g.uniform1i(U.u_s2s, opt.s2s ? 1 : 0)
-  g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, mapTex)
-  const head = 's2s:' + !!opt.s2s
+  const map = opt.flag ? flagMap(g) : mapTex
+  g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, map)
+  const head = 's2s:' + !!opt.s2s + (opt.flag ? ':flag' : '')
   const sigs = passes.map((p) => head + passSig(p))
   let st = prefix.get(size)
   if (!st) { st = { last: [] }; prefix.set(size, st) }
@@ -577,7 +595,7 @@ function runPasses(passes: Pass[], opt: RenderOptions): Target {
       blit(g, T.fb[T.cur], c.fb, size)
       c.n = i; c.sigs = sigs.slice(0, i)
       g.useProgram(prog)
-      g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, mapTex)
+      g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, map)
     }
     const blend = BLENDS[p.blend ?? 'source-over'] ?? 0
     g.uniform1i(U.u_clip, CLIPS[p.clip])

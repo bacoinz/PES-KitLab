@@ -79,7 +79,17 @@ export const DESIGNS: DesignDef[] = [
   { id: 'waves', label: 'Ondas', group: 'Outros', colors: 1, params: waveParams },
   { id: 'cross', label: 'Cruz', group: 'Outros', colors: 1, params: [{ key: 'w', label: 'Largura', min: 10, max: 500, def: 100 }] },
   { id: 'cross2', label: 'Cruz (2 cores)', group: 'Outros', colors: 2, params: [{ key: 'w', label: 'Largura', min: 10, max: 500, def: 100 }, { key: 'dist', label: 'Distância', min: 0, max: 50, def: 0 }] },
-  { id: 'cross2v2', label: 'Cruz (2 cores) v2', group: 'Outros', colors: 2, params: [{ key: 'w', label: 'Largura', min: 10, max: 500, def: 100 }, { key: 'dist', label: 'Distância', min: 0, max: 50, def: 0 }] }
+  { id: 'cross2v2', label: 'Cruz (2 cores) v2', group: 'Outros', colors: 2, params: [{ key: 'w', label: 'Largura', min: 10, max: 500, def: 100 }, { key: 'dist', label: 'Distância', min: 0, max: 50, def: 0 }] },
+  {
+    id: 'flstripes', label: 'Riscas de bandeira', group: 'Riscas', colors: 6, params: [
+      { key: 'dir', label: 'Direção', def: 'h', options: [['h', 'Horizontais'], ['v', 'Verticais']] },
+      { key: 'n', label: 'Número de riscas', min: 1, max: 12, def: 5 },
+      { key: 'nc', label: 'Número de cores', min: 1, max: 6, def: 2 },
+      { key: 'gap', label: 'Espaço entre riscas', min: 0, max: 120, def: 0 },
+      // the relative size of each stripe
+      ...Array.from({ length: 12 }, (_, i): Param => ({ key: 's' + (i + 1), label: `Tamanho da risca ${i + 1}`, min: 5, max: 300, def: 100 }))
+    ]
+  }
 ]
 
 export const designDef = (id: string | undefined): DesignDef => DESIGNS.find((d) => d.id === id) ?? DESIGNS[10]
@@ -165,6 +175,20 @@ export function drawDesign(g: G, L: OverlayLayer, col: (i: number) => string, ma
         drawShape(g, s('shape'), 0, 0, w, h, n('round'), b('outline'), n('ow'), col(0), col(1))
         g.restore()
       }
+      break
+    }
+    case 'flstripes': {
+      // across the flag's window (its middle is 49 px above the chest centre); the outer stripes run on
+      const v = s('dir') === 'v', len = v ? 640 : 542, k = Math.max(1, Math.round(n('n'))), nc = Math.max(1, Math.round(n('nc'))), gap = n('gap')
+      const sizes = Array.from({ length: k }, (_, i) => Math.max(1, n('s' + (i + 1))))
+      const unit = Math.max(0, len - gap * (k - 1)) / sizes.reduce((a, b) => a + b, 0)
+      let at = -len / 2
+      sizes.forEach((size, i) => {
+        const a = i === 0 && k > 1 ? -BIG : at, b = i === k - 1 && k > 1 ? BIG : at + size * unit
+        fill(i % nc)
+        if (v) g.fillRect(CX + a, CY - BIG, b - a, BIG * 2); else g.fillRect(CX - BIG, 1351 + a, BIG * 2, b - a)
+        at += size * unit + gap
+      })
       break
     }
     case 'vbands': case 'hbands': {

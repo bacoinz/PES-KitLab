@@ -1,13 +1,14 @@
-import { PRESET_TEAM, USER_TPL_TEAM, LAYERSET_TEAM } from '../../state'
+import { PRESET_TEAM, USER_TPL_TEAM, LAYERSET_TEAM, FLAG_TEAM } from '../../state'
 import { SLOT_LABEL, ALL_SLOTS, fillMain, isRefereeId, slotLabel, slotBase, slotOrder, slotVersion, REFEREE_VARIANT_CODES } from '../../model/design'
 import { useApp } from '../../state'
 import { Icon } from '../icons'
+import { FlagSlots } from '../cf/FlagSlots'
 import { TAB_ICONS, TAB_SHORT, TABS } from './consts'
 import type { TeamProject, KitDesign } from '../../model/design'
 import type { CamView } from '../../three/KitViewer'
 import type { Tab } from './consts'
 
-export function PanelHead({ project, kit, dirty, tab, onTab, setActiveSlot, addSlot, addVariant }: { project: TeamProject; kit: KitDesign; dirty: boolean; tab: Tab; onTab: (t: Tab, view: CamView) => void; setActiveSlot: (s: string) => void; addSlot: (slot: string) => void; addVariant: (base: string) => void }): JSX.Element {
+export function PanelHead({ project, kit, dirty, tab, onTab, setActiveSlot, addSlot, addVariant, flagTab, onFlagTab }: { project: TeamProject; kit: KitDesign; dirty: boolean; tab: Tab; onTab: (t: Tab, view: CamView) => void; setActiveSlot: (s: string) => void; addSlot: (slot: string) => void; addVariant: (base: string) => void; flagTab: 'general' | 'layers'; onFlagTab: (t: 'general' | 'layers') => void }): JSX.Element {
   const isReferee = isRefereeId(project.teamId)
   const code = useApp((st) => (isReferee ? st.teams.find((t) => t.id === project.teamId)?.abbr : undefined))
   const extra = isReferee && !!code && REFEREE_VARIANT_CODES.includes(code) ? ['p6', 'p7', 'p8', 'p9'].filter((s) => !project.kits.some((k) => k.slot === s)) : [] // referee sets: no captain armband, no numbers, five kits (referee_1 to 5)
@@ -17,6 +18,15 @@ export function PanelHead({ project, kit, dirty, tab, onTab, setActiveSlot, addS
   const versions = new Map<string, KitDesign[]>()
   for (const k of sorted) if (slotVersion(k.slot) && sorted.some((m) => m.slot === slotBase(k.slot))) versions.set(slotBase(k.slot), [...(versions.get(slotBase(k.slot)) ?? []), k])
   const presetMode = project.teamId === PRESET_TEAM, tplMode = project.teamId === USER_TPL_TEAM, lsMode = project.teamId === LAYERSET_TEAM
+  if (project.teamId === FLAG_TEAM) return (
+    <div className="panel-head">
+      <div className="team-title"><b data-notr>{project.teamName}</b>{dirty && <span className="dirty">● por guardar</span>}</div>
+      <FlagSlots />
+      <div className="cat-tabs">
+        {([['general', 'Geral', 'gear', 'Opções gerais'], ['layers', 'Camadas', 'group', 'Camadas']] as const).map(([t, label, icon, title]) => <button key={t} className={'icon-tab' + (flagTab === t ? ' active' : '')} title={title} aria-label={title} onClick={() => onFlagTab(t)}><Icon name={icon} size={18} /><span className="tab-l">{label}</span></button>)}
+      </div>
+    </div>
+  )
   return (
         <div className="panel-head">
           <div className="team-title"><b>{project.teamName}</b>{!presetMode && !tplMode && !lsMode && <span className="muted">#{project.teamId}</span>}{dirty && <span className="dirty">● por guardar</span>}</div>

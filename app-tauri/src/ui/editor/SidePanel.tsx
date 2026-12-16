@@ -15,6 +15,8 @@ import { patternMask } from './parts'
 import type { TabCtx } from './ctx'
 import type { TexPick, UserTpl } from './consts'
 
+const FLAG_DESIGNS: Record<string, string> = { flstripes: 'Riscas', checkers: 'Xadrez', rect: 'Formas', triangle: 'Formas', circle: 'Formas', shapes: 'Formas', cross: 'Cruzes', cross2: 'Cruzes', cross2v2: 'Cruzes' }
+
 export const SidePanel = memo(function SidePanel({ ctx, texPick, setTexPick, userTpl, setUserTpl, tplImgs, texLib, setOpenLayer, loadUserTpls, pv3, pvKit, PV, PVB }: {
   ctx: TabCtx; texPick: TexPick | null; setTexPick: (p: TexPick | null) => void;
   userTpl: UserTpl[] | null; setUserTpl: (t: UserTpl[] | null) => void; tplImgs: { path: string; name: string; category: string }[]
@@ -123,8 +125,8 @@ export const SidePanel = memo(function SidePanel({ ctx, texPick, setTexPick, use
     } else {
       // everything in one list: base designs, bands and shapes, panels (sides, shoulders, cuffs, hems, sock trims), collar
       const dcol = [kit.colors.shirt2, kit.colors.shirt3, '#ffffff', '#111111', kit.colors.collar]
-      builtin = [
-        ...DESIGNS.map((d) => ({ id: 'design:' + d.id, label: d.label, category: DESIGN_CAT[d.id] ?? graphicCat(d.group === 'Degradês' ? 'Gradientes' : d.group), load: () => pv3(mk({ id: 'pv', kind: 'design', design: d.id, color: PV[0], colors: PV, stops: d.stops ? [{ c: PV[0], at: 0 }, { c: PV[1], at: 50 }, { c: PV[2], at: 100 }] : undefined }), P, 'ds:' + d.id, pvKit) })),
+      builtin = kit.flag ? [] : [
+        ...DESIGNS.filter((d) => d.id !== 'flstripes').map((d) => ({ id: 'design:' + d.id, label: d.label, category: DESIGN_CAT[d.id] ?? graphicCat(d.group === 'Degradês' ? 'Gradientes' : d.group), load: () => pv3(mk({ id: 'pv', kind: 'design', design: d.id, color: PV[0], colors: PV, stops: d.stops ? [{ c: PV[0], at: 0 }, { c: PV[1], at: 50 }, { c: PV[2], at: 100 }] : undefined }), P, 'ds:' + d.id, pvKit) })),
         ...(P === 'torso' ? SHAPES.filter(([id]) => id !== 'band').map(([id, label]) => ({ id, label, category: SHAPE_CAT[id] ?? 'Faixas & Xadrez', load: () => pv3(mk({ id: 'pv', kind: 'shape', shape: id, size: 60, color: PV[0] }), id === 'panelSides' ? 'side' : id === 'shoulders' ? 'shoulder' : P, 'sh:' + id, pvKit) })) : []),
         ...PANELS.filter((pp) => pp[2] === P && pp[0] !== 'neck').flatMap(([kind, , , size]) => [...PANEL_STYLES.map(([st, stLabel]) => [st, stLabel, undefined] as [string, string, number | undefined]), ...(kind === 'cuffs' ? [['stripes', 'Duas riscas', 2], ['stripes', 'Três riscas', 3]] as [string, string, number][] : [])].map(([st, stLabel, n]) => ({
           id: `panel:${kind}:${st}${n ? ':' + n : ''}`, label: (PANEL_LABEL[kind] ?? '') + ' · ' + stLabel, category: kind === 'cuffs' ? 'Punhos' : kind === 'sides' ? 'Painéis Laterais' : kind === 'shoulders' ? 'Painéis de Ombro' : 'Painéis',
@@ -139,13 +141,17 @@ export const SidePanel = memo(function SidePanel({ ctx, texPick, setTexPick, use
         }) })) : [])
       ]
     }
+    // flags have their own short list: stripes, checks, shapes and crosses
+    if (kit.flag && texPick.kind === 'graphics') builtin = DESIGNS.filter((d) => FLAG_DESIGNS[d.id]).map((d) => ({ id: 'design:' + d.id, label: d.label, category: FLAG_DESIGNS[d.id], load: () => pv3(mk({ id: 'pv', kind: 'design', design: d.id, color: PV[0], colors: PV }), P, 'fds:' + d.id + PV.join(), pvKit) }))
     const onPick = (id: string): void => {
       const n = ++seq.current
       if (id.startsWith('file:')) { const f = texLib.items.find((x) => 'file:' + x.path === id); if (f) void pickFile(f.path, f.name, n); return }
       if (texPick.kind === 'patterns') { add(mk({ kind: 'texture', pattern: id, color: contrastOn(kit.colors.shirt), opacity: 0.35 })); return }
       if (id.startsWith('design:')) {
         const d = designDef(id.slice(7))
-        add({ id: uid(), kind: 'design', design: d.id, part: P, visible: true, opacity: 1, color: kit.colors.shirt2, colors: [kit.colors.shirt2, kit.colors.shirt3, '#ffffff'], zones: P === 'torso' ? ['front', 'back'] : undefined, stops: d.stops ? [{ c: kit.colors.shirt2, at: 0 }, { c: kit.colors.shirt, at: 100 }] : undefined })
+        // on a flag the other shirt colours are all the same: start with ones that show
+        const on = contrastOn(kit.colors.shirt), [c1, c2] = !kit.flag ? [kit.colors.shirt2, kit.colors.shirt3] : d.id === 'flstripes' ? [kit.colors.shirt, on] : [on, kit.colors.shirt]
+        add({ id: uid(), kind: 'design', design: d.id, part: P, visible: true, opacity: 1, color: c1, colors: [c1, c2, '#ffffff'], zones: P === 'torso' ? ['front', 'back'] : undefined, stops: d.stops ? [{ c: kit.colors.shirt2, at: 0 }, { c: kit.colors.shirt, at: 100 }] : undefined })
         return
       }
       if (id.startsWith('panel:')) {
@@ -173,9 +179,9 @@ export const SidePanel = memo(function SidePanel({ ctx, texPick, setTexPick, use
     // every library folder shows as a category, even while empty
     const cats = texLib.categories.map((c) => ({ id: 'cat:' + c, label: '', category: c, load: async () => '' }))
     void cats
-    const all = [...builtin, ...fileItems.map((f) => ({ ...f, category: texPick.kind === 'graphics' ? graphicCat(f.category) : f.category }))]
+    const all = [...builtin, ...(kit.flag ? [] : fileItems).map((f) => ({ ...f, category: texPick.kind === 'graphics' ? graphicCat(f.category) : f.category }))]
       .map((x, i) => [x, i] as const).sort((a, b) => catRank(a[0].category) - catRank(b[0].category) || a[1] - b[1]).map(([x]) => x)
-    const withEmpty = [...all, ...texLib.categories.filter((c) => !all.some((x) => x.category === c)).map((c) => ({ id: 'none:' + c, label: '', category: c, load: async () => '' }))]
+    const withEmpty = [...all, ...(kit.flag ? [] : texLib.categories).filter((c) => !all.some((x) => x.category === c)).map((c) => ({ id: 'none:' + c, label: '', category: c, load: async () => '' }))]
     // swapping a layer's design: open on that design's category (collar → Gola, stripes → Riscas, cuffs → Punhos…)
     const curId = !target ? undefined
       : target.kind === 'design' ? 'design:' + target.design

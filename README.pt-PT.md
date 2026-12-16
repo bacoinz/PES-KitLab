@@ -27,8 +27,10 @@ Escreve os seus ficheiros e as suas secções nos mapas do Sider, e o que muda p
 
 ## Destaques da 0.6
 
-- **Separador Competições.** Muda o logo, o badge da manga, a bola e o scoreboard de uma competição, e o estádio, emblema, nomes, treinador, rivais e cores de cada equipa.
-- **Separador Adboard.** Faz os placards LED de uma competição ou de um clube: estáticos, animados ou em vídeo, com pré-visualização do estádio inteiro, e edita os tapetes ao lado das balizas.
+- **Bandeiras de canto.** Desenha as bandeiras de um clube ou de uma competição, vê-as a ondular em 3D e guarda-as diretamente no jogo.
+- **Bola em 3D.** Roda a bola de uma competição, ou atira-a para ficar a girar.
+- **Separador Competições & Clubes.** Muda o logo, o badge da manga, a bola e o scoreboard de uma competição, e o estádio, emblema, nomes, treinador, rivais e cores de cada equipa.
+- **Separador Adboards.** Faz os placards LED de uma competição ou de um clube: estáticos, animados ou em vídeo, com pré-visualização do estádio inteiro, e edita os tapetes ao lado das balizas.
 - **Kits de árbitro e kits por competição.** Um conjunto de árbitro por competição, e kits usados só numa competição.
 - **Importações mais limpas.** Contorna com o laço as partes a retirar de um kit importado e o preenchimento sensível ao conteúdo reconstrói-as, ou parte de outro kit do jogo.
 - **Um novo visual.** Nova identidade visual (logo e texto em Sora), paleta mais escura com bordas finas, ícones de linha novos e uma organização mais limpa, com menus "Vista" e "Exportar" e secções que se recolhem.
@@ -68,10 +70,10 @@ Escreve os seus ficheiros e as suas secções nos mapas do Sider, e o que muda p
 - Usa os modelos de camisola, mangas e gola do próprio jogo, por dentro ou por fora dos calções, manga comprida, braçadeira.
 - 12 predefinições de luz, três ambientes, fundo transparente ou com cor, guardar imagem em PNG.
 
-**Competições**
+**Competições & Clubes**
 
 - Todas as competições do jogo com as suas equipas, agrupadas por país, as internacionais por confederação.
-- **Por competição:** logo, badge da manga, bola e scoreboard (escolhidos entre os instalados no teu Sider), com pré-visualização.
+- **Por competição:** logo, badge da manga, bola, scoreboard e bandeira de canto (escolhidos entre os instalados no teu Sider), com pré-visualização. A bola também se abre em 3D.
 - **Por equipa:** estádio, emblema, nome completo e curto, treinador (com foto), até 3 rivais, cores da equipa e as cores de todos os kits.
 - **Repor** devolve o original; partilha as tuas escolhas num ficheiro `.kcpack`.
 
@@ -95,6 +97,12 @@ Escreve os seus ficheiros e as suas secções nos mapas do Sider, e o que muda p
 - **Kits por competição:** um kit pode ser usado só numa competição. **Verificar kits** (Definições → Exportação) encontra pastas do kit-server com problemas.
 - Exporta para o kit-server com versões, repor original, zip e texturas de 512 a 4096 px.
 - Avisa quando uma equipa vem de um pack cujos kits o kit-server do Sider vai desligar.
+
+**Bandeiras de canto**
+
+- As bandeiras do pack `Stadium_CornerFlag` e as tuas, agrupadas por país e competição, os clubes por divisão.
+- Camadas, emblema, desenhos, quatro feitios, costuras, tecido, cores do poste e da tampa, com pré-visualização 3D a ondular.
+- Um clube pode ter a sua bandeira e usar a da competição numa dada competição.
 
 ## Capturas de ecrã
 
@@ -120,9 +128,9 @@ Escreve os seus ficheiros e as suas secções nos mapas do Sider, e o que muda p
 4. Carrega em **Exportar alterações**. A app escreve os kits no kit-server do Sider (`SiderAddons\content\kits`) e acrescenta a sua secção no fim do `map.txt`.
 5. Carrega em **ABRIR JOGO**.
 
-Para as competições, abre o separador **Competições**, escolhe uma competição ou uma equipa e muda o que quiseres: cada escolha é aplicada nas pastas do Sider quando a fazes.
+Para as competições, abre o separador **Competições & Clubes**, escolhe uma competição ou uma equipa e muda o que quiseres: cada escolha é aplicada nas pastas do Sider quando a fazes.
 
-Para os adboards, abre o separador **Adboard**, carrega em **Novo adboard**, escolhe para quem é e carrega em **Guardar no jogo**.
+Para os adboards, abre o separador **Adboards**, carrega em **Novo adboard**, escolhe para quem é e carrega em **Guardar no jogo**.
 
 ### Opcional: os pacotes de assets (marcas, gráficos, padrões)
 
@@ -143,6 +151,29 @@ O exe portátil começa com a biblioteca vazia. A [release v0.6.0](https://githu
 > As equipas criadas por um pack do **FL26 Mod Studio** gerado com "Kits you can edit in the game" não têm kit licenciado, e o `kits.lua` do Sider desliga o kit-server para elas ("team is unlicensed"). Gera o pack sem essa opção. O PES KitLab mostra um aviso nestas equipas.
 
 Para voltar aos kits originais, usa "Repor original" nas versões da equipa. Só apaga o que o PES KitLab criou.
+
+## Módulos Sider e livecpk compatíveis
+
+O PES KitLab trabalha com estes módulos do teu `sider.ini`. Cada função só precisa do seu módulo.
+
+| Módulo Lua | Serve para |
+|---|---|
+| `common\kits.lua` | Kits das equipas e por competição (kit-server) |
+| `common\referee.lua` | Kits de árbitros |
+| `common\stadiums.lua` | O estádio de cada equipa |
+| `common\scoreboards.lua` | O scoreboard de cada competição |
+| `common\omb.lua` | A bola de cada competição e o visualizador 3D |
+| `common\SleeveBadge.lua` | O badge de manga de cada competição |
+| `Stadium_CornerFlag.lua` | As bandeiras de canto do pack |
+| `KitCreator_CornerFlag.lua` | As tuas bandeiras de canto (escrito e acrescentado ao `sider.ini` pela app) |
+
+| livecpk (`cpk.root`) | Serve para |
+|---|---|
+| `.\livecpk\KitCreator` | O que a app escreve, como os adboards (acrescentado pela app) |
+| Packs de adboards (por exemplo `.\livecpk\Adboard_FL26`) | Aparecem na aba Adboards; é preciso um para criar adboards novos |
+| `.\content\Stadium_CornerFlag` | O pack de bandeiras de canto |
+
+As outras entradas `cpk.root` também são lidas, por isso a app vê os ficheiros do jogo como o teu jogo os vê.
 
 ## Compilar
 

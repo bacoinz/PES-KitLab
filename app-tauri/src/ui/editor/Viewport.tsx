@@ -20,6 +20,9 @@ import { loadAsset, imgW, imgH } from '../../compositor/images'
 import { Row, Slider, Select, TeamColors, Pop } from '../common'
 import { CAM_LABELS, type Tab } from './consts'
 import { useCleanTool } from './cleanTool'
+import { FLAG_TEAM } from '../../state'
+import { FlagStage } from './FlagStage'
+import { FLAG_WINDOW } from '../../flag'
 import { uid, isRefereeId, type OverlayLayer } from '../../model/design'
 
 /** The texture itself as a design frame: no mirroring (boxes of the Logos / Numbers / Armband tabs are in texture px). */
@@ -43,6 +46,14 @@ export function Viewport({ tab, stage, prefs, kit, ab, render, cfg, openLayer, s
   const notify = useApp((s) => s.notify)
   const setProject = useApp((s) => s.setProject)
   const [tool, setTool] = useState<Tool2D>('hand')
+  const flag = project?.teamId === FLAG_TEAM
+  // a corner flag's 2D view shows only the cloth: the background covers the rest of the shirt texture
+  const flagMask = useMemo(() => {
+    if (!flag) return null
+    const c = new OffscreenCanvas(2048, 2048), g = c.getContext('2d')!
+    g.fillRect(FLAG_WINDOW.x, FLAG_WINDOW.y, FLAG_WINDOW.w, FLAG_WINDOW.h)
+    return c
+  }, [flag])
   // "Remover do kit importado": rectangles drawn on the 2D texture (the Logos tab turns the tool on)
   const cleanOn = useCleanTool((s) => s.active)
   const [draft, setDraft] = useState<[number, number][] | null>(null) // the lasso being drawn
@@ -120,8 +131,8 @@ export function Viewport({ tab, stage, prefs, kit, ab, render, cfg, openLayer, s
   return (
         <div className="viewport">
           {mode === '3d'
-            ? <KitViewer texture={tex} version={texV} sharedTexture={() => sharedTexRef.current} collar={cfg('Collar', 66)} longSleeves={longSleeves} shortsModel={cfg('ShortsModel', 1)} camera={cam} armband={!!ab.show || tab === 'armband'} tucked={tucked} tight={cfg('TightKit', 1) === 1} kappa={cfg('ShortSleevesModel', 1) === 2} shine={kit.shine ?? 0} shineMap={shineMap} relief={reliefMap} autoRotate={spin} snapshot={setShot3d} light={light} lightPreset={view3d.preset} env={view3d.env} background={view3d.bg || null} hideShorts={view3d.hideShorts} hideSocks={view3d.hideSocks} sockKnit={!!kit.socksFabric && showFabric} sockScale={kit.socksFabric?.scale ?? 100} sockStrength={Math.round(((kit.socksFabric?.opacity ?? 0.1) / 0.1) * 100)} sockMix={kit.socksFabric?.mix ?? 50} sockCover={sockCover} />
-            : <TexView reference={reference} tex={tex} version={texV} bg={texBg} showBg={showTexBg} islands={islands} outline={showMesh ? meshImg : showOutline ? tplOutline : null} tool={tool} setTool={pickTool} onPick={onPickColor}
+            ? flag ? <FlagStage tex={tex} version={texV} /> : <KitViewer texture={tex} version={texV} sharedTexture={() => sharedTexRef.current} collar={cfg('Collar', 66)} longSleeves={longSleeves} shortsModel={cfg('ShortsModel', 1)} camera={cam} armband={!!ab.show || tab === 'armband'} tucked={tucked} tight={cfg('TightKit', 1) === 1} kappa={cfg('ShortSleevesModel', 1) === 2} shine={kit.shine ?? 0} shineMap={shineMap} relief={reliefMap} autoRotate={spin} snapshot={setShot3d} light={light} lightPreset={view3d.preset} env={view3d.env} background={view3d.bg || null} hideShorts={view3d.hideShorts} hideSocks={view3d.hideSocks} sockKnit={!!kit.socksFabric && showFabric} sockScale={kit.socksFabric?.scale ?? 100} sockStrength={Math.round(((kit.socksFabric?.opacity ?? 0.1) / 0.1) * 100)} sockMix={kit.socksFabric?.mix ?? 50} sockCover={sockCover} />
+            : <TexView reference={reference} tex={tex} version={texV} bg={texBg} showBg={flag || showTexBg} islands={flag ? flagMask : islands} outline={flag ? null : showMesh ? meshImg : showOutline ? tplOutline : null} focus={flag ? FLAG_WINDOW : undefined} noGuides={flag} tool={tool} setTool={pickTool} onPick={onPickColor}
               onSelect={(e) => {
                 const dimOf = (id: string): { w: number; h: number } | undefined => dims[id]
                 if (tool === 'clean') {
@@ -210,7 +221,7 @@ export function Viewport({ tab, stage, prefs, kit, ab, render, cfg, openLayer, s
           <ReferenceWindow picking={mode === '2d' && tool === 'picker'} onPick={onPickColor} />
           <div className="view-tools">
             <Pop iconOnly icon="image" title="Imagem de referência: carregar de um ficheiro ou de um endereço da net, mostrar / esconder">{() => <RefMenu />}</Pop>
-            {mode === '3d' && (
+            {mode === '3d' && !flag && (
               <Pop iconOnly icon="sun" title="Luz, ambiente e fundo da pré-visualização">
                 {() => (
                   <div className="pop-body">
@@ -224,14 +235,14 @@ export function Viewport({ tab, stage, prefs, kit, ab, render, cfg, openLayer, s
               </Pop>
             )}
           </div>
-          {mode === '3d' && (
+          {mode === '3d' && !flag && (
             <div className="cam-buttons">
               {([['all', 'Kit completo', 'kit'], ['front', 'Camisola (frente)', 'base'], ['back', 'Camisola (costas)', 'back'], ['sleeve', 'Mangas', 'sleeves'], ['collar', 'Gola', 'collar'], ['shorts', 'Calções', 'shorts'], ['socks', 'Meias', 'sock']] as [CamView, string, IconName][]).map(([v, label, ic]) => <button key={v} className={'icon-cam' + (cam.view === v ? ' active' : '')} title={label} onClick={() => { setSpin(false); go(v, true) }}><Icon name={ic} size={18} /></button>)}
               <span className="cam-sep" />
               <button className={'icon-cam' + (camMenu ? ' active' : '')} title="Câmara: mais vistas, rodar, luz e imagem" onClick={() => setCamMenu(!camMenu)}><Icon name="camera" size={18} /></button>
             </div>
           )}
-          {mode === '3d' && camMenu && (
+          {mode === '3d' && !flag && camMenu && (
             <div className="cam-buttons cam-buttons-2">
               {([['threeL', '¾ esquerda', 'rotL'], ['side', 'Lado esquerdo', 'sideL'], ['threeBack', '¾ costas', 'back'], ['sideR', 'Lado direito', 'sideR'], ['threeR', '¾ direita', 'rotR']] as [CamView, string, IconName][]).map(([v, label, ic]) => <button key={v} className={'icon-cam' + (cam.view === v ? ' active' : '')} title={label} onClick={() => { setSpin(false); go(v, true) }}><Icon name={ic} size={18} /></button>)}
               <button className={'icon-cam' + (spin ? ' active' : '')} title="Rodar o equipamento sem parar" onClick={() => setSpin(!spin)}><Icon name="spin" size={18} /></button>

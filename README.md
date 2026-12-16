@@ -7,7 +7,7 @@ A portable Windows app for SP Football Life 2027 (PES 2021 base) and Sider's kit
 
 <a href="https://github.com/bacoinz/PES-KitLab/releases/latest"><img src="https://img.shields.io/github/v/release/bacoinz/PES-KitLab?style=flat-square&label=download&color=22c55e&labelColor=16161d" alt="Latest release"></a> <a href="LICENSE.md"><img src="https://img.shields.io/badge/license-PolyForm%20Noncommercial-22c55e?style=flat-square&labelColor=16161d" alt="License: PolyForm Noncommercial"></a> <img src="https://img.shields.io/badge/Windows-portable-22c55e?style=flat-square&logo=windows&logoColor=white&labelColor=16161d" alt="Windows portable"> <img src="https://img.shields.io/badge/Tauri%202-Rust%20%C2%B7%20React%20%C2%B7%20three.js-22c55e?style=flat-square&logo=tauri&logoColor=white&labelColor=16161d" alt="Tauri 2, Rust, React, three.js"> <img src="https://img.shields.io/badge/interface-PT%20%C2%B7%20EN%20%C2%B7%20ES%20%C2%B7%20FR%20%C2%B7%20DE%20%C2%B7%20IT-22c55e?style=flat-square&labelColor=16161d" alt="Interface: Portuguese, English, Spanish, French, German, Italian"> <a href="https://ko-fi.com/bacoinz"><img src="https://img.shields.io/badge/Ko--fi-support%20PES%20KitLab-22c55e?style=flat-square&logo=kofi&logoColor=white&labelColor=16161d" alt="Support PES KitLab on Ko-fi"></a> <a href="https://github.com/sponsors/bacoinz"><img src="https://img.shields.io/badge/Sponsor-on%20GitHub-22c55e?style=flat-square&logo=githubsponsors&logoColor=white&labelColor=16161d" alt="Sponsor on GitHub"></a> <a href="https://discord.gg/Y9vFzueQWw"><img src="https://img.shields.io/badge/Discord-join%20the%20server-22c55e?style=flat-square&logo=discord&logoColor=white&labelColor=16161d" alt="Join the PES KitLab Discord"></a>
 
-[Download](https://github.com/bacoinz/PES-KitLab/releases/latest) · [Features](#features) · [How to use](#how-to-use) · [Build from source](#build-from-source) · [Changelog](CHANGELOG.md) · [🇵🇹 Português](README.pt-PT.md)
+[Download](https://github.com/bacoinz/PES-KitLab/releases/latest) · [Features](#features) · [How to use](#how-to-use) · [Compatible modules](#compatible-sider-modules-and-livecpk) · [Build from source](#build-from-source) · [Changelog](CHANGELOG.md) · [🇵🇹 Português](README.pt-PT.md)
 
 </div>
 
@@ -27,8 +27,10 @@ It writes its own files and its own sections of the Sider maps, and what it chan
 
 ## Highlights of 0.6
 
-- **Competitions tab.** Change a competition's logo, sleeve badge, ball and scoreboard, and each team's stadium, crest, names, coach, rivals and colours.
-- **Adboard tab.** Make the LED boards of a competition or a club: static, animated or video, with a preview of the whole stadium, and edit the carpets beside the goals.
+- **Corner flags.** Design the corner flags of a club or a competition, see them waving in 3D and save them straight to the game.
+- **3D ball viewer.** Turn the ball of a competition, or flick it to keep it spinning.
+- **Competitions & Clubs tab.** Change a competition's logo, sleeve badge, ball and scoreboard, and each team's stadium, crest, names, coach, rivals and colours.
+- **Adboards tab.** Make the LED boards of a competition or a club: static, animated or video, with a preview of the whole stadium, and edit the carpets beside the goals.
 - **Referee kits and competition kits.** One referee set per competition, and kits used only in a given competition.
 - **Cleaner imports.** Lasso the parts to remove from an imported kit and let content-aware fill rebuild them, or start from another kit of the game.
 - **A fresh look.** New visual identity (logo and Sora wordmark), a darker palette with hairline borders, new line icons and a tidier layout with "View" and "Export" menus and collapsible sections.
@@ -70,10 +72,10 @@ It writes its own files and its own sections of the Sider maps, and what it chan
 - Uses the game's own shirt, sleeves and collar models, tucked in or out, long sleeves, armband.
 - 12 light presets, three environments, transparent or coloured background, snapshot to PNG.
 
-**Competitions**
+**Competitions & Clubs**
 
 - Every competition of the game with its teams, grouped by country, international ones by confederation.
-- **Per competition:** logo, sleeve badge, ball and scoreboard (picked from the ones installed on your Sider), with previews.
+- **Per competition:** logo, sleeve badge, ball, scoreboard and corner flag (picked from the ones installed on your Sider), with previews. The ball also opens in 3D.
 - **Per team:** stadium, crest, full and short name, coach (with photo), up to 3 rivals, team colours and the colours of every kit.
 - **Reset** brings the original back; share your choices as a `.kcpack` file.
 
@@ -97,6 +99,12 @@ It writes its own files and its own sections of the Sider maps, and what it chan
 - **Competition kits:** a kit can be used only in one competition. **Check kits** (Settings → Export) finds broken kit-server folders.
 - Exports to the kit-server with versions, restore original, zip export and 512 to 4096 px textures.
 - Warns you when a team comes from a pack whose kits the Sider kit-server will disable.
+
+**Corner flags**
+
+- The flags of the `Stadium_CornerFlag` pack and your own, grouped by country and competition, clubs by division.
+- Layers, emblem, designs, four shapes, stitching, fabric, pole and cap colours, with a waving 3D preview.
+- A club can have its own flag and use the competition's flag in a given competition.
 
 ## Screenshots
 
@@ -122,9 +130,9 @@ It writes its own files and its own sections of the Sider maps, and what it chan
 4. Press **Exportar alterações**. The app writes the kits to Sider's kit-server (`SiderAddons\content\kits`) and adds its own section at the end of `map.txt`.
 5. Press **ABRIR JOGO**.
 
-For competitions, open the **Competitions** tab, pick a competition or a team and change what you want: each choice is applied to the game's Sider folders as you make it.
+For competitions, open the **Competitions & Clubs** tab, pick a competition or a team and change what you want: each choice is applied to the game's Sider folders as you make it.
 
-For adboards, open the **Adboard** tab, press **New adboard**, pick who it is for and press **Save to the game**.
+For adboards, open the **Adboards** tab, press **New adboard**, pick who it is for and press **Save to the game**.
 
 ### Optional: the asset packs (brands, graphics, patterns)
 
@@ -145,6 +153,29 @@ The portable exe starts with an empty library. The [v0.6.0 release](https://gith
 > Teams created by a **FL26 Mod Studio** pack generated with "Kits you can edit in the game" have no licensed kit, so Sider's `kits.lua` turns the kit-server off for them ("team is unlicensed"). Generate the pack without that option. PES KitLab shows a warning for these teams.
 
 To go back to the original kits, use "Restore original" in the team's versions. It deletes only what PES KitLab created.
+
+## Compatible Sider modules and livecpk
+
+PES KitLab works with these modules of your `sider.ini`. Each feature needs only its own module.
+
+| Lua module | Used for |
+|---|---|
+| `common\kits.lua` | Team kits and competition kits (kit-server) |
+| `common\referee.lua` | Referee kits |
+| `common\stadiums.lua` | Each team's stadium |
+| `common\scoreboards.lua` | Each competition's scoreboard |
+| `common\omb.lua` | Each competition's ball and the 3D ball viewer |
+| `common\SleeveBadge.lua` | Each competition's sleeve badge |
+| `Stadium_CornerFlag.lua` | The corner flags of the pack |
+| `KitCreator_CornerFlag.lua` | Your corner flags (written and added to `sider.ini` by the app) |
+
+| livecpk (`cpk.root`) | Used for |
+|---|---|
+| `.\livecpk\KitCreator` | What the app writes, such as adboards (added by the app) |
+| Adboard packs (for example `.\livecpk\Adboard_FL26`) | Listed in the Adboards tab; one is needed to create new adboards |
+| `.\content\Stadium_CornerFlag` | The corner flag pack |
+
+The other `cpk.root` entries are read too, so the app sees the game files as your game does.
 
 ## Build from source
 

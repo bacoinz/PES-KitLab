@@ -15,7 +15,7 @@ fn ftex_format(code: u16) -> Option<TexFormat> {
         2 | 0xc => TexFormat::Dxt1,
         4 | 0xe => TexFormat::Dxt5,
         0xb => TexFormat::Bc7,
-        0xd => TexFormat::Dxt3,
+        3 | 0xd => TexFormat::Dxt3,
         _ => return None,
     })
 }

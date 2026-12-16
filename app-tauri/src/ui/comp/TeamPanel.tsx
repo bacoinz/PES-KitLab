@@ -6,6 +6,7 @@ import { Emblem, forgetEmblem } from '../Teams'
 import { ColorInput, Row, useDebounced } from '../common'
 import { ImagePick, PickModal, Prev, mem } from './shared'
 import { AbChoice } from '../ab/AbChoice'
+import { CfChoice } from '../cf/CfChoice'
 
 const COLOR_ROWS: [keyof KitColors, string][] = [
   ['shirt', 'Camisola'], ['shirt2', 'Camisola 2'], ['shirt3', 'Camisola 3'], ['sleeves', 'Mangas'], ['cuffs', 'Punhos'], ['collar', 'Gola'],
@@ -64,6 +65,7 @@ export function TeamPanel({ cat, compId, teamId, ver, busy, hasStadium, apply, s
 }): JSX.Element {
   const { teams } = useApp()
   const t = teams.find((x) => x.id === teamId)!
+  const comp = cat.comps.find((c) => c.id === compId)
   const ed = cat.state.teams[teamId] ?? {}
   // what was chosen here shows even before it is imported into the game
   const shownName = ed.name ?? t.name, shownAbbr = ed.abbr ?? t.abbr
@@ -118,6 +120,10 @@ export function TeamPanel({ cat, compId, teamId, ver, busy, hasStadium, apply, s
               <div><button className="btn small" onClick={() => setPickSt(true)}>Escolher estádio…</button> {stadium && <button className="btn small ghost" onClick={() => onStadium(null)}>Repor</button>}</div>
             </div>
           ) : <div className="muted small">Servidor de estádios do Sider não encontrado.</div>}
+        </div>
+        <div className="comp-box">
+          <b>Bandeira de Canto</b>
+          {comp && <CfChoice comp={comp} team={teamId} comps={cat.comps} ver={ver} />}
         </div>
         <div className="comp-box comp-coach">
           <Prev kind="coach" id={String(ed.coachPhoto ? 200000 + teamId : key ?? 0)} ver={ver} size={72} />

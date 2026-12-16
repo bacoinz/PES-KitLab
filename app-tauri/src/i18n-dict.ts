@@ -1622,6 +1622,115 @@ export const DICT: Record<string, [string, string]> = {
   'Bola em 3D': ['Ball in 3D', 'Balón en 3D'],
   'A ler a bola…': ['Reading the ball…', 'Leyendo el balón…'],
   'Arrasta para rodar. Atira a bola para a pôr a girar.': ['Drag to turn. Flick the ball to set it spinning.', 'Arrastra para girar. Lanza el balón para que siga girando.'],
+  // ---- corner flags
+  'Há alterações por guardar nesta bandeira. Fechar na mesma e perdê-las?': ['This flag has unsaved changes. Close anyway and lose them?', 'Este banderín tiene cambios sin guardar. ¿Cerrar de todos modos y perderlos?'],
+  'Bandeiras de Canto': ['Corner Flags', 'Banderines'],
+  'As minhas bandeiras': ['My flags', 'Mis banderines'],
+  'Pesquisar bandeira': ['Search flag', 'Buscar banderín'],
+  '＋ Nova bandeira': ['＋ New flag', '＋ Nuevo banderín'],
+  'Nova bandeira': ['New flag', 'Nuevo banderín'],
+  'A ler bandeiras': ['Reading flags', 'Leyendo banderines'],
+  'Apagar bandeira': ['Delete flag', 'Borrar banderín'],
+  'Apagar esta bandeira? É apagada a textura e as regras dos jogos. Esta ação é irremediável.': ['Delete this flag? Its texture and match rules are deleted. This cannot be undone.', '¿Borrar este banderín? Se borran su textura y sus reglas de partidos. No se puede deshacer.'],
+  'Para': ['For', 'Para'],
+  'A ondular': ['Waving', 'Ondeando'],
+  'Plana': ['Flat', 'Plana'],
+  'Voltar às bandeiras': ['Back to the flags', 'Volver a los banderines'],
+  'Bandeira guardada no jogo': ['Flag saved into the game', 'Banderín guardado en el juego'],
+  'Poste': ['Pole', 'Poste'],
+  'Cor do poste': ['Pole colour', 'Color del poste'],
+  'Cor da tampa': ['Cap colour', 'Color de la tapa'],
+  'Repor cores originais': ['Restore original colours', 'Restaurar colores originales'],
+  'Juntar competição': ['Add competition', 'Añadir competición'],
+  'Clube': ['Club', 'Club'],
+  'Juntar': ['Add', 'Añadir'],
+  'Tirar': ['Remove', 'Quitar'],
+  'Espelhar pano': ['Mirror the cloth', 'Reflejar la tela'],
+  'As duas faces do pano mostram a mesma textura, uma ao contrário; liga se no jogo se vir virada do lado que queres': ['Both faces of the cloth show the same texture, one reversed; turn on if the side you care about shows reversed in game', 'Las dos caras de la tela muestran la misma textura, una al revés; actívalo si en el juego el lado que te importa sale invertido'],
+  'Riscas de bandeira': ['Flag stripes', 'Rayas de banderín'],
+  'Número de riscas': ['Number of stripes', 'Número de rayas'],
+  'Direção': ['Direction', 'Dirección'],
+  'Horizontais': ['Horizontal', 'Horizontales'],
+  'Verticais': ['Vertical', 'Verticales'],
+  'Retangular': ['Rectangular', 'Rectangular'],
+  'Quadrada': ['Square', 'Cuadrada'],
+  'Triangular 1 (comprida)': ['Triangular 1 (long)', 'Triangular 1 (larga)'],
+  'Triangular 2 (curta)': ['Triangular 2 (short)', 'Triangular 2 (corta)'],
+  'Feitio': ['Shape', 'Forma'],
+  'Parte do poste': ['Pole sleeve', 'Parte del poste'],
+  'Igual à bandeira': ['Same as the flag', 'Igual que el banderín'],
+  'Outra cor': ['Another colour', 'Otro color'],
+  'Costura à volta': ['Stitching around', 'Costura alrededor'],
+  'Cor da costura': ['Stitching colour', 'Color de la costura'],
+  'Textura (dobras)': ['Texture (creases)', 'Textura (pliegues)'],
+  '＋ Juntar competição': ['＋ Add competition', '＋ Añadir competición'],
+  'Só aparece nas competições escolhidas.': ['Only shows in the chosen competitions.', 'Solo aparece en las competiciones elegidas.'],
+  'Sem competições escolhidas: aparece em todas.': ['No competitions chosen: shows in all of them.', 'Sin competiciones elegidas: aparece en todas.'],
+  'Aparece nos jogos em casa deste clube, em qualquer estádio.': ['Shows in this club\'s home matches, in any stadium.', 'Aparece en los partidos en casa de este club, en cualquier estadio.'],
+  'Aparece nos jogos desta competição, em qualquer estádio, quando o clube da casa não tem bandeira própria.': ['Shows in this competition\'s matches, in any stadium, when the home club has no flag of its own.', 'Aparece en los partidos de esta competición, en cualquier estadio, cuando el club local no tiene banderín propio.'],
+  'Aparece em todos os jogos sem outra bandeira.': ['Shows in every match with no other flag.', 'Aparece en todos los partidos sin otro banderín.'],
+  'Esta bandeira não tem clube nem competição.': ['This flag has no club or competition.', 'Este banderín no tiene club ni competición.'],
+  'Todos os jogos': ['All matches', 'Todos los partidos'],
+  'Nova': ['New', 'Nuevo'],
+  '+ bandeira': ['+ flag', '+ banderín'],
+  'Nova bandeira para este clube ou competição': ['New flag for this club or competition', 'Nuevo banderín para este club o competición'],
+  'Há alterações por guardar nesta bandeira. Mudar na mesma e perdê-las?': ['This flag has unsaved changes. Switch anyway and lose them?', 'Este banderín tiene cambios sin guardar. ¿Cambiar de todos modos y perderlos?'],
+  'Mudar': ['Switch', 'Cambiar'],
+  'O jogo não tem emblema para este clube ou competição.': ['The game has no emblem for this club or competition.', 'El juego no tiene escudo para este club o competición.'],
+  'Tamanho da risca 1': ['Size of stripe 1', 'Tamaño de la raya 1'],
+  'Tamanho da risca 2': ['Size of stripe 2', 'Tamaño de la raya 2'],
+  'Tamanho da risca 3': ['Size of stripe 3', 'Tamaño de la raya 3'],
+  'Tamanho da risca 4': ['Size of stripe 4', 'Tamaño de la raya 4'],
+  'Tamanho da risca 5': ['Size of stripe 5', 'Tamaño de la raya 5'],
+  'Tamanho da risca 6': ['Size of stripe 6', 'Tamaño de la raya 6'],
+  'Tamanho da risca 7': ['Size of stripe 7', 'Tamaño de la raya 7'],
+  'Tamanho da risca 8': ['Size of stripe 8', 'Tamaño de la raya 8'],
+  'Tamanho da risca 9': ['Size of stripe 9', 'Tamaño de la raya 9'],
+  'Tamanho da risca 10': ['Size of stripe 10', 'Tamaño de la raya 10'],
+  'Tamanho da risca 11': ['Size of stripe 11', 'Tamaño de la raya 11'],
+  'Tamanho da risca 12': ['Size of stripe 12', 'Tamaño de la raya 12'],
+  // ---- navigation / app
+  // ---- world mismatch
+  // ---- teams
+  // ---- bulk
+  // ---- library
+  // ---- settings
+  // ---- snapshots / versions
+  // ---- editor: top / general
+  // ---- editor: camera / view
+  // ---- 2D view tools
+  // ---- layers
+  // ---- layer fields
+  // ---- text layer
+  // ---- logos tab
+  // ---- numbers tab
+  // ---- colour picker
+  // ---- vector editor
+  // ---- designs (designs.ts) and params
+  // ---- patterns.ts / templates.ts / compose.ts names
+  // ---- fabric.ts
+  // ---- misc fragments
+  // ---- countries (game data in Portuguese)
+  // ---- 0.2.37
+  // ---- revamp
+  // ---- revamp
+  // ---- revamp
+  // ---- revamp
+  // ---- revamp
+  // ---- revamp
+  // ---- revamp
+  // ---- revamp
+  // ---- revamp
+  'Outros clubes': ['Other clubs', 'Otros clubes'],
+  'Bandeira de Canto': ['Corner Flag', 'Banderín de córner'],
+  'Escolher bandeira…': ['Choose flag…', 'Elegir banderín…'],
+  'Escolher bandeira': ['Choose flag', 'Elegir banderín'],
+  'Usar bandeira desta competição': ["Use this competition's flag", 'Usar el banderín de esta competición'],
+  'Usar a bandeira do clube': ["Use the club's flag", 'Usar el banderín del club'],
+  'Esta competição não tem bandeira: escolhe uma primeiro': ['This competition has no flag: choose one first', 'Esta competición no tiene banderín: elige uno primero'],
+  'Bandeira aplicada. Reinicia o Sider para a veres.': ['Flag applied. Restart Sider to see it.', 'Banderín aplicado. Reinicia Sider para verlo.'],
+  'Bandeira reposta': ['Flag restored', 'Banderín restaurado'],
+  'A ler bandeiras…': ['Reading flags…', 'Leyendo banderines…'],
   'Competições & Clubes': ['Competitions & Clubs', 'Competiciones y clubes'],
   'Pesquisar…': ['Search…', 'Buscar…'],
   'Logo da competição': ['Competition logo', 'Logo de la competición'],

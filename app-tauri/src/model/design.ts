@@ -351,7 +351,22 @@ export interface KitBase {
   recolor?: { from: string; to: string; part?: string }[]
 }
 
+export type FlagShape = 'rect' | 'square' | 'tri1' | 'tri2'
+/** What only a corner flag has; a kit with it is drawn as a flag (the whole texture is one panel). */
+export interface FlagLook {
+  shape: FlagShape
+  /** the club's or competition's emblem: `size` in % of the cloth's height */
+  crest: { on: boolean; assetId?: string; size: number; dx: number; dy: number; rotation: number; line?: number; lineColor?: string }
+  /** the part of the cloth around the pole: '' = as the flag */
+  sleeve: string
+  stitch: { on: boolean; color: string; scale?: number; opacity?: number }
+  fabric?: TextureSpec | null
+  /** strength of the cloth creases (the Ceará flag of the pack), 0..100 */
+  folds: number
+}
+
 export interface KitDesign {
+  flag?: FlagLook
   slot: string
   base: KitBase
   colors: KitColors

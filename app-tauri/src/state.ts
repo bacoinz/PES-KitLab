@@ -12,6 +12,7 @@ import { defaultLogos, uid, slotOrder, migrateProject, migrateKit, kitAssetIds }
 import { generateSet, teamColorsFromPalette, applyTemplate, TEMPLATES } from './model/templates'
 import { luminance, colorDist, defaultDesign, NONE } from './model/design'
 import { layersThumb } from './analyzeView'
+import { flagAtlases, type FlagMeta } from './flag'
 import { composeKit, composeRgba, composeLive, composeRelief, composeShine, designConfig, frontThumb, sleeveColour } from './compositor/compose'
 import { palette, dataUrlFromBytes, rgbaToCanvas, canvasToDataUrl, canvasRgba, loadAsset, canvas, ctx2d, trim } from './compositor/images'
 import { findBoxes, recolorNumbers, renderNumbers, type NumberPart } from './compositor/numbers'
@@ -20,7 +21,7 @@ import { atlasImage } from './compositor/atlases'
 /** what the adboard editor is opened with */
 export interface AbOpen { pattern: AbPattern | null; initial: AbDesign | null; comps: CompCatalog['comps']; teams: TeamInfo[] }
 
-export type View = 'teams' | 'editor' | 'bulk' | 'analyzer' | 'competitions' | 'sb' | 'sbEdit' | 'ab' | 'abEdit' | 'library' | 'settings'
+export type View = 'teams' | 'editor' | 'bulk' | 'analyzer' | 'competitions' | 'sb' | 'sbEdit' | 'ab' | 'abEdit' | 'cf' | 'cfEdit' | 'library' | 'settings'
 
 interface State {
   settings: Settings | null
@@ -61,6 +62,14 @@ interface State {
   /** Editor on one saved shirt template; Guardar writes it back. */
   openUserTemplate(t: UserTemplate): void
   saveUserTemplate(): Promise<void>
+  /** the corner flag open in the editor (FLAG_TEAM) */
+  editingFlag: FlagMeta | null
+  /** the other editor's project while one is in use: the kit's while a flag is open, and the other way round */
+  parked: Parked | null
+  closeFlag(): void
+  openFlag(meta: FlagMeta, kit: KitDesign, assets: Record<string, Asset>): void
+  setFlag(patch: Partial<FlagMeta>): void
+  saveFlag(): Promise<void>
   editingLayerSet: UserLayerSet | null
   openLayerSet(s: UserLayerSet): void
   saveLayerSet(): Promise<void>
@@ -92,6 +101,11 @@ export const PRESET_TEAM = -1
 export const USER_TPL_TEAM = -2
 /** Sandbox project used to edit a saved layer set (Biblioteca → Camadas guardadas → Editar). */
 export const LAYERSET_TEAM = -3
+/** Sandbox project used to edit a corner flag (Bandeiras de Canto): the flag is a window of the shirt front (flag.ts). */
+export const FLAG_TEAM = -4
+type Parked = { project: TeamProject; savedProject: TeamProject | null; activeSlot: string; past: TeamProject[]; future: TeamProject[] }
+const park = (s: { project: TeamProject | null; savedProject: TeamProject | null; activeSlot: string; past: TeamProject[]; future: TeamProject[] }): Parked | null =>
+  (s.project ? { project: s.project, savedProject: s.savedProject, activeSlot: s.activeSlot, past: s.past, future: s.future } : null)
 /** Layers saved from the analyser (KitCreatorData/layers), to insert in other kits. */
 export interface UserLayerSet { id: string; name: string; date: string; layers: OverlayLayer[]; assets: Record<string, Asset>; colors?: Partial<Record<'torso' | 'sleeves' | 'shorts' | 'socks', string>>; thumb?: string }
 /** A saved kit template (KitCreatorData/templates); `brand`: brand tag (model/brands.ts key), '' or missing = none. */
@@ -147,7 +161,13 @@ export const useApp = create<State>((set, get) => ({
   bulkSelection: [],
   teamsFilter: { league: '', country: '', q: '', kits: 'all', recent: true, open: {} },
 
-  setView: (view) => set({ view }),
+  setView: (view) => set((s) => {
+    // the corner flag editor tab and the kit editor share the project: each finds its own again
+    const want = view === 'cfEdit', flag = s.project?.teamId === FLAG_TEAM
+    const fits = !!s.parked && (s.parked.project.teamId === FLAG_TEAM) === want
+    if (s.project ? flag !== want && (fits || flag) : fits) return { view, parked: park(s), ...(fits ? s.parked! : { project: null, savedProject: null, past: [], future: [] }) }
+    return { view }
+  }),
   notify: (kind, text) => {
     set({ toast: { kind, text } })
     setTimeout(() => { if (get().toast?.text === text) set({ toast: null }) }, kind === 'err' ? 8000 : 4000)
@@ -196,6 +216,26 @@ export const useApp = create<State>((set, get) => ({
     const nt: UserTemplate = { ...t, date: new Date().toISOString(), kit, assets: Object.fromEntries([...used].filter((a) => p.assets[a]).map((a) => [a, p.assets[a]])) }
     await window.kc.saveUserTemplate(t.id, JSON.stringify(nt))
     set({ savedProject: p, editingTemplate: nt })
+  },
+  editingFlag: null,
+  parked: null,
+  closeFlag: () => set((s) => (s.project?.teamId === FLAG_TEAM
+    ? { ...(s.parked ?? { project: null, savedProject: null, past: [], future: [] }), parked: null, editingFlag: null }
+    : { parked: s.parked?.project.teamId === FLAG_TEAM ? null : s.parked, editingFlag: null })),
+  openFlag: (meta, kit, assets) => {
+    const proj: TeamProject = { version: 1, teamId: FLAG_TEAM, teamName: meta.title, league: '', updateGameEmblem: false, kits: [kit], assets }
+    get().loadProject(proj, meta.saved ? proj : null)
+    set({ view: 'cfEdit', activeSlot: 'p1', editingFlag: meta })
+  },
+  setFlag: (patch) => set((s) => (s.editingFlag ? { editingFlag: { ...s.editingFlag, ...patch }, savedProject: s.savedProject === s.project ? null : s.savedProject } : {})),
+  saveFlag: async () => {
+    const p = get().project, meta = get().editingFlag
+    if (!p || p.teamId !== FLAG_TEAM || !meta) return
+    const kit = p.kits[0], used = kitAssetIds(kit)
+    const assets = Object.fromEntries([...used].filter((a) => p.assets[a]).map((a) => [a, p.assets[a]]))
+    const atlases = await flagAtlases(kit, p.assets, meta)
+    await window.kc.cfSave({ ...meta, saved: true, kit, assets }, atlases)
+    set({ savedProject: p, editingFlag: { ...meta, saved: true } })
   },
   editingLayerSet: null,
   openLayerSet: (s) => {
@@ -249,7 +289,7 @@ export const useApp = create<State>((set, get) => ({
     const s = await window.kc.saveSettings({ defaults: { ...def, presets } })
     set({ settings: s, savedProject: p })
   },
-  loadProject: (raw, savedRaw) => { const p = migrateProject(raw); const saved = savedRaw ? (savedRaw === raw ? p : migrateProject(savedRaw)) : savedRaw; set({ project: p, savedProject: saved === undefined ? p : saved, activeSlot: p.kits[0]?.slot ?? 'p1', past: [], future: [] }) },
+  loadProject: (raw, savedRaw) => { const p = migrateProject(raw); const saved = savedRaw ? (savedRaw === raw ? p : migrateProject(savedRaw)) : savedRaw; const s = get(); if (s.parked && (s.parked.project.teamId === FLAG_TEAM) === (p.teamId === FLAG_TEAM)) set({ parked: null }); if (s.project && (s.project.teamId === FLAG_TEAM) !== (p.teamId === FLAG_TEAM)) set({ parked: park(s) }); set({ project: p, savedProject: saved === undefined ? p : saved, activeSlot: p.kits[0]?.slot ?? 'p1', past: [], future: [] }) },
   refreshDrafts: async () => set({ drafts: await window.kc.listDrafts() }),
   openDraft: async (teamId) => {
     const j = await window.kc.loadDraft(teamId)

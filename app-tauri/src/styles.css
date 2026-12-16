@@ -1089,7 +1089,25 @@ input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1; }
 .team-card.ab-own, .team-card.ab-own:hover { border-color: #f2c230; }
 .ab-card-acts { display: flex; gap: 6px; }
 .ab-card-acts .primary { flex: 1; justify-content: center; }
+/* corner flags */
+.cf-thumb { aspect-ratio: 13 / 11; display: grid; place-items: center; background: var(--bg3); border-radius: 6px; overflow: hidden; }
+.cf-thumb img { width: 100%; height: 100%; object-fit: contain; }
+.cf-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.cf-row > input:not([type="color"]), .cf-row > select { width: 260px; }
+/* every card's pictures take the room one picture takes, so cards are all the same size */
+.cf-slots { display: grid; grid-auto-rows: minmax(0, 1fr); gap: 8px; aspect-ratio: 13 / 12; min-height: 0; }
+.cf-slot { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-width: 0; min-height: 0; }
+.cf-slot > span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: none; }
+.cf-open { padding: 0; border: 0; background: none; width: 100%; min-height: 0; cursor: pointer; }
+.cf-open .cf-thumb { max-height: 100%; }
+.sb-card .ab-owner { min-height: 36px; }
+.cf-bin { flex: none; margin-left: auto; }
+.cf-bin-over { position: absolute; top: 2px; right: 2px; background: var(--bg2); }
 .comp-top.five > .section:has(.comp-sb) { grid-column-start: 1; }
+.comp-team-grid { grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.1fr) minmax(0, 1.2fr); }
+/* a corner flag picture in the room of the ball's */
+.cf-box { width: 88px; height: 88px; flex: none; display: grid; align-content: center; }
+.cf-box .cf-thumb { width: 88px; }
 .ball-modal { width: 560px; max-width: 92vw; }
 .ball-view { height: min(520px, 70vh); cursor: grab; touch-action: none; }
 .ball-view:active { cursor: grabbing; }

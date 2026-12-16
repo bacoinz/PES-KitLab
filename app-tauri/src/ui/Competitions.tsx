@@ -10,6 +10,7 @@ import { TeamPanel } from './comp/TeamPanel'
 import { BallViewer } from './comp/BallViewer'
 import { Icon } from './icons'
 import { AbChoice } from './ab/AbChoice'
+import { CfChoice } from './cf/CfChoice'
 
 const INTL = ['Competições internacionais (seleções)', 'Competições internacionais (clubes)']
 const OTHER = 'Outras competições'
@@ -123,6 +124,11 @@ export function Competitions(): JSX.Element {
                       </div>
                     </div>
                   ) : <div className="muted small">Servidor de bolas do Sider não encontrado.</div>}
+                </Section>
+              )}
+              {sider && cur.id !== 65535 && (
+                <Section fixed title="Bandeira de Canto">
+                  <CfChoice comp={cur} comps={cat.comps} ver={ver} />
                 </Section>
               )}
               {cur.id !== 65535 && (

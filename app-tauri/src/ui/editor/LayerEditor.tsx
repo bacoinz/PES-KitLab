@@ -14,12 +14,14 @@ import { FillRow } from '../FillInput'
 import { ThumbButton } from '../Picker'
 import { patternPreview, texturePreview } from '../../previews'
 import { SHAPES, STRIPED, ZONES, TEXT_PLACEMENTS, FRONT_Y, ROT_SNAPS } from './consts'
-import { layerLabel, panelLabel } from './helpers'
+import { layerLabel, panelLabel, designCols } from './helpers'
 import { TextureRow, EMB_DEFAULTS, FontPicker, Chip, Toggle, BlendSelect, StitchEditor } from './parts'
 import type { TabCtx } from './ctx'
 
 export const LayerEditor = memo(function LayerEditor({ ctx, L, part, setTexPick, setVecEdit, pv3 }: { ctx: TabCtx; L: OverlayLayer; part: 'torso' | 'shorts' | 'socks'; setTexPick: (p: { kind: 'patterns' | 'graphics'; part: 'torso' | 'shorts' | 'socks'; category?: string; replace?: string } | null) => void; setVecEdit: (id: string | null) => void; pv3: (L: OverlayLayer, P: 'torso' | 'shorts' | 'socks' | 'cuff' | 'side' | 'shoulder', key: string, base?: KitDesign) => Promise<string> }): JSX.Element {
   const { kit, assets, up, notify, addAsset, go, setFly, at, setLayer } = ctx
+    // a corner flag has no zones, sleeves, mirrored halves or shine of its own
+    const flag = !!kit.flag
     const ch = (patch: Partial<OverlayLayer>): void => setLayer(L.id, (x) => ({ ...x, ...patch }))
     const free = L.kind === 'text' || L.kind === 'image'
     // back to the defaults: everything about placement and look, keeping what the layer is (design, colours, zones…)
@@ -45,7 +47,7 @@ export const LayerEditor = memo(function LayerEditor({ ctx, L, part, setTexPick,
       ch(patch)
     }
     const sameList = (x: OverlayLayer): boolean => x.part === L.part || (part === 'torso' && ['torso', 'shirt', 'sleeves'].includes(x.part))
-    const shineRow = (
+    const shineRow = flag ? null : (
       <Row label="Brilho próprio">
         <label className="check" title="Só na pré-visualização 3D: o jogo usa o seu próprio material"><input type="checkbox" checked={L.shine != null} onChange={(e) => ch({ shine: e.target.checked ? 70 : undefined })} /> {L.shine == null ? 'Igual ao tecido da camisola' : ''}</label>
         {L.shine != null && <Slider value={L.shine} min={0} max={100} onChange={(shine) => ch({ shine })} />}
@@ -71,7 +73,7 @@ export const LayerEditor = memo(function LayerEditor({ ctx, L, part, setTexPick,
     // shared by the pen (freeform) and panel layers
     const maskRowOf = (mine: OverlayLayer[]): JSX.Element => (
       <Row label="Máscara">
-        <Select value={L.maskLayer ?? ''} options={[['', 'Nenhuma'], ...(part === 'torso' ? [['__sleeves', 'Só nas mangas'] as [string, string]] : []), ...mine.map((x) => [x.id, 'Só onde está: ' + layerLabel(x)] as [string, string])]} onChange={(maskLayer) => ch({ maskLayer: maskLayer || undefined })} />
+        <Select value={L.maskLayer ?? ''} options={[['', 'Nenhuma'], ...(part === 'torso' && !flag ? [['__sleeves', 'Só nas mangas'] as [string, string]] : []), ...mine.map((x) => [x.id, 'Só onde está: ' + layerLabel(x)] as [string, string])]} onChange={(maskLayer) => ch({ maskLayer: maskLayer || undefined })} />
         {L.maskLayer && <label className="check"><input type="checkbox" checked={!!L.maskInvert} onChange={(e) => ch({ maskInvert: e.target.checked })} /> Inverter</label>}
       </Row>
     )
@@ -228,7 +230,7 @@ export const LayerEditor = memo(function LayerEditor({ ctx, L, part, setTexPick,
       // every layer takes a mask, images and custom patterns included
 
       <Row label="Máscara">
-        <Select value={L.maskLayer ?? ''} options={[['', '—'], ...(part === 'torso' ? [['__sleeves', 'Mangas'] as [string, string]] : []), ...kit.layers.filter((x) => x.id !== L.id && maskable(x) && !(x.kind === 'group' && x.id === L.group) && (x.part === L.part || (part === 'torso' && (x.part === 'shirt' || x.part === 'torso')))).map((x) => [x.id, layerLabel(x)] as [string, string])]} onChange={(maskLayer) => ch({ maskLayer: maskLayer || undefined })} />
+        <Select value={L.maskLayer ?? ''} options={[['', '—'], ...(part === 'torso' && !flag ? [['__sleeves', 'Mangas'] as [string, string]] : []), ...kit.layers.filter((x) => x.id !== L.id && maskable(x) && !(x.kind === 'group' && x.id === L.group) && (x.part === L.part || (part === 'torso' && (x.part === 'shirt' || x.part === 'torso')))).map((x) => [x.id, layerLabel(x)] as [string, string])]} onChange={(maskLayer) => ch({ maskLayer: maskLayer || undefined })} />
         {L.maskLayer && <label className="check"><input type="checkbox" checked={!!L.maskInvert} onChange={(e) => ch({ maskInvert: e.target.checked })} /> Inverter</label>}
       </Row>
     )
@@ -264,7 +266,7 @@ export const LayerEditor = memo(function LayerEditor({ ctx, L, part, setTexPick,
           </>
         )}
         {def && (() => {
-          const nCols = def.params.some((x) => x.key === 'n') ? Math.min(def.colors, Math.max(1, Math.round(Number(dp<number>(L, 'n'))))) : def.colors
+          const nCols = designCols(L)
           const cols = Array.from({ length: nCols }, (_, i) => L.colors?.[i] ?? [kit.colors.shirt2, kit.colors.shirt3, '#ffffff', '#111111', kit.colors.collar, '#888888'][i] ?? '#888888')
           const stops = L.stops ?? [{ c: kit.colors.shirt2, at: 0 }, { c: kit.colors.shirt, at: 100 }]
           const outlined = hasOutline && (!!dp<boolean>(L, 'outline') || Number(dp<number>(L, 'ow')) > 0)
@@ -297,7 +299,7 @@ export const LayerEditor = memo(function LayerEditor({ ctx, L, part, setTexPick,
                   <Toggle on={!!dp<boolean>(L, 'outline')} label="Só o contorno" onChange={(x) => setP('outline', x)} />
                 </>
               )}
-              {params.map(paramRow)}
+              {params.filter((pm) => !(def.id === 'flstripes' && /^s\d+$/.test(pm.key) && Number(pm.key.slice(1)) > Number(dp<number>(L, 'n')))).map(paramRow)}
             </>
           )
         })()}
@@ -348,7 +350,7 @@ export const LayerEditor = memo(function LayerEditor({ ctx, L, part, setTexPick,
           <>
             <Row label="Fonte"><FontPicker value={L.font ?? 'Arial Black'} onChange={(font) => ch({ font })} /></Row>
             <Row label="Texto"><input value={L.text ?? ''} onChange={(e) => ch({ text: e.target.value })} /></Row>
-            {part === 'torso' && (
+            {part === 'torso' && !flag && (
               <Row label="Posição"><Select value={L.placement ?? ((L.zones ?? ['front', 'back']).length > 1 ? 'frontBack' : (L.zones ?? ['front'])[0] === 'back' ? 'back' : 'front')} options={TEXT_PLACEMENTS}
                 onChange={(placement) => ch({ placement: placement as TextPlacement, ...(placement === 'backCollar' ? { y: FRONT_Y + 54, size: 30 } : {}), ...(placement === 'front' ? { zones: ['front'] } : placement === 'back' ? { zones: ['back'] } : placement === 'frontBack' ? { zones: ['front', 'back'] } : {}) })} /></Row>
             )}
@@ -380,7 +382,7 @@ export const LayerEditor = memo(function LayerEditor({ ctx, L, part, setTexPick,
                 }}>Converter em vetor</button>
               </Row>
             )}
-            <Row label="Modo"><Select value={L.fit ?? 'free'} options={[['free', 'Imagem solta'], ['part', 'Ocupar a peça inteira'], ['tile', 'Padrão (repetir em mosaico)'], ['uv', 'Textura completa (só a parte desta aba)']]}
+            <Row label="Modo"><Select value={L.fit ?? 'free'} options={[['free', 'Imagem solta'], ['part', 'Ocupar a peça inteira'], ['tile', 'Padrão (repetir em mosaico)'], ['uv', 'Textura completa (só a parte desta aba)']].filter(([v]) => !flag || v === 'free' || v === 'tile') as [string, string][]}
               onChange={(fit) => ch(fit === 'tile' ? { fit: 'tile', size: 160, gap: L.gap ?? 0, dx: 0, dy: 0 } : { fit: fit as 'free' | 'part' })} /></Row>
             {L.fit === 'tile' && <>
               <Row label="Espaçamento horizontal"><Slider value={L.gap ?? 0} min={0} max={600} onChange={(gap) => ch({ gap, gapY: L.gapY ?? L.gap ?? 0 })} /></Row>
@@ -414,7 +416,7 @@ export const LayerEditor = memo(function LayerEditor({ ctx, L, part, setTexPick,
             <Row label="Rotação"><Slider value={L.rotation ?? 0} min={-180} max={180} snaps={ROT_SNAPS} onChange={(rotation) => ch({ rotation })} /></Row>
           </Sub>
         )}
-        {!noTransform && (
+        {!noTransform && !flag && (
           <Sub id="show" title={part === 'torso' && L.kind !== 'text' ? 'Mostrar em e espelhos' : 'Espelhos'}>
             {part === 'torso' && L.kind !== 'text' && (
             <div className="chips">

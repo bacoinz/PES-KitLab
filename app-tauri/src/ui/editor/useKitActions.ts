@@ -1,6 +1,8 @@
+import { forgetThumb } from '../cf/CfTab'
+import { forgetAtlases } from '../../flag'
 import { askConfirm } from '../dialogs'
 import { useMemo, useState, useRef } from 'react'
-import { useApp, PRESET_TEAM, USER_TPL_TEAM, LAYERSET_TEAM } from '../../state'
+import { useApp, PRESET_TEAM, USER_TPL_TEAM, LAYERSET_TEAM, FLAG_TEAM } from '../../state'
 import type { TeamProject, KitDesign, OverlayLayer, Asset, LogoPlacement, Fill, Logos } from '../../model/design'
 import { SLOT_LABEL, isRefereeId, uid, contrastOn, slotOrder, solid, fillMain, cleanedAreas, areaCleanRects } from '../../model/design'
 import { rgbaToCanvas, canvasToDataUrl } from '../../compositor/images'
@@ -51,6 +53,10 @@ export function useKitActions({ kit, project, notify, setProject, updateKit, set
   const exportKitlabNow = async (): Promise<void> => { useKitlabUi.setState({ exp: { source: teamSource(project), keys: [kit.slot] } }) }
   const doSave = async (): Promise<void> => {
     setBusy(true)
+    if (project.teamId === FLAG_TEAM) {
+      try { await useApp.getState().saveFlag(); forgetAtlases(); forgetThumb(useApp.getState().editingFlag!.name); notify('ok', 'Bandeira guardada no jogo') } catch (e) { notify('err', String((e as Error).message ?? e)) } finally { setBusy(false) }
+      return
+    }
     if (lsMode) {
       try { await useApp.getState().saveLayerSet(); notify('ok', 'Camadas guardadas na biblioteca') } catch (e) { notify('err', String((e as Error).message ?? e)) } finally { setBusy(false) }
       return

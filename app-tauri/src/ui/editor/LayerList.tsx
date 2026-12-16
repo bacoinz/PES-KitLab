@@ -175,8 +175,8 @@ export const LayerList = memo(function LayerList({ ctx, part, fixed, openLayer, 
           <Pop block primary icon="plus" label="Adicionar camada">
             {(close) => (
               <MenuList close={close} items={[
-                { caption: 'Padrões' }, addItem('Designs'), addItem('Padrão'), addItem('Padrão personalizado'),
-                { caption: 'Criar' }, addItem('Caneta'), addItem('Texto'), addItem('Imagem/textura'),
+                { caption: 'Padrões' }, addItem('Designs'), ...(kit.flag ? [] : [addItem('Padrão'), addItem('Padrão personalizado')]),
+                { caption: 'Criar' }, ...(kit.flag ? [] : [addItem('Caneta')]), addItem('Texto'), addItem('Imagem/textura'),
                 { caption: 'Organizar' }, addItem('Da biblioteca'), addItem('Grupo')
               ]} />
             )}

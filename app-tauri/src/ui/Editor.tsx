@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useState } from 'react'
-import { useApp } from '../state'
+import { useApp, FLAG_TEAM } from '../state'
+import { FlagTab } from './editor/FlagTab'
 import { fillMain, isRefereeId } from '../model/design'
 import { type CamView } from '../three/KitViewer'
 import { VectorEditor } from './VectorEditor'
@@ -47,16 +48,18 @@ function EditorBody(): JSX.Element {
   const { project, savedProject, activeSlot, setActiveSlot, updateKit, setProject, notify, saveProject } = useApp()
   const stage = useStage()
   const viewPrefs = useViewPrefs()
-  const prefs = useMemo(() => (project && isRefereeId(project.teamId) ? { ...viewPrefs, showNames: false } : viewPrefs), [viewPrefs, project])
+  const flag = project?.teamId === FLAG_TEAM
+  const prefs = useMemo(() => (project && (project.teamId === FLAG_TEAM || isRefereeId(project.teamId)) ? { ...viewPrefs, showNames: false } : viewPrefs), [viewPrefs, project])
   const pk = usePickers()
   const ov = useOverlays()
   const [tab, setTab] = useState<Tab>('shirt')
   const [openLayer, setOpenLayer] = useState<string | null>(null) // the layer open in the list
+  const [flagTab, setFlagTab] = useState<'general' | 'layers'>('layers')
   const [sel, setSel] = useState<{ id: string; z: Zone2D } | null>(null) // the layer selected in the 2D view
   const kit = project?.kits.find((k) => k.slot === activeSlot) ?? project?.kits[0]
   const assets = useMemo(() => project?.assets ?? {}, [project?.assets])
   const { mode, go, setMode } = stage
-  const render = useKitRender({ kit, project, notify, mode, showNames: prefs.showNames, showFabric: prefs.showFabric, showStitch: prefs.showStitch, sampleName: prefs.sampleName, sampleNum: prefs.sampleNum })
+  const render = useKitRender({ kit, project, notify, mode: flag ? '2d' : mode, showNames: prefs.showNames, showFabric: prefs.showFabric, showStitch: prefs.showStitch, sampleName: prefs.sampleName, sampleNum: prefs.sampleNum })
   const partPal = usePartPalette(kit, project)
   const dims = useLayerDims(kit, project)
   const at = (view: CamView) => (e: React.PointerEvent): void => { e.stopPropagation(); go(view) }
@@ -114,9 +117,9 @@ function EditorBody(): JSX.Element {
     })()}
     <div className="editor">
       <aside className="panel" style={{ width: prefs.width }}>
-        <PanelHead project={project} kit={kit} dirty={dirty} tab={tab} onTab={(t, view) => { setTab(t); go(view); pk.setFly(null) }} setActiveSlot={setActiveSlot} addSlot={addSlot} addVariant={addVariant} />
-        <div className="panel-scroll">{tabs[tab]}</div>
-        {tab === 'origin' && <OriginBar ctx={tctx} />}
+        <PanelHead project={project} kit={kit} dirty={dirty} tab={tab} onTab={(t, view) => { setTab(t); go(view); pk.setFly(null) }} setActiveSlot={setActiveSlot} addSlot={addSlot} addVariant={addVariant} flagTab={flagTab} onFlagTab={setFlagTab} />
+        <div className="panel-scroll">{flag ? <FlagTab tab={flagTab} ctx={tctx} partPal={partPal} listProps={listProps} /> : tabs[tab]}</div>
+        {!flag && tab === 'origin' && <OriginBar ctx={tctx} />}
         <div className="resize-handle" onMouseDown={startDrag} title="Arrastar para redimensionar" />
       </aside>
 
@@ -125,7 +128,7 @@ function EditorBody(): JSX.Element {
 
       <section className="stage">
         <StageBar stage={stage} prefs={prefs} project={project} kit={kit} ab={ab} setAb={setAb} busy={busy} dirty={dirty} doSave={doSave} exportKitlabNow={exportKitlabNow} />
-        <Viewport tab={tab} stage={stage} prefs={prefs} kit={kit} ab={ab} render={render} cfg={cfg} openLayer={openLayer} setOpenLayer={setOpenLayer} sel={sel} setSel={setSel} dims={dims} teamColors={teamColors} onPickColor={onPickColor} />
+        <Viewport tab={flag ? 'shirt' : tab} stage={stage} prefs={prefs} kit={kit} ab={ab} render={render} cfg={cfg} openLayer={openLayer} setOpenLayer={setOpenLayer} sel={sel} setSel={setSel} dims={dims} teamColors={teamColors} onPickColor={onPickColor} />
       </section>
     </div>
     </ColorCtx.Provider>
