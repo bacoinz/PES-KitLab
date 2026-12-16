@@ -1,5 +1,5 @@
 /** Glyph atlases (numbers / name) a kit will use in the game – for the 3D preview and for export. */
-import type { NumbersSpec, Asset } from '../model/design'
+import { slotBase, type NumbersSpec, type Asset } from '../model/design'
 import { findBoxes, recolorNumbers, renderNumbers, outlineAtlas, type NumberPart } from './numbers'
 import { rgbaToCanvas, loadAsset, canvas, ctx2d } from './images'
 import type { GlyphAtlas } from './decorate'
@@ -13,7 +13,7 @@ export function originalAtlas(teamId: number, slot: string, part: NumberPart): P
   let p = origCache.get(key)
   if (!p) {
     p = (async () => {
-      for (const s of [slot, slot.startsWith('g') ? 'g1' : 'p1']) {
+      for (const s of new Set([slot, slotBase(slot), slot.startsWith('g') ? 'g1' : 'p1'])) { // a version (p1x1) takes its kit's files
         const img = await window.kc.readKitTexture(teamId, s, part, 0).catch(() => null)
         if (img) return img
       }

@@ -2,6 +2,11 @@
 
 All notable changes to PES KitLab. Newest first. Format based on [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.7.2] - 2026-12-16
+### Fixed
+- A `.kitlab` now carries the numbers and name of kits set to **Keep the game ones** or **Recolour the game ones**, so they arrive on the importing side instead of the target team's ones. Export the file again to get them.
+- Kit versions (V2, V3…) take the number textures of their own kit, not of the home kit.
+
 ## [0.7.1] - 2026-12-16
 ### Fixed
 - Importing a `.kitlab` with a kit version (V2, V3…) no longer fails with "unknown kit slot".

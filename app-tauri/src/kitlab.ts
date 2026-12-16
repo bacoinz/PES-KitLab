@@ -11,6 +11,8 @@ import { KIT_VERSION, SLOT_LABEL, kitAssetIds, migrateKit, migrateProject, remap
 import type { KitlabRaw } from '@shared/ipc'
 import type { TeamInfo } from '@shared/types'
 import { SYSTEM_FONTS } from './compositor/numbers'
+import { originalAtlas } from './compositor/atlases'
+import { canvasToDataUrl, rgbaToCanvas } from './compositor/images'
 import { askConfirm } from './ui/dialogs'
 import { exportProject, newTeamProject, useApp, type UserTemplate } from './state'
 
@@ -154,9 +156,36 @@ export function buildKitlabFrom(src: KitlabSource, keys: string[], version: stri
 /** The manifest and images of these kits (slots) of the project. */
 export const buildKitlab = (project: TeamProject, slots: string[], version: string): BuiltKitlab => buildKitlabFrom(teamSource(project), slots, version)
 
+/**
+ * Kits that use the team's own numbers / name in the game ("keep" or "recolour") carry those textures in the file, as
+ * imported files: otherwise they would take the numbers of whatever team they are imported into.
+ */
+async function withGameNumbers(src: KitlabSource, keys: string[]): Promise<KitlabSource> {
+  const teamId = src.teamId
+  if (!teamId) return src
+  const assets = { ...src.assets }
+  const ids = new Map<string, string>() // data URL → id: kits with the same numbers share one image
+  const items = await Promise.all(src.items.map(async (it) => {
+    const mode = it.kit.numbers.mode
+    if (!keys.includes(it.key) || (mode !== 'game' && mode !== 'recolor')) return it
+    const own: Partial<Record<'backAsset' | 'legAsset' | 'nameAsset', string>> = {}
+    for (const [key, part] of [['backAsset', 'back'], ['legAsset', 'leg'], ['nameAsset', 'name']] as const) {
+      const img = await originalAtlas(teamId, it.kit.slot, part)
+      if (!img) continue
+      const dataUrl = await canvasToDataUrl(rgbaToCanvas(img))
+      let id = ids.get(dataUrl)
+      if (!id) { id = uid(); ids.set(dataUrl, id); assets[id] = { id, name: `${src.team} ${part}`, dataUrl, w: img.width, h: img.height } }
+      own[key] = id
+    }
+    if (!own.backAsset) return it
+    return { ...it, kit: { ...it.kit, numbers: { ...it.kit.numbers, ...own, mode: 'file' as const, fileRecolor: mode === 'recolor' } } }
+  }))
+  return { ...src, items, assets }
+}
+
 /** Writes the items as one `.kitlab` (save dialog). */
 export async function exportKitlab(src: KitlabSource, keys: string[], version: string, template = false, previews: { id: string; dataUrl: string }[] = []): Promise<ExportOutcome> {
-  const b = buildKitlabFrom(src, keys, version, template)
+  const b = buildKitlabFrom(await withGameNumbers(src, keys), keys, version, template)
   return { path: await window.kc.exportKitlab(b.fileName, b.manifest, b.assets, previews), assets: b.assets.length }
 }
 
@@ -310,4 +339,4 @@ export async function importKitlabTemplates(f: ParsedKitlab, picks: number[], br
 }
 
 // exposed for scripted verification runs (KC_SCRIPT)
-;(window as unknown as { __kcKitlab: object }).__kcKitlab = { buildKitlab, buildKitlabFrom, teamSource, importKitlabTemplates, checkKitlab, parseKitlab, applyKitlab, useKitlabUi }
+;(window as unknown as { __kcKitlab: object }).__kcKitlab = { buildKitlab, buildKitlabFrom, exportKitlab, teamSource, importKitlabTemplates, checkKitlab, parseKitlab, applyKitlab, useKitlabUi }
