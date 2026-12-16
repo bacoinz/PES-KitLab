@@ -1642,6 +1642,7 @@ export const FR: Record<string, string> = {
   "X (à volta do braço)": "X (autour du bras)",
   "Y (ao longo do braço)": "Y (le long du bras)",
   "Competições": "Compétitions",
+  "Competições & Clubes": "Compétitions & Clubs",
   "Pesquisar…": "Rechercher…",
   "Logo da competição": "Logo de la compétition",
   "Badge de manga": "Badge de manche",

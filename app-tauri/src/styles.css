@@ -1089,3 +1089,4 @@ input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1; }
 .team-card.ab-own, .team-card.ab-own:hover { border-color: #f2c230; }
 .ab-card-acts { display: flex; gap: 6px; }
 .ab-card-acts .primary { flex: 1; justify-content: center; }
+.comp-top.five > .section:has(.comp-sb) { grid-column-start: 1; }

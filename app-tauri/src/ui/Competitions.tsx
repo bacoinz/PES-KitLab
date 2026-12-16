@@ -87,7 +87,7 @@ export function Competitions(): JSX.Element {
       </aside>
       <section className="team-list">
         <div className="toolbar">
-          <b>{cur?.name ?? 'Competições'}</b>{cur && <span className="muted small">ID {cur.id}</span>}
+          <b>{cur?.name ?? 'Competições & Clubes'}</b>{cur && <span className="muted small">ID {cur.id}</span>}
           <div className="grow" />
           {cat.state.pending && <span className="pending">● alterações por importar</span>}
           <button className={'btn small' + (cat.state.pending ? ' primary' : '')} disabled={busy || !cat.state.pending} title="Escreve no jogo as alterações de competições, equipas e estádios" onClick={() => run(async () => { await window.kc.compApply(); await refreshTeams() }, 'Competições importadas para o jogo')}>Importar para o jogo</button>
@@ -99,17 +99,17 @@ export function Competitions(): JSX.Element {
           <div className="comp-body">
             <div className="comp-top five">
               {cur.id !== 65535 && (
-                <Section title="Logo da competição">
+                <Section fixed title="Logo da competição">
                   <ImagePick kind="logo" id={String(cur.id)} ver={ver} has={!!a.logo} label="Escolher logo…" onPick={(p) => set({ logoPath: p }, 'Logo aplicado')} onClear={() => set({ logoPath: null })} />
                 </Section>
               )}
               {sider && cur.id !== 65535 && (
-                <Section title="Badge de manga">
+                <Section fixed title="Badge de manga">
                   <ImagePick kind="badge" id={String(cur.id)} ver={ver} has={!!a.badge} label="Escolher badge…" onPick={(p) => set({ badgePath: p }, 'Badge aplicado')} onClear={() => set({ badgePath: null })} />
                 </Section>
               )}
               {sider && (
-                <Section title="Bola">
+                <Section fixed title="Bola">
                   {has('omb/map_competitions.txt') ? (
                     <div className="comp-img-row">
                       {a.ball?.folder || cur.now[2] ? <Prev kind="ball" id={a.ball?.folder || cur.now[2]} size={88} /> : null}
@@ -123,14 +123,14 @@ export function Competitions(): JSX.Element {
                 </Section>
               )}
               {cur.id !== 65535 && (
-                <Section title="Adboard Genérico">
+                <Section fixed title="Adboard Genérico">
                   <AbChoice kind="comp" id={cur.id} comps={cat.comps} ver={ver} />
                 </Section>
               )}
               {sider && (
-                <Section title="Scoreboard">
+                <Section fixed title="Scoreboard">
                   {has('scoreboards/map_competitions.txt') ? (
-                    <div className="comp-img-row">
+                    <div className="comp-img-row comp-sb">
                       {sbOf(a.scoreboard || cur.now[1])?.preview ? <Prev kind="scoreboard" id={a.scoreboard || cur.now[1]} size={88} /> : null}
                       <div className="comp-img-btns">
                         <b>{a.scoreboard ? sbName(a.scoreboard) : 'Original do jogo'}</b>

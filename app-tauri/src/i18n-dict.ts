@@ -1618,6 +1618,7 @@ export const DICT: Record<string, [string, string]> = {
   'X (à volta do braço)': ['X (round the arm)', 'X (alrededor del brazo)'],
   'Y (ao longo do braço)': ['Y (along the arm)', 'Y (a lo largo del brazo)'],
   'Competições': ['Competitions', 'Competiciones'],
+  'Competições & Clubes': ['Competitions & Clubs', 'Competiciones y clubes'],
   'Pesquisar…': ['Search…', 'Buscar…'],
   'Logo da competição': ['Competition logo', 'Logo de la competición'],
   'Badge de manga': ['Sleeve badge', 'Parche de manga'],

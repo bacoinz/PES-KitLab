@@ -29,7 +29,7 @@ const BETA = import.meta.env.VITE_BETA === '1' ? ' beta' : ''
 // public releases leave the unfinished Scoreboards tabs out: build with VITE_NO_SB=1
 // a thin line before these splits the tabs in three: kits, competitions and adboards, the rest
 const NAV_SEP: View[] = ['competitions', 'library']
-const NAV = ([['teams', 'Kits'], ['editor', 'Editor'], ['bulk', 'Gerador em massa'], ['analyzer', 'Analisador'], ['competitions', 'Competições'], ['sb', 'Scoreboards'], ['sbEdit', 'Editor'], ['ab', 'Adboards'], ['abEdit', 'Editor'], ['library', 'Biblioteca'], ['settings', 'Definições']] as [View, string][]).filter(([v]) => import.meta.env.VITE_NO_SB !== '1' || (v !== 'sb' && v !== 'sbEdit'))
+const NAV = ([['teams', 'Kits'], ['editor', 'Editor'], ['bulk', 'Gerador em massa'], ['analyzer', 'Analisador'], ['competitions', 'Competições & Clubes'], ['sb', 'Scoreboards'], ['sbEdit', 'Editor'], ['ab', 'Adboards'], ['abEdit', 'Editor'], ['library', 'Biblioteca'], ['settings', 'Definições']] as [View, string][]).filter(([v]) => import.meta.env.VITE_NO_SB !== '1' || (v !== 'sb' && v !== 'sbEdit'))
 
 function Wordmark(): JSX.Element {
   return <span className="wordmark">PES Kit<span>Lab</span></span>

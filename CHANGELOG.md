@@ -2,6 +2,11 @@
 
 All notable changes to PES KitLab. Newest first. Format based on [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.6.168] - 2026-12-16
+### Changed
+- The "Competitions" tab is now called "Competitions & Clubs".
+- In a competition, the logo, sleeve badge, ball, generic adboard and scoreboard sections are always visible (no longer collapsible), with the scoreboard on its own row.
+
 ## [0.6.167] - 2026-12-16
 ### Changed
 - The Editor tab is only in the menu while an editor is open: it appears next to Kits and stays until you close it with its X (with a confirmation if there are unsaved edits).
