@@ -10,7 +10,7 @@ import type { Settings, LibraryItem, DraftInfo, PresetType, KitDefaults } from '
 import type { TeamProject, KitDesign, KitColors, Asset, Logos, OverlayLayer } from './model/design'
 import { defaultLogos, uid, slotOrder, migrateProject, migrateKit, kitAssetIds } from './model/design'
 import { generateSet, teamColorsFromPalette, applyTemplate, TEMPLATES } from './model/templates'
-import { luminance, colorDist, defaultDesign, NONE } from './model/design'
+import { luminance, colorDist, defaultDesign, NONE, numbersOf, isRefereeId } from './model/design'
 import { layersThumb } from './analyzeView'
 import { flagAtlases, type FlagMeta } from './flag'
 import { composeKit, composeRgba, composeLive, composeRelief, composeShine, designConfig, frontThumb, sleeveColour } from './compositor/compose'
@@ -567,8 +567,10 @@ export async function newTeamProject(team: TeamInfo, opts: { fromGame?: boolean 
 
 // ---------------------------------------------------------------- export
 async function numbersFor(team: TeamProject, k: KitDesign, part: NumberPart): Promise<{ width: number; height: number; data: Uint8Array } | undefined> {
-  if (k.numbers.mode === 'game') return undefined
-  const r = await atlasImage(team.teamId, k.slot, part, k.numbers, team.assets)
+  const spec = numbersOf(k)
+  // 'game': the team keeps its own files; referee sets have no numbers to write
+  if (spec.mode === 'game' || (spec.mode === 'default' && isRefereeId(team.teamId))) return undefined
+  const r = await atlasImage(team.teamId, k.slot, part, spec, team.assets)
   if (!r) return undefined
   if (r.img instanceof OffscreenCanvas) return { width: r.img.width, height: r.img.height, data: canvasRgba(r.img) }
   return { width: r.img.width, height: r.img.height, data: r.img.data }

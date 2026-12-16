@@ -2,6 +2,10 @@
 
 All notable changes to PES KitLab. Newest first. Format based on [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.7.3] - 2026-12-16
+### Changed
+- Kits created in the app (not on top of a game kit) show **Default** instead of **Keep the game ones** for numbers and name, and use the app's own set, both in the preview and in the game. To use a team's numbers on them, pick **Files (FTEX) / from the game**.
+
 ## [0.7.2] - 2026-12-16
 ### Fixed
 - A `.kitlab` now carries the numbers and name of kits set to **Keep the game ones** or **Recolour the game ones**, so they arrive on the importing side instead of the target team's ones. Export the file again to get them.

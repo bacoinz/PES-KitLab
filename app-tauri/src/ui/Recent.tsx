@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useApp } from '../state'
 import { composeKit } from '../compositor/compose'
 import { KitViewer } from '../three/KitViewer'
-import { SLOT_LABEL, migrateProject, type KitDesign, type TeamProject } from '../model/design'
+import { numbersOf, SLOT_LABEL, migrateProject, type KitDesign, type TeamProject } from '../model/design'
 import { Emblem, DraftThumbs, slotRank } from './Teams'
 import { RECENT_MAX } from '../draftThumbs'
 import { loadAtlases } from '../compositor/atlases'
@@ -26,7 +26,7 @@ const loadTex = (p: TeamProject, at: string, kit: KitDesign, deco: Deco): Promis
   if (!t) {
     t = (async () => {
       if (!deco) return composeKit(kit, p.assets)
-      const a = await loadAtlases(p.teamId, kit.slot, kit.numbers, p.assets).catch(() => ({}) as Record<string, undefined>)
+      const a = await loadAtlases(p.teamId, kit.slot, numbersOf(kit), p.assets).catch(() => ({}) as Record<string, undefined>)
       const img = decorationOverlay({ back: a.back, leg: a.leg, name: a.name, config: kit.config, playerName: deco.name, number: deco.num })
       return composeKit(kit, p.assets, { overlay: { key: 'deco:' + k, img } })
     })()

@@ -77,7 +77,7 @@ export const NumbersTab = memo(function NumbersTab({ ctx, importAtlas, sampleNam
       <div className="sub-title">Impressão</div>
 
         <Row label="Letras e números">
-          <Select value={kit.numbers.mode} options={[['game', 'Manter os do jogo'], ['recolor', 'Recolorir os do jogo'], ['font', 'Fonte do PC'], ['file', 'Ficheiros (FTEX) / do jogo']]} onChange={(m) => up((k) => ({ ...k, numbers: { ...k.numbers, mode: m } }))} />
+          <Select value={kit.numbers.mode} options={[['game', kit.base.kind === 'template' ? 'Predefinido' : 'Manter os do jogo'], ['recolor', 'Recolorir os do jogo'], ['font', 'Fonte do PC'], ['file', 'Ficheiros (FTEX) / do jogo']]} onChange={(m) => up((k) => ({ ...k, numbers: { ...k.numbers, mode: m } }))} />
         </Row>
         {kit.numbers.mode === 'file' && (
           <div className="btn-row">

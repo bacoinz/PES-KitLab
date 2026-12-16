@@ -7,7 +7,7 @@
  */
 import { create } from 'zustand'
 import type { Asset, KitDesign, LogoPlacement, TeamProject } from './model/design'
-import { KIT_VERSION, SLOT_LABEL, kitAssetIds, migrateKit, migrateProject, remapKitAssets, slotOrder, uid } from './model/design'
+import { KIT_VERSION, SLOT_LABEL, kitAssetIds, migrateKit, migrateProject, numbersOf, remapKitAssets, slotOrder, uid } from './model/design'
 import type { KitlabRaw } from '@shared/ipc'
 import type { TeamInfo } from '@shared/types'
 import { SYSTEM_FONTS } from './compositor/numbers'
@@ -166,7 +166,7 @@ async function withGameNumbers(src: KitlabSource, keys: string[]): Promise<Kitla
   const assets = { ...src.assets }
   const ids = new Map<string, string>() // data URL → id: kits with the same numbers share one image
   const items = await Promise.all(src.items.map(async (it) => {
-    const mode = it.kit.numbers.mode
+    const mode = numbersOf(it.kit).mode // default ones are not embedded: the importing app has them
     if (!keys.includes(it.key) || (mode !== 'game' && mode !== 'recolor')) return it
     const own: Partial<Record<'backAsset' | 'legAsset' | 'nameAsset', string>> = {}
     for (const [key, part] of [['backAsset', 'back'], ['legAsset', 'leg'], ['nameAsset', 'name']] as const) {

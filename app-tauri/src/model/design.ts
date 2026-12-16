@@ -330,7 +330,7 @@ export interface PartNumSpec { mode: 'same' | 'recolor' | 'font' | 'file'; fill:
 export interface NumbersSpec {
   chest?: PartNumSpec
   leg?: PartNumSpec
-  mode: 'game' | 'recolor' | 'font' | 'file'
+  mode: 'game' | 'recolor' | 'font' | 'file' | 'default' // 'default' is never saved: see numbersOf
   backAsset?: string; legAsset?: string; nameAsset?: string // imported FTEX/PNG atlases (mode 'file')
   fileRecolor?: boolean // mode 'file': repaint the chosen set with `fill` (game / other teams' numbers recoloured)
   font: string
@@ -791,6 +791,9 @@ export function copyNumbers(to: NumbersSpec, from: NumbersSpec, withColors: bool
   const part = (t: PartNumSpec | undefined, x: PartNumSpec | undefined): PartNumSpec | undefined => (x && t ? { ...x, fill: t.fill, outline: t.outline } : x)
   return { ...s, fill: to.fill, outline: to.outline, chest: part(to.chest, s.chest), leg: part(to.leg, s.leg) }
 }
+
+/** A kit made in the app (not on top of a game texture) has no game numbers to keep: it uses the app's default ones. */
+export const numbersOf = (k: KitDesign): NumbersSpec => (k.base.kind === 'template' && k.numbers.mode === 'game' ? { ...k.numbers, mode: 'default' } : k.numbers)
 
 // ---------------------------------------------------------------- assets used by a kit (templates, .kitlab files)
 const ASSET_KEYS = ['assetId', 'imageAssetId', 'backAsset', 'legAsset', 'nameAsset', 'asset']

@@ -1,3 +1,4 @@
+import { numbersOf } from '../model/design'
 import { useEffect, useRef, useState } from 'react'
 import { composeKit } from '../compositor/compose'
 import { KitViewer, type CamView } from '../three/KitViewer'
@@ -23,7 +24,7 @@ const stored = (key: string, d: string): string => { try { return localStorage.g
 
 /** The kit with the sample name / number and the competition badge, as the editor's 3D preview shows it. */
 async function decorated(kit: KitDesign, assets: Record<string, Asset>, teamId: number): Promise<OffscreenCanvas> {
-  const a = await loadAtlases(teamId, kit.slot, kit.numbers, assets).catch(() => ({}) as Record<string, GlyphAtlas | undefined>)
+  const a = await loadAtlases(teamId, kit.slot, numbersOf(kit), assets).catch(() => ({}) as Record<string, GlyphAtlas | undefined>)
   const { code, sides } = useBadgePreview.getState()
   // the badge picked in the editor, else the kit's competition, else the one the team plays in
   const comp = code[teamId] || kit.competition || (teamId >= 0 ? await window.kc.teamBadge(teamId).catch(() => null) : null)

@@ -1,3 +1,4 @@
+import { numbersOf } from '../../model/design'
 import type { KitDesign, TeamProject } from '../../model/design'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useApp } from '../../state'
@@ -60,12 +61,12 @@ export function useKitRender({ kit, project, notify, mode, showNames, showFabric
     return () => cancelAnimationFrame(raf)
   }, [kit, project, notify, live, showFabric, showStitch, staleTick, mode])
 
-  const numKey = kit ? JSON.stringify([project?.teamId, kit.slot, kit.numbers]) : ''
+  const numKey = kit ? JSON.stringify([project?.teamId, kit.slot, numbersOf(kit)]) : ''
   useEffect(() => {
     if (!kit || !project) return
     let alive = true
     // wait until a slider / colour drag settles: building the atlases is the slow part of the number preview
-    const t = setTimeout(() => { loadAtlases(project.teamId, kit.slot, kit.numbers, project.assets).then((a) => { if (alive) setAtlases(a) }).catch(() => setAtlases({})) }, 250)
+    const t = setTimeout(() => { loadAtlases(project.teamId, kit.slot, numbersOf(kit), project.assets).then((a) => { if (alive) setAtlases(a) }).catch(() => setAtlases({})) }, 250)
     return () => { alive = false; clearTimeout(t) }
   }, [numKey]) // eslint-disable-line react-hooks/exhaustive-deps
 

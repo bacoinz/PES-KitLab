@@ -24,6 +24,14 @@ export function originalAtlas(teamId: number, slot: string, part: NumberPart): P
   return p
 }
 
+/** The app's own number / name textures (public/numbers). */
+const defaultCache = new Map<string, Promise<RgbaImage | null>>()
+function defaultAtlas(part: 'back' | 'leg' | 'name'): Promise<RgbaImage | null> {
+  let p = defaultCache.get(part)
+  if (!p) { p = assetRgba({ id: part, name: part, dataUrl: `/numbers/${part}.png` }); defaultCache.set(part, p) }
+  return p
+}
+
 async function assetRgba(a: Asset | undefined): Promise<RgbaImage | null> {
   if (!a) return null
   const b = await loadAsset(a)
@@ -39,8 +47,9 @@ export async function atlasImage(teamId: number, slot: string, part: NumberPart,
   const own = part === 'chest' ? spec.chest : part === 'leg' ? spec.leg : undefined
   if (part === 'chest' && (!own || own.mode === 'same')) return null // the game then uses the back numbers
   const origPart: NumberPart = part === 'chest' ? 'back' : part
-  let orig = await originalAtlas(teamId, slot, origPart)
-  if (!orig && part === 'leg') orig = await originalAtlas(teamId, slot, 'back')
+  const source = (p: 'back' | 'leg' | 'name'): Promise<RgbaImage | null> => (spec.mode === 'default' ? defaultAtlas(p) : originalAtlas(teamId, slot, p))
+  let orig = await source(origPart as 'back' | 'leg' | 'name')
+  if (!orig && part === 'leg') orig = await source('back')
   const eff = own && own.mode !== 'same'
     ? { ...spec, mode: own.mode as NumbersSpec['mode'], fill: own.fill, outline: own.outline, outlineWidth: own.outlineWidth, font: own.font, backAsset: own.asset, legAsset: own.asset, fileRecolor: own.recolor }
     : spec
@@ -50,7 +59,7 @@ export async function atlasImage(teamId: number, slot: string, part: NumberPart,
     // game's), only with these colours — no need to load the file again
     const src = spec.mode === 'file'
       ? (await assetRgba(part === 'leg' && spec.legAsset ? assets[spec.legAsset] : spec.backAsset ? assets[spec.backAsset] : undefined)) ?? orig
-      : orig ?? (part === 'leg' ? await originalAtlas(teamId, slot, 'back') : null)
+      : orig ?? (part === 'leg' ? await source('back') : null)
     if (src) return { img: withOutline(recolorNumbers(src, eff)), orig: src }
     // nothing to recolour: draw them with the back's font in these colours
     return { img: renderNumbers(part === 'chest' ? 'back' : part, findBoxes(origPart, null), { ...eff, mode: 'font', font: spec.font }), orig: null }
@@ -62,7 +71,7 @@ export async function atlasImage(teamId: number, slot: string, part: NumberPart,
     if (eff.fileRecolor) return { img: withOutline(recolorNumbers(img, eff)), orig: img }
     return { img: eff.outlineWidth > 0 ? withOutline(rgbaToCanvas(img)) : img, orig }
   }
-  if (eff.mode === 'game') return orig ? { img: eff.outlineWidth > 0 && part !== 'chest' ? withOutline(rgbaToCanvas(orig)) : orig, orig } : null
+  if (eff.mode === 'game' || eff.mode === 'default') return orig ? { img: eff.outlineWidth > 0 && part !== 'chest' ? withOutline(rgbaToCanvas(orig)) : orig, orig } : null
   if (eff.mode === 'recolor') return orig ? { img: withOutline(recolorNumbers(orig, eff)), orig } : null
   return { img: renderNumbers(part === 'chest' ? 'back' : part, findBoxes(origPart, orig), eff), orig }
 }
