@@ -83,20 +83,32 @@ export async function openOwn(name: string): Promise<void> {
   if (!kit.flag?.stitch.scale || meta.targets.join() !== TARGETS.join()) useApp.getState().setFlag({})
 }
 
-/** A copy of a pack flag, to change: saved as ours, for the same club or competition. */
-export async function openPack(f: CfFlag, flags: CfFlag[], title: string, team?: number): Promise<void> {
+type Design = { kit: KitDesign; assets: Record<string, Asset>; mirror: boolean; pole: string; cap: string; from: FlagMeta['from'] }
+
+/** What a flag looks like, to open or to copy: ours as it was saved; a pack's is its picture under a plain design. */
+export async function designOf(f: CfFlag): Promise<Design> {
+  if (f.source === 'own') {
+    const d = await window.kc.cfLoad(f.id) as Design | null
+    if (!d) throw new Error('bandeira não encontrada')
+    return { kit: migrateKit({ ...d.kit, flag: d.kit.flag ?? defaultLook() }), assets: d.assets, mirror: d.mirror, pole: d.pole, cap: d.cap, from: d.from }
+  }
   const from = { source: 'pack', id: f.id }
   const target = f.targets.includes('common') ? 'common' : f.targets[0]
   const atlas = await sourceAtlas(from, target), cloth = await window.kc.cfCloth(target, '')
   // a folder with no common texture brings its own, longer, model
   const shape = shapeOf(atlas, cloth, target !== 'common')
-  const rules = { teams: team != null ? [team] : f.teams.slice(0, 1), comps: f.comps, always: f.id === 'Default' }
   // a picture stored back to front is turned to read in the editor and turned back when saved
   const mirror = shape === 'rect' && MIRRORED.has(f.id)
-  const meta: FlagMeta = { name: freeName(title, flags), title, rules, targets: TARGETS, mirror, pole: '', cap: '', from }
-  const asset: Asset = { id: uid(), name: title, dataUrl: baseFromAtlas(atlas, cloth, mirror), w: 2048, h: 2048 }
-  const kit = blankFlagKit()
-  useApp.getState().openFlag(meta, { ...kit, flag: { ...defaultLook(), shape, folds: 0 }, base: { kind: 'image', imageAssetId: asset.id, recolor: [] } }, { [asset.id]: asset })
+  const asset: Asset = { id: uid(), name: f.label, dataUrl: baseFromAtlas(atlas, cloth, mirror), w: 2048, h: 2048 }
+  return { kit: { ...blankFlagKit(), flag: { ...defaultLook(), shape, folds: 0 }, base: { kind: 'image', imageAssetId: asset.id, recolor: [] } }, assets: { [asset.id]: asset }, mirror, pole: '', cap: '', from }
+}
+
+/** A copy of a pack flag, to change: saved as ours, for the same club or competition. */
+export async function openPack(f: CfFlag, flags: CfFlag[], title: string, team?: number): Promise<void> {
+  const { kit, assets, mirror, pole, cap, from } = await designOf(f)
+  const rules = { teams: team != null ? [team] : f.teams.slice(0, 1), comps: f.comps, always: f.id === 'Default' }
+  const meta: FlagMeta = { name: freeName(title, flags), title, rules, targets: TARGETS, mirror, pole, cap, from }
+  useApp.getState().openFlag(meta, kit, assets)
 }
 
 /** The most used colour of an emblem, white aside (a white flag would hide it). */

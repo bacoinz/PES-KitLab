@@ -6,11 +6,8 @@ import { useCallback, useEffect, useState } from 'react'
 import type { CfAssigned, CfFlag, CfList, CompCatalog } from '@shared/ipc'
 import { useApp } from '../../state'
 import { PickModal } from '../comp/shared'
-import { byOwner, OTHER } from '../ab/abOwner'
 import { Thumb } from './CfTab'
-import { flagOwner } from './flags'
-
-const keyOf = (f: CfFlag): string => f.source + ':' + f.id
+import { flagItems, flagKey } from './flagItems'
 
 export function CfChoice({ comp, team, comps, ver }: {
   comp: CompCatalog['comps'][number]
@@ -33,7 +30,7 @@ export function CfChoice({ comp, team, comps, ver }: {
   if (!list) return <div className="muted small">A ler bandeiras…</div>
   // ours before the pack's: what a club or competition shows when nothing was chosen here
   const flags = [...list.flags].sort((a, b) => Number(b.source === 'own') - Number(a.source === 'own'))
-  const find = (key: string | undefined): CfFlag | undefined => flags.find((f) => keyOf(f) === key)
+  const find = (key: string | undefined): CfFlag | undefined => flags.find((f) => flagKey(f) === key)
   const ofComp = find(mine.comps?.[comp.id]?.flag) ?? flags.find((f) => !f.teams.length && f.comps.some((s) => comp.siderIds.includes(s)))
   const ofTeam = team == null ? undefined : find(mine.teams?.[team]) ?? flags.find((f) => f.teams.includes(team))
   const pair = `${team},${comp.id}`
@@ -47,29 +44,21 @@ export function CfChoice({ comp, team, comps, ver }: {
   const choose = (flag: string | null, ok: string): Promise<void> =>
     team == null ? set('comps', String(comp.id), flag && { flag, sider: comp.siderIds }, ok) : set('teams', String(team), flag, ok)
 
-  const items = () => {
-    const cat = { comps, teams, colors: {} }
-    // a pack flag we already have our own copy of is not listed again
-    const copied = new Set(flags.filter((f) => f.source === 'own').map((f) => f.from))
-    return flags.filter((f) => f.source === 'own' || !copied.has(f.id)).map((f) => ({ f, o: flagOwner(f, cat).owner })).sort((a, b) => byOwner(a.o, b.o))
-      .map(({ f, o }) => ({ key: keyOf(f), label: o.title, sub: f.label, group: o.group || OTHER, node: <div className="cf-box"><Thumb flag={f} /></div> }))
-  }
-
   return (
     <div className="comp-img-row">
-      {shown && <div className="cf-box"><Thumb key={keyOf(shown)} flag={shown} /></div>}
+      {shown && <div className="cf-box"><Thumb key={flagKey(shown)} flag={shown} /></div>}
       <div className="comp-img-btns">
         {shown ? <b data-notr>{shown.label}</b> : <b>Original do jogo</b>}
         <button className="btn small" onClick={() => setPick(true)}>Escolher bandeira…</button>
         {team != null && comp.siderIds.length > 0 && (
           <button className="btn small" disabled={!useComp && !ofComp} title={ofComp ? undefined : 'Esta competição não tem bandeira: escolhe uma primeiro'}
-            onClick={() => void set('teamComp', pair, useComp ? null : { flag: keyOf(ofComp!), sider: comp.siderIds }, 'Bandeira aplicada. Reinicia o Sider para a veres.')}>
+            onClick={() => void set('teamComp', pair, useComp ? null : { flag: flagKey(ofComp!), sider: comp.siderIds }, 'Bandeira aplicada. Reinicia o Sider para a veres.')}>
             {useComp ? 'Usar a bandeira do clube' : 'Usar bandeira desta competição'}
           </button>
         )}
         {chosen && <button className="btn small ghost" onClick={() => void choose(null, 'Bandeira reposta')}>Repor</button>}
       </div>
-      {pick && <PickModal wide title="Escolher bandeira" items={items()} onClose={() => setPick(false)} onPick={(k) => { setPick(false); void choose(k, 'Bandeira aplicada. Reinicia o Sider para a veres.') }} />}
+      {pick && <PickModal wide title="Escolher bandeira" items={flagItems(flags, { comps, teams, colors: {} })} onClose={() => setPick(false)} onPick={(k) => { setPick(false); void choose(k, 'Bandeira aplicada. Reinicia o Sider para a veres.') }} />}
     </div>
   )
 }

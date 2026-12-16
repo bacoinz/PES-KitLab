@@ -10,7 +10,11 @@ import { FillRow } from '../FillInput'
 import { RecolorRows } from './RecolorRows'
 import { LayerList, type ListProps } from './LayerList'
 import { TextureRow, Toggle } from './parts'
-import { compsOf, loadCatalog, type Catalog } from '../cf/flags'
+import { compsOf, designOf, loadCatalog, type Catalog } from '../cf/flags'
+import { choices } from '../cf/CfTab'
+import { flagItems, flagKey } from '../cf/flagItems'
+import { PickModal } from '../comp/shared'
+import type { CfFlag } from '@shared/ipc'
 import type { TabCtx } from './ctx'
 
 export const FlagTab = memo(function FlagTab({ tab, ctx, partPal, listProps }: { tab: 'general' | 'layers'; ctx: TabCtx; partPal: Record<string, string[]>; listProps: ListProps }): JSX.Element | null {
@@ -19,6 +23,8 @@ export const FlagTab = memo(function FlagTab({ tab, ctx, partPal, listProps }: {
   const setFlag = useApp((s) => s.setFlag)
   const [cat, setCat] = useState<Catalog>({ comps: [], teams: [], colors: {} })
   useEffect(() => { void loadCatalog().then(setCat).catch(() => undefined) }, [])
+  // the flags to pick one to copy from
+  const [copy, setCopy] = useState<CfFlag[] | null>(null)
   const [original, setOriginal] = useState<[string, string]>(['#c4c4c4', '#cc3720'])
   useEffect(() => { if (meta) void sourceAtlas(meta.from, meta.targets[0] ?? 'common').then((a) => setOriginal(poleColors(a))).catch(() => undefined) }, [meta?.from.id]) // eslint-disable-line react-hooks/exhaustive-deps
   const look = kit.flag
@@ -39,13 +45,35 @@ export const FlagTab = memo(function FlagTab({ tab, ctx, partPal, listProps }: {
       setCrest({ on: true, assetId: a.id })
     } catch (e) { notify('err', String((e as Error)?.message ?? e)) }
   }
+  const fail = (e: unknown): void => notify('err', String((e as Error)?.message ?? e))
+  const askCopy = (): void => { void window.kc.cfList().then((l) => setCopy(l.flags)).catch(fail) }
+  /** The look of another flag over this one, which keeps its club or competition. */
+  const copyFrom = async (key: string): Promise<void> => {
+    const f = copy?.find((x) => flagKey(x) === key)
+    setCopy(null)
+    if (!f) return
+    try {
+      const d = await designOf(f)
+      Object.values(d.assets).forEach(addAsset)
+      up(() => ({ ...d.kit, slot: kit.slot }))
+      setFlag({ mirror: d.mirror, pole: d.pole, cap: d.cap, from: d.from })
+      notify('ok', 'Bandeira copiada')
+    } catch (e) { fail(e) }
+  }
   const byGroup = new Map<string, Catalog['comps']>()
   for (const c of cat.comps) if (c.siderIds.length) byGroup.set(c.group, [...(byGroup.get(c.group) ?? []), c])
 
   const general = (
     <div className="layer-body pm">
+      <button className="btn small" onClick={askCopy}>Copiar uma bandeira…</button>
+      <div className="pm-sep" />
+      {copy && <PickModal wide title="Que bandeira copiar?" items={flagItems(copy, cat)} onClose={() => setCopy(null)} onPick={(k) => void copyFrom(k)} />}
       {club ? <>
-        <Row label="Clube"><b data-notr>{club.name}</b></Row>
+        <Row label="Clube">
+          <select data-notr value={club.id} onChange={(e) => setRules({ teams: [Number(e.target.value)] })}>
+            {choices('team', cat).map(([g, list]) => <optgroup key={g} label={g}>{list.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</optgroup>)}
+          </select>
+        </Row>
         <div className="muted small">Aparece nos jogos em casa deste clube, em qualquer estádio.</div>
         <Row label="Competição">
           <select value="" onChange={(e) => { const c = cat.comps.find((x) => String(x.id) === e.target.value); if (c) setRules({ comps: [...new Set([...rules.comps, ...c.siderIds])] }) }}>
