@@ -27,19 +27,10 @@ Escreve os seus ficheiros e as suas secções nos mapas do Sider, e o que muda p
 
 ## Destaques da 0.7
 
-- **Bandeiras de canto.** Desenha as bandeiras de um clube ou de uma competição, vê-as a ondular em 3D e guarda-as diretamente no jogo.
+- **Bandeiras de canto.** Um separador novo para desenhar as bandeiras de um clube ou de uma competição, copiar uma existente, vê-la a ondular em 3D e guardá-la diretamente no jogo.
+- **Uma bandeira de canto por competição e clube.** Um clube pode ter a sua bandeira e usar a da competição nessa competição.
 - **Bola em 3D.** Roda a bola de uma competição, ou atira-a para ficar a girar.
-- **Separador Competições & Clubes.** Muda o logo, o badge da manga, a bola e o scoreboard de uma competição, e o estádio, emblema, nomes, treinador, rivais e cores de cada equipa.
-- **Separador Adboards.** Faz os placards LED de uma competição ou de um clube: estáticos, animados ou em vídeo, com pré-visualização do estádio inteiro, e edita os tapetes ao lado das balizas.
-- **Kits de árbitro e kits por competição.** Um conjunto de árbitro por competição, e kits usados só numa competição.
-- **Importações mais limpas.** Contorna com o laço as partes a retirar de um kit importado e o preenchimento sensível ao conteúdo reconstrói-as, ou parte de outro kit do jogo.
-- **Um novo visual.** Nova identidade visual (logo e texto em Sora), paleta mais escura com bordas finas, ícones de linha novos e uma organização mais limpa, com menus "Vista" e "Exportar" e secções que se recolhem.
-- **Um novo ecrã inicial: Recentes.** Fixa no topo da barra lateral, mostra as equipas que guardaste por último, cada uma com pré-visualização 3D a rodar dos primeiros kits, para voltares logo a editar.
-- **Analisador: qualquer textura vira camadas editáveis.** Carrega um PNG, um FTEX ou um kit do jogo e recebes camadas reais, para juntar, recolorir e guardar na Biblioteca.
-- **Partilha kits com ficheiros `.kitlab`.** Um ficheiro leva as camadas, cores, tecidos, números, nomes, emblema, marca e imagens. Importa-o em qualquer equipa.
-- **Gerador de padrões e variantes de cor.** Escolhe um estilo, recebes um kit completo editável e cria versões invertidas, complementares ou em tríade nos espaços livres.
-- **Janela de imagem de referência** sobre a vista 3D e 2D, com conta-gotas que lê dela.
-- **Paleta de comandos (Ctrl+K)** e atalhos configuráveis, mais uma **verificação de legibilidade** de nomes e números.
+- **Separadores de editor.** Kits, adboards e bandeiras de canto editam-se cada um no seu separador: muda entre eles sem perder o trabalho.
 
 ## O que faz
 
@@ -51,12 +42,18 @@ Escreve os seus ficheiros e as suas secções nos mapas do Sider, e o que muda p
 - **Texto, caneta vetorial, padrões e imagens próprias,** com remover fundo e logo monocromático.
 - **Costuras por camada** e tecido na camisola, calções e meias, com brilho na pré-visualização 3D.
 - **Seletor de cor** com paletas do kit/equipa/guardadas, transparência e conta-gotas que funciona em qualquer sítio do ecrã.
+- **Importações mais limpas.** Contorna com o laço as partes a retirar de um kit importado e o preenchimento sensível ao conteúdo reconstrói-as, ou parte de outro kit do jogo.
+- **Analisador: qualquer textura vira camadas editáveis.** Carrega um PNG, um FTEX ou um kit do jogo e recebes camadas reais, para juntar, recolorir e guardar na Biblioteca.
+- **Gerador de padrões e variantes de cor.** Escolhe um estilo, recebes um kit completo editável e cria versões invertidas, complementares ou em tríade nos espaços livres.
+- **Janela de imagem de referência** sobre a vista 3D e 2D, com conta-gotas que lê dela.
 
 **Interface**
 
 - Um ecrã inicial com o logo e a versão: pede a pasta do jogo só à primeira vez e depois mostra os passos do carregamento.
 - Um rodapé com o repositório do GitHub, outros projetos e créditos, também no fim das Definições.
 - Um botão para doar no Ko-fi no ecrã inicial e nas Definições ("Apoiar o projeto").
+- **Um novo ecrã inicial: Recentes.** Fixa no topo da barra lateral, mostra as equipas que guardaste por último, cada uma com pré-visualização 3D a rodar dos primeiros kits, para voltares logo a editar.
+- **Paleta de comandos (Ctrl+K)** e atalhos configuráveis, mais uma **verificação de legibilidade** de nomes e números.
 
 **Logos e números**
 
@@ -97,6 +94,9 @@ Escreve os seus ficheiros e as suas secções nos mapas do Sider, e o que muda p
 - **Kits por competição:** um kit pode ser usado só numa competição. **Verificar kits** (Definições → Exportação) encontra pastas do kit-server com problemas.
 - Exporta para o kit-server com versões, repor original, zip e texturas de 512 a 4096 px.
 - Avisa quando uma equipa vem de um pack cujos kits o kit-server do Sider vai desligar.
+- **Biblioteca de templates.** Kits → Templates tem uma linha por marca com uma galeria 3D dos teus templates guardados e das texturas PNG. Ctrl+clique seleciona vários e define a marca de uma vez.
+- **Versões de kits.** Kits com um `x` no nome da pasta (`p1x1`, `p1x2`…) aparecem como versões do kit principal, com um botão **V** nos cartões e separadores **V2**, **V3** no editor.
+- **Partilha kits com ficheiros `.kitlab`.** Um ficheiro leva as camadas, cores, tecidos, números, nomes, emblema, marca e imagens. Importa-o em qualquer equipa.
 
 **Bandeiras de canto**
 

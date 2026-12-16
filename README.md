@@ -27,21 +27,10 @@ It writes its own files and its own sections of the Sider maps, and what it chan
 
 ## Highlights of 0.7
 
-- **Corner flags.** Design the corner flags of a club or a competition, see them waving in 3D and save them straight to the game.
+- **Corner flags.** A new tab to design the corner flags of a club or a competition, copy an existing one, see it waving in 3D and save it straight to the game.
+- **A corner flag per competition and club.** A club can have its own flag and use the competition's flag in that competition.
 - **3D ball viewer.** Turn the ball of a competition, or flick it to keep it spinning.
-- **Competitions & Clubs tab.** Change a competition's logo, sleeve badge, ball and scoreboard, and each team's stadium, crest, names, coach, rivals and colours.
-- **Adboards tab.** Make the LED boards of a competition or a club: static, animated or video, with a preview of the whole stadium, and edit the carpets beside the goals.
-- **Referee kits and competition kits.** One referee set per competition, and kits used only in a given competition.
-- **Cleaner imports.** Lasso the parts to remove from an imported kit and let content-aware fill rebuild them, or start from another kit of the game.
-- **A fresh look.** New visual identity (logo and Sora wordmark), a darker palette with hairline borders, new line icons and a tidier layout with "View" and "Export" menus and collapsible sections.
-- **A new home screen: Recent Kits.** Pinned at the top of the sidebar, it lists the teams you saved last, each with a turning 3D preview of its first kits, so you can jump straight back into editing.
-- **Analyzer: any texture becomes editable layers.** Load a PNG, an FTEX or a kit from the game and get real layers back, to merge, recolour and save to your Library.
-- **Templates library.** Kits → Templates has one row per brand with a 3D gallery of your saved templates and PNG kit textures. Ctrl+click to select several and set their brand at once; brand variants (`adidas_trefoil`, `nikev2`…) group under one brand.
-- **Kit versions.** Kits with an `x` in their folder name (`p1x1`, `p1x2`…) show as versions of their main kit, with a **V** button on the cards and **V2**, **V3** tabs in the editor.
-- **Share kits with `.kitlab` files.** One file carries the layers, colours, fabrics, numbers, names, crest, brand and images, for one kit, several kits or templates. Import it on any team, or drop it on the window.
-- **Pattern generator and colour variants.** Pick a style, get a full editable kit, then create inverted, complementary or triad versions in the free kit slots.
-- **Reference image window** floating over the 3D and 2D views, with an eyedropper that reads from it.
-- **Command palette (Ctrl+K)** and shortcuts you can rebind, plus a **legibility check** for names and numbers.
+- **Editor tabs.** Kits, adboards and corner flags are edited in their own tabs: switch between them without losing the work.
 
 ## Features
 
@@ -53,12 +42,18 @@ It writes its own files and its own sections of the Sider maps, and what it chan
 - **Text, vector pen, custom patterns and images,** with a background remover and a monochrome logo tool.
 - **Per-layer stitching** and fabric on the shirt, shorts and socks, with shine for the 3D preview.
 - **Colour picker** with kit/team/saved palettes, transparency and an eyedropper that works anywhere on screen.
+- **Cleaner imports.** Lasso the parts to remove from an imported kit and let content-aware fill rebuild them, or start from another kit of the game.
+- **Analyzer: any texture becomes editable layers.** Load a PNG, an FTEX or a kit from the game and get real layers back, to merge, recolour and save to your Library.
+- **Pattern generator and colour variants.** Pick a style, get a full editable kit, then create inverted, complementary or triad versions in the free kit slots.
+- **Reference image window** floating over the 3D and 2D views, with an eyedropper that reads from it.
 
 **Interface**
 
 - A start screen with the logo and version: it asks for the game folder only the first time, then shows the loading steps.
 - A footer with the GitHub repository, other projects and credits, also at the bottom of Settings.
 - A Ko-fi donate button on the start screen and in Settings ("Support the project").
+- **A new home screen: Recent Kits.** Pinned at the top of the sidebar, it lists the teams you saved last, each with a turning 3D preview of its first kits, so you can jump straight back into editing.
+- **Command palette (Ctrl+K)** and shortcuts you can rebind, plus a **legibility check** for names and numbers.
 
 **Logos and numbers**
 
@@ -99,6 +94,9 @@ It writes its own files and its own sections of the Sider maps, and what it chan
 - **Competition kits:** a kit can be used only in one competition. **Check kits** (Settings → Export) finds broken kit-server folders.
 - Exports to the kit-server with versions, restore original, zip export and 512 to 4096 px textures.
 - Warns you when a team comes from a pack whose kits the Sider kit-server will disable.
+- **Templates library.** Kits → Templates has one row per brand with a 3D gallery of your saved templates and PNG kit textures. Ctrl+click to select several and set their brand at once; brand variants (`adidas_trefoil`, `nikev2`…) group under one brand.
+- **Kit versions.** Kits with an `x` in their folder name (`p1x1`, `p1x2`…) show as versions of their main kit, with a **V** button on the cards and **V2**, **V3** tabs in the editor.
+- **Share kits with `.kitlab` files.** One file carries the layers, colours, fabrics, numbers, names, crest, brand and images, for one kit, several kits or templates. Import it on any team, or drop it on the window.
 
 **Corner flags**
 
