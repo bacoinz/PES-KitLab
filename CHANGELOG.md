@@ -2,6 +2,10 @@
 
 All notable changes to PES KitLab. Newest first. Format based on [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.7.1] - 2026-12-16
+### Fixed
+- Importing a `.kitlab` with a kit version (V2, V3…) no longer fails with "unknown kit slot".
+
 ## [0.7.0] - 2026-12-16
 ### Added
 - **Corner Flags** tab: the flags of the `Stadium_CornerFlag` pack and your own, grouped by country and competition, with clubs listed by division. One card per club or competition with all its flags.

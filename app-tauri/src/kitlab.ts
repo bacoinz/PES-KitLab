@@ -189,7 +189,7 @@ export function checkKitlab(r: KitlabRaw): ParsedKitlab {
     if (typeof raw.v === 'number' && raw.v > KIT_VERSION) throw new Error(NEWER)
     let kit: KitDesign
     try { kit = migrateKit(clone(raw) as unknown as KitDesign) } catch { throw new Error('Um kit dentro do ficheiro não é válido.') }
-    if (!/^[pg]\d{1,2}$/.test(kit.slot)) throw new Error('Um kit dentro do ficheiro tem um equipamento desconhecido.')
+    if (!/^[pg]\d{1,2}(x\d)?$/.test(kit.slot)) throw new Error('Um kit dentro do ficheiro tem um equipamento desconhecido.')
     return kit
   })
   const info = isObj(m.assets) ? m.assets : {}

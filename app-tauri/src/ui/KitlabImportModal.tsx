@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { TeamInfo } from '@shared/types'
 import { useApp } from '../state'
-import { ALL_SLOTS, SLOT_LABEL, type KitDesign } from '../model/design'
+import { ALL_SLOTS, SLOT_LABEL, slotOrder, type KitDesign } from '../model/design'
 import { exportKitlab, importKitlabTemplates, importKitlabVersion, kitlabShareOk, slotFamily, useKitlabUi, type KitlabPick, type KitlabSource, type ParsedKitlab } from '../kitlab'
 import { composeKit } from '../compositor/compose'
 import { GkBadge } from './GkBadge'
@@ -127,7 +127,7 @@ export function KitlabImportModal({ file, teamId, onClose }: { file: ParsedKitla
                 <label className="check"><input type="checkbox" checked={on[i]} onChange={(e) => setOn((v) => v.map((x, j) => (j === i ? e.target.checked : x)))} /> {k.name ?? SLOT_LABEL[k.slot] ?? k.slot}</label>
                 <div className="kitlab-prev">{imgs[i] ? <img src={imgs[i]} alt="" /> : imgs[i] === '' ? <span className="muted small">—</span> : <span className="spinner" />}</div>
                 {dest === 'team' && <select value={slots[i]} disabled={!on[i]} title="Equipamento de destino" onChange={(e) => setSlots((v) => v.map((x, j) => (j === i ? e.target.value : x)))}>
-                  {ALL_SLOTS.filter((s) => slotFamily(s) === slotFamily(k.slot)).map((s) => <option key={s} value={s}>{SLOT_LABEL[s] ?? s}</option>)}
+                  {[...ALL_SLOTS.filter((s) => slotFamily(s) === slotFamily(k.slot) && s !== k.slot), k.slot].sort(slotOrder).map((s) => <option key={s} value={s}>{SLOT_LABEL[s] ?? s}</option>)}
                 </select>}
                 {dest === 'team' && on[i] && taken.has(slots[i]) && <span className="muted small">Substitui o que a equipa já tem</span>}
               </div>
