@@ -2,6 +2,10 @@
 
 All notable changes to PES KitLab. Newest first. Format based on [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.7.4] - 2026-12-18
+### Fixed
+- Competitions & Clubs: competition names (cups, super cups, national leagues, "UEFA/AFC… + name", "League (Country)") are now translated into English, Spanish, French, German and Italian; they stayed in Portuguese. Also fixed the French / German / Italian texture messages being shifted by one.
+
 ## [0.7.3] - 2026-12-16
 ### Changed
 - Kits created in the app (not on top of a game kit) show **Default** instead of **Keep the game ones** for numbers and name, and use the app's own set, both in the preview and in the game. To use a team's numbers on them, pick **Files (FTEX) / from the game**.

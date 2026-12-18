@@ -144,7 +144,12 @@ const RULES: [RegExp, string, string][] = [
   [/^Template guardado: (.+)$/, 'Template saved: $1', 'Plantilla guardada: $1'],
   [/^Kit copiado de (.+)$/, 'Kit copied from $1', 'Equipación copiada de $1'],
   [/^(\d+) textura\(s\)$/, '$1 texture(s)', '$1 textura(s)'],
-  [/^Importar (\d+) equipa\(s\) para o jogo\? Os originais podem ser repostos em "Versões"\.$/, 'Import $1 team(s) into the game? Originals can be restored in "Versions".', '¿Importar $1 equipo(s) al juego? Los originales se pueden restaurar en "Versiones".']
+  [/^Importar (\d+) equipa\(s\) para o jogo\? Os originais podem ser repostos em "Versões"\.$/, 'Import $1 team(s) into the game? Originals can be restored in "Versions".', '¿Importar $1 equipo(s) al juego? Los originales se pueden restaurar en "Versiones".'],
+  [/^(UEFA|AFC|CONMEBOL|CONCACAF|CAF|FIFA) (Liga dos Campeões da Ásia|Liga dos Campeões|Liga Europa|Conference League|Supertaça Europeia|Campeonato da Europa|Qualificação Mundial|Taça da Ásia|Copa Libertadores|Copa América|Taça das Nações Africanas|Mundial de Clubes|Campeonato do Mundo)$/, '$1 $2', '$1 $2'],
+  [/^Liga \((.+)\)$/, 'League ($1)', 'Liga ($1)'],
+  [/^Liga \((.+)\) - (\d+)ª divisão$/, 'League ($1) - Division $2', 'Liga ($1) - División $2'],
+  [/^Taça \((.+)\)$/, 'Cup ($1)', 'Copa ($1)'],
+  [/^Supertaça \((.+)\)$/, 'Super Cup ($1)', 'Supercopa ($1)'],
 ]
 
 const norm = (s: string): string => s.replace(/\s+/g, ' ').trim()

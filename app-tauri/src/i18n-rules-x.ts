@@ -116,11 +116,17 @@ export const RULES_X: [string, string, string][] = [
   ['$1 modèle(s) importé(s)', '$1 Vorlage(n) importiert', '$1 modello/i importato/i'],
   ['$1 modèle(s)', '$1 Vorlage(n)', '$1 modello/i'],
   ['Supprimer le modèle « $1 » ? Impossible à annuler.', 'Die Vorlage „$1" löschen? Das kann nicht rückgängig gemacht werden.', 'Eliminare il modello «$1»? Non si può annullare.'],
+  ['Supprimer la texture « $1 » ? Impossible à annuler.', 'Die Textur „$1" löschen? Das kann nicht rückgängig gemacht werden.', 'Eliminare la texture «$1»? Non si può annullare.'],
   ['Texture exportée : $1', 'Textur exportiert: $1', 'Texture esportata: $1'],
   ['Texture importée : $1', 'Textur importiert: $1', 'Texture importata: $1'],
   ['Modèle chargé : $1', 'Vorlage geladen: $1', 'Modello caricato: $1'],
   ['Modèle enregistré : $1', 'Vorlage gespeichert: $1', 'Modello salvato: $1'],
   ['Tenue copiée depuis $1', 'Kit kopiert von $1', 'Kit copiato da $1'],
   ['$1 texture(s)', '$1 Textur(en)', '$1 texture'],
-  ['Importer $1 équipe(s) dans le jeu ? Les originaux peuvent être restaurés dans « Versions ».', '$1 Team(s) ins Spiel importieren? Die Originale können unter „Versionen" wiederhergestellt werden.', 'Importare $1 squadra/e nel gioco? Gli originali si possono ripristinare in «Versioni».']
+  ['Importer $1 équipe(s) dans le jeu ? Les originaux peuvent être restaurés dans « Versions ».', '$1 Team(s) ins Spiel importieren? Die Originale können unter „Versionen" wiederhergestellt werden.', 'Importare $1 squadra/e nel gioco? Gli originali si possono ripristinare in «Versioni».'],
+  ['$1 $2', '$1 $2', '$1 $2'],
+  ['Championnat ($1)', 'Liga ($1)', 'Campionato ($1)'],
+  ['Championnat ($1) - Division $2', 'Liga ($1) - $2. Liga', 'Campionato ($1) - Divisione $2'],
+  ['Coupe ($1)', 'Pokal ($1)', 'Coppa ($1)'],
+  ['Supercoupe ($1)', 'Supercup ($1)', 'Supercoppa ($1)'],
 ]
