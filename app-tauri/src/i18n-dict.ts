@@ -17,6 +17,8 @@ export const DICT: Record<string, [string, string]> = {
   'A mover': ['Moving', 'Moviendo'],
   'Mundo do jogo': ['Game world', 'Mundo del juego'],
   'Verificar IDs das equipas': ['Check team IDs', 'Comprobar ID de los equipos'],
+  'Pré-load das thumbnails': ['Preload thumbnails', 'Precarga de miniaturas'],
+  'Desenha e guarda as thumbnails dos kits do país escolhido': ['Draws and caches the kit thumbnails of the chosen country', 'Dibuja y guarda las miniaturas de los kits del país elegido'],
   'Os kits guardados estão todos nas equipas certas': ['All stored kits are on the right teams', 'Todos los kits guardados están en los equipos correctos'],
   'Editor': ['Editor', 'Editor'],
   'Gerador em massa': ['Bulk generator', 'Generador masivo'],

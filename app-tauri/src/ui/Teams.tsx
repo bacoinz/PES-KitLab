@@ -79,6 +79,21 @@ export function DraftThumbs({ d, label }: { d: DraftInfo; label: (slot: string) 
   return <Versioned slots={slots} render={(slot, vbtn, i) => <div key={slot} ref={i === 0 ? ref : undefined} className="kit-thumb" title={label(slot)}>{thumbs?.[slot] ? <img src={thumbs[slot]} alt={slot} /> : thumbs ? <span className="muted">{slot}</span> : <span className="spinner" />}<GkBadge slot={slot} />{vbtn}</div>} />
 }
 
+/** Thumbnail of a game / kit-server kit: memory cache, then the disk cache, then drawn. Also used by the Settings pre-load. */
+export async function loadKitThumb(team: TeamInfo, slot: string): Promise<string | undefined> {
+  const key = `${team.id}:${slot}`
+  const hit = thumbCache.get(key)
+  if (hit) return hit
+  const collar = Number(team.slots.find((x) => x.slot === slot)?.config?.Collar) || 66
+  const stamp = `${await window.kc.thumbStamp(team.id, slot)}|c${collar}|${THUMB_V}`
+  const u = await diskThumb(`k_${team.id}_${slot}`, stamp, async () => {
+    const img = await window.kc.readKitTexture(team.id, slot, 'kit', 2)
+    return img ? shirtThumbBytes(rgbaToCanvas(img), collar) : undefined
+  })
+  if (u) thumbCache.set(key, u)
+  return u || undefined
+}
+
 function KitThumb({ team, slot, vbtn }: { team: TeamInfo; slot: string; vbtn?: JSX.Element | null }): JSX.Element {
   const key = `${team.id}:${slot}`
   const [src, setSrc] = useState(thumbCache.get(key) ?? '')
@@ -88,19 +103,9 @@ function KitThumb({ team, slot, vbtn }: { team: TeamInfo; slot: string; vbtn?: J
   useEffect(() => {
     if (!vis || src) return
     let alive = true
-    void (async () => {
-      const collar = Number(team.slots.find((x) => x.slot === slot)?.config?.Collar) || 66
-      const stamp = `${await window.kc.thumbStamp(team.id, slot)}|c${collar}|${THUMB_V}`
-      const u = await diskThumb(`k_${team.id}_${slot}`, stamp, async () => {
-        const img = await window.kc.readKitTexture(team.id, slot, 'kit', 2)
-        return img ? shirtThumbBytes(rgbaToCanvas(img), collar) : undefined
-      })
-      if (!u) { if (alive) setFailed(true); return }
-      thumbCache.set(key, u)
-      if (alive) setSrc(u)
-    })().catch(() => { if (alive) setFailed(true) })
+    loadKitThumb(team, slot).then((u) => { if (!alive) return; if (u) setSrc(u); else setFailed(true) }).catch(() => { if (alive) setFailed(true) })
     return () => { alive = false }
-  }, [vis, src, team.id, slot, key])
+  }, [vis, src, team, slot])
   return <div ref={ref} className="kit-thumb" title={slot}>{src ? <img src={src} alt={slot} /> : failed ? <span className="muted">{slot}</span> : <span className="spinner" />}<GkBadge slot={slot} />{vbtn}</div>
 }
 

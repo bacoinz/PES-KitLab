@@ -15,11 +15,53 @@ import { ShortcutSettings } from './ShortcutSettings'
 import { checkForUpdates } from './UpdateModal'
 import { checkWorldMismatch } from './WorldMismatch'
 import { KitCheck } from './KitCheck'
+import { loadKitThumb } from './Teams'
+import { upgradedThumbs } from '../draftThumbs'
 import { FfmpegSetup } from './ab/Ffmpeg'
 import type { Settings as S } from '@shared/ipc'
 
 const ls = (k: string, d: string): string => { try { return localStorage.getItem(k) ?? d } catch { return d } }
 const lsSet = (k: string, v: string): void => { try { localStorage.setItem(k, v) } catch { /* ignore */ } }
+
+/** Draws and caches the kit thumbnails of one country, so the Teams list opens it without waiting. */
+function ThumbPreload(): JSX.Element {
+  const teams = useApp((s) => s.teams)
+  const countries = [...new Set(teams.filter((t) => t.country !== 'Árbitros').map((t) => t.country))].sort((a, b) => a.localeCompare(b, 'pt'))
+  const [country, setCountry] = useState('')
+  const [prog, setProg] = useState<{ done: number; total: number } | null>(null)
+  const pick = country || countries[0] || ''
+  const run = async (): Promise<void> => {
+    const drafts = new Map(useApp.getState().drafts.map((d) => [d.teamId, d]))
+    const jobs: (() => Promise<unknown>)[] = []
+    for (const t of teams.filter((x) => x.country === pick)) {
+      const d = drafts.get(t.id)
+      if (d) jobs.push(() => upgradedThumbs(d))
+      else for (const s of t.slots) jobs.push(() => loadKitThumb(t, s.slot))
+    }
+    let done = 0
+    setProg({ done, total: jobs.length })
+    let next = 0
+    const worker = async (): Promise<void> => {
+      while (next < jobs.length) {
+        const j = jobs[next++]
+        try { await j() } catch { /* a kit that cannot be drawn is skipped */ }
+        setProg({ done: ++done, total: jobs.length })
+      }
+    }
+    await Promise.all([worker(), worker(), worker()])
+    setProg(null)
+  }
+  return (
+    <>
+      <div className="set-sub">Pré-load das thumbnails</div>
+      <div className="set-row">
+        <select value={pick} disabled={!!prog} onChange={(e) => setCountry(e.target.value)}>{countries.map((c) => <option key={c} value={c}>{c}</option>)}</select>
+        <button className="btn small" disabled={!!prog || !pick} onClick={() => void run()} title="Desenha e guarda as thumbnails dos kits do país escolhido">Pré-load das thumbnails</button>
+        {prog && <span className="row" style={{ gap: 6, alignItems: 'center' }}><span className="spinner" /><span data-notr>{prog.done}/{prog.total}</span></span>}
+      </div>
+    </>
+  )
+}
 
 export function Settings(): JSX.Element {
   const { settings, status, notify, openGame } = useApp()
@@ -64,15 +106,11 @@ export function Settings(): JSX.Element {
         <div className="set-grid">
           <label>Guardar a equipa aberta</label>{sel(settings?.autoSave ?? 0, [[0, 'Desligada'], [2, 'De 2 em 2 minutos'], [5, 'De 5 em 5 minutos'], [10, 'De 10 em 10 minutos'], [15, 'De 15 em 15 minutos']], (v) => save({ autoSave: Number(v) as S['autoSave'] }))}
         </div>
-        <div className="set-sub">Atualizações</div>
-        <div className="set-row">
-          <button className="btn small" onClick={() => void checkForUpdates(true, notify)}>Verificar atualização</button>
-        </div>
-        <label className="check"><input type="checkbox" checked={settings?.autoUpdateCheck ?? true} onChange={(e) => save({ autoUpdateCheck: e.target.checked })} /> Verificar ao abrir o programa</label>
         <div className="set-sub">Mundo do jogo</div>
         <div className="set-row">
           <button className="btn small" onClick={() => void checkWorldMismatch(true)} title="Compara os kits guardados em KitCreatorData/teams com as equipas do jogo (depois de atualizar o mundo)">Verificar IDs das equipas</button>
         </div>
+        <ThumbPreload />
             <div className="set-sub">Adboards · ffmpeg.exe</div>
             <div className="set-row"><code className="grow" data-notr>{settings?.ffmpeg || 'ffmpeg (PATH)'}</code>
               <button className="btn small" onClick={async () => { const [f] = await window.kc.pickFiles([{ name: 'ffmpeg', extensions: ['exe'] }]); if (f) await save({ ffmpeg: f }) }}>Alterar…</button>
@@ -80,6 +118,13 @@ export function Settings(): JSX.Element {
             </div>
             <FfmpegSetup />
             <div className="muted small">Os adboards do jogo são vídeos: a app usa o ffmpeg para os ler e criar.</div>
+
+        {/* keep "Atualizações" as the last item of Geral: put anything new above it */}
+        <div className="set-sub">Atualizações</div>
+        <div className="set-row">
+          <button className="btn small" onClick={() => void checkForUpdates(true, notify)}>Verificar atualização</button>
+        </div>
+        <label className="check"><input type="checkbox" checked={settings?.autoUpdateCheck ?? true} onChange={(e) => save({ autoUpdateCheck: e.target.checked })} /> Verificar ao abrir o programa</label>
       </section>
 
       <section className="set-card">
