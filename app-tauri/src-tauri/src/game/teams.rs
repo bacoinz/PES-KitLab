@@ -284,8 +284,10 @@ fn categorize(name: &str, country: Option<String>, league: String, tier: Option<
         Some("Seleções") => ("Internacional".into(), by_name.or(hint).unwrap_or("Outros").into(), None),
         None if league == "Outras equipas" && by_name.is_some() => ("Internacional".into(), by_name.unwrap().into(), None),
         // a club added by Misc. Editor / MEGA EDITOR that no competition names a country for: file it under the country of its Team.bin row
+        // (no league of its own: it goes to "Outras equipas", under the country's continent)
         None if injected && !generic && team_country.is_some() => {
-            (team_country.unwrap().to_string(), league, tier)
+            let c = team_country.unwrap();
+            if league == "Outras equipas" { ("Outras equipas".into(), continent_of_name(c).or(hint).unwrap_or("Outros").into(), None) } else { (c.to_string(), league, tier) }
         }
         None if league == "Outras equipas" => {
             let c = if generic { None } else { team_country.and_then(continent_of_name).or(hint).or_else(|| continent_of_keyword(name)) };

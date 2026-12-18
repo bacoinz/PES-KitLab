@@ -301,7 +301,7 @@ export function Teams(): JSX.Element {
         <button className={'league' + (!showRecent && tpl === null && !league && !country ? ' active' : '')} onClick={() => { setF({ league: '', country: '', recent: false }) }}>Todas <span>{teams.filter(isPlayable).length}</span></button>
         {countries.map((c) => {
           const isOpen = open_[c.country] ?? c.country === country
-          const single = c.leagues.length === 1
+          const single = false // a country with one division still lists it
           return (
             <div key={c.country} className="country">
               <button

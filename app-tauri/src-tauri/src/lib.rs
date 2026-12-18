@@ -354,7 +354,10 @@ fn thumb_stamp(st: State<AppState>, team_id: u32, slot: String) -> String {
     let s = st.teams.lock().unwrap().iter().find(|t| t.id == team_id).and_then(|t| t.slots.iter().find(|x| x.slot == slot)).cloned();
     if let Some(s) = s.filter(|s| s.source == "kitserver") {
         if let Some(m) = s.file.as_ref().and_then(|f| fs::metadata(f).ok()) {
-            return format!("k{}:{}", m.len(), m.modified().ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map(|d| d.as_secs()).unwrap_or(0));
+            // the path too: two worlds give a team id different files that can share size and date (same mod, same size)
+            let mut h = std::collections::hash_map::DefaultHasher::new();
+            std::hash::Hash::hash(s.file.as_deref().unwrap_or(""), &mut h);
+            return format!("k{:x}:{}:{}", std::hash::Hasher::finish(&h), m.len(), m.modified().ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map(|d| d.as_secs()).unwrap_or(0));
         }
     }
     match st.gi() { Ok(gi) => gi.read().unwrap().origin_stamp(&format!("{KIT_TEX_DIR}{}.ftex", kit_tex_name(team_id, &slot))), Err(_) => String::new() }
