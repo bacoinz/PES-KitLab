@@ -202,13 +202,14 @@ fn read_list(p: &Path) -> Vec<String> {
 
 pub fn read_team_folder(team_dir: &Path) -> Vec<KitSlotFiles> {
     static RE: std::sync::OnceLock<Regex> = std::sync::OnceLock::new();
-    let re = RE.get_or_init(|| Regex::new(r"(?i)^[pg]\d+(x\d+)?$").unwrap());
+    let re = RE.get_or_init(|| Regex::new(r"(?i)^[pg]\d+(x\d+|-alt)?$").unwrap());
     // the kit folders that really exist (p1, p1x1, g2…), players' first, by number
     let mut dirs: Vec<String> = fs::read_dir(team_dir).map(|rd| rd.flatten().filter(|e| e.path().is_dir()).map(|e| e.file_name().to_string_lossy().to_string()).filter(|n| re.is_match(n)).collect()).unwrap_or_default();
     let key = |n: &str| -> (bool, u32, u32) {
         let l = n.to_lowercase();
-        let mut it = l[1..].split('x');
-        (l.starts_with('g'), it.next().and_then(|x| x.parse().ok()).unwrap_or(0), it.next().and_then(|x| x.parse().ok()).unwrap_or(0))
+        let (rest, alt) = match l[1..].strip_suffix("-alt") { Some(r) => (r, true), None => (&l[1..], false) };
+        let mut it = rest.split('x');
+        (l.starts_with('g'), it.next().and_then(|x| x.parse().ok()).unwrap_or(0), if alt { 10 } else { it.next().and_then(|x| x.parse().ok()).unwrap_or(0) })
     };
     dirs.sort_by_key(|n| key(n));
     let squash = |n: &str| -> String { n.chars().filter(|c| !c.is_whitespace()).collect::<String>().to_lowercase() };

@@ -52,9 +52,11 @@ pub struct TeamExport { pub team_id: u32, pub team_name: String, pub league: Str
 
 /// Sort key of a kit slot: every main kit first (p1, p2, p3), then the versions (p1x1, p1x2, p2x1)
 pub fn slot_num(slot: &str) -> (bool, u32, u32) {
-    let mut it = slot.get(1..).unwrap_or("").split('x');
+    // "p1-alt" is a version like p1x1, after x1..x9
+    let (rest, alt) = match slot.get(1..).unwrap_or("").strip_suffix("-alt") { Some(r) => (r, true), None => (slot.get(1..).unwrap_or(""), false) };
+    let mut it = rest.split('x');
     let n = it.next().and_then(|n| n.parse().ok()).unwrap_or(0);
-    let v = it.next().and_then(|n| n.parse().ok()).unwrap_or(0);
+    let v = if alt { 10 } else { it.next().and_then(|n| n.parse().ok()).unwrap_or(0) };
     (v > 0, n, v)
 }
 
@@ -65,6 +67,9 @@ mod slot_order_tests {
         let mut s = ["p2x1", "p3", "p1x2", "p1", "p1x1", "p2"];
         s.sort_by_key(|x| super::slot_num(x));
         assert_eq!(s, ["p1", "p2", "p3", "p1x1", "p1x2", "p2x1"]);
+        let mut a = ["p1-alt", "p2", "p1x1", "p1"];
+        a.sort_by_key(|x| super::slot_num(x));
+        assert_eq!(a, ["p1", "p2", "p1x1", "p1-alt"]);
     }
 }
 

@@ -40,7 +40,7 @@ export function PanelHead({ project, kit, dirty, tab, onTab, setActiveSlot, addS
                   <span className="swatch" style={{ background: fillMain(k.fills?.shirt, k.colors.shirt) }} />{slotLabel(project.teamId, k.slot)}
                 </button>
                 {(versions.get(k.slot) ?? []).map((v) => (
-                  <button key={v.slot} className={'slot-tab slot-ver' + (v.slot === kit.slot ? ' active' : '')} title={SLOT_LABEL[v.slot]} onClick={() => setActiveSlot(v.slot)}>V{slotVersion(v.slot) + 1}</button>
+                  <button key={v.slot} className={'slot-tab slot-ver' + (v.slot === kit.slot ? ' active' : '')} title={SLOT_LABEL[v.slot]} onClick={() => setActiveSlot(v.slot)}>{v.slot.endsWith('-alt') ? 'Alt' : 'V' + (slotVersion(v.slot) + 1)}</button>
                 ))}
                 {!isReferee && (versions.get(k.slot)?.length ?? 0) < 9 && <button className="slot-tab slot-ver slot-plus" title={`Nova versão de ${slotLabel(project.teamId, k.slot)} (copia o kit inteiro)`} aria-label={`Nova versão de ${slotLabel(project.teamId, k.slot)}`} onClick={() => addVariant(k.slot)}>+</button>}
               </span>

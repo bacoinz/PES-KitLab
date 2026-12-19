@@ -2,6 +2,10 @@
 
 All notable changes to PES KitLab. Newest first. Format based on [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.7.6] - 2026-12-19
+### Added
+- Kit folders named `p1-alt` (also `p2-alt`, `g1-alt`…) are read and written like `p1x1`: they are an extra version of their kit (tab **Alt**), listed after the main kits and the numbered versions, and take the free third place when a team only has p1 and p2.
+
 ## [0.7.5] - 2026-12-19
 ### Added
 - **Referee kits**: the referee kit folders you install in `content\referee` are found by looking at the folder each time, so new packs need no update of the app. Each one is filed in the league its name belongs to (by the ids of `map_competitions.txt`, by the start of the competition name, or by the country in its name). A regional league also shows the kits of its association's folder when its name does not start with it (the first division of AF Porto, "Hyundai Liga Pro", and the one of AF Lisboa, "1ª Divisão SABSEG", use the folders `AF Porto` / `AF Lisboa`). Folders that fit no competition are listed in a new category, **Others**.

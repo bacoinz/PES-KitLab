@@ -33,7 +33,7 @@ function useVisible(ref: React.RefObject<HTMLElement>): boolean {
 }
 
 /** Kit order on the cards: players first (p1, p2, …), then goalkeepers. */
-export const slotRank = (s: string): number => { const m = s.match(/^([a-z]+)(\d+)(?:x(\d+))?/i); if (!m) return 999; return (m[1].toLowerCase() === 'p' ? 0 : 100) + Number(m[2]) + Number(m[3] ?? 0) / 100 }
+export const slotRank = (s: string): number => { const m = s.match(/^([a-z]+)(\d+)(?:x(\d+)|(-alt))?/i); if (!m) return 999; return (m[1].toLowerCase() === 'p' ? 0 : 100) + Number(m[2]) + (m[4] ? 10 : Number(m[3] ?? 0)) / 100 }
 
 /** Mouse wheel over a kit row scrolls it sideways (only when it overflows, otherwise the page scrolls). */
 const wheelX = (el: HTMLDivElement | null): void => {
@@ -54,10 +54,10 @@ export const draftState = (d: DraftInfo): 'pending' | 'sent' => (!d.exportedAt |
 /** Thumbnails without the versions (p1x1…): a V button at the bottom right of a kit that has some shows / hides them next to it. */
 function Versioned({ slots, render }: { slots: string[]; render: (slot: string, vbtn: JSX.Element | null, i: number) => JSX.Element }): JSX.Element {
   const [open, setOpen] = useState<Set<string>>(new Set())
-  const isVer = (s: string): boolean => /x\d+$/.test(s)
-  const mains = slots.filter((s) => !isVer(s) || !slots.includes(s.replace(/x\d+$/, '')))
+  const isVer = (s: string): boolean => /(x\d+|-alt)$/.test(s)
+  const mains = slots.filter((s) => !isVer(s) || !slots.includes(s.replace(/(x\d+|-alt)$/, '')))
   return <>{mains.map((m, i) => {
-    const vs = slots.filter((s) => isVer(s) && s.replace(/x\d+$/, '') === m)
+    const vs = slots.filter((s) => isVer(s) && s.replace(/(x\d+|-alt)$/, '') === m)
     const on = open.has(m)
     const btn = vs.length ? <button className={'ver-btn' + (on ? ' on' : '')} title={on ? 'Esconder versões' : `Mostrar versões (${vs.length})`} onClick={(e) => { e.stopPropagation(); setOpen((o) => { const n = new Set(o); if (n.has(m)) n.delete(m); else n.add(m); return n }) }}>V</button> : null
     return <Fragment key={m}>{render(m, btn, i)}{on && vs.map((v) => render(v, null, -1))}</Fragment>

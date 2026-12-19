@@ -734,11 +734,12 @@ export const SLOT_LABEL: Record<string, string> = {
   ...Object.fromEntries(GK_SLOTS.map((s) => [s, 'GR ' + s.slice(1)]))
 }
 // versions of a kit (p1x1 = second version of p1, p1x2 = third…): "Principal V2", "Principal V3"…
+for (const b of ALL_SLOTS) SLOT_LABEL[`${b}-alt`] = `${SLOT_LABEL[b]} Alt`
 for (const b of ALL_SLOTS) for (let x = 1; x <= 9; x++) SLOT_LABEL[`${b}x${x}`] = `${SLOT_LABEL[b]} V${x + 1}`
 /** "p1x2" → 2 (the kit is version 3 of p1); 0 for a main kit */
-export const slotVersion = (slot: string): number => Number(slot.match(/x(\d+)$/)?.[1] ?? 0)
+export const slotVersion = (slot: string): number => (slot.endsWith('-alt') ? 10 : Number(slot.match(/x(\d+)$/)?.[1] ?? 0))
 /** "p1x2" → "p1" */
-export const slotBase = (slot: string): string => slot.replace(/x\d+$/, '')
+export const slotBase = (slot: string): string => slot.replace(/(x\d+|-alt)$/, '')
 /** Name of a kit slot: "Principal", "Alternativo"… for teams, "Kit 1", "Kit 2"… for referee sets. */
 export const slotLabel = (teamId: number, slot: string): string => (isRefereeId(teamId) ? 'Kit ' + slot.slice(1) : SLOT_LABEL[slot] ?? slot)
 
@@ -746,7 +747,7 @@ export const slotLabel = (teamId: number, slot: string): string => (isRefereeId(
 export const uid = (): string => Math.random().toString(36).slice(2, 10)
 
 /** p1, p1x1, p1x2, p2 … p12, then g1, g1x1 … g4 (numeric order) */
-const slotKey = (s: string): [number, number, number] => { const m = s.match(/^([pg])(\d+)(?:x(\d+))?$/); return m ? [m[1] === 'g' ? 1 : 0, Number(m[2]), Number(m[3] ?? 0)] : [2, 0, 0] }
+const slotKey = (s: string): [number, number, number] => { const m = s.match(/^([pg])(\d+)(?:x(\d+)|(-alt))?$/); return m ? [m[1] === 'g' ? 1 : 0, Number(m[2]), m[4] ? 10 : Number(m[3] ?? 0)] : [2, 0, 0] }
 export const slotOrder = (a: string, b: string): number => { const x = slotKey(a), y = slotKey(b); return x[0] - y[0] || x[1] - y[1] || x[2] - y[2] }
 
 /**
