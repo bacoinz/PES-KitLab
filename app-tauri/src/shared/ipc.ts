@@ -132,6 +132,9 @@ export interface KcApi {
   checkKits(): Promise<KitIssue[]>
   readRefereeFolder(folder: string, n: number, mip: number): Promise<RgbaImage | null>
   listCompGroups(): Promise<CompGroup[]>
+  /** Referee folders of the game with their kit count, and the folder chosen for each competition code. */
+  refereeFolders(): Promise<[[string, number][], Record<string, string>]>
+  setRefereeAssign(code: string, folder: string | null): Promise<void>
   /** Competitions tab: catalogue, previews (PNG data URL), edits (stored in KitCreatorData and written to the Sider maps), share pack */
   compList(): Promise<CompCatalog>
   // corner flags (beta)

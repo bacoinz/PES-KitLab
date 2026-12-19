@@ -91,7 +91,7 @@ export function Competitions(): JSX.Element {
       </aside>
       <section className="team-list">
         <div className="toolbar">
-          <b>{cur?.name ?? 'Competições & Clubes'}</b>{cur && <span className="muted small">ID {cur.id}</span>}
+          <b>{cur?.name ?? 'Competições & Clubes'}</b>{cur && <span className="muted small">ID {cur.id}{sider && ` · ID Sider ${cur.siderIds.slice(0, 4).join(', ')}${cur.siderIds.length > 4 ? ` +${cur.siderIds.length - 4}` : ''}`}</span>}
           <div className="grow" />
           {cat.state.pending && <span className="pending">● alterações por importar</span>}
           <button className={'btn small' + (cat.state.pending ? ' primary' : '')} disabled={busy || !cat.state.pending} title="Escreve no jogo as alterações de competições, equipas e estádios" onClick={() => run(async () => { await window.kc.compApply(); await refreshTeams() }, 'Competições importadas para o jogo')}>Importar para o jogo</button>

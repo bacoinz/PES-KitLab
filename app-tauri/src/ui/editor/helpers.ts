@@ -38,7 +38,7 @@ export function readWidth(): number { try { return Number(localStorage.getItem('
 export function partPalettes(img: Img): Record<string, string[]> {
   const k = (img as ImageBitmap).width / 2048
   const out: Record<string, string[]> = {}
-  for (const part of ['shirt', 'sleeves', 'collar', 'shorts', 'socks']) out[part] = palette(img, 5, (x, y) => partAt(x / k, y / k) === part).filter((p) => p.share > 0.03).map((p) => p.color)
+  for (const part of ['shirt', 'sleeves', 'collar', 'shorts', 'socks']) out[part] = palette(img, 7, (x, y) => partAt(x / k, y / k) === part, 0.006).filter((p) => p.share > 0.006).map((p) => p.color)
   return out
 }
 

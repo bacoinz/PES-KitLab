@@ -73,6 +73,7 @@ Escreve os seus ficheiros e as suas secções nos mapas do Sider, e o que muda p
 - **Por competição:** logo, badge da manga, bola, scoreboard e bandeira de canto (escolhidos entre os instalados no teu Sider), com pré-visualização. A bola também se abre em 3D.
 - **Por equipa:** estádio, emblema, nome completo e curto, treinador (com foto), até 3 rivais, cores da equipa e as cores de todos os kits.
 - **Repor** devolve o original; partilha as tuas escolhas num ficheiro `.kcpack`.
+- Mostra o id do jogo e o id do Sider de cada competição. As taças da liga e os play-offs das ligas do mundo têm o nome da sua liga.
 
 **Adboards**
 
@@ -86,10 +87,12 @@ Escreve os seus ficheiros e as suas secções nos mapas do Sider, e o que muda p
 
 - Um conjunto de árbitro por competição, com cinco kits (até nove no Euro e na Liga dos Campeões da AFC).
 - Mostra os kits que o jogo já tem e importa qualquer pasta de kits de árbitro.
+- Encontra sozinho as pastas de kits de árbitro que instalas em `content\referee` e arruma-as na liga do nome (pelo nome da pasta, pelos ids do Sider e pela associação regional da liga). As que não encaixam vão para **Outros**, e **Geral › Kits do jogo › Pasta de kits** atribui qualquer pasta a uma competição à mão.
 
 **Equipas e exportação**
 
 - Lê todas as equipas do jogo (mais de mil), mostra os kits atuais e deixa editar o kit do jogo.
+- A barra lateral agrupa séries e divisões regionais; **Definições › Pré-load das thumbnails** desenha antes, em segundo plano, as thumbnails dos kits de um país.
 - **Geração em massa:** escolhes várias equipas e templates (45 incluídos, mais os teus) e cria todos os kits com as cores de cada equipa.
 - **Kits por competição:** um kit pode ser usado só numa competição. **Verificar kits** (Definições → Exportação) encontra pastas do kit-server com problemas.
 - Exporta para o kit-server com versões, repor original, zip e texturas de 512 a 4096 px.

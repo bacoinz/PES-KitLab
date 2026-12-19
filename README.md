@@ -73,11 +73,13 @@ It writes its own files and its own sections of the Sider maps, and what it chan
 - **Per competition:** logo, sleeve badge, ball, scoreboard and corner flag (picked from the ones installed on your Sider), with previews. The ball also opens in 3D.
 - **Per team:** stadium, crest, full and short name, coach (with photo), up to 3 rivals, team colours and the colours of every kit.
 - **Reset** brings the original back; share your choices as a `.kcpack` file.
+- Shows each competition's game id and its Sider id. League cups and play-offs of the world leagues are named after their league.
 
 **Referees**
 
 - One referee set per competition, with five kits (up to nine for the Euro and the AFC Champions League).
 - Shows the kits the game already has and imports any referee kit folder.
+- Finds the referee kit folders you install in `content\referee` by itself and files them under their league (by folder name, Sider ids and the league's regional association). Folders that fit nowhere go to **Others**, and **General › Game kits › Kits folder** assigns any folder to a competition by hand.
 
 **Adboards**
 
@@ -90,6 +92,7 @@ It writes its own files and its own sections of the Sider maps, and what it chan
 **Teams and export**
 
 - Reads every team of the game (1,000+), shows their current kits and lets you edit the in-game kit.
+- The sidebar groups series and regional divisions; **Settings › Preload thumbnails** draws a country's kit thumbnails in advance, in the background.
 - **Bulk generation:** pick many teams, choose templates (45 included, plus your own) and create all their kits with each team's colours.
 - **Competition kits:** a kit can be used only in one competition. **Check kits** (Settings → Export) finds broken kit-server folders.
 - Exports to the kit-server with versions, restore original, zip export and 512 to 4096 px textures.

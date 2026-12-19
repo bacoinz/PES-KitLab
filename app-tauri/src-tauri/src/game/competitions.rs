@@ -120,6 +120,9 @@ pub struct Entry {
     pub variant: Option<&'static str>,
     /// Competition ids the world files add to the ones of the Sider maps.
     pub extra_ids: Vec<u32>,
+    /// World league: the id of the league above it (`above=`), to tell the divisions of one regional association apart from the rest.
+    /// World cup / league cup / super cup: the number of the league it belongs to.
+    pub above: Option<u32>,
 }
 
 impl Entry {
@@ -160,7 +163,7 @@ fn num(line: &str, key: &str) -> Option<u32> {
 pub fn entries(roots: &[std::path::PathBuf], countries: &std::collections::HashMap<u32, String>, static_ids: &std::collections::HashSet<u32>) -> Vec<Entry> {
     let mut out: Vec<Entry> = COMPS.iter().enumerate().map(|(i, c)| {
         let (kind, tier) = kind_tier(c.group, c.code, i);
-        Entry { id: REFEREE_BASE + 1 + i as u32, code: c.code.into(), alias: c.alias, name: c.name.into(), group: c.group.into(), kind, tier, variant: c.variant, extra_ids: vec![] }
+        Entry { id: REFEREE_BASE + 1 + i as u32, code: c.code.into(), alias: c.alias, name: c.name.into(), group: c.group.into(), kind, tier, variant: c.variant, extra_ids: vec![], above: None }
     }).collect();
     let by_name: std::collections::HashMap<String, usize> = out.iter().enumerate().map(|(i, e)| (norm(&e.name), i)).collect();
     let mut seen: std::collections::HashSet<(char, u32)> = Default::default();
@@ -169,27 +172,87 @@ pub fn entries(roots: &[std::path::PathBuf], countries: &std::collections::HashM
         for line in txt.lines().filter(|l| l.starts_with("league ")) {
             let Some(n) = line["league ".len()..].split_whitespace().next().and_then(|x| x.parse::<u32>().ok()) else { continue };
             let Some(name) = NAME_RE.captures(line).map(|c| c[1].to_string()) else { continue };
+            let lname = name.clone();
             let Some(group) = num(line, "country").and_then(|c| countries.get(&c)).map(|c| canon_group(c)) else { continue };
             let tier = num(line, "tier").unwrap_or(1).clamp(1, 9) as u8;
             if let Some(&i) = by_name.get(&norm(&name)) {
                 if !out[i].extra_ids.contains(&n) { out[i].extra_ids.push(n); }
+                out[i].above = num(line, "above");
             } else if !static_ids.contains(&n) && seen.insert(('w', n)) {
-                out.push(Entry { id: REFEREE_BASE + 1000 + n, code: format!("w{n}"), alias: &[], name, group: group.clone(), kind: 0, tier, variant: None, extra_ids: vec![n] });
+                out.push(Entry { id: REFEREE_BASE + 1000 + n, code: format!("w{n}"), alias: &[], name, group: group.clone(), kind: 0, tier, variant: None, extra_ids: vec![n], above: num(line, "above") });
             }
             for (key, prefix, off, kind) in [("cup", 'c', 2000u32, 1u8), ("lcup", 'l', 4000, 2), ("scup", 's', 3000, 3)] {
                 let Some(x) = num(line, key) else { continue };
                 if static_ids.contains(&x) || !seen.insert((prefix, x)) { continue; }
-                let name = match kind {
+                let base = match kind {
                     1 => format!("Taça ({group})"),
                     3 => format!("Supertaça ({group})"),
                     _ if group == "Portugal" => "Taça da Liga".to_string(),
                     _ => format!("Taça da Liga ({group})"),
                 };
-                out.push(Entry { id: REFEREE_BASE + off + x, code: format!("{prefix}{x}"), alias: &[], name, group: group.clone(), kind, tier: 0, variant: None, extra_ids: vec![x] });
+                // a league the table does not know can have its own cup: name it after the league, or a country's many leagues
+                // (the regional ones of Portugal) all end up with a "Taça da Liga"
+                let name = if by_name.contains_key(&norm(&lname)) { base } else { format!("{base} · {lname}") };
+                out.push(Entry { id: REFEREE_BASE + off + x, code: format!("{prefix}{x}"), alias: &[], name, group: group.clone(), kind, tier: 0, variant: None, extra_ids: vec![x], above: Some(n) });
             }
         }
     }
     out
+}
+
+/// Does the referee folder `folder` (ids `f_ids` in `map_competitions.txt`) hold the kits of this competition? By code or alias, by an id
+/// both have, or because one name starts the other ("AF Porto" -> "AF Porto Divisão de Elite Série 1"; "Liga Portugal 2 Meu Super" ->
+/// "Liga Portugal 2": a pack names the folder after the league, not after every division and group the world has).
+pub fn owns(e: &Entry, e_ids: &[u32], folder: &str, f_ids: &[u32]) -> bool {
+    let f = norm(folder);
+    e.code.eq_ignore_ascii_case(folder) || e.alias.iter().any(|a| a.eq_ignore_ascii_case(folder))
+        || f_ids.iter().any(|i| e_ids.contains(i)) || (f.len() >= 4 && norm(&e.name).starts_with(&f)) || (norm(&e.name).len() >= 10 && f.starts_with(&norm(&e.name)))
+}
+
+/// The entries that share a regional association with entry `i`: world leagues of tier 5 or lower down that hang under the same top
+/// regional league (`above=`), e.g. "Hyundai Liga Pro" (AF Porto's first division) and its "Divisão de Elite" below it. The national
+/// leagues (tier 4 and up) are not part of any family.
+fn family(entries: &[Entry], i: usize) -> Vec<usize> {
+    let league = |e: &Entry| if e.kind == 0 && e.tier >= 5 { e.extra_ids.first().copied() } else { None };
+    let by_n: std::collections::HashMap<u32, usize> = entries.iter().enumerate().filter_map(|(k, e)| league(e).map(|n| (n, k))).collect();
+    let top = |mut k: usize| { for _ in 0..10 { match entries[k].above.and_then(|a| by_n.get(&a)) { Some(&p) => k = p, None => break } } k };
+    if league(&entries[i]).is_none() { return vec![]; }
+    let t = top(i);
+    by_n.values().copied().filter(|&k| top(k) == t).collect()
+}
+
+/// Indexes of the entries a referee folder serves: the ones that own it (`owns`) and the rest of their regional family.
+pub fn folder_owners(entries: &[Entry], ids: &[Vec<u32>], folder: &str, f_ids: &[u32]) -> Vec<usize> {
+    let mut out: Vec<usize> = (0..entries.len()).filter(|&i| owns(&entries[i], &ids[i], folder, f_ids)).collect();
+    for i in out.clone() { for k in family(entries, i) { if !out.contains(&k) { out.push(k); } } }
+    out
+}
+
+fn words(s: &str) -> Vec<String> {
+    const GENERIC: [&str; 6] = ["liga", "taca", "campeonato", "divisao", "futebol", "super"];
+    s.to_lowercase().split(|c: char| !c.is_alphanumeric()).filter(|w| w.chars().count() > 2 && !GENERIC.contains(w)).map(String::from).collect()
+}
+
+/// Referee folders no competition owns (a pack installed later, like `content\\referee\\Campeonato dos Açores`): one set each, named like
+/// the folder, in the group of the competition it shares most words with (or whose country its name has), else "Outros".
+/// The id of a set comes from its name, so it stays put when more folders arrive. `ids_of` gives the Sider ids of an entry.
+pub fn folder_entries(entries: &mut Vec<Entry>, folders: &[String], assigned: &[String], map: &std::collections::BTreeMap<String, Vec<u32>>, ids_of: &dyn Fn(&Entry) -> Vec<u32>) {
+    let mut ids: Vec<Vec<u32>> = entries.iter().map(|e| ids_of(e)).collect();
+    let mut groups: Vec<String> = entries.iter().map(|e| e.group.clone()).filter(|g| g != INTL_NATIONAL && g != INTL_CLUBS).collect();
+    groups.sort(); groups.dedup();
+    let mut folders = folders.to_vec();
+    folders.sort_by_key(|f| f.to_lowercase());
+    for f in folders {
+        let fids = map.iter().find(|(k, _)| k.eq_ignore_ascii_case(&f)).map(|(_, v)| v.clone()).unwrap_or_default();
+        if assigned.contains(&f) || !folder_owners(entries, &ids, &f, &fids).is_empty() { continue; }
+        let w = words(&f);
+        let best = entries.iter().map(|e| (words(&e.name).iter().filter(|x| w.contains(x)).count(), e)).filter(|(n, e)| *n > 0 && e.group != INTL_NATIONAL && e.group != INTL_CLUBS).max_by_key(|(n, _)| *n);
+        let group = groups.iter().find(|g| norm(&f).contains(&norm(g))).cloned().or_else(|| best.map(|(_, e)| e.group.clone())).unwrap_or_else(|| "Outros".to_string());
+        let mut id = REFEREE_BASE + 10000 + f.to_lowercase().bytes().fold(2166136261u32, |h, b| (h ^ b as u32).wrapping_mul(16777619)) % 40000;
+        while entries.iter().any(|e| e.id == id) { id += 1; }
+        ids.push(fids.clone());
+        entries.push(Entry { id, code: f.clone(), alias: &[], name: f, group, kind: 0, tier: 5, variant: None, extra_ids: fids, above: None });
+    }
 }
 
 /// Readable label of a group code for the pickers: "Inglaterra · Premier League", "Liga dos Campeões".
@@ -235,12 +298,38 @@ mod tests {
         let by = |n: &str| e.iter().find(|x| x.name == n).unwrap_or_else(|| panic!("missing {n}"));
         assert_eq!(by("Liga 3 Placard").group, "Portugal");
         assert_eq!(by("Liga Portugal 2 Meu Super").tier, 2);
-        assert_eq!(by("Taça da Liga").kind, 2);
+        assert_eq!(by("Taça da Liga · Liga 3 Placard").kind, 2, "the league cup of a league the table does not know is named after it");
         assert!(!e.iter().any(|x| x.code == "c28" || x.code == "s91"), "the cup and super cup of the table are not repeated");
         assert_eq!(by("2. Bundesliga").extra_ids, vec![201], "a world league named like a table one adds its id to it");
         assert_eq!(by("2. Bundesliga").code, "ger2");
         assert_eq!(by("Liga MX").group, "México");
         assert_eq!(e.iter().filter(|x| x.group == "Portugal" && x.kind == 0).map(|x| x.tier).max(), Some(3));
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn unknown_referee_folders_get_a_set() {
+        let mut e = entries(&[], &Default::default(), &Default::default());
+        let n = e.len();
+        let por = e.iter().position(|x| x.code == "por").unwrap();
+        e[por].extra_ids = vec![22];
+        e.push(Entry { id: 1, code: "w1".into(), alias: &[], name: "AF Porto Divisão de Elite".into(), group: "Portugal".into(), kind: 0, tier: 6, variant: None, extra_ids: vec![100], above: None });
+        e.push(Entry { id: 2, code: "w2".into(), alias: &[], name: "Campeonato de Futebol dos Açores".into(), group: "Portugal".into(), kind: 0, tier: 5, variant: None, extra_ids: vec![178], above: None });
+        let map: std::collections::BTreeMap<String, Vec<u32>> = [("Liga Portugal Betclic".to_string(), vec![22]), ("Campeonato dos Açores".to_string(), vec![992]), ("Zzz".to_string(), vec![5000])].into_iter().collect();
+        let folders: Vec<String> = ["Liga Portugal Betclic", "AF Porto", "Campeonato dos Açores", "Zzz", "ENG1", "por"].iter().map(|x| x.to_string()).collect();
+        folder_entries(&mut e, &folders, &[], &map, &|x| x.extra_ids.clone());
+        assert_eq!(e.len(), n + 2 + 2, "Betclic (id 22), AF Porto (name), ENG1 and por are owned; Açores and Zzz are new");
+        let mut e2 = e.clone();
+        e2.push(Entry { id: 3, code: "w3".into(), alias: &[], name: "Liga Portugal 2".into(), group: "Portugal".into(), kind: 0, tier: 2, variant: None, extra_ids: vec![11], above: None });
+        let k = e2.len();
+        folder_entries(&mut e2, &["Liga Portugal 2 Meu Super".to_string()], &[], &Default::default(), &|x| x.extra_ids.clone());
+        assert_eq!(e2.len(), k, "a folder named after the league plus a suffix belongs to the league");
+        let by = |c: &str| e.iter().find(|x| x.code == c).unwrap();
+        assert_eq!(by("Campeonato dos Açores").group, "Portugal", "shares the Açores word with a Portuguese league");
+        assert_eq!(by("Campeonato dos Açores").extra_ids, vec![992]);
+        assert_eq!(by("Zzz").group, "Outros");
+        let mut ids: Vec<u32> = e.iter().map(|x| x.id).collect();
+        ids.sort(); ids.dedup();
+        assert_eq!(ids.len(), e.len());
     }
 }

@@ -358,8 +358,14 @@ fn competitions_of_the_world_files() {
     for x in &e { by.entry(x.group.clone()).or_default().push(format!("{}[{}:{}]", x.name, x.kind, x.tier)); }
     for (g, v) in &by { println!("COMP {g}: {}", v.join(" | ")); }
     println!("COMP total {}", e.len());
+    // referee kits of a pack installed later (content\referee\<folder>): every folder with kits shows up, in the league of its name
+    let rt = store.referee_teams();
+    let with: Vec<&str> = rt.iter().filter(|t| !t.slots.is_empty() && t.slots.iter().any(|s| s.source == "kitserver")).map(|t| t.name.as_str()).collect();
+    println!("REF sets with game kits {}: {:?}", with.len(), with);
+    for want in ["Hyundai Liga Pro", "1ª Divisão SABSEG", "Liga Portugal", "Liga Portugal 2", "Campeonato de Futebol dos Açores", "Liga 3 Placard - Norte", "AF Porto Divisão de Elite Série 1"] { assert!(with.contains(&want), "{want} shows no referee kits: {with:?}"); }
+    assert!(!rt.iter().any(|t| t.league == "Outras competições" && t.name.starts_with("AF ")), "AF folders go to their leagues");
     let pt: Vec<&str> = e.iter().filter(|x| x.group == "Portugal").map(|x| x.name.as_str()).collect();
-    for want in ["Liga Portugal", "Taça de Portugal", "Taça da Liga", "Supertaça de Portugal", "Liga 3 Placard", "Campeonato de Portugal - Serie 1", "Campeonato de Portugal - Serie 2"] {
+    for want in ["Hyundai Liga Pro", "1ª Divisão SABSEG", "Liga Portugal", "Taça de Portugal", "Taça da Liga", "Supertaça de Portugal", "Liga 3 Placard", "Campeonato de Portugal - Serie 1", "Campeonato de Portugal - Serie 2"] {
         assert!(pt.iter().any(|n| n.contains(want) || *n == want), "Portugal misses {want}: {pt:?}");
     }
     assert!(pt.iter().any(|n| n.contains("Liga Portugal 2")), "{pt:?}");

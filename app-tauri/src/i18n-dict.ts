@@ -1,5 +1,10 @@
 /** PT → [EN, ES]. Keys without trailing "…", "▸", "✓", ":" (i18n.ts handles those). */
 export const DICT: Record<string, [string, string]> = {
+  // ---- referee folders
+  'Kits do jogo': ['Game kits', 'Kits del juego'],
+  'Pasta de kits': ['Kits folder', 'Carpeta de kits'],
+  'Automática (pelo nome e pelos ids)': ['Automatic (by name and ids)', 'Automática (por nombre e ids)'],
+  'A pasta de kits de árbitro do jogo de onde vêm os kits desta competição. Em automático a app procura pelo nome da pasta e pelos ids do map_competitions. Se mudares, volta a abrir esta equipa para ver os kits.': ['The game\'s referee kits folder these kits come from. In automatic the app looks at the folder name and the ids in map_competitions. If you change it, open this team again to see the kits.', 'La carpeta de kits de árbitro del juego de la que vienen los kits de esta competición. En automático la app busca por el nombre de la carpeta y por los ids de map_competitions. Si la cambias, vuelve a abrir este equipo para ver los kits.'],
   // ---- navigation / app
   'Equipas': ['Teams', 'Equipos'],
   // ---- world mismatch
@@ -84,6 +89,8 @@ export const DICT: Record<string, [string, string]> = {
   '(caixas de seleção) ou importa um CSV.': ['tab (checkboxes) or import a CSV.', '(casillas) o importa un CSV.'],
   'Para todas as equipas': ['For every team', 'Para todos los equipos'],
   'Kits a gerar': ['Kits to generate', 'Equipaciones a generar'],
+  '5ª Divisão': ['5th division', '5ª división'],
+  '6ª Divisão': ['6th division', '6ª división'],
   'Principal': ['Home', 'Local'],
   'Alternativo': ['Away', 'Visitante'],
   'Terceiro': ['Third', 'Tercera'],

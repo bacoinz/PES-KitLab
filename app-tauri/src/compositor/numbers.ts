@@ -18,20 +18,21 @@ const GLYPHS: Record<NumberPart, string[]> = {
 }
 
 /** Column-projection segmentation of glyphs in a row band. */
-function segmentRow(a: Uint8Array, w: number, y0: number, y1: number): Box[] {
+function segmentRow(a: Uint8Array, w: number, y0: number, y1: number, n = 0): Box[] {
   const col = new Array<number>(w).fill(0)
   for (let y = y0; y < y1; y++) for (let x = 0; x < w; x++) if (a[y * w + x] > 40) col[x]++
+  const boxAt = (xs: number, xe: number): Box => {
+    let by0 = y1, by1 = y0
+    for (let y = y0; y < y1; y++) for (let xx = xs; xx < xe; xx++) if (a[y * w + xx] > 40) { if (y < by0) by0 = y; if (y > by1) by1 = y }
+    return { x0: xs, y0: by0, x1: xe, y1: by1 + 1 }
+  }
   const boxes: Box[] = []
   let start = -1
   for (let x = 0; x <= w; x++) {
     const on = x < w && col[x] > 0
     if (on && start < 0) start = x
     if (!on && start >= 0) {
-      if (x - start > 6) {
-        let by0 = y1, by1 = y0
-        for (let y = y0; y < y1; y++) for (let xx = start; xx < x; xx++) if (a[y * w + xx] > 40) { if (y < by0) by0 = y; if (y > by1) by1 = y }
-        boxes.push({ x0: start, y0: by0, x1: x, y1: by1 + 1 })
-      }
+      if (x - start > 6) boxes.push(boxAt(start, x))
       start = -1
     }
   }
@@ -41,6 +42,23 @@ function segmentRow(a: Uint8Array, w: number, y0: number, y1: number): Box[] {
     const m = merged[merged.length - 1]
     if (m && b.x0 - m.x1 < 6) { m.x1 = b.x1; m.y0 = Math.min(m.y0, b.y0); m.y1 = Math.max(m.y1, b.y1) }
     else merged.push({ ...b })
+  }
+  // Fit the count the atlas must have (glyphs that touch, or that split in pieces): a wrong count would drop the whole
+  // atlas to the fixed grid, where every glyph fills its cell and the new font comes out huge / out of place.
+  while (n > 0 && merged.length > n) {
+    let k = 0
+    for (let i = 1; i < merged.length - 1; i++) if (merged[i + 1].x0 - merged[i].x1 < merged[k + 1].x0 - merged[k].x1) k = i
+    const [p, q] = [merged[k], merged[k + 1]]
+    merged.splice(k, 2, { x0: p.x0, y0: Math.min(p.y0, q.y0), x1: q.x1, y1: Math.max(p.y1, q.y1) })
+  }
+  while (n > 0 && merged.length < n && merged.length > 0) {
+    let k = 0
+    merged.forEach((b, i) => { if (b.x1 - b.x0 > merged[k].x1 - merged[k].x0) k = i })
+    const b = merged[k], bw = b.x1 - b.x0
+    if (bw < 24) break
+    let cut = b.x0 + Math.round(bw / 2) // thinnest column in the middle third
+    for (let x = b.x0 + Math.round(bw / 3); x <= b.x0 + Math.round((bw * 2) / 3); x++) if (col[x] < col[cut]) cut = x
+    merged.splice(k, 1, boxAt(b.x0, cut), boxAt(cut, b.x1))
   }
   return merged
 }
@@ -56,8 +74,9 @@ export function findBoxes(part: NumberPart, img: { width: number; height: number
     const { width: w, height: h, data } = img
     const a = new Uint8Array(w * h)
     for (let i = 0; i < w * h; i++) a[i] = data[i * 4 + 3]
-    const rows = part === 'name' ? [[0, h / 2], [h / 2, h]] : [[0, h]]
-    const boxes = rows.flatMap(([y0, y1]) => segmentRow(a, w, y0, y1))
+    // name atlas: 14 letters on the first row, 13 on the second (as the fallback grid)
+    const rows = part === 'name' ? [[0, h / 2, 14], [h / 2, h, n - 14]] : [[0, h, n]]
+    const boxes = rows.flatMap(([y0, y1, k]) => segmentRow(a, w, y0, y1, k))
     if (boxes.length === n) return scaled(boxes, width / w)
   }
   // fallback grid

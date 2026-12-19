@@ -2,6 +2,24 @@
 
 All notable changes to PES KitLab. Newest first. Format based on [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.7.5] - 2026-12-19
+### Added
+- **Referee kits**: the referee kit folders you install in `content\referee` are found by looking at the folder each time, so new packs need no update of the app. Each one is filed in the league its name belongs to (by the ids of `map_competitions.txt`, by the start of the competition name, or by the country in its name). A regional league also shows the kits of its association's folder when its name does not start with it (the first division of AF Porto, "Hyundai Liga Pro", and the one of AF Lisboa, "1ª Divisão SABSEG", use the folders `AF Porto` / `AF Lisboa`). Folders that fit no competition are listed in a new category, **Others**.
+- Referee kits › **General**: new **Game kits › Kits folder** choice assigns any folder of `content\referee` to a competition by hand (**Automatic** keeps looking by name and ids). It is saved in `referee_assign.json` in the app data.
+- Competitions & Clubs: the header shows the Sider id after the game id ("ID 14 · ID Sider 22").
+- Settings, General: **Preload thumbnails** with a country dropdown draws and caches the kit thumbnails of that country (with an x/y counter), so the Teams list shows them at once. It goes on in the background when you leave Settings. "Updates" is now always the last item of General.
+- Teams sidebar: leagues named "<Name> - <series>" collapse under one entry, and the many regional leagues of the 5th and 6th divisions are grouped under **5th division** / **6th division**.
+
+### Changed
+- Recolouring an imported kit now replaces the chosen colour fully and keeps only the shading of the pixel, and two close tones (two greys) no longer blend into each other. More colours are detected per part, and the sleeves are recognised before the shorts and socks.
+
+### Fixed
+- Numbers tab, PC fonts: on kits whose original number or name file has glyphs that touch (or split in pieces), the glyph boxes were not found and the fixed grid was used, so the font came out huge with the bottom of the number cut, and name letters overlapped. The boxes are now fitted to the expected glyph count (touching glyphs split, fragments merged) before the grid is used.
+- Competition names with spaces in `map_competitions.txt` are no longer read as a group called "Liga" or "AF".
+- Competitions & Clubs: the league cups and play-offs of the world leagues are named after their league ("Taça da Liga · Hyundai Liga Pro", "… · Play-off de subida") and sit in its country instead of "Outras competições"; the league cups of the referee sets are named the same way instead of all being "Taça da Liga".
+- Teams sidebar: a country with a single division now lists that division under it, and clubs of countries with no league of their own go to "Other teams" under their continent.
+- Teams list: after importing a new world, some teams showed the kit of another team (e.g. UD Oliveirense with another club's kit). The cached thumbnail was reused when the new kit file had the same size and date as the old one; the file's path is now part of the check.
+
 ## [0.7.4] - 2026-12-18
 ### Fixed
 - Competitions & Clubs: competition names (cups, super cups, national leagues, "UEFA/AFC… + name", "League (Country)") are now translated into English, Spanish, French, German and Italian; they stayed in Portuguese. Also fixed the French / German / Italian texture messages being shifted by one.

@@ -1,4 +1,5 @@
 import { memo, useEffect, useState } from 'react'
+import { useApp } from '../../state'
 import { askConfirm } from '../dialogs'
 import type { Asset } from '../../model/design'
 import { slotLabel, isRefereeId, uid, defaultDesign, mergeLogos, copyNumbers } from '../../model/design'
@@ -26,6 +27,29 @@ export function OriginBar({ ctx }: { ctx: TabCtx }): JSX.Element {
       }}><Icon name="trash" size={14} /> Eliminar este kit</button>
       <button className="btn small danger-fill" onClick={async () => { if (await askConfirm('Começar este kit do zero? (Podes desfazer com Ctrl+Z.)', { ok: 'Começar kit do zero', danger: true })) up((k) => ({ ...defaultDesign(k.slot), logos: k.logos })) }}>Começar kit do zero</button>
     </div>
+  )
+}
+
+/** Referee set: which folder of the game's referee kits (content\referee) serves this competition. */
+function RefereeFolder({ teamId }: { teamId: number }): JSX.Element {
+  const code = useApp((st) => st.teams.find((t) => t.id === teamId)?.abbr ?? '')
+  const refreshTeams = useApp((st) => st.refreshTeams)
+  const [data, setData] = useState<[[string, number][], Record<string, string>] | null>(null)
+  useEffect(() => { window.kc.refereeFolders().then(setData).catch(() => undefined) }, [teamId])
+  if (!data) return <></>
+  const [folders, assign] = data
+  return (
+    <>
+      <div className="sub-title">Kits do jogo</div>
+      <Row label="Pasta de kits">
+        <Select value={assign[code] ?? ''} options={[['', 'Automática (pelo nome e pelos ids)'], ...folders.map(([n, k]) => [n, `${n} · ${k} kits`] as [string, string])]} onChange={async (f) => {
+          await window.kc.setRefereeAssign(code, f || null)
+          setData(await window.kc.refereeFolders())
+          await refreshTeams()
+        }} />
+      </Row>
+      <div className="muted small">A pasta de kits de árbitro do jogo de onde vêm os kits desta competição. Em automático a app procura pelo nome da pasta e pelos ids do map_competitions. Se mudares, volta a abrir esta equipa para ver os kits.</div>
+    </>
   )
 }
 
@@ -77,6 +101,8 @@ export const OriginTab = memo(function OriginTab({ ctx, kitPalette, swapColor, c
         <div className="kit-palette">
           {kitPalette.map((c) => <Swatch key={c} value={c} title={c} className="swatch-btn kp-sw" onChange={(v) => { if (v.toLowerCase() !== c) swapColor(c, v) }} />)}
         </div>
+
+        {isRefereeId(project.teamId) && <RefereeFolder teamId={project.teamId} />}
 
         {project.teamId >= 0 && !isRefereeId(project.teamId) && (
           <>

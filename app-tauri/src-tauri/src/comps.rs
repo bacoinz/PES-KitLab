@@ -158,6 +158,7 @@ impl Store {
         let re = regex::Regex::new(r"^([A-Z]+)_D(\d)_(LEAGUE|CUP)$").unwrap();
         let sc = regex::Regex::new(r"^([A-Z]+)_SUPER_CUP$").unwrap();
         let cup1 = regex::Regex::new(r"^([A-Z]+)_CUP$").unwrap();
+        let side = regex::Regex::new(r"^FL_(\d+)_(TCUP|RPO|UPO)$").unwrap();
         let mut taken: BTreeSet<String> = BTreeSet::new();
         let mut out: Vec<CompRow> = vec![];
         for m in crate::game::teams::competition_members(&gi) {
@@ -183,12 +184,23 @@ impl Store {
                 else if let Some(c) = cup1.captures(f) { by_country(&c[1], 1, None) }
                 else { None }
             };
+            // FL_<league>_TCUP / RPO / UPO: the league cup and the relegation / promotion play-offs of a world league
+            let of_league = side.captures(&m.file).and_then(|c| {
+                let n: u32 = c[1].parse().ok()?;
+                let l = entries.iter().find(|e| e.kind == 0 && e.extra_ids.first() == Some(&n))?;
+                Some(match &c[2] {
+                    "TCUP" => (format!("Taça da Liga · {}", l.name), l.group.clone(), 20 + l.tier as u32, entries.iter().find(|e| e.kind == 2 && e.above == Some(n)).map(|e| e.extra_ids.clone()).unwrap_or_default()),
+                    "RPO" => (format!("{} · Play-off de descida", l.name), l.group.clone(), 30 + l.tier as u32, vec![]),
+                    _ => (format!("{} · Play-off de subida", l.name), l.group.clone(), 30 + l.tier as u32, vec![]),
+                })
+            });
             let (name, group, order, mut ids) = match entry {
                 Some(e) => {
                     let mut ids = cm::find(&e.code).map(|c| crate::game::kitserver::comp_ids(&known, c.code)).unwrap_or_default();
                     for x in &e.extra_ids { if !ids.contains(x) { ids.push(*x); } }
                     (e.name.clone(), e.group.clone(), e.order(), ids)
                 }
+                None if of_league.is_some() => of_league.clone().unwrap(),
                 None if m.world_n.is_some() => {
                     let g = m.world_country.and_then(|c| countries.get(&c)).map(|c| match c.as_str() { "Holanda" => "Países Baixos".to_string(), "Estados Unidos" => "EUA".to_string(), c => c.to_string() }).unwrap_or_else(|| "Outras competições".into());
                     (m.world_name.clone().unwrap_or_else(|| pretty(&m.file)), g, m.world_tier, vec![m.world_n.unwrap()])

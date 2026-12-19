@@ -96,7 +96,7 @@ export function trim(img: Img): Img {
 }
 
 /** Dominant colours (k-means on opaque pixels). */
-export function palette(img: Img, k = 4, region?: (x: number, y: number) => boolean): { color: string; share: number }[] {
+export function palette(img: Img, k = 4, region?: (x: number, y: number) => boolean, minShare = 0.015): { color: string; share: number }[] {
   const w = imgW(img), h = imgH(img)
   // nearest-neighbour sampling: smoothing would blend neighbouring colours into ones the kit does not have
   const scale = Math.min(1, 640 / Math.max(w, h))
@@ -133,7 +133,7 @@ export function palette(img: Img, k = 4, region?: (x: number, y: number) => bool
       for (const o of left) { if (o.n && d2(o.c, left[i].c) < (R * 0.6) ** 2) n += o.n }
       if (n > bestN) { bestN = n; best = i }
     }
-    if (best < 0 || bestN / total < 0.015) break
+    if (best < 0 || bestN / total < minShare) break
     // its colour is the densest bin in the neighbourhood (a real colour of the image), not an average
     const ref = left[best].c
     let share = 0
@@ -151,22 +151,25 @@ export function recolor(g: OffscreenCanvasRenderingContext2D, w: number, h: numb
   if (!maps.length) return
   const id = g.getImageData(0, 0, w, h), d = id.data
   const ms = maps.map((m) => ({ f: hexToRgb(m.from), t: hexToRgb(m.to), part: m.part }))
-  const R = 90 // colour radius
+  const R = 125 // colour radius
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
       const q = (y * w + x) * 4
-      let dr = 0, dg = 0, db = 0, wsum = 0
       let p: string | null = null
+      const lum = 0.299 * d[q] + 0.587 * d[q + 1] + 0.114 * d[q + 2]
+      // only the nearest listed colour acts: two close tones (two greys) must not blend into each other
+      let best: (typeof ms)[number] | null = null, bd = R
       for (const m of ms) {
         if (m.part) { p ??= partAt((x * 2048) / w, (y * 2048) / h); if (p !== m.part) continue }
         const dist = Math.sqrt((d[q] - m.f[0]) ** 2 + (d[q + 1] - m.f[1]) ** 2 + (d[q + 2] - m.f[2]) ** 2)
-        if (dist >= R) continue
-        const wt = 1 - dist / R
-        dr += (m.t[0] - m.f[0]) * wt; dg += (m.t[1] - m.f[1]) * wt; db += (m.t[2] - m.f[2]) * wt; wsum += wt
+        if (dist < bd) { bd = dist; best = m }
       }
-      if (!wsum) continue
-      const k = Math.min(1, wsum) / wsum
-      d[q] += dr * k; d[q + 1] += dg * k; d[q + 2] += db * k
+      if (!best) continue
+      // full replacement near the colour (plateau), soft edge outwards; only the brightness variation of the pixel
+      // is kept (shading/fabric), never its tint, so the result is the chosen colour and not a filtered one
+      const wt = Math.min(1, (R - bd) / (R * 0.3))
+      const det = lum - (0.299 * best.f[0] + 0.587 * best.f[1] + 0.114 * best.f[2])
+      for (let c = 0; c < 3; c++) d[q + c] += (Math.max(0, Math.min(255, best.t[c] + det)) - d[q + c]) * wt
     }
   }
   g.putImageData(id, 0, 0)

@@ -469,21 +469,44 @@ impl Store {
         let countries = gi.read("common/etc/pesdb/Country.bin").map(|b| crate::game::teams::parse_countries(&b)).unwrap_or_default();
         let known = comp_groups_known(&content);
         let static_ids: std::collections::HashSet<u32> = crate::game::competitions::COMPS.iter().flat_map(|c| comp_ids(&known, c.code)).collect();
-        crate::game::competitions::entries(&gi.paths.livecpk_roots, &countries, &static_ids)
+        let mut entries = crate::game::competitions::entries(&gi.paths.livecpk_roots, &countries, &static_ids);
+        // referee folders nobody listed (new packs): found by looking at the folder, so they need no update of the app
+        let folders: Vec<String> = fs::read_dir(content.join("referee")).into_iter().flatten().flatten()
+            .filter_map(|e| { let n = e.file_name().to_string_lossy().into_owned(); (e.path().is_dir() && !n.starts_with("KitCreator_") && !n.starts_with('_')).then_some(n) })
+            .collect();
+        let assigned: Vec<String> = self.referee_assign().into_values().collect();
+        crate::game::competitions::folder_entries(&mut entries, &folders, &assigned, &crate::game::kitserver::referee_map_ids(&content), &|e| {
+            let mut v = comp_ids(&known, &e.code);
+            for x in &e.extra_ids { if !v.contains(x) { v.push(*x); } }
+            v
+        });
+        entries
     }
 
     /// The referee sets as teams, for the Teams list.
     /// The game's own kits of a set (`content\referee\<FOLDER>\…\referee_N.ftex`, folder matched by competition code or alias) show up
     /// as the existing kits, like the kitserver kits of a team.
     pub fn referee_teams(&self) -> Vec<crate::game::teams::TeamInfo> {
-        let mut teams = crate::game::teams::referee_teams(&self.comp_entries());
+        let entries = self.comp_entries();
+        let mut teams = crate::game::teams::referee_teams(&entries);
         let Ok(root) = self.referee_root() else { return teams };
+        let content = root.parent().unwrap_or(&root).to_path_buf();
+        let known = comp_groups_known(&content);
+        let map = crate::game::kitserver::referee_map_ids(&content);
         let folders: Vec<(String, PathBuf)> = fs::read_dir(&root).into_iter().flatten().flatten()
             .filter_map(|e| { let n = e.file_name().to_string_lossy().into_owned(); (e.path().is_dir() && !n.starts_with("KitCreator_") && !n.starts_with('_')).then(|| (n, e.path())) })
             .collect();
-        for t in &mut teams {
-            let canon = |n: &str| crate::game::competitions::find(n).map(|c| c.code.to_string()).unwrap_or_else(|| n.to_string());
-            let Some((_, dir)) = folders.iter().find(|(n, _)| canon(n).eq_ignore_ascii_case(&t.abbr)) else { continue };
+        let e_ids: Vec<Vec<u32>> = entries.iter().map(|e| { let mut v = comp_ids(&known, &e.code); v.extend(e.extra_ids.iter().copied()); v }).collect();
+        // the entries each folder serves, worked out once per folder
+        let owners: Vec<Vec<usize>> = folders.iter().map(|(n, _)| {
+            let f_ids = map.iter().find(|(k, _)| k.eq_ignore_ascii_case(n)).map(|(_, v)| v.as_slice()).unwrap_or(&[]);
+            crate::game::competitions::folder_owners(&entries, &e_ids, n, f_ids)
+        }).collect();
+        let assign = self.referee_assign();
+        for (i, t) in teams.iter_mut().enumerate() {
+            // the user's choice first, then what the names and ids say
+            let pick = assign.get(&entries[i].code).and_then(|f| folders.iter().find(|(n, _)| n == f)).or_else(|| folders.iter().zip(&owners).find(|(_, o)| o.contains(&i)).map(|(f, _)| f));
+            let Some((_, dir)) = pick else { continue };
             t.slots.clear();
             // the collar the folder ships (`nocloth\#Win\referee_collar_007.fmdl` = collar 7), like the Collar of a player kit's config
             let collar = fs::read_dir(dir.join("Asset").join("model").join("character").join("uniform").join("nocloth").join("#Win")).into_iter().flatten().flatten()
@@ -495,6 +518,32 @@ impl Store {
             }
         }
         teams
+    }
+
+    fn referee_assign_file(&self) -> PathBuf { self.data_dir.join("referee_assign.json") }
+    /// What the user chose in the app: competition code -> folder of `content\referee` that holds its kits.
+    pub fn referee_assign(&self) -> BTreeMap<String, String> {
+        fs::read(self.referee_assign_file()).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default()
+    }
+    pub fn set_referee_assign(&self, code: &str, folder: Option<&str>) -> Result<()> {
+        let mut m = self.referee_assign();
+        match folder { Some(f) => { m.insert(code.to_string(), f.to_string()); } None => { m.remove(code); } }
+        fs::create_dir_all(&self.data_dir)?;
+        fs::write(self.referee_assign_file(), serde_json::to_vec_pretty(&m)?)?;
+        Ok(())
+    }
+    /// The folders of `content\referee` the game has kits in (not ours), with how many kits each holds.
+    pub fn referee_folders(&self) -> Vec<(String, u32)> {
+        let Ok(root) = self.referee_root() else { return vec![] };
+        let mut v: Vec<(String, u32)> = fs::read_dir(&root).into_iter().flatten().flatten()
+            .filter_map(|e| {
+                let n = e.file_name().to_string_lossy().into_owned();
+                if !e.path().is_dir() || n.starts_with("KitCreator_") || n.starts_with('_') { return None; }
+                let kits = (1..=5).filter(|k| e.path().join(REF_TEX).join(format!("referee_{k}.ftex")).is_file()).count() as u32;
+                Some((n, kits))
+            }).collect();
+        v.sort_by_key(|(n, _)| n.to_lowercase());
+        v
     }
 
     /// Competition ids of a group code or alias: the Sider maps' ids plus the ones the world files add.

@@ -249,7 +249,8 @@ pub fn order_groups(dir: &Path) -> Vec<String> {
 /// under one code and the ids are added up. A name that is not in that table stays as it is (names that differ only in case are
 /// one). Mod-pack folders (`_FL26MyWorld2`, our own `KitCreator_*`) are not competitions and are left out.
 pub fn comp_groups_known(content: &Path) -> BTreeMap<String, Vec<u32>> {
-    static RE: Lazy<Regex> = Lazy::new(|| Regex::new(r#"^\s*(\d+)\s*,\s*"?([\w-]+)"#).unwrap());
+    // the name ends the line (or goes on after a comma): "22, Liga Portugal Betclic" is not a group called "Liga"
+    static RE: Lazy<Regex> = Lazy::new(|| Regex::new(r#"^\s*(\d+)\s*,\s*"?([\w-]+)"?\s*(?:,.*)?$"#).unwrap());
     let mut out: BTreeMap<String, Vec<u32>> = BTreeMap::new();
     let mut canon: std::collections::HashMap<String, String> = Default::default();
     for f in [content.join("SleeveBadge").join("map.txt"), content.join("referee").join("map_competitions.txt")] {
@@ -267,6 +268,22 @@ pub fn comp_groups_known(content: &Path) -> BTreeMap<String, Vec<u32>> {
                 }
             }
         }
+    }
+    out
+}
+
+/// `referee\map_competitions.txt` by folder name, names with spaces whole ("Liga Portugal Betclic" -> 22, 28): the referee kits a pack
+/// brought are found by it even when the competition table does not know them.
+pub fn referee_map_ids(content: &Path) -> BTreeMap<String, Vec<u32>> {
+    static RE: Lazy<Regex> = Lazy::new(|| Regex::new(r#"^\s*(\d+)\s*,\s*"?([^",]+?)"?\s*$"#).unwrap());
+    let mut out: BTreeMap<String, Vec<u32>> = BTreeMap::new();
+    for line in read_text(&content.join("referee").join("map_competitions.txt")).unwrap_or_default().lines() {
+        let l = line.trim_start_matches('\u{feff}').split('#').next().unwrap_or("");
+        let Some(m) = RE.captures(l) else { continue };
+        if m[2].starts_with("KitCreator_") || m[2].starts_with('_') { continue; }
+        let Ok(id) = m[1].parse::<u32>() else { continue };
+        let v = out.entry(m[2].to_string()).or_default();
+        if !v.contains(&id) { v.push(id); }
     }
     out
 }

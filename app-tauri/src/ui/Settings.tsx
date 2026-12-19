@@ -6,6 +6,7 @@ import { askConfirm } from './dialogs'
  *  (the templates of new kits and their options are in Kits → Templates)
  */
 import { useState } from 'react'
+import { create } from 'zustand'
 import { useApp } from '../state'
 import { LIGHT_PRESETS, readLight } from '../three/KitViewer'
 import { ColorInput } from './common'
@@ -23,40 +24,45 @@ import type { Settings as S } from '@shared/ipc'
 const ls = (k: string, d: string): string => { try { return localStorage.getItem(k) ?? d } catch { return d } }
 const lsSet = (k: string, v: string): void => { try { localStorage.setItem(k, v) } catch { /* ignore */ } }
 
+/** Thumbnail pre-load state lives here, not in the component: the run goes on when the Settings tab is closed (editor, other tabs). */
+const usePreload = create<{ prog: { done: number; total: number } | null }>(() => ({ prog: null }))
+
+async function startPreload(country: string): Promise<void> {
+  if (usePreload.getState().prog) return
+  const { teams, drafts } = useApp.getState()
+  const draftOf = new Map(drafts.map((d) => [d.teamId, d]))
+  const jobs: (() => Promise<unknown>)[] = []
+  for (const t of teams.filter((x) => x.country === country)) {
+    const d = draftOf.get(t.id)
+    if (d) jobs.push(() => upgradedThumbs(d))
+    else for (const s of t.slots) jobs.push(() => loadKitThumb(t, s.slot))
+  }
+  let done = 0, next = 0
+  usePreload.setState({ prog: { done, total: jobs.length } })
+  const worker = async (): Promise<void> => {
+    while (next < jobs.length) {
+      const j = jobs[next++]
+      try { await j() } catch { /* a kit that cannot be drawn is skipped */ }
+      usePreload.setState({ prog: { done: ++done, total: jobs.length } })
+    }
+  }
+  await Promise.all([worker(), worker()])
+  usePreload.setState({ prog: null })
+}
+
 /** Draws and caches the kit thumbnails of one country, so the Teams list opens it without waiting. */
 function ThumbPreload(): JSX.Element {
   const teams = useApp((s) => s.teams)
+  const prog = usePreload((s) => s.prog)
   const countries = [...new Set(teams.filter((t) => t.country !== 'Árbitros').map((t) => t.country))].sort((a, b) => a.localeCompare(b, 'pt'))
   const [country, setCountry] = useState('')
-  const [prog, setProg] = useState<{ done: number; total: number } | null>(null)
   const pick = country || countries[0] || ''
-  const run = async (): Promise<void> => {
-    const drafts = new Map(useApp.getState().drafts.map((d) => [d.teamId, d]))
-    const jobs: (() => Promise<unknown>)[] = []
-    for (const t of teams.filter((x) => x.country === pick)) {
-      const d = drafts.get(t.id)
-      if (d) jobs.push(() => upgradedThumbs(d))
-      else for (const s of t.slots) jobs.push(() => loadKitThumb(t, s.slot))
-    }
-    let done = 0
-    setProg({ done, total: jobs.length })
-    let next = 0
-    const worker = async (): Promise<void> => {
-      while (next < jobs.length) {
-        const j = jobs[next++]
-        try { await j() } catch { /* a kit that cannot be drawn is skipped */ }
-        setProg({ done: ++done, total: jobs.length })
-      }
-    }
-    await Promise.all([worker(), worker(), worker()])
-    setProg(null)
-  }
   return (
     <>
       <div className="set-sub">Pré-load das thumbnails</div>
       <div className="set-row">
         <select value={pick} disabled={!!prog} onChange={(e) => setCountry(e.target.value)}>{countries.map((c) => <option key={c} value={c}>{c}</option>)}</select>
-        <button className="btn small" disabled={!!prog || !pick} onClick={() => void run()} title="Desenha e guarda as thumbnails dos kits do país escolhido">Pré-load das thumbnails</button>
+        <button className="btn small" disabled={!!prog || !pick} onClick={() => void startPreload(pick)} title="Desenha e guarda as thumbnails dos kits do país escolhido; continua em segundo plano se mudares de separador">Pré-load das thumbnails</button>
         {prog && <span className="row" style={{ gap: 6, alignItems: 'center' }}><span className="spinner" /><span data-notr>{prog.done}/{prog.total}</span></span>}
       </div>
     </>

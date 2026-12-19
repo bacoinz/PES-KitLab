@@ -136,6 +136,17 @@ const CONTINENTS = ['Europa', 'África', 'América do Norte e Central', 'Améric
 const contRank = (l: string): number => { const i = CONTINENTS.indexOf(l); return i < 0 ? 99 : i }
 
 const PT = new Intl.Collator('pt')
+/** leagues named "<Name> - <series>" (Norte/Sul, Serie 1…) collapse under one "<Name>" entry; order kept */
+function seriesGroups<L extends { league: string }>(ls: L[]): { name: string; items: L[] }[] {
+  const out: { name: string; items: L[] }[] = []
+  for (const l of ls) {
+    const i = l.league.lastIndexOf(' - ')
+    const name = i > 0 ? l.league.slice(0, i) : l.league
+    const g = out.find((x) => x.name === name)
+    if (g) g.items.push(l); else out.push({ name, items: [l] })
+  }
+  return out
+}
 export function Teams(): JSX.Element {
   const { teams, openTeam, openDraft, drafts, exportTeams, refreshDrafts, bulkSelection, toggleBulk, setBulk, setView, notify, refreshTeams, progress } = useApp()
   const draftOf = new Map(drafts.map((d) => [d.teamId, d]))
@@ -195,7 +206,7 @@ export function Teams(): JSX.Element {
       }))
   }, [teams])
   const filtered = useMemo(() => teams.filter((t) =>
-    (t.country === REFEREES) === (country === REFEREES) && (!country || t.country === country) && (!league || t.league === league) && (kitsF === 'all' || (kitsF === 'made' ? draftOf.has(t.id) : kitsF === 'with' ? t.slots.length > 0 : t.slots.length === 0)) &&
+    (t.country === REFEREES) === (country === REFEREES) && (!country || t.country === country) && (!league || (league.startsWith('#T') ? t.tier === Number(league.slice(2)) : t.league === league || t.league.startsWith(league + ' - '))) && (kitsF === 'all' || (kitsF === 'made' ? draftOf.has(t.id) : kitsF === 'with' ? t.slots.length > 0 : t.slots.length === 0)) &&
     (!q || t.name.toLowerCase().includes(q.toLowerCase()) || String(t.id) === q)
   ).sort((a, b) => (a.tier ?? 99) - (b.tier ?? 99) || PT.compare(a.league, b.league) || PT.compare(a.name, b.name)), [teams, country, league, q, kitsF, drafts])
   const list = useMemo(() => filtered.slice(0, 400), [filtered])
@@ -282,7 +293,7 @@ export function Teams(): JSX.Element {
     const order: string[] = []
     const by = new Map<string, TeamInfo[]>()
     for (const t of list) { if (!by.has(t.league)) { by.set(t.league, []); order.push(t.league) } by.get(t.league)!.push(t) }
-    const rank = (g: string): number => (g.startsWith('Competições internacionais (seleções)') ? 0 : g.startsWith('Competições internacionais') ? 1 : 2)
+    const rank = (g: string): number => (g.startsWith('Competições internacionais (seleções)') ? 0 : g.startsWith('Competições internacionais') ? 1 : g === 'Outros' ? 3 : 2)
     order.sort((a, b) => rank(a) - rank(b) || a.localeCompare(b, 'pt'))
     return order.map((g) => {
       const open = q ? true : refOpen[g] ?? false
@@ -315,11 +326,50 @@ export function Teams(): JSX.Element {
               >
                 <Flag name={c.country} /><b>{c.country}</b>{!single && <span className="chev">{isOpen ? '▾' : '▸'}</span>}<span className="grow" /><span>{c.total}</span>
               </button>
-              {!single && isOpen && c.leagues.map((l) => (
-                <button key={l.league} className={'league sub' + (tpl === null && league === l.league ? ' active' : '')} onClick={() => { setCountry(c.country); setLeague(l.league) }}>
-                  {l.tier < 99 && <span className="tier">{l.tier}ª</span>}<span className="grow">{l.league}</span><span>{l.n}</span>
-                </button>
-              ))}
+              {!single && isOpen && (() => {
+                type Lg = { league: string; n: number; tier: number }
+                const row = (l: Lg, label: string, pad: number, showTier: boolean): JSX.Element => (
+                  <button key={l.league} className={'league sub' + (tpl === null && league === l.league ? ' active' : '')} style={pad ? { paddingLeft: pad } : undefined} onClick={() => { setCountry(c.country); setLeague(l.league) }}>
+                    {showTier && l.tier < 99 && <span className="tier">{l.tier}ª</span>}<span className="grow">{label}</span><span>{l.n}</span>
+                  </button>
+                )
+                const group = (g: { name: string; items: Lg[] }, pad: number, showTier: boolean): JSX.Element => {
+                  if (g.items.length === 1) return row(g.items[0], g.items[0].league, pad, showTier)
+                  const gk = c.country + '|' + g.name
+                  const gOpen = open_[gk] ?? (league === g.name || g.items.some((l) => l.league === league))
+                  const n = g.items.reduce((a, l) => a + l.n, 0)
+                  return (
+                    <div key={gk}>
+                      <button className={'league sub' + (tpl === null && league === g.name ? ' active' : '')} style={pad ? { paddingLeft: pad } : undefined} onClick={() => { setCountry(c.country); setLeague(g.name); setOpen({ ...open_, [gk]: !gOpen }) }}>
+                        {showTier && g.items[0].tier < 99 && <span className="tier">{g.items[0].tier}ª</span>}<span className="grow">{g.name}</span><span className="chev">{gOpen ? '▾' : '▸'}</span><span>{n}</span>
+                      </button>
+                      {gOpen && g.items.map((l) => row(l, l.league.slice(g.name.length + 3), pad + 12, false))}
+                    </div>
+                  )
+                }
+                // the 5th and 6th divisions are many regional leagues with no common name: each one is a "5ª Divisão" / "6ª Divisão" entry that opens into them
+                const gs = seriesGroups(c.leagues)
+                const bigTier = (t: number): boolean => gs.filter((g) => g.items[0].tier === t).length > 1
+                const shown = new Set<number>()
+                return gs.map((g) => {
+                  const t = g.items[0].tier
+                  if ((t !== 5 && t !== 6) || !bigTier(t)) return group(g, 0, true)
+                  if (shown.has(t)) return null
+                  shown.add(t)
+                  const inTier = gs.filter((x) => x.items[0].tier === t)
+                  const tk = c.country + '|#T' + t
+                  const tOpen = open_[tk] ?? (league === '#T' + t || inTier.some((x) => x.name === league || x.items.some((l) => l.league === league)))
+                  const n = inTier.reduce((a, x) => a + x.items.reduce((m, l) => m + l.n, 0), 0)
+                  return (
+                    <div key={tk}>
+                      <button className={'league sub' + (tpl === null && league === '#T' + t ? ' active' : '')} onClick={() => { setCountry(c.country); setLeague('#T' + t); setOpen({ ...open_, [tk]: !tOpen }) }}>
+                        <span className="tier">{t}ª</span><span className="grow">{t}ª Divisão</span><span className="chev">{tOpen ? '▾' : '▸'}</span><span>{n}</span>
+                      </button>
+                      {tOpen && inTier.map((x) => group(x, 24, false))}
+                    </div>
+                  )
+                })
+              })()}
             </div>
           )
         })}

@@ -304,6 +304,17 @@ async fn open_game(app: AppHandle, root: String) -> R<GameStatus> {
     }).await
 }
 
+/// Referee folders of the game with their kit count, and the folder the user gave each competition.
+#[tauri::command]
+async fn referee_folders(app: AppHandle) -> R<(Vec<(String, u32)>, std::collections::BTreeMap<String, String>)> {
+    blocking(move || { let st = app.state::<AppState>(); let store = st.store().map_err(e2s)?; Ok((store.referee_folders(), store.referee_assign())) }).await
+}
+
+#[tauri::command]
+async fn set_referee_assign(app: AppHandle, code: String, folder: Option<String>) -> R<()> {
+    blocking(move || { let st = app.state::<AppState>(); st.store().map_err(e2s)?.set_referee_assign(&code, folder.as_deref()).map_err(e2s) }).await
+}
+
 #[tauri::command]
 async fn list_teams(app: AppHandle) -> R<Vec<TeamInfo>> {
     blocking(move || {
@@ -1470,7 +1481,7 @@ pub fn run() {
             get_settings, get_version, check_update, install_update, save_settings, pick_folder, export_kitserver, pick_files, save_file, open_game, list_teams, read_kit_texture, thumb_stamp, thumb_get, thumb_put,
             read_emblem, read_model, list_collars, list_number_sets, list_number_groups, read_file, list_fonts, user_font_files, decode_image_file, fetch_url, list_library, list_textures, export_team,
             restore_original, list_snapshots, save_snapshot, rename_snapshot, delete_snapshot, activate_snapshot, load_snapshot_project,
-            export_snapshot_zip, list_stored_teams, read_stored_kit, remap_teams, list_map_lines, list_kit_folders, read_comp_badge, team_badge, list_badge_comps, read_referee_folder, list_comp_groups, check_kits, read_folder_kit, map_folders, backup_original_zip, open_path, save_draft, load_draft, delete_draft, list_drafts, launch_game, save_user_template, export_kitlab, read_kitlab, read_kitlab_bytes, analyze_texture, vectorize_mask, list_user_templates, delete_user_template, save_user_layers, list_user_layers, delete_user_layers, list_template_images, rename_template_image, delete_template_image, template_dir_path, screen_pixel, licence_hint,
+            export_snapshot_zip, list_stored_teams, read_stored_kit, remap_teams, list_map_lines, list_kit_folders, read_comp_badge, team_badge, list_badge_comps, read_referee_folder, list_comp_groups, referee_folders, set_referee_assign, check_kits, read_folder_kit, map_folders, backup_original_zip, open_path, save_draft, load_draft, delete_draft, list_drafts, launch_game, save_user_template, export_kitlab, read_kitlab, read_kitlab_bytes, analyze_texture, vectorize_mask, list_user_templates, delete_user_template, save_user_layers, list_user_layers, delete_user_layers, list_template_images, rename_template_image, delete_template_image, template_dir_path, screen_pixel, licence_hint,
             comp_list, comp_preview, ball_model, comp_set, comp_team_stadium, comp_team_set, comp_reset_all, comp_pending, comp_apply, comp_export, comp_import,
             sb_files, sb_inspect, sb_texture, sb_make_copy, sb_import, sb_variants, sb_team_colors, sb_add_variant_file, sb_replace_texture, sb_export_texture, sb_plate_colors, sb_recolor, sb_set_uv, sb_set_shape, sb_scene, sb_anim, sb_export_images, sb_pieces, sb_export_psd, sb_import_images, sb_swap_images, sb_image_usage,
             cf_list, cf_atlas, cf_cloth, cf_load, cf_save, cf_delete, cf_assigned, cf_assign,

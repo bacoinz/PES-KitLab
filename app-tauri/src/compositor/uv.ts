@@ -115,9 +115,9 @@ export function pathOf(polys: Pt[][]): Path2D {
 /** Which kit part a texel belongs to (used for part-aware recolouring of imported kits). */
 export function partAt(x: number, y: number): 'shirt' | 'sleeves' | 'shorts' | 'socks' | 'collar' {
   if (y >= 1866 && y < 2034 && x >= 664 && x < 1384) return 'collar'
+  if ((y >= 684 && y < 1218 && ((x >= 420 && x < 760) || (x >= 1288 && x < 1628))) || (y >= 128 && y < 656 && (x < 700 || x >= 1348))) return 'sleeves'
   if (y >= 1160 && y < 1964 && (x < 672 || x >= 1376)) return 'shorts'
   if (y >= 630 && y < 1160 && (x < 400 || x >= 1648)) return 'socks'
-  if ((y >= 684 && y < 1218 && ((x >= 420 && x < 760) || (x >= 1288 && x < 1628))) || (y >= 128 && y < 656 && (x < 700 || x >= 1348))) return 'sleeves'
   return 'shirt'
 }
 
