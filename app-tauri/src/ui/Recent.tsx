@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useApp } from '../state'
 import { composeKit } from '../compositor/compose'
 import { KitViewer } from '../three/KitViewer'
-import { numbersOf, SLOT_LABEL, migrateProject, type KitDesign, type TeamProject } from '../model/design'
+import { numbersOf, SLOT_LABEL, fillMain, slotBase, slotVersion, migrateProject, type KitDesign, type TeamProject } from '../model/design'
 import { Emblem, DraftThumbs, slotRank } from './Teams'
 import { RECENT_MAX } from '../draftThumbs'
 import { loadAtlases } from '../compositor/atlases'
@@ -78,12 +78,19 @@ export function Recent(): JSX.Element {
     let alive = true
     loadProj(cur.t.id, at).then((p) => {
       if (!alive || !p) return
-      setProj(p); const ks = [...p.kits].sort((a, b) => slotRank(a.slot) - slotRank(b.slot)); setShown([ks[0]?.slot ?? null, ks[1]?.slot ?? null]); nextRef.current = 0
+      setProj(p); const ks = [...p.kits].filter((k) => !slotVersion(k.slot) || !p.kits.some((m) => m.slot === slotBase(k.slot))).sort((a, b) => slotRank(a.slot) - slotRank(b.slot)); setShown([ks[0]?.slot ?? null, ks[1]?.slot ?? null]); nextRef.current = 0
     })
     return () => { alive = false }
   }, [cur?.t.id, at]) // eslint-disable-line react-hooks/exhaustive-deps
   // warm the next ones while the user looks at the first
   useEffect(() => { for (const r of recent.slice(0, 3)) void loadProj(r.t.id, r.d.savedAt) }, [recent])
+
+  // versions (p1x1, p1x2, p1-alt) sit beside their main kit, as in the editor tabs
+  const sortedKits = proj ? [...proj.kits].sort((a, b) => slotRank(a.slot) - slotRank(b.slot)) : []
+  const hasMain = (k: KitDesign): boolean => sortedKits.some((m) => m.slot === slotBase(k.slot))
+  const mains = sortedKits.filter((k) => !slotVersion(k.slot) || !hasMain(k))
+  const versions = new Map<string, KitDesign[]>()
+  for (const k of sortedKits) if (slotVersion(k.slot) && hasMain(k)) versions.set(slotBase(k.slot), [...(versions.get(slotBase(k.slot)) ?? []), k])
 
   const pick = (slot: string): void => {
     if (shown.includes(slot)) return
@@ -137,8 +144,15 @@ export function Recent(): JSX.Element {
                 </>
               )}
             </div>
-            <div className="recent-pick"><div className="seg">
-              {[...proj.kits].sort((a, b) => slotRank(a.slot) - slotRank(b.slot)).map((k) => <button key={k.slot} className={shown.includes(k.slot) ? 'active' : ''} onClick={() => pick(k.slot)}>{SLOT_LABEL[k.slot] ?? k.slot}</button>)}
+            <div className="recent-pick"><div className="slot-tabs">
+              {mains.map((k) => (
+                <span key={k.slot} className="slot-group">
+                  <button className={'slot-tab' + (shown.includes(k.slot) ? ' active' : '')} onClick={() => pick(k.slot)}>
+                    <span className="swatch" style={{ background: fillMain(k.fills?.shirt, k.colors.shirt) }} />{SLOT_LABEL[k.slot] ?? k.slot}
+                  </button>
+                  {(versions.get(k.slot) ?? []).map((v) => <button key={v.slot} className={'slot-tab slot-ver' + (shown.includes(v.slot) ? ' active' : '')} title={SLOT_LABEL[v.slot]} onClick={() => pick(v.slot)}>{v.slot.endsWith('-alt') ? 'Alt' : 'V' + (slotVersion(v.slot) + 1)}</button>)}
+                </span>
+              ))}
             </div></div>
           </>}
         </div>

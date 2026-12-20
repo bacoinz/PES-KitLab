@@ -2,6 +2,12 @@
 
 All notable changes to PES KitLab. Newest first. Format based on [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.7.7] - 2026-12-20
+### Changed
+- **Recent Kits**: the kit picker now shows each main kit with its versions (V2, V3, Alt) beside it, like the editor tabs, and the two 3D views start on the main and alternative kits.
+### Fixed
+- English clubs (Arsenal, Chelsea, Man City…): after exporting a team, its kits (and any 4th kit you added) lost names and numbers in game. These clubs share league number sets (`EPL_*`) instead of having their own files, and the export did not look for them; it now copies the club's set into each kit.
+
 ## [0.7.6] - 2026-12-19
 ### Added
 - Kit folders named `p1-alt` (also `p2-alt`, `g1-alt`…) are read and written like `p1x1`: they are an extra version of their kit (tab **Alt**), listed after the main kits and the numbered versions, and take the free third place when a team only has p1 and p2.

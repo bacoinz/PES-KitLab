@@ -259,7 +259,11 @@ impl Store {
             }
         }
         let gi = self.gi.read().unwrap();
-        order.iter().find_map(|s| gi.read(&format!("{KIT_TEX_DIR}{}_{part}.ftex", kit_tex_name(team_id, s))))
+        // the record's own file first (English clubs share league sets like `EPL_whi_back`), then the plain `<kit>_<part>`
+        order.iter().find_map(|s| {
+            let kit = kit_tex_name(team_id, s);
+            gi.read(&format!("{KIT_TEX_DIR}{}.ftex", crate::game::teams::number_file(&kit, part))).or_else(|| gi.read(&format!("{KIT_TEX_DIR}{kit}_{part}.ftex")))
+        })
     }
 
     fn original_config(&self, team_id: u32, slot: &str) -> Option<KitConfig> {
