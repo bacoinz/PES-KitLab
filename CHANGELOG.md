@@ -2,6 +2,11 @@
 
 All notable changes to PES KitLab. Newest first. Format based on [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.7.8] - 2026-12-21
+### Added
+- Image and pattern layers on the shirt: new **Collar** chip in **Show on and mirrors** puts the image / pattern on the collar band too (size, rotation and offset work as on the shirt).
+- Custom patterns: **Mode** now has **Pattern - Tile** (renamed from "Pattern (tile)"), **Repeat horizontally** (one row) and **Repeat vertically** (one column).
+
 ## [0.7.7] - 2026-12-20
 ### Changed
 - **Recent Kits**: the kit picker now shows each main kit with its versions (V2, V3, Alt) beside it, like the editor tabs, and the two 3D views start on the main and alternative kits.

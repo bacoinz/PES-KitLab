@@ -39,7 +39,7 @@ Escreve os seus ficheiros e as suas secções nos mapas do Sider, e o que muda p
 - **Camadas, como num editor gráfico:** arrastar para ordenar, grupos, máscaras (uma camada, um grupo ou as mangas), cadeado, opacidade, 16 modos de mistura, desfoque, espelho, rotação, deslocamento e tamanho em todas as camadas. Histórico de anular até 300 passos.
 - **Menu Designs com pré-visualizações 3D:** riscas, listas, faixas, xadrez, degradês, zigue-zague, ondas, painéis (laterais, ombros, punhos, bainhas), 133 modelos de gola e os teus gráficos e padrões.
 - **Golas, mangas e painéis medidos nos modelos do jogo:** painéis de ombro até ao punho, mangas com ou sem ombros, designs de gola simétricos nas duas faces.
-- **Texto, caneta vetorial, padrões e imagens próprias,** com remover fundo e logo monocromático.
+- **Texto, caneta vetorial, padrões (em mosaico, numa linha ou numa coluna) e imagens próprias, também na gola,** com remover fundo e logo monocromático.
 - **Costuras por camada** e tecido na camisola, calções e meias, com brilho na pré-visualização 3D.
 - **Seletor de cor** com paletas do kit/equipa/guardadas, transparência e conta-gotas que funciona em qualquer sítio do ecrã.
 - **Importações mais limpas.** Contorna com o laço as partes a retirar de um kit importado e o preenchimento sensível ao conteúdo reconstrói-as, ou parte de outro kit do jogo.

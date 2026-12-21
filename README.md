@@ -39,7 +39,7 @@ It writes its own files and its own sections of the Sider maps, and what it chan
 - **Layers, like in a graphics editor:** drag to reorder, groups, masks (any layer, a group or the sleeves), lock, opacity, 16 blend modes, blur, mirror, rotation, offset and size on every layer. Undo history of up to 300 steps.
 - **Designs menu with 3D previews:** stripes, hoops, bands, checks, gradients, zig-zag, waves, panels (sides, shoulders, cuffs, hems), 133 collar models and your own graphics and patterns.
 - **Collars, sleeves and panels measured on the game's models:** shoulder panels that run to the cuff, sleeves with or without shoulders, symmetric collar designs on both faces.
-- **Text, vector pen, custom patterns and images,** with a background remover and a monochrome logo tool.
+- **Text, vector pen, custom patterns (tiled, in a row or in a column) and images, also on the collar,** with a background remover and a monochrome logo tool.
 - **Per-layer stitching** and fabric on the shirt, shorts and socks, with shine for the 3D preview.
 - **Colour picker** with kit/team/saved palettes, transparency and an eyedropper that works anywhere on screen.
 - **Cleaner imports.** Lasso the parts to remove from an imported kit and let content-aware fill rebuild them, or start from another kit of the game.
