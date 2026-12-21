@@ -308,7 +308,8 @@ function collarImagePasses(out: Pass[], L: OverlayLayer, img: ImageSource | null
       const cv = canvas(S, S), g = ctx2d(cv)
       if (L.fit === 'tile') {
         const cell = tileCell(L)
-        if (cell) fillTile(g, cell, L, mx, my, x0, y0, w, h)
+        // same size / rotation / offset controls as on the shirt (about the band's middle); the box is big so a shrunk pattern still covers it
+        if (cell) { g.save(); transform(g, L, mx, my); flipContent(g, L, mx, my); fillTile(g, cell, L, mx, my, x0 - 3000, y0 - 3000, w + 6000, h + 6000); g.restore() }
       } else if (img) {
         const iw = imgW(img), ih = imgH(img), z = (L.zoom ?? 100) / 100
         // "part": stretched over the whole band; free: fitted in a `size` box at the nape, shifted by the layer's x / y offset
