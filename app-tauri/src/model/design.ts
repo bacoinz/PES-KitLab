@@ -80,6 +80,8 @@ export interface OverlayLayer {
   locked?: boolean // can't be selected / moved / edited until unlocked
   // custom pattern (image layer, fit 'tile'): motif size in `size`, spacing in `gap`; original colours or one colour
   tileTint?: 'original' | 'color'
+  tileMode?: 'both' | 'h' | 'v' // custom pattern: repeated in a mosaic (default), in one row or in one column
+  onCollar?: boolean // torso images / patterns: also on the collar band
   // free drawing (kind 'freeform'): strokes in texture px, flat [x0, y0, x1, y1, …]; `erase` paints the layer away
   strokes?: { pts: number[]; w: number; erase?: boolean }[]
   shine?: number // own shininess (3D preview) where this layer is, 0 … 100

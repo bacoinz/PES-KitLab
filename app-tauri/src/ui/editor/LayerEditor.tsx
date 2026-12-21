@@ -382,8 +382,8 @@ export const LayerEditor = memo(function LayerEditor({ ctx, L, part, setTexPick,
                 }}>Converter em vetor</button>
               </Row>
             )}
-            <Row label="Modo"><Select value={L.fit ?? 'free'} options={[['free', 'Imagem solta'], ['part', 'Ocupar a peça inteira'], ['tile', 'Padrão (repetir em mosaico)'], ['uv', 'Textura completa (só a parte desta aba)']].filter(([v]) => !flag || v === 'free' || v === 'tile') as [string, string][]}
-              onChange={(fit) => ch(fit === 'tile' ? { fit: 'tile', size: 160, gap: L.gap ?? 0, dx: 0, dy: 0 } : { fit: fit as 'free' | 'part' })} /></Row>
+            <Row label="Modo"><Select value={L.fit === 'tile' ? 'tile' + (L.tileMode && L.tileMode !== 'both' ? ':' + L.tileMode : '') : L.fit ?? 'free'} options={[['free', 'Imagem solta'], ['part', 'Ocupar a peça inteira'], ['tile', 'Padrão - Mosaico'], ['tile:h', 'Repetir horizontalmente'], ['tile:v', 'Repetir verticalmente'], ['uv', 'Textura completa (só a parte desta aba)']].filter(([v]) => !flag || v === 'free' || v.startsWith('tile')) as [string, string][]}
+              onChange={(m) => { const [fit, tm] = m.split(':'); ch(fit === 'tile' ? { fit: 'tile', tileMode: tm as 'h' | 'v' | undefined, ...(L.fit === 'tile' ? {} : { size: 160, gap: L.gap ?? 0, dx: 0, dy: 0 }) } : { fit: fit as 'free' | 'part', tileMode: undefined }) }} /></Row>
             {L.fit === 'tile' && <>
               <Row label="Espaçamento horizontal"><Slider value={L.gap ?? 0} min={0} max={600} onChange={(gap) => ch({ gap, gapY: L.gapY ?? L.gap ?? 0 })} /></Row>
               <Row label="Espaçamento vertical"><Slider value={L.gapY ?? L.gap ?? 0} min={0} max={600} onChange={(gapY) => ch({ gapY })} /></Row>
@@ -424,6 +424,7 @@ export const LayerEditor = memo(function LayerEditor({ ctx, L, part, setTexPick,
                 const zs = L.zones ?? ['front', 'back']
                 return <Chip key={z} on={zs.includes(z)} label={label} onChange={(v) => ch({ zones: v ? [...zs, z] : zs.filter((x) => x !== z) })} />
               })}
+              {L.kind === 'image' && L.fit !== 'uv' && <Chip on={!!L.onCollar} label="Gola" onChange={(v) => ch({ onCollar: v || undefined })} />}
               {(L.zones ?? ['front', 'back']).some((z) => z !== 'sleeves') && <Chip on={!!L.onShoulders} label="Também nos ombros" onChange={(v) => ch({ onShoulders: v || undefined })} />}
               {(L.zones ?? []).includes('sleeves') && <Chip on={L.sleeveSide === 'left'} label="Só manga esquerda" onChange={(v) => ch({ sleeveSide: v ? 'left' : undefined })} />}
               {(L.zones ?? []).includes('sleeves') && <Chip on={L.sleeveSide === 'right'} label="Só manga direita" onChange={(v) => ch({ sleeveSide: v ? 'right' : undefined })} />}

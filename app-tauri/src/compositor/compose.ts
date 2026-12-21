@@ -284,6 +284,46 @@ function tileCell(L: OverlayLayer): OffscreenCanvas | null {
 }
 let cellK = 1
 
+/** Fills the box (x, y, w, h) with the pattern cell: a mosaic, or (tileMode h / v) one row / column centred on (cx, cy). */
+function fillTile(l: G, cell: OffscreenCanvas, L: OverlayLayer, cx: number, cy: number, x: number, y: number, w: number, h: number): void {
+  const mode = L.tileMode ?? 'both', cw = cell.width / cellK, ch = cell.height / cellK
+  const pt = l.createPattern(cell, mode === 'h' ? 'repeat-x' : mode === 'v' ? 'repeat-y' : 'repeat')!
+  pt.setTransform(new DOMMatrix().translate(mode === 'v' ? cx - cw / 2 : 0, mode === 'h' ? cy - ch / 2 : 0).scale(1 / cellK))
+  l.fillStyle = pt; l.imageSmoothingQuality = 'high'
+  if (mode === 'h') l.fillRect(x, cy - ch / 2, w, ch)
+  else if (mode === 'v') l.fillRect(cx - cw / 2, y, cw, h)
+  else l.fillRect(x, y, w, h)
+}
+
+/** The collar band (texture px): x box of the usual collar models, fold in the middle of its height. */
+const COLLAR_BAND = { x0: 656, w: 736, y0: 1866, h: 168 }
+/** A custom pattern / picture on the collar band ("Gola" chip of image layers): own canvas, clipped to the collar. */
+function collarImagePasses(out: Pass[], L: OverlayLayer, img: ImageSource | null, op: number, blend: GlobalCompositeOperation | undefined, mask2?: MaskSrc): void {
+  const { x0, w, y0, h } = COLLAR_BAND, mx = x0 + w / 2, my = y0 + h / 2
+  const tintCol = L.tileTint === 'color' ? fillMain(L.fill, L.color) : ''
+  out.push({
+    t: 'rgba', clip: 'collar', opacity: op, blend, mask2, mask2Invert: L.maskInvert,
+    key: 'collarImg:' + geomKey(L, [tintCol, img ? imgW(img) : 0, tileImgs.get(L.assetId ?? '') ? 1 : 0]),
+    img: () => {
+      const cv = canvas(S, S), g = ctx2d(cv)
+      if (L.fit === 'tile') {
+        const cell = tileCell(L)
+        if (cell) fillTile(g, cell, L, mx, my, x0, y0, w, h)
+      } else if (img) {
+        const iw = imgW(img), ih = imgH(img), z = (L.zoom ?? 100) / 100
+        // "part": stretched over the whole band; free: fitted in a `size` box at the nape, shifted by the layer's x / y offset
+        const [dw, dh] = L.fit === 'part' ? [w * (L.sx ?? 1) * z, h * (L.sy ?? 1) * z] : (() => { const r = Math.min((L.size ?? 300) / iw, (L.size ?? 300) / ih); return [iw * r * (L.sx ?? 1) * z, ih * r * (L.sy ?? 1) * z] })()
+        const cx = mx + (L.fit === 'part' ? L.dx ?? 0 : (L.x ?? 1024) - 1024), cy = my + (L.fit === 'part' ? L.dy ?? 0 : (L.y ?? 1300) - 1300)
+        g.save(); g.translate(cx, cy); g.rotate(((L.rotation ?? 0) * Math.PI) / 180); g.scale(L.flipImgX ? -1 : 1, L.flipImgY ? -1 : 1)
+        g.drawImage(img as CanvasImageSource, -dw / 2, -dh / 2, dw, dh)
+        g.restore()
+      }
+      if (tintCol) { g.globalCompositeOperation = 'source-in'; g.fillStyle = tintCol; g.fillRect(0, 0, S, S) }
+      return cv
+    }
+  })
+}
+
 /** Free drawing: round strokes in texture space (erase strokes paint black = no layer), optional symmetric copy. */
 function drawStrokes(l: G, L: OverlayLayer): void {
   l.lineCap = l.lineJoin = 'round'
@@ -382,7 +422,7 @@ function frontContent(l: G, L: OverlayLayer): void {
     l.restore()
   } else if (L.kind === 'image' && L.fit === 'tile') {
     const cell = tileCell(L)
-    if (cell) { const pt = l.createPattern(cell, 'repeat')!; if (cellK !== 1) pt.setTransform(new DOMMatrix().scale(1 / cellK)); l.fillStyle = pt; l.imageSmoothingQuality = 'high'; l.fillRect(TORSO.x0 - 1400, SEAM - 1400, TORSO.x1 - TORSO.x0 + 2800, 3800) }
+    if (cell) fillTile(l, cell, L, FRONT_CENTER.x, FRONT_CENTER.y, TORSO.x0 - 1400, SEAM - 1400, TORSO.x1 - TORSO.x0 + 2800, 3800)
   } else if (L.kind === 'image' && L.fit !== 'uv') {
     // a picture used as a mask (its own colours are painted by its own passes): its shape in the layer's place
     const src = L.assetId ? tileImgs.get(L.assetId) : undefined
@@ -1252,6 +1292,7 @@ async function layerPassesRaw(out: Pass[], L: OverlayLayer, all: OverlayLayer[],
     if (!L.assetId || !assets[L.assetId]) return
     if (!tileImgs.has(L.assetId) && tileImgs.size > 24) tileImgs.clear()
     tileImgs.set(L.assetId, await loadAsset(assets[L.assetId]))
+    if (L.onCollar && part === 'torso') collarImagePasses(out, L, null, op, blend, refMask(L, all, s2s))
     if (L.tileTint !== 'color') { tileRgbaPasses(out, L, part, op, blend, refMask(L, all, s2s), L.maskInvert); return }
     // one colour: falls through to the mask path below like any graphic layer
   } else if ((L.kind === 'image' && L.fit === 'uv') || (L.kind === 'vector' && L.vspace === 'uv')) {
@@ -1339,6 +1380,7 @@ async function layerPassesRaw(out: Pass[], L: OverlayLayer, all: OverlayLayer[],
           }
         })
       }
+      if (L.onCollar) collarImagePasses(out, L, img, op, blend)
       tintImagePasses(out, first, L)
       maskImagePasses(out, first, L, all, s2s)
       return
