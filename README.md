@@ -87,7 +87,7 @@ It writes its own files and its own sections of the Sider maps, and what it chan
 - **New adboard** for a competition or a club: **Static** (grouped, symmetric or all different panels), **Static with animations** or **Video**, with or without a central board.
 - Pictures and texts in layers on every panel, PNG templates at the exact size, and the carpets on the grass beside the goals.
 - **Delete** also removes adboards installed by packs. It cannot be undone.
-- Needs an adboard pack installed once (the app keeps a copy of the 4 board models it builds from) and ffmpeg, which the tab can download for you.
+- Needs ffmpeg, which the tab can download for you. The 4 board models new adboards are built from come inside the app.
 
 **Teams and export**
 
@@ -174,7 +174,7 @@ PES KitLab works with these modules of your `sider.ini`. Each feature needs only
 | livecpk (`cpk.root`) | Used for |
 |---|---|
 | `.\livecpk\KitCreator` | What the app writes, such as adboards (added by the app) |
-| Adboard packs (for example `.\livecpk\Adboard_FL26`) | Listed in the Adboards tab; one is needed to create new adboards |
+| Adboard packs (for example `.\livecpk\Adboard_FL26`) | Listed in the Adboards tab; not needed to create new adboards |
 | `.\content\Stadium_CornerFlag` | The corner flag pack |
 
 The other `cpk.root` entries are read too, so the app sees the game files as your game does.
