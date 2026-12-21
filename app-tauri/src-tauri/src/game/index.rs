@@ -98,7 +98,7 @@ impl GameIndex {
             v.sort();
             list.extend(v);
         }
-        let mut cpks = HashMap::new();
+        let cpks = HashMap::new();
         let mut fresh = IndexFile { version: VERSION, cpks: vec![] };
         for p in list {
             let Ok(md) = fs::metadata(&p) else { continue };
@@ -113,7 +113,7 @@ impl GameIndex {
             let files = match Cpk::open(&p) {
                 Ok(c) => {
                     let f = c.files.keys().filter(|n| INTERESTING.iter().any(|r| r.is_match(n))).cloned().collect();
-                    cpks.insert(p.clone(), std::sync::Arc::new(c));
+                    // not kept: the biggest packs have hundreds of thousands of entries, `cpk()` opens the ones that are read
                     f
                 }
                 Err(_) => vec![],

@@ -2,6 +2,11 @@
 
 All notable changes to PES KitLab. Newest first. Format based on [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.7.9] - 2026-12-21
+### Fixed
+- First start no longer freezes the PC: indexing the game's CPK packs (the first time a game folder is opened) held every pack's table in memory at once, several GB on a full game, and the computer became unresponsive. The tables are now read row by row and the packs are not kept open.
+- Adboards: saving a new adboard no longer fails with "sem ficheiros XML" when the adboard pack is not installed. The four base models (loop, sides, rows, tiers) now come inside the app (the exe grows about 18 MB). The pack's own files are still used when installed.
+
 ## [0.7.8] - 2026-12-21
 ### Added
 - Image and pattern layers on the shirt: new **Collar** chip in **Show on and mirrors** puts the image / pattern on the collar band too (size, rotation and offset work as on the shirt).

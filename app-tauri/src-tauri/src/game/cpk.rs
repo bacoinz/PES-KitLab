@@ -51,6 +51,13 @@ fn be64(t: &[u8], p: usize) -> u64 { u64::from_be_bytes(t[p..p + 8].try_into().u
 
 /// Parse an @UTF table (possibly XOR-masked).
 pub fn parse_utf(packet: &[u8]) -> Result<Vec<UtfRow>> {
+    let mut rows = vec![];
+    parse_utf_each(packet, |r| rows.push(r))?;
+    Ok(rows)
+}
+
+/// Same, one row at a time: the TOC of a big CPK has hundreds of thousands of rows, too many to hold as maps.
+pub fn parse_utf_each(packet: &[u8], mut each: impl FnMut(UtfRow)) -> Result<()> {
     let owned;
     let packet = if &packet[..4] != b"@UTF" {
         owned = unxor(packet);
@@ -111,7 +118,6 @@ pub fn parse_utf(packet: &[u8]) -> Result<Vec<UtfRow>> {
         }
         cols.push(Col { name, storage, typ, konst });
     }
-    let mut rows = Vec::with_capacity(nrows);
     for r in 0..nrows {
         let mut q = rows_off + r * row_len;
         let mut row = UtfRow::new();
@@ -127,9 +133,9 @@ pub fn parse_utf(packet: &[u8]) -> Result<Vec<UtfRow>> {
             };
             row.insert(c.name.clone(), v);
         }
-        rows.push(row);
+        each(row);
     }
-    Ok(rows)
+    Ok(())
 }
 
 /// CRILAYLA decompression (backwards LZ).
@@ -242,14 +248,14 @@ impl Cpk {
         let mut toc = vec![0u8; n];
         f.read_exact(&mut toc)?;
         let base = if content > 0 { content.min(toc_off) } else { toc_off };
-        for r in parse_utf(&toc)? {
+        parse_utf_each(&toc, |r| {
             let dir = r.get("DirName").map(|v| v.as_str()).unwrap_or("");
             let file = r.get("FileName").map(|v| v.as_str()).unwrap_or("");
             let name = format!("{dir}/{file}").trim_start_matches('/').to_string();
             let off = r.get("FileOffset").and_then(|v| v.as_i64()).unwrap_or(0) as u64;
             let size = r.get("FileSize").and_then(|v| v.as_i64()).unwrap_or(0) as u64;
             cpk.files.insert(name.clone(), CpkEntry { name, offset: base + off, size });
-        }
+        })?;
         Ok(cpk)
     }
 
