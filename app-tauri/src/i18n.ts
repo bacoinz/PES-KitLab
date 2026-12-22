@@ -202,7 +202,7 @@ function tr(s: string, depth = 0): string | undefined {
   for (let ri = 0; ri < RULES.length; ri++) {
     const [re, en, es] = RULES[ri]
     const m = s.match(re)
-    if (m) return (lang === 'en' ? en : lang === 'es' ? es : (RULES_X[ri]?.[XI[lang as 'fr' | 'de' | 'it']] ?? en)).replace(/\$(\d)/g, (_, i) => { const g = m[Number(i)] ?? ''; return look(g) ?? g })
+    if (m) return (lang === 'en' ? en : lang === 'es' ? es : (RULES_X[ri]?.[XI[lang as 'fr' | 'de' | 'it']] ?? en)).replace(/\$(\d)/g, (_, i) => { const g = m[Number(i)] ?? ''; return look(g) ?? (depth < 2 ? tr(g, depth + 1) : undefined) ?? g })
   }
   if (depth < 2) {
     for (const sep of [' · ', ' — ', ': ', ' → ', ' / ']) {

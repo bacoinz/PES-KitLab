@@ -2,6 +2,14 @@ import { step, OPEN, LAYERS } from './common.mjs'
 
 // Every scenario returns the KC_SCRIPT steps. Each js step returns a string that ends up in the .log (one line per step).
 export const scenarios = {
+  // every tab in English, plus sample errors: lists the strings that stayed in Portuguese (window.__i18nMiss) and the toast text
+  i18nmiss: () => [
+    step(`${OPEN}\nconst useApp=window.__kc; useApp.setState({settings:{...useApp.getState().settings,lang:'en'}}); await W(1500); return 'lang en'`, 1000),
+    step(`const out=[]; for(const e of ['o modelo ger_bayern não tem placards reconhecidos','ger_bayern: sem ficheiros XML','Imagem com tamanho inválido: a.png (3×4) · pasta em falta']){ window.__kc.getState().notify('err',e); await W(400); out.push(document.querySelector('.toast')?.innerText.replace(/\\s+/g,' ')) } return out.join(' | ')`, 500),
+    step(`const b=Array.from(document.querySelectorAll('.topbar nav .nav')); for(const x of b){ x.click(); await W(1800) } return 'tabs '+b.length`, 500),
+    step(`const m=Array.from(window.__i18nMiss).filter(x=>/[ãõçáéíóúâêô]/i.test(x)); return m.length+' missing: '+m.slice(0,60).join(' || ')`, 500),
+    { quit: true }
+  ],
   // the 7 tabs: length of the page text (a hash would change with the version shown in the header)
   tabs: () => [
     step(`${OPEN}\nreturn window.__kc.getState().teams.length+' teams'`, 1500),
