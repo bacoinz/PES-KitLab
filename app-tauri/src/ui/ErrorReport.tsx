@@ -36,7 +36,8 @@ export async function checkPendingReport(): Promise<void> {
   if (t) useReport.getState().set(t, true)
 }
 
-const MAX_URL_BODY = 5500
+// Windows opens a link in the browser only up to ~2000 characters: the issue gets the start of the report, the clipboard the whole
+const MAX_URL = 1900
 
 export function ErrorReportModal(): JSX.Element | null {
   const { text, crash, set } = useReport()
@@ -44,12 +45,19 @@ export function ErrorReportModal(): JSX.Element | null {
   if (text == null) return null
   const copy = async (): Promise<boolean> => { try { await navigator.clipboard.writeText(text); return true } catch { return false } }
   const github = async (): Promise<void> => {
-    const first = text.split('\n').find((l) => l && !l.startsWith('PES KitLab')) ?? ''
-    const title = `${crash ? 'Crash' : 'Error'}: ${first.replace(/^(Error:|Crash.*)$/, '').slice(0, 80)}`.trim()
-    const body = (text.length > MAX_URL_BODY ? text.slice(0, MAX_URL_BODY) + '\n…(cut: paste the full report from the clipboard)' : text)
+    const lines = text.split('\n')
+    const at = lines.findIndex((l) => l === 'Error:' || l.startsWith('Crash') || l.startsWith('The app closed'))
+    const first = lines[at] === 'Error:' ? lines[at + 1] : lines[at] ?? ''
+    const title = `${crash ? 'Crash' : 'Error'}: ${first}`.slice(0, 90)
     const ok = await copy()
     setNote(ok ? 'Relatório completo copiado' : '')
-    void window.kc.openPath(`${REPO}/issues/new?title=${encodeURIComponent(title)}&body=${encodeURIComponent('```\n' + body + '\n```')}`)
+    const url = (n: number): string => {
+      const body = text.length > n ? text.slice(0, n) + '\n…(cut: paste the full report from the clipboard)' : text
+      return `${REPO}/issues/new?title=${encodeURIComponent(title)}&body=${encodeURIComponent('```\n' + body + '\n```')}`
+    }
+    let n = text.length
+    while (url(n).length > MAX_URL && n > 200) n = Math.floor(n * 0.8)
+    void window.kc.openPath(url(n))
   }
   const discord = async (): Promise<void> => {
     setNote((await copy()) ? 'Relatório copiado: cola-o no Discord' : '')
