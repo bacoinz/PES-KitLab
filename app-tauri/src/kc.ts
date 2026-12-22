@@ -190,6 +190,9 @@ export const kc: KcApi & { launchGame(): Promise<string> } = {
   exportSnapshotZip: (teamId, id) => call('export_snapshot_zip', { teamId, id }),
   backupOriginalZip: (teamId) => call('backup_original_zip', { teamId }),
   openPath: (p) => call('open_path', { p }),
+  logError: (line) => call('log_error', { line }),
+  takePendingReport: () => call('take_pending_report'),
+  saveReport: (text) => call('save_report', { text }),
 
   saveDraft: (teamId, projectJson, thumbs, exported) => call('save_draft', { teamId, projectJson, thumbs, exported }),
   loadDraft: (teamId) => call('load_draft', { teamId }),

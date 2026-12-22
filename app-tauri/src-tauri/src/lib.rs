@@ -67,7 +67,6 @@ fn load_settings(dir: &Path) -> Value {
     let o = s.as_object_mut().unwrap();
     o.entry("logoFolders").or_insert(json!([]));
     o.entry("defaultFormat").or_insert(json!("DXT5"));
-    o.entry("lang").or_insert(json!("pt"));
     o.entry("autoUpdateCheck").or_insert(json!(true));
     if o["logoFolders"].as_array().map(|a| a.is_empty()).unwrap_or(true) {
         let mut f = vec![];
@@ -1248,6 +1247,57 @@ fn open_path(p: String) -> R<String> {
     Ok(String::new())
 }
 
+// ---------------------------------------------------------------- error reports
+fn crash_dir(st: &AppState) -> PathBuf { let d = st.data_dir.join("crash"); let _ = fs::create_dir_all(&d); d }
+
+/// One line for the log of this session (errors the user saw, in the order they happened): it ends up in the report.
+#[tauri::command]
+fn log_error(st: State<AppState>, line: String) -> R<()> {
+    use std::io::Write;
+    let p = crash_dir(&st).join("session.log");
+    if fs::metadata(&p).map(|m| m.len() > 200_000).unwrap_or(false) { let _ = fs::remove_file(&p); }
+    let mut f = fs::OpenOptions::new().create(true).append(true).open(p).map_err(e2s)?;
+    writeln!(f, "{} {}", chrono::Utc::now().format("%H:%M:%S"), line.replace('\n', " | ")).map_err(e2s)
+}
+
+/// The report left by a crash or by an unexpected close of the last run (once).
+#[tauri::command]
+fn take_pending_report(st: State<AppState>) -> Option<String> {
+    let p = crash_dir(&st).join("pending.txt");
+    let t = fs::read_to_string(&p).ok()?;
+    let _ = fs::remove_file(&p);
+    Some(t)
+}
+
+#[tauri::command]
+fn save_report(st: State<AppState>, text: String) -> R<String> {
+    let p = crash_dir(&st).join(format!("report-{}.txt", chrono::Utc::now().format("%Y%m%d-%H%M%S")));
+    fs::write(&p, text).map_err(e2s)?;
+    Ok(p.to_string_lossy().into_owned())
+}
+
+/// Called once at start: an unclean exit of the last run (lock still there) leaves a pending report, and the panic hook
+/// writes one with the panic itself. The lock goes away on a normal exit.
+fn init_crash_reports(dir: &Path) {
+    let cd = dir.join("crash");
+    let _ = fs::create_dir_all(&cd);
+    let (lock, log, pending) = (cd.join("running.lock"), cd.join("session.log"), cd.join("pending.txt"));
+    let tail = |p: &Path| { let t = fs::read_to_string(p).unwrap_or_default(); let n = t.len().saturating_sub(6000); t.get(n..).unwrap_or("").to_string() };
+    let head = format!("PES KitLab {} · Windows", env!("CARGO_PKG_VERSION"));
+    if lock.exists() && !pending.exists() {
+        let _ = fs::write(&pending, format!("{head}\nThe app closed unexpectedly (frozen or killed, no error recorded).\n\nLast session log:\n{}", tail(&log)));
+    }
+    let _ = fs::write(&log, "");
+    let _ = fs::write(&lock, chrono::Utc::now().to_rfc3339());
+    let prev = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        let at = chrono::Utc::now().to_rfc3339();
+        let bt = std::backtrace::Backtrace::force_capture();
+        let _ = fs::write(&pending, format!("{head}\nCrash (panic) at {at}\n{info}\n\nBacktrace:\n{bt}\n\nLast session log:\n{}", tail(&log)));
+        prev(info);
+    }));
+}
+
 // ---------------------------------------------------------------- drafts
 fn draft_dir(st: &AppState) -> PathBuf { st.data_dir.join("drafts") }
 
@@ -1474,6 +1524,7 @@ pub fn run() {
     let settings = load_settings(&dir);
     let _ = fs::write(dir.join("settings.json"), serde_json::to_vec_pretty(&settings).unwrap());
     let _ = b64; // used by store
+    init_crash_reports(&dir);
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(AppState { data_dir: dir, settings: Mutex::new(settings), gi: Mutex::new(None), teams: Mutex::new(vec![]) })
@@ -1486,12 +1537,18 @@ pub fn run() {
             sb_files, sb_inspect, sb_texture, sb_make_copy, sb_import, sb_variants, sb_team_colors, sb_add_variant_file, sb_replace_texture, sb_export_texture, sb_plate_colors, sb_recolor, sb_set_uv, sb_set_shape, sb_scene, sb_anim, sb_export_images, sb_pieces, sb_export_psd, sb_import_images, sb_swap_images, sb_image_usage,
             cf_list, cf_atlas, cf_cloth, cf_load, cf_save, cf_delete, cf_assigned, cf_assign,
             ab_list, ab_layout, ab_carpets, ab_player, ab_preview, ab_load, ab_save, ab_delete, ab_export_video, ab_assigned, ab_assign, ffmpeg_info, ffmpeg_install, ffmpeg_remove,
-            script_result
+            script_result, log_error, take_pending_report, save_report
         ])
         .setup(|app| {
             if let Ok(f) = std::env::var("KC_SCRIPT") { run_script(app.handle().clone(), f); }
             Ok(())
         })
-        .run(tauri::generate_context!())
-        .expect("error while running PES Kit Creator");
+        .build(tauri::generate_context!())
+        .expect("error while building PES Kit Creator")
+        .run(|app, ev| {
+            if let tauri::RunEvent::Exit = ev {
+                use tauri::Manager;
+                let _ = fs::remove_file(app.state::<AppState>().data_dir.join("crash").join("running.lock"));
+            }
+        });
 }

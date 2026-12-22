@@ -4,6 +4,7 @@
  * decorations such as "…", "▸", "✓", ":"). Messages built with values use RULES; native confirm/alert/prompt are
  * wrapped too. 'pt' = nothing changes (the original text is put back).
  */
+import { ERRORS } from './i18n-errors'
 import { DICT } from './i18n-dict'
 import { FR } from './i18n-fr'
 import { DE } from './i18n-de'
@@ -150,7 +151,22 @@ const RULES: [RegExp, string, string][] = [
   [/^Liga \((.+)\) - (\d+)ª divisão$/, 'League ($1) - Division $2', 'Liga ($1) - División $2'],
   [/^Taça \((.+)\)$/, 'Cup ($1)', 'Copa ($1)'],
   [/^Supertaça \((.+)\)$/, 'Super Cup ($1)', 'Supercopa ($1)'],
+  [/^o modelo (.+) não tem placards reconhecidos$/, 'the model $1 has no recognised boards', 'el modelo $1 no tiene paneles reconocidos'],
+  [/^falta o pack de adboards com o modelo (.+)$/, 'the adboard pack with the model $1 is missing', 'falta el pack de adboards con el modelo $1'],
+  [/^(.+): não foi possível preparar os modelos base \((.+)\)$/, '$1: could not prepare the base models ($2)', '$1: no se pudieron preparar los modelos base ($2)'],
+  [/^(.+): sem ficheiros XML$/, '$1: no XML files', '$1: sin archivos XML'],
+  [/^(.+) não tem vídeo$/, '$1 has no video', '$1 no tiene vídeo'],
+  [/^(.+): vídeo não encontrado$/, '$1: video not found', '$1: vídeo no encontrado'],
 ]
+
+// error messages (i18n-errors.ts): plain ones go into the dictionaries, the ones with values become rules
+const esc = (x: string): string => x.replace(/[.*+?^$()|[\]\\{}]/g, '\\$&')
+const nth = (x: string): string => { let n = 0; return x.split('{}').reduce((a, part) => a + '$' + ++n + part) }
+for (const [pt, en, es, fr, de, it] of ERRORS) {
+  if (!pt.includes('{}')) { DICT[pt] ??= [en, es]; FR[pt] ??= fr; DE[pt] ??= de; IT[pt] ??= it; continue }
+  RULES.push([new RegExp('^' + pt.split('{}').map(esc).join('(.+?)') + '$'), nth(en), nth(es)])
+  RULES_X.push([nth(fr), nth(de), nth(it)])
+}
 
 const norm = (s: string): string => s.replace(/\s+/g, ' ').trim()
 const PRE = /^([+●🎲▶·—⟳✎📁⬆\-]+\s*)/u
@@ -273,10 +289,20 @@ function wrapDialogs(): void {
   window.prompt = (m?: string, d?: string) => p(m === undefined ? m : t(String(m)), d)
 }
 
+const LANGS: Lang[] = ['pt', 'en', 'es', 'fr', 'de', 'it']
+/** language of the OS (first match in the browser's list); English when the app does not have it */
+export function systemLang(): Lang {
+  for (const n of navigator.languages?.length ? navigator.languages : [navigator.language]) {
+    const c = n.slice(0, 2).toLowerCase() as Lang
+    if (LANGS.includes(c)) return c
+  }
+  return 'en'
+}
+
 export function getLang(): Lang { return lang }
 
 export function setLang(l: Lang | undefined): void {
-  const next: Lang = l === 'en' || l === 'es' || l === 'fr' || l === 'de' || l === 'it' ? l : 'pt'
+  const next: Lang = LANGS.includes(l as Lang) ? (l as Lang) : systemLang()
   if (next === lang && (obs || next === 'pt')) return
   restore(document.body)
   lang = next

@@ -15,6 +15,8 @@ import { Footer, KofiButton } from './ui/Footer'
 import { UpdateModal, checkForUpdates } from './ui/UpdateModal'
 import { WorldMismatchModal, checkWorldMismatch } from './ui/WorldMismatch'
 import { setLang } from './i18n'
+import { installErrorLog } from './errlog'
+import { ErrorReportModal, checkPendingReport, openErrorReport } from './ui/ErrorReport'
 import { Competitions } from './ui/Competitions'
 import { SbTab } from './ui/sb/SbTab'
 import { SbEditor } from './ui/sb/SbEditor'
@@ -119,7 +121,7 @@ export function App(): JSX.Element {
   useEffect(() => { if (gameReady) void checkWorldMismatch() }, [gameReady])
   // keyboard shortcuts (ui/shortcuts.ts): the user's own keys come from the settings
   const userKeysSaved = useApp((s) => s.settings?.shortcuts)
-  useEffect(() => { installShortcuts(); installSliders() }, [])
+  useEffect(() => { installShortcuts(); installSliders(); installErrorLog(); void checkPendingReport() }, [])
   useEffect(() => { setUserKeys(userKeysSaved) }, [userKeysSaved])
   // Esc closes the top-most modal (same path as a click on its backdrop)
   useEffect(() => {
@@ -189,7 +191,9 @@ export function App(): JSX.Element {
       <DialogHost />
       {palette && <CommandPalette onClose={() => setPalette(false)} />}
       {sheet && <ShortcutSheet onClose={() => setSheet(false)} />}
-      {toast && <div className={'toast ' + toast.kind} onClick={() => useApp.setState({ toast: null })}>{toast.text}</div>}
+      {toast && <div className={'toast ' + toast.kind} onClick={() => useApp.setState({ toast: null })}>{toast.text}
+        {toast.kind === 'err' && <div><button className="btn small" style={{ marginTop: 8 }} onClick={(e) => { e.stopPropagation(); useApp.setState({ toast: null }); void openErrorReport(toast.text) }}>Relatório de erro</button></div>}</div>}
+      <ErrorReportModal />
     </div>
   )
 }

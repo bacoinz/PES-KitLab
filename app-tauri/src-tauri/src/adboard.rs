@@ -414,6 +414,13 @@ impl Store {
         ours.into_iter().chain(self.ab_roots()).chain([self.ab_models_dir()]).find_map(|r| fs::read(r.join(rel)).ok()).or_else(|| cpk?.read(rel).ok())
     }
 
+    /// Every copy of a file of a pattern, best first: ours, the packs, our copy of the models, the game.
+    fn ab_copies(&self, rel: &str) -> Vec<Vec<u8>> {
+        let mut v: Vec<Vec<u8>> = self.our_livecpk().ok().into_iter().chain(self.ab_roots()).chain([self.ab_models_dir()]).filter_map(|r| fs::read(r.join(rel)).ok()).collect();
+        v.extend(self.ab_cpk().and_then(|c| c.read(rel).ok()));
+        v
+    }
+
     /// The highest priority config that is not ours.
     fn ab_config(&self) -> Result<String> {
         let rel = format!("{BILL}/config/config.xml");
@@ -468,6 +475,8 @@ impl Store {
 
     /// The video of a pattern, at most `max` bytes of its start.
     fn ab_movie(&self, name: &str, max: u64) -> Result<Vec<u8>> {
+        // the models that come inside the app: if they cannot be unpacked the error says why (not just "sem ficheiros XML")
+        self.ab_cache_models().map_err(|e| anyhow!("{name}: não foi possível preparar os modelos base ({e})"))?;
         let cpk = self.ab_cpk();
         let xml = self.ab_read(&format!("{BILL}/{name}/{name}_df.xml"), cpk.as_ref()).ok_or_else(|| anyhow!("{name}: sem ficheiros XML"))?;
         let xml = String::from_utf8_lossy(&xml);
@@ -573,9 +582,11 @@ impl Store {
         let (w, h) = if design["sources"].is_array() {
             let side = |i: usize| design["frame"][i].as_u64().filter(|n| (16..=2048).contains(n) && n % 2 == 0).map(|n| n as usize).ok_or_else(|| anyhow!("tamanho de vídeo inválido"));
             let (w, h) = (side(0)?, side(1)?);
-            let mut b = self.ab_read(&fpk_at, None).ok_or_else(|| anyhow!("falta o pack de adboards com o modelo {source}"))?;
-            if patch_boards(&mut b, &targets_of(design))? == 0 { bail!("o modelo {source} não tem placards reconhecidos"); }
-            fpk = Some(b);
+            let copies = self.ab_copies(&fpk_at);
+            if copies.is_empty() { bail!("falta o pack de adboards com o modelo {source}"); }
+            // the first copy the patch works on: a pack's or an older copy of ours may be of another kind
+            fpk = copies.into_iter().find_map(|mut b| patch_boards(&mut b, &targets_of(design)).is_ok_and(|n| n > 0).then_some(b));
+            if fpk.is_none() { bail!("o modelo {source} não tem placards reconhecidos"); }
             let (sources, copies) = frame_plan(design, pngs, w, h)?;
             encode_panels(&exe, &sources, &copies, w, h, design["transSecs"].as_f64().unwrap_or(0.5).clamp(0.05, 10.0), &m1v)?;
             (w as u32, h as u32)
@@ -610,16 +621,25 @@ impl Store {
                 fs::rename(&own, &m1v)?;
             }
             if centre_uv || centre.is_some() || design["targets"].is_array() {
-                let mut b = self.ab_read(&fpk_at, None).ok_or_else(|| anyhow!("falta o pack de adboards com o modelo {source}"))?;
-                if centre_uv {
-                    let uv = |k: usize| std::array::from_fn(|i| design["centreUv"][k][i].as_f64().unwrap_or(0.0) as f32);
-                    patch_centre(&mut b, [uv(0), uv(1)], main as f32 / h as f32)?;
-                } else if let Some(mesh) = design["mesh"].as_u64() {
-                    patch_some(&mut b, mesh as usize, &targets_of(design))?;
-                } else if patch_boards(&mut b, &targets_of(design))? == 0 {
-                    bail!("o modelo {source} não tem placards reconhecidos");
+                // every copy of the model, in priority order: a pack's or an older copy of ours may be of another kind,
+                // so the first one the patch works on is used
+                let copies = self.ab_copies(&fpk_at);
+                if copies.is_empty() { bail!("falta o pack de adboards com o modelo {source}"); }
+                let mut last = anyhow!("o modelo {source} não tem placards reconhecidos");
+                for mut b in copies {
+                    let done = (|| -> Result<()> {
+                        if centre_uv {
+                            let uv = |k: usize| std::array::from_fn(|i| design["centreUv"][k][i].as_f64().unwrap_or(0.0) as f32);
+                            patch_centre(&mut b, [uv(0), uv(1)], main as f32 / h as f32)
+                        } else if let Some(mesh) = design["mesh"].as_u64() {
+                            patch_some(&mut b, mesh as usize, &targets_of(design)).map(|_| ())
+                        } else if patch_boards(&mut b, &targets_of(design))? == 0 {
+                            bail!("o modelo {source} não tem placards reconhecidos")
+                        } else { Ok(()) }
+                    })();
+                    match done { Ok(()) => { fpk = Some(b); break }, Err(e) => last = e }
                 }
-                fpk = Some(b);
+                if fpk.is_none() { return Err(last); }
             }
             (w, h)
         };
@@ -901,6 +921,17 @@ fn design_conds(d: &Value) -> Vec<AbCond> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn bundled_bayern_boards_patch() {
+        let mut zip = zip::ZipArchive::new(std::io::Cursor::new(BUNDLE)).unwrap();
+        let mut b = vec![];
+        zip.by_name(&format!("{MODELS}/ger_bayern/#Win/ger_bayern.fpk")).unwrap().read_to_end(&mut b).unwrap();
+        let es = fpk_entries(&b);
+        eprintln!("entries: {:?}", es.iter().map(|(n, d)| (n.clone(), d.len())).collect::<Vec<_>>());
+        let t = [Target { x: 0.0, z: 0.0, uv: [0.0, 0.0, 0.25, 0.5] }];
+        eprintln!("patched {}", patch_boards(&mut b, &t).unwrap());
+    }
 
     /// Rebuilds assets/ab_models.zip from the installed pack: `cargo test --release build_model_bundle -- --ignored`
     #[test]

@@ -2,6 +2,17 @@
 
 All notable changes to PES KitLab. Newest first. Format based on [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.7.10] - 2026-12-22
+### Added
+- **Error report**: every red error message now has an **Error report** button. It opens a report (version, system, game, the error and the recent errors of the session) that can be copied, saved to a file, sent on the Discord or turned into a GitHub issue with one click.
+- Crash report: if the app crashes, freezes or is killed, the next start opens the same report (with the panic and backtrace when there is one, and the session log) so it can be sent.
+### Changed
+- Error messages from the app (about 180: adboards, textures, packs, scoreboards, kitlab files, updates…) now show in the language chosen in Settings (English, Spanish, French, German, Italian).
+- The app language now follows the operating system on first start (English when the system language is not available). The choice in Settings still overrides it.
+### Fixed
+- Adboards: saving no longer fails with "the model ... has no recognised boards" when a pack or an older copy of the model is of another kind: every copy of the model is tried in priority order, ending with the one inside the app. If the models inside the app cannot be unpacked, the error now says why.
+- World mismatch pop-up no longer freezes or closes the app when there are hundreds of teams: kit thumbnails load one at a time and only when visible.
+
 ## [0.7.9] - 2026-12-21
 ### Fixed
 - First start no longer freezes the PC: indexing the game's CPK packs (the first time a game folder is opened) held every pack's table in memory at once, several GB on a full game, and the computer became unresponsive. The tables are now read row by row and the packs are not kept open.

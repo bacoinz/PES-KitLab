@@ -3,7 +3,7 @@
  * ids, so the game gives them to the wrong teams. At start-up each stored team is compared with the game's team of the
  * same id; those whose name differs are shown side by side (2D kits) so the user can pick the right team and move them.
  */
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { rgbaToCanvas } from '../compositor/images'
 import { draftThumb3d } from '../previews'
 import { create } from 'zustand'
@@ -49,7 +49,7 @@ function rank(name: string, teams: TeamInfo[]): TeamInfo[] {
     return tk.filter((x) => mt.includes(x)).length * 10 - Math.abs(mt.length - tk.length)
   }
   const r = teams.map((t) => [t, score(t)] as const).filter(([, s]) => s > 0).sort((a, b) => b[1] - a[1]).map(([t]) => t)
-  if (ix.rank.size > 300) ix.rank.clear()
+  if (ix.rank.size > 5000) ix.rank.clear()
   ix.rank.set(name, r)
   return r
 }
@@ -105,21 +105,36 @@ export async function checkWorldMismatch(manual = false): Promise<number> {
   return rows.length
 }
 
+/** thumbnails load one at a time, and only when scrolled into view (hundreds of rows at once froze/crashed the app) */
+let thumbQueue: Promise<unknown> = Promise.resolve()
+const inQueue = <T,>(f: () => Promise<T>): Promise<T> => { const r = thumbQueue.then(f, f); thumbQueue = r.catch(() => undefined); return r }
+
 /** One kit texture drawn in a small canvas. */
 function KitThumb({ load, label, src }: { load: () => Promise<RgbaImage | null>; label: string; src?: string }): JSX.Element {
   const [url, setUrl] = useState('')
+  const [seen, setSeen] = useState(false)
+  const ref = useRef<HTMLElement>(null)
+  useEffect(() => {
+    const el = ref.current
+    if (src || !el) return
+    const io = new IntersectionObserver((e) => { if (e.some((x) => x.isIntersecting)) { setSeen(true); io.disconnect() } }, { rootMargin: '200px' })
+    io.observe(el)
+    return () => io.disconnect()
+  }, [src])
   useEffect(() => {
     let dead = false
-    if (src) return
-    load().then(async (img) => {
+    if (src || !seen) return
+    inQueue(async () => {
+      if (dead) return
+      const img = await load()
       if (dead || !img) return
       const u = await draftThumb3d(rgbaToCanvas(img), 66)
       if (!dead && u) setUrl(u)
     }).catch(() => undefined)
     return () => { dead = true }
-  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [seen]) // eslint-disable-line react-hooks/exhaustive-deps
   const shown = src || url
-  return <figure className="wm-kit">{shown ? <img src={shown} alt="" /> : <span className="spinner" />}<figcaption>{label}</figcaption></figure>
+  return <figure ref={ref} className="wm-kit">{shown ? <img src={shown} alt="" /> : <span className="spinner" />}<figcaption>{label}</figcaption></figure>
 }
 
 const MAX_KITS = 4

@@ -215,6 +215,9 @@ export interface KcApi {
   exportSnapshotZip(teamId: number, id: string): Promise<string | null>
   backupOriginalZip(teamId: number): Promise<string | null>
   openPath(p: string): Promise<string>
+  logError(line: string): Promise<void>
+  takePendingReport(): Promise<string | null>
+  saveReport(text: string): Promise<string>
 
   saveDraft(teamId: number, projectJson: string, thumbs: Record<string, string>, exported?: boolean): Promise<void>
   loadDraft(teamId: number): Promise<string | null>

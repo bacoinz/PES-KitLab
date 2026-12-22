@@ -1,3 +1,4 @@
+import { recordError } from './errlog'
 import { create } from 'zustand'
 import type { AbPattern, CompCatalog } from '@shared/ipc'
 import type { AbDesign } from './ui/ab/abModel'
@@ -169,8 +170,9 @@ export const useApp = create<State>((set, get) => ({
     return { view }
   }),
   notify: (kind, text) => {
+    if (kind === 'err') recordError(text)
     set({ toast: { kind, text } })
-    setTimeout(() => { if (get().toast?.text === text) set({ toast: null }) }, kind === 'err' ? 8000 : 4000)
+    setTimeout(() => { if (get().toast?.text === text) set({ toast: null }) }, kind === 'err' ? 15000 : 4000)
   },
   init: async () => {
     window.kc.onProgress((m) => set({ progress: m }))

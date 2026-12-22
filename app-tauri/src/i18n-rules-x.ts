@@ -129,4 +129,10 @@ export const RULES_X: [string, string, string][] = [
   ['Championnat ($1) - Division $2', 'Liga ($1) - $2. Liga', 'Campionato ($1) - Divisione $2'],
   ['Coupe ($1)', 'Pokal ($1)', 'Coppa ($1)'],
   ['Supercoupe ($1)', 'Supercup ($1)', 'Supercoppa ($1)'],
+  ['le modèle $1 n\'a aucun panneau reconnu', 'das Modell $1 hat keine erkannten Tafeln', 'il modello $1 non ha pannelli riconosciuti'],
+  ['le pack d\'adboards avec le modèle $1 manque', 'das Adboard-Paket mit dem Modell $1 fehlt', 'manca il pack di adboard con il modello $1'],
+  ['$1 : impossible de préparer les modèles de base ($2)', '$1: Die Basismodelle konnten nicht vorbereitet werden ($2)', '$1: impossibile preparare i modelli base ($2)'],
+  ['$1 : pas de fichiers XML', '$1: keine XML-Dateien', '$1: nessun file XML'],
+  ['$1 n\'a pas de vidéo', '$1 hat kein Video', '$1 non ha video'],
+  ['$1 : vidéo introuvable', '$1: Video nicht gefunden', '$1: video non trovato'],
 ]
