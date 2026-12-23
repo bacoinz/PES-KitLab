@@ -12,7 +12,7 @@ A portable Windows app for SP Football Life 2027 (PES 2021 base) and Sider's kit
 </div>
 
 > [!NOTE]
-> **The interface is written in European Portuguese and translated to English, Spanish, French, German and Italian.** Pick the language in Settings → General.
+> **The interface is written in European Portuguese and translated to English, Spanish, French, German and Italian.** On first start it follows the language of your Windows (English if it is not one of these); change it in Settings → General.
 
 ## Why PES KitLab
 
@@ -54,6 +54,7 @@ It writes its own files and its own sections of the Sider maps, and what it chan
 - A Ko-fi donate button on the start screen and in Settings ("Support the project").
 - **A new home screen: Recent Kits.** Pinned at the top of the sidebar, it lists the teams you saved last, each with a turning 3D preview of its first kits, so you can jump straight back into editing.
 - **Command palette (Ctrl+K)** and shortcuts you can rebind, plus a **legibility check** for names and numbers.
+- **Error reports.** Every error message has an **Error report** button, and a crash opens its report on the next start. Copy it, save it to a file, send it on Discord or open a GitHub issue. Nothing is sent by itself.
 
 **Logos and numbers**
 

@@ -2,9 +2,9 @@
 
 All notable changes to PES KitLab. Newest first. Format based on [Keep a Changelog](https://keepachangelog.com/).
 
-## [0.7.10] - 2026-12-22
+## [0.7.10] - 2026-12-23
 ### Added
-- **Error report**: every red error message now has an **Error report** button. It opens a report (version, system, game, the error and the recent errors of the session) that can be copied, saved to a file, sent on the Discord or turned into a GitHub issue with one click.
+- **Error report**: every red error message now has an **Error report** button. It opens a report (version, system, game, the error and the recent errors of the session) that can be copied, saved to a file, sent on the Discord or turned into a GitHub issue with one click. The issue link is cut to a length Windows can open; the full report is copied to the clipboard to paste.
 - Crash report: if the app crashes, freezes or is killed, the next start opens the same report (with the panic and backtrace when there is one, and the session log) so it can be sent.
 ### Changed
 - Error messages from the app (about 180: adboards, textures, packs, scoreboards, kitlab files, updates…) now show in the language chosen in Settings (English, Spanish, French, German, Italian).

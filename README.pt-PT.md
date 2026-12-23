@@ -12,7 +12,7 @@ App portátil para Windows para o SP Football Life 2027 (base PES 2021) e o kit-
 </div>
 
 > [!NOTE]
-> **A interface está escrita em português de Portugal e traduzida para inglês, espanhol, francês, alemão e italiano.** Escolhe a língua em Definições → Geral.
+> **A interface está escrita em português de Portugal e traduzida para inglês, espanhol, francês, alemão e italiano.** No primeiro arranque segue a língua do teu Windows (inglês se não for uma destas); muda-a em Definições → Geral.
 
 ## Porquê o PES KitLab
 
@@ -54,6 +54,7 @@ Escreve os seus ficheiros e as suas secções nos mapas do Sider, e o que muda p
 - Um botão para doar no Ko-fi no ecrã inicial e nas Definições ("Apoiar o projeto").
 - **Um novo ecrã inicial: Recentes.** Fixa no topo da barra lateral, mostra as equipas que guardaste por último, cada uma com pré-visualização 3D a rodar dos primeiros kits, para voltares logo a editar.
 - **Paleta de comandos (Ctrl+K)** e atalhos configuráveis, mais uma **verificação de legibilidade** de nomes e números.
+- **Relatórios de erro.** Cada mensagem de erro tem um botão **Relatório de erro**, e um crash abre o seu relatório no arranque seguinte. Copia-o, guarda-o em ficheiro, envia-o no Discord ou cria um issue no GitHub. Nada é enviado sozinho.
 
 **Logos e números**
 
